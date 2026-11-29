@@ -1360,6 +1360,24 @@ describe('sensor checks', () => {
     expect((await check('SNS-04')).run(ctx).passed).toBe(true);
   });
 
+  test.each([
+    '.prettierrc.json5',
+    '.prettierrc.mjs',
+    '.prettierrc.ts',
+    '.prettierrc.mts',
+    '.prettierrc.cts',
+    'prettier.config.ts',
+    'prettier.config.mts',
+    'prettier.config.cts',
+    'packages/web/prettier.config.mjs',
+  ])('SNS-04 recognizes the prettier config %s', async (file) => {
+    const result = (await check('SNS-04')).run(fakeContext({ [file]: 'export default {};' }));
+    expect(result).toMatchObject({
+      passed: true,
+      evidence: expect.stringContaining('prettier configuration'),
+    });
+  });
+
   test('SNS-04 passes with an oxfmt config file or oxfmt in devDependencies', async () => {
     for (const file of ['.oxfmtrc.json', '.oxfmtrc.jsonc', 'oxfmt.config.ts', 'oxfmt.config.mts']) {
       const result = (await check('SNS-04')).run(fakeContext({ [file]: '{}' }));
