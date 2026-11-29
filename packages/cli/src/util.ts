@@ -1,3 +1,5 @@
+import { scanMarkdown } from './references/markdown.js';
+
 const BLOCK_SCALAR_RE = /^([|>])([+-]?)$/;
 
 /** Locale-independent code-point ordering for deterministic path tie-breakers. */
@@ -89,8 +91,10 @@ export function totalLines(content: string): number {
 }
 
 /** Markdown headings (`#`–`######`). */
+/** Markdown headings with text, skipping `#` lines inside code blocks, comments and frontmatter. */
 export function countHeadings(content: string): number {
-  return content.split(/\r?\n/).filter((l) => /^#{1,6}\s+\S/.test(l)).length;
+  return scanMarkdown(content).filter((node) => node.type === 'heading' && node.text.text.trim() !== '')
+    .length;
 }
 
 /**
