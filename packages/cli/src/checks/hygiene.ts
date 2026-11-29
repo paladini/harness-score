@@ -161,10 +161,62 @@ function credentialValuesFromKeyValueConfig(content: string): string[] {
   return values;
 }
 
-function gitignoreCoversEnv(ctx: ScanContext): boolean {
-  const content = ctx.read('.gitignore');
-  if (content === null) return false;
-  return content.split(/\r?\n/).some((l) => /^\s*\*?\*?\/?\.env/.test(l.trim()));
+interface IgnoreRule {
+  re: RegExp;
+  negate: boolean;
+  dirOnly: boolean;
+  /** Patterns with a slash match from the root; others match a name at any depth. */
+  anchored: boolean;
+}
+
+function globToRegExp(glob: string): RegExp {
+  let src = '';
+  for (let i = 0; i < glob.length; i++) {
+    const c = glob.charAt(i);
+    if (glob.startsWith('**/', i)) {
+      src += '(?:.*/)?';
+      i += 2;
+    } else if (glob.startsWith('**', i)) {
+      src += '.*';
+      i += 1;
+    } else if (c === '*') src += '[^/]*';
+    else if (c === '?') src += '[^/]';
+    else src += c.replace(/[.+^${}()|[\]\\]/g, '\\$&');
+  }
+  return new RegExp(`^${src}$`);
+}
+
+/** The root .gitignore as ordered rules (wildcards, `**`, `!` and trailing `/`). */
+function gitignoreRules(ctx: ScanContext): IgnoreRule[] {
+  const rules: IgnoreRule[] = [];
+  for (const raw of (ctx.read('.gitignore') ?? '').split(/\r?\n/)) {
+    let line = raw.trim();
+    if (line === '' || line.startsWith('#')) continue;
+    const negate = line.startsWith('!');
+    if (negate) line = line.slice(1);
+    const dirOnly = line.endsWith('/');
+    if (dirOnly) line = line.slice(0, -1);
+    const anchored = line.includes('/');
+    if (line.startsWith('/')) line = line.slice(1);
+    if (line !== '') rules.push({ re: globToRegExp(line), negate, dirOnly, anchored });
+  }
+  return rules;
+}
+
+/** Whether `path` is ignored: the last matching rule wins, and an ignored parent directory ignores everything in it. */
+function isIgnored(rules: IgnoreRule[], path: string): boolean {
+  const parts = path.split('/');
+  for (let i = 1; i <= parts.length; i++) {
+    const isDir = i < parts.length;
+    const subpath = parts.slice(0, i).join('/');
+    let ignored = false;
+    for (const rule of rules) {
+      if (rule.dirOnly && !isDir) continue;
+      if (rule.re.test(rule.anchored ? subpath : (parts[i - 1] ?? ''))) ignored = !rule.negate;
+    }
+    if (ignored) return true;
+  }
+  return false;
 }
 
 const LOCKFILES: Array<{ file: string; ecosystems: string[] }> = [
@@ -207,7 +259,7 @@ export const hygieneChecks: Check[] = [
       if (!ctx.has('.gitignore')) {
         return { passed: false, evidence: 'No .gitignore to inspect.' };
       }
-      return gitignoreCoversEnv(ctx)
+      return isIgnored(gitignoreRules(ctx), '.env')
         ? { passed: true, evidence: '.gitignore contains a .env pattern.' }
         : { passed: false, evidence: '.gitignore has no .env pattern.' };
     },
@@ -227,10 +279,11 @@ export const hygieneChecks: Check[] = [
           evidence: 'No real .env files in the tree (templates like .env.example are fine).',
         };
       }
-      const covered = gitignoreCoversEnv(ctx);
-      return covered
+      const rules = gitignoreRules(ctx);
+      const unignored = envFiles.filter((f) => !isIgnored(rules, f));
+      return unignored.length === 0
         ? { passed: true, evidence: `${envFiles.length} .env file(s) present but covered by .gitignore.` }
-        : { passed: false, evidence: `Unignored env file(s): ${envFiles.slice(0, 3).join(', ')}.` };
+        : { passed: false, evidence: `Unignored env file(s): ${unignored.slice(0, 3).join(', ')}.` };
     },
   },
   {
