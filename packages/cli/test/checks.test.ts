@@ -936,6 +936,29 @@ describe('ci checks', () => {
       evidence: expect.stringContaining('build/ci/.pre-commit-config.yaml'),
     });
   });
+
+  test.each([
+    'lefthook.yml',
+    '.lefthook.yml',
+    'lefthook.yaml',
+    '.lefthook.yaml',
+    'lefthook.toml',
+    'lefthook.json',
+    '.lefthook.jsonc',
+    '.config/lefthook.yml',
+    '.config/lefthook.toml',
+  ])('CI-04 recognizes the lefthook config %s', async (file) => {
+    const ctx = fakeContext({ [file]: 'pre-commit:\n' });
+    expect((await check('CI-04')).run(ctx)).toMatchObject({
+      passed: true,
+      evidence: expect.stringContaining(file),
+    });
+  });
+
+  test('CI-04 ignores a lefthook config outside the root or .config/', async () => {
+    const ctx = fakeContext({ 'docs/lefthook.yml': 'pre-commit:\n' });
+    expect((await check('CI-04')).run(ctx).passed).toBe(false);
+  });
 });
 
 describe('hygiene checks', () => {

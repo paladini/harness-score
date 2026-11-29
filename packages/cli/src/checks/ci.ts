@@ -8,6 +8,10 @@ import { expandCiWithComposerScripts } from './composer.js';
 // scored those repos 0/14 on CI while the harness itself was complete.
 const WORKFLOW_RE = /(^|\/)\.(github|forgejo)\/workflows\/[^/]+\.(yml|yaml)$/;
 const BUILDKITE_RES = [/(^|\/)\.?buildkite\/pipeline\.(yml|yaml)$/, /(^|\/)buildkite\.(yml|yaml)$/];
+/** Main config names lefthook loads (https://lefthook.dev/configuration/). */
+const LEFTHOOK_CONFIGS = ['lefthook', '.lefthook', '.config/lefthook'].flatMap((base) =>
+  ['yml', 'yaml', 'toml', 'json', 'jsonc'].map((ext) => `${base}.${ext}`),
+);
 const OTHER_CI_RES = [
   /(^|\/)\.gitlab-ci\.yml$/,
   /(^|\/)azure-pipelines\.yml$/,
@@ -179,7 +183,8 @@ export const ciChecks: Check[] = [
       }
       if (ctx.matching(/(^|\/)\.husky\/[^/]+$/).length > 0) evidence.push('.husky/');
       if (ctx.has('.githooks/pre-commit')) evidence.push('.githooks/pre-commit');
-      if (ctx.has('lefthook.yml') || ctx.has('.lefthook.yml')) evidence.push('lefthook.yml');
+      const lefthook = LEFTHOOK_CONFIGS.find((file) => ctx.has(file));
+      if (lefthook) evidence.push(lefthook);
       const pkgContent = ctx.read('package.json');
       const pkg = pkgContent ? (safeJsonParse(pkgContent) as Record<string, any> | null) : null;
       for (const key of ['husky', 'simple-git-hooks', 'lint-staged']) {
