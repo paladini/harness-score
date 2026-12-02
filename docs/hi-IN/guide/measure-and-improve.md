@@ -615,8 +615,9 @@ invisible बनाएँ।
 guardrail।
 
 #### HYG-03 · No unprotected .env files — 4 pts {#hyg-03}
-tree में real env फ़ाइलें नहीं जब तक gitignored न हों (templates ठीक हैं)।
-**सुधार:** secrets बाहर ले जाएँ; `.env.example` रखें required
+tree में real env फ़ाइलें नहीं जब तक वे gitignored न हों और git में tracked न हों (templates ठीक हैं)।
+committed env फ़ाइल fail होती है, भले ही `.gitignore` उसे match करे, क्योंकि ignore rules फ़ाइलों को untrack नहीं करते।
+**सुधार:** secrets बाहर ले जाएँ (committed env फ़ाइलों पर `git rm --cached` चलाएँ); `.env.example` रखें required
 variables document करने के लिए।
 
 #### HYG-04 · MCP config free of credentials — 4 pts {#hyg-04}

@@ -1000,6 +1000,24 @@ describe('hygiene checks', () => {
     expect(result.evidence).toContain('.env.local');
   });
 
+  test('HYG-03 fails on a tracked .env even when .gitignore matches it', async () => {
+    const ctx = {
+      ...fakeContext({ '.env': 'API_KEY=oops', '.gitignore': '.env\n' }),
+      isTracked: (p: string) => p === '.env',
+    };
+    const result = (await check('HYG-03')).run(ctx);
+    expect(result.passed).toBe(false);
+    expect(result.evidence).toContain('tracked by git: .env');
+  });
+
+  test('HYG-03 passes on an untracked .env that .gitignore matches', async () => {
+    const ctx = {
+      ...fakeContext({ '.env': 'API_KEY=oops', '.gitignore': '.env\n' }),
+      isTracked: () => false,
+    };
+    expect((await check('HYG-03')).run(ctx).passed).toBe(true);
+  });
+
   test('HYG-03 treats a root-anchored pattern as root only', async () => {
     const ctx = fakeContext({ 'apps/web/.env': 'API_KEY=oops', '.gitignore': '/.env\n' });
     expect((await check('HYG-03')).run(ctx).passed).toBe(false);

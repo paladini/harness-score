@@ -279,6 +279,14 @@ export const hygieneChecks: Check[] = [
           evidence: 'No real .env files in the tree (templates like .env.example are fine).',
         };
       }
+      // .gitignore only affects untracked files, so a committed env file is exposed whatever it says.
+      const tracked = envFiles.filter((f) => ctx.isTracked?.(f) === true);
+      if (tracked.length > 0) {
+        return {
+          passed: false,
+          evidence: `Env file(s) tracked by git: ${tracked.slice(0, 3).join(', ')}. .gitignore does not untrack committed files; run git rm --cached.`,
+        };
+      }
       const rules = gitignoreRules(ctx);
       const unignored = envFiles.filter((f) => !isIgnored(rules, f));
       return unignored.length === 0

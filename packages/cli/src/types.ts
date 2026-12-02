@@ -41,6 +41,8 @@ export interface ScanContext {
   matching(re: RegExp): string[];
   /** Files matching a glob pattern, or null when the pattern uses unsupported syntax. Optional for custom contexts; derived from `files` when absent. */
   matchingGlob?(pattern: string): string[] | null;
+  /** True when git tracks the path (it is in the git index), false when it does not, undefined when tracking state is unknown (no readable git index). Optional for custom contexts. */
+  isTracked?(relPath: string): boolean | undefined;
 }
 
 /** Non-fatal diagnostic attached to a check result. */
