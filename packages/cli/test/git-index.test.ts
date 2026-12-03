@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { afterEach, describe, expect, test } from 'vitest';
+import { afterAll, afterEach, describe, expect, test } from 'vitest';
 import { readTrackedPaths } from '../src/git-index.js';
 import { createScanContext } from '../src/scan.js';
 import { check } from './helpers.js';
@@ -10,10 +10,14 @@ import { check } from './helpers.js';
 const tmpDirs: string[] = [];
 
 // Keep the developer's own git config (index.version, hooks, …) out of these repos.
+// An empty file rather than os.devNull: on Windows that is \\.\nul, which git can't open as a config file.
+const configDir = fs.mkdtempSync(path.join(os.tmpdir(), 'harness-score-gitconfig-'));
+const emptyConfig = path.join(configDir, 'gitconfig');
+fs.writeFileSync(emptyConfig, '');
 const GIT_ENV = {
   ...process.env,
   GIT_CONFIG_NOSYSTEM: '1',
-  GIT_CONFIG_GLOBAL: os.devNull,
+  GIT_CONFIG_GLOBAL: emptyConfig,
   GIT_AUTHOR_NAME: 'test',
   GIT_AUTHOR_EMAIL: 'test@example.com',
   GIT_COMMITTER_NAME: 'test',
@@ -21,7 +25,8 @@ const GIT_ENV = {
 };
 
 function git(cwd: string, ...args: string[]): void {
-  execFileSync('git', args, { cwd, env: GIT_ENV, stdio: 'ignore' });
+  // Pipe stderr so a failing git command reports why in the test error.
+  execFileSync('git', args, { cwd, env: GIT_ENV, stdio: ['ignore', 'ignore', 'pipe'] });
 }
 
 function mkRepo(files: Record<string, string>): string {
@@ -40,6 +45,10 @@ afterEach(() => {
   while (tmpDirs.length > 0) {
     fs.rmSync(tmpDirs.pop()!, { recursive: true, force: true });
   }
+});
+
+afterAll(() => {
+  fs.rmSync(configDir, { recursive: true, force: true });
 });
 
 describe('HYG-03 with a real git index', () => {
