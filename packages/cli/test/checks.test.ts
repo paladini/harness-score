@@ -91,6 +91,19 @@ describe('context checks', () => {
     expect((await check('CTX-01')).run(ctx).passed).toBe(true);
   });
 
+  test('CTX-02 does not count # comments inside code fences as headings', async () => {
+    const filler = Array.from({ length: 20 }, (_, i) => `Line ${i}`).join('\n');
+    const fenced = `Notes\n\n\`\`\`bash\n# install\nnpm ci\n# test\nnpm test\n\`\`\`\n\n~~~sh\n# lint\n~~~\n${filler}\n`;
+    const result = (await check('CTX-02')).run(fakeContext({ 'AGENTS.md': fenced }));
+    expect(result).toMatchObject({ passed: false, evidence: expect.stringContaining('0 headings') });
+
+    const real = `# Setup\n\n\`\`\`bash\n# install\nnpm ci\n\`\`\`\n\n## Test\n${filler}\n`;
+    expect((await check('CTX-02')).run(fakeContext({ 'AGENTS.md': real }))).toMatchObject({
+      passed: true,
+      evidence: expect.stringContaining('2 headings'),
+    });
+  });
+
   test('CTX-02 fails on a thin AGENTS.md', async () => {
     const ctx = fakeContext({ 'AGENTS.md': '# Hi\nuse good code\n' });
     expect((await check('CTX-02')).run(ctx).passed).toBe(false);
