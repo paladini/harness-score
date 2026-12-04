@@ -1,25 +1,34 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 
-/**
- * Paths listed in a git index file (versions 2–4), or null when the buffer
- * is not an index this parser understands.
- */
-export function parseGitIndexPaths(buf: Buffer): Set<string> | null {
+interface ParsedIndex {
+  /** Entry paths in index order. Split-index entries that replace a shared entry have an empty path. */
+  names: string[];
+  /** Present for a split index: the shared index id and the raw bitmaps that follow it. */
+  link?: { sharedId: string; bitmaps: Buffer };
+}
+
+/** A git index file (versions 2–4), or null when it is malformed or uses a format this parser doesn't support. */
+function parseIndex(buf: Buffer): ParsedIndex | null {
   if (buf.length < 12 || buf.toString('latin1', 0, 4) !== 'DIRC') return null;
   const version = buf.readUInt32BE(4);
   if (version < 2 || version > 4) return null;
   const count = buf.readUInt32BE(8);
   // SHA-1 repositories store 20-byte object ids, SHA-256 ones 32 bytes.
   for (const hashLength of [20, 32]) {
-    const paths = parseEntries(buf, version, count, hashLength);
-    if (paths) return paths;
+    const parsed = parseWithHashLength(buf, version, count, hashLength);
+    if (parsed) return parsed;
   }
   return null;
 }
 
-function parseEntries(buf: Buffer, version: number, count: number, hashLength: number): Set<string> | null {
-  const paths = new Set<string>();
+function parseWithHashLength(
+  buf: Buffer,
+  version: number,
+  count: number,
+  hashLength: number,
+): ParsedIndex | null {
+  const names: string[] = [];
   let offset = 12;
   let previous: Buffer = Buffer.alloc(0);
   for (let n = 0; n < count; n++) {
@@ -60,8 +69,82 @@ function parseEntries(buf: Buffer, version: number, count: number, hashLength: n
     const nameLength = flags & 0x0fff;
     if (nameLength !== 0x0fff && name.length !== nameLength) return null;
     previous = name;
-    paths.add(name.toString('utf8'));
+    names.push(name.toString('utf8'));
   }
+
+  // Extensions follow the entries; the file ends with a checksum of hashLength bytes.
+  const parsed: ParsedIndex = { names };
+  const end = buf.length - hashLength;
+  while (offset < end) {
+    if (offset + 8 > end) return null;
+    const signature = buf.toString('latin1', offset, offset + 4);
+    const dataStart = offset + 8;
+    const dataEnd = dataStart + buf.readUInt32BE(offset + 4);
+    if (dataEnd > end) return null;
+    if (signature === 'link') {
+      if (dataEnd - dataStart < hashLength) return null;
+      parsed.link = {
+        sharedId: buf.toString('hex', dataStart, dataStart + hashLength),
+        bitmaps: buf.subarray(dataStart + hashLength, dataEnd),
+      };
+    } else if (signature !== 'sdir' && /^[a-z]/.test(signature)) {
+      // A lowercase signature marks an extension readers must understand to get the entry list right.
+      return null;
+    }
+    offset = dataEnd;
+  }
+  return offset === end ? parsed : null;
+}
+
+/**
+ * Positions below `limit` set in a git EWAH bitmap at the start of `buf`, or
+ * null when it is malformed. Each 64-bit word is read as two 32-bit halves.
+ */
+function ewahSetBits(buf: Buffer, limit: number): Set<number> | null {
+  if (buf.length < 8) return null;
+  const wordCount = buf.readUInt32BE(4);
+  if (buf.length < 8 + wordCount * 8 + 4) return null;
+  const word = (i: number) => ({ hi: buf.readUInt32BE(8 + i * 8), lo: buf.readUInt32BE(12 + i * 8) });
+  const bits = new Set<number>();
+  let pos = 0;
+  let i = 0;
+  while (i < wordCount && pos < limit) {
+    // Run-length word: bit 0 is the run's value, bits 1–32 its length in words, bits 33–63 the literal words after it.
+    const { hi, lo } = word(i++);
+    const runBits = ((lo >>> 1) + (hi & 1) * 2 ** 31) * 64;
+    if (lo & 1) for (let p = pos; p < Math.min(pos + runBits, limit); p++) bits.add(p);
+    pos += runBits;
+    for (let k = hi >>> 1; k > 0; k--) {
+      if (i >= wordCount) return null;
+      const literal = word(i++);
+      for (let b = 0; b < 64; b++) {
+        const set = b < 32 ? (literal.lo >>> b) & 1 : (literal.hi >>> (b - 32)) & 1;
+        if (set && pos + b < limit) bits.add(pos + b);
+      }
+      pos += 64;
+    }
+  }
+  return bits;
+}
+
+/** Paths in the index at `indexPath`, merged with its shared index when split-index is on; null when unreadable. */
+function readIndexPaths(indexPath: string): Set<string> | null {
+  const main = parseIndex(fs.readFileSync(indexPath));
+  if (!main) return null;
+  const paths = new Set(main.names.filter((name) => name !== ''));
+  if (!main.link) return main.names.includes('') ? null : paths;
+  if (/^0+$/.test(main.link.sharedId)) return paths;
+  const shared = parseIndex(
+    fs.readFileSync(path.join(path.dirname(indexPath), `sharedindex.${main.link.sharedId}`)),
+  );
+  if (!shared || shared.link) return null;
+  // The first bitmap marks shared entries this index deletes; the second (replacements) keeps their paths.
+  const deleted =
+    main.link.bitmaps.length > 0 ? ewahSetBits(main.link.bitmaps, shared.names.length) : new Set();
+  if (!deleted) return null;
+  shared.names.forEach((name, i) => {
+    if (!deleted.has(i)) paths.add(name);
+  });
   return paths;
 }
 
@@ -74,23 +157,24 @@ function resolveGitDir(dotGit: string): string | null {
 }
 
 /**
- * Tracked paths relative to `root`, read from the git index of the repository
- * containing it. Null when `root` is not inside a git repository or the index
- * can't be read. A repository without an index yet tracks nothing.
+ * Paths git tracks, relative to `root`. Empty when `root` isn't inside a git
+ * repository (nothing is tracked) or the repository has no index yet. Null
+ * when there is a repository but its index can't be read or uses a format
+ * this parser doesn't support, so tracking state is unknown.
  */
 export function readTrackedPaths(root: string): Set<string> | null {
+  let top = root;
+  while (!fs.existsSync(path.join(top, '.git'))) {
+    const parent = path.dirname(top);
+    if (parent === top) return new Set();
+    top = parent;
+  }
   try {
-    let top = root;
-    while (!fs.existsSync(path.join(top, '.git'))) {
-      const parent = path.dirname(top);
-      if (parent === top) return null;
-      top = parent;
-    }
     const gitDir = resolveGitDir(path.join(top, '.git'));
     if (!gitDir) return null;
     const indexPath = path.join(gitDir, 'index');
     if (!fs.existsSync(indexPath)) return new Set();
-    const paths = parseGitIndexPaths(fs.readFileSync(indexPath));
+    const paths = readIndexPaths(indexPath);
     if (!paths) return null;
     const prefix = path.relative(top, root).split(path.sep).join('/');
     if (prefix === '') return paths;
@@ -102,4 +186,13 @@ export function readTrackedPaths(root: string): Set<string> | null {
   } catch {
     return null;
   }
+}
+
+/** Whether `relPath` is in `tracked`, counting files inside a sparse index's collapsed directory entries (`dir/`). */
+export function isTrackedPath(tracked: ReadonlySet<string>, relPath: string): boolean {
+  if (tracked.has(relPath)) return true;
+  for (let i = relPath.indexOf('/'); i !== -1; i = relPath.indexOf('/', i + 1)) {
+    if (tracked.has(relPath.slice(0, i + 1))) return true;
+  }
+  return false;
 }

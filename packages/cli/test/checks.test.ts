@@ -1010,6 +1010,16 @@ describe('hygiene checks', () => {
     expect(result.evidence).toContain('tracked by git: .env');
   });
 
+  test('HYG-03 fails when tracking state is unknown even if .gitignore matches', async () => {
+    const ctx = {
+      ...fakeContext({ '.env': 'API_KEY=oops', '.gitignore': '.env\n' }),
+      isTracked: () => undefined,
+    };
+    const result = (await check('HYG-03')).run(ctx);
+    expect(result.passed).toBe(false);
+    expect(result.evidence).toContain('Could not read the git index');
+  });
+
   test('HYG-03 passes on an untracked .env that .gitignore matches', async () => {
     const ctx = {
       ...fakeContext({ '.env': 'API_KEY=oops', '.gitignore': '.env\n' }),

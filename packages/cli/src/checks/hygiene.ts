@@ -287,6 +287,15 @@ export const hygieneChecks: Check[] = [
           evidence: `Env file(s) tracked by git: ${tracked.slice(0, 3).join(', ')}. .gitignore does not untrack committed files; run git rm --cached.`,
         };
       }
+      // undefined means a repository whose index couldn't be read, so a .gitignore match proves nothing.
+      // A context without isTracked() can't see git at all and is judged on .gitignore alone.
+      const unknown = ctx.isTracked ? envFiles.filter((f) => ctx.isTracked?.(f) === undefined) : [];
+      if (unknown.length > 0) {
+        return {
+          passed: false,
+          evidence: `Could not read the git index to tell whether git tracks env file(s): ${unknown.slice(0, 3).join(', ')}. Check with git ls-files.`,
+        };
+      }
       const rules = gitignoreRules(ctx);
       const unignored = envFiles.filter((f) => !isIgnored(rules, f));
       return unignored.length === 0

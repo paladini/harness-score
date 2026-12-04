@@ -3,7 +3,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterAll, afterEach, describe, expect, test } from 'vitest';
-import { readTrackedPaths } from '../src/git-index.js';
+import { isTrackedPath, readTrackedPaths } from '../src/git-index.js';
 import { createScanContext } from '../src/scan.js';
 import { check } from './helpers.js';
 
@@ -29,10 +29,9 @@ function git(cwd: string, ...args: string[]): void {
   execFileSync('git', args, { cwd, env: GIT_ENV, stdio: ['ignore', 'ignore', 'pipe'] });
 }
 
-function mkRepo(files: Record<string, string>): string {
+function mkDir(files: Record<string, string>): string {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'harness-score-git-'));
   tmpDirs.push(dir);
-  git(dir, 'init', '-q');
   for (const [rel, content] of Object.entries(files)) {
     const abs = path.join(dir, rel);
     fs.mkdirSync(path.dirname(abs), { recursive: true });
@@ -41,9 +40,27 @@ function mkRepo(files: Record<string, string>): string {
   return dir;
 }
 
+function mkRepo(files: Record<string, string>): string {
+  const dir = mkDir(files);
+  git(dir, 'init', '-q');
+  return dir;
+}
+
+const readIndex = (dir: string) => fs.readFileSync(path.join(dir, '.git', 'index'));
+
+/** A repository whose index is split: every file below sits in the shared index. */
+function mkSplitRepo(files: Record<string, string>): string {
+  const dir = mkRepo(files);
+  // Stop git from folding the main index back into a new shared index on small changes.
+  git(dir, 'config', 'splitIndex.maxPercentChange', '100');
+  git(dir, 'add', '-A');
+  git(dir, 'update-index', '--split-index');
+  return dir;
+}
+
 afterEach(() => {
   while (tmpDirs.length > 0) {
-    fs.rmSync(tmpDirs.pop()!, { recursive: true, force: true });
+    fs.rmSync(tmpDirs.pop()!, { recursive: true, force: true, maxRetries: 3 });
   }
 });
 
@@ -70,6 +87,24 @@ describe('HYG-03 with a real git index', () => {
     const ctx = createScanContext(dir);
     expect(ctx.isTracked?.('.env')).toBe(false);
     expect(ctx.isTracked?.('README.md')).toBe(true);
+    expect((await check('HYG-03')).run(ctx).passed).toBe(true);
+  });
+
+  test('fails when the repository index cannot be read', async () => {
+    const dir = mkRepo({ '.env': 'API_KEY=sk_live_example', '.gitignore': '.env\n' });
+    fs.writeFileSync(path.join(dir, '.git', 'index'), 'not an index');
+
+    const ctx = createScanContext(dir);
+    expect(ctx.isTracked?.('.env')).toBeUndefined();
+    const result = (await check('HYG-03')).run(ctx);
+    expect(result.passed).toBe(false);
+    expect(result.evidence).toContain('Could not read the git index');
+    expect(result.evidence).toContain('.env');
+  });
+
+  test('falls back to .gitignore outside a git repository', async () => {
+    const ctx = createScanContext(mkDir({ '.env': 'API_KEY=sk_live_example', '.gitignore': '.env\n' }));
+    expect(ctx.isTracked?.('.env')).toBe(false);
     expect((await check('HYG-03')).run(ctx).passed).toBe(true);
   });
 });
@@ -121,5 +156,72 @@ describe('readTrackedPaths', () => {
     const dir = mkRepo({});
     fs.writeFileSync(path.join(dir, '.git', 'index'), 'not an index');
     expect(readTrackedPaths(dir)).toBeNull();
+  });
+
+  test('returns an empty set outside a git repository', () => {
+    expect(readTrackedPaths(mkDir({ '.env': 'A=1\n' }))).toEqual(new Set());
+  });
+
+  // 150 files so the split-index delete bitmap spans several 64-bit words.
+  const many = Object.fromEntries(
+    Array.from({ length: 150 }, (_, i) => [`f${String(i).padStart(3, '0')}.txt`, 'x\n']),
+  );
+
+  test('merges the shared index of a split index', () => {
+    const dir = mkSplitRepo({ '.env': 'A=1\n', ...many });
+    fs.writeFileSync(path.join(dir, 'new.txt'), 'x\n');
+    git(dir, 'add', 'new.txt');
+
+    const index = readIndex(dir);
+    expect(index.includes('link')).toBe(true);
+    expect(index.includes('.env')).toBe(false);
+    expect(readTrackedPaths(dir)).toEqual(new Set(['.env', 'new.txt', ...Object.keys(many)]));
+  });
+
+  test('drops shared entries that a split index deletes', () => {
+    const dir = mkSplitRepo({ '.env': 'A=1\n', ...many });
+    git(dir, 'rm', '-q', '--cached', '.env', 'f100.txt');
+
+    const index = readIndex(dir);
+    expect(index.includes('link')).toBe(true);
+    expect(index.includes('f000.txt')).toBe(false);
+    const expected = new Set(Object.keys(many));
+    expected.delete('f100.txt');
+    expect(readTrackedPaths(dir)).toEqual(expected);
+  });
+
+  test('returns null when the shared index of a split index is missing', () => {
+    const dir = mkSplitRepo({ '.env': 'A=1\n' });
+    for (const name of fs.readdirSync(path.join(dir, '.git'))) {
+      if (name.startsWith('sharedindex.')) fs.rmSync(path.join(dir, '.git', name));
+    }
+    expect(readTrackedPaths(dir)).toBeNull();
+  });
+
+  test('counts files inside a sparse index directory entry as tracked', () => {
+    const dir = mkRepo({ 'keep/a.txt': 'x\n', 'secrets/.env': 'A=1\n' });
+    git(dir, 'add', '-A');
+    git(dir, 'commit', '-qm', 'init');
+    git(dir, 'sparse-checkout', 'init', '--cone', '--sparse-index');
+    git(dir, 'sparse-checkout', 'set', 'keep');
+
+    const tracked = readTrackedPaths(dir)!;
+    expect(tracked.has('secrets/')).toBe(true);
+    expect(isTrackedPath(tracked, 'secrets/.env')).toBe(true);
+    expect(isTrackedPath(tracked, 'keep/a.txt')).toBe(true);
+    expect(isTrackedPath(tracked, 'other/.env')).toBe(false);
+  });
+
+  // A hand-built empty version 2 index carrying one extension, then a zeroed SHA-1 checksum.
+  test.each([
+    ['abcd', null],
+    ['ABCD', new Set()],
+  ])('treats unknown extension %j as %j', (signature, expected) => {
+    const dir = mkRepo({});
+    const header = Buffer.from('DIRC\0\0\0\x02\0\0\0\0', 'latin1');
+    const extension = Buffer.alloc(8);
+    extension.write(signature, 'latin1');
+    fs.writeFileSync(path.join(dir, '.git', 'index'), Buffer.concat([header, extension, Buffer.alloc(20)]));
+    expect(readTrackedPaths(dir)).toEqual(expected);
   });
 });

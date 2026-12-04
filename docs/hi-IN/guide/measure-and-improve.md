@@ -616,7 +616,7 @@ guardrail।
 
 #### HYG-03 · No unprotected .env files — 4 pts {#hyg-03}
 tree में real env फ़ाइलें नहीं जब तक वे gitignored न हों और git में tracked न हों (templates ठीक हैं)।
-committed env फ़ाइल fail होती है, भले ही `.gitignore` उसे match करे, क्योंकि ignore rules फ़ाइलों को untrack नहीं करते।
+committed env फ़ाइल fail होती है, भले ही `.gitignore` उसे match करे, क्योंकि ignore rules फ़ाइलों को untrack नहीं करते; git index पढ़ा न जा सके तो भी कोई भी env फ़ाइल fail होती है।
 **सुधार:** secrets बाहर ले जाएँ (committed env फ़ाइलों पर `git rm --cached` चलाएँ); `.env.example` रखें required
 variables document करने के लिए।
 

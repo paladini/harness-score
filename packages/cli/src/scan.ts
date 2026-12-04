@@ -1,6 +1,6 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { readTrackedPaths } from './git-index.js';
+import { isTrackedPath, readTrackedPaths } from './git-index.js';
 import { filterGlob } from './references/glob.js';
 import type { ScanContext, ScanIncompleteReason } from './types.js';
 import { compareLexically } from './util.js';
@@ -328,9 +328,11 @@ function buildContext(
       return result;
     },
     isTracked(relPath: string): boolean | undefined {
+      // Overlay files live outside the repository, so git can't track them.
+      if (!repoSet.has(relPath)) return false;
       if (tracked === undefined) tracked = readTrackedPaths(root);
       if (tracked === null) return undefined;
-      return repoSet.has(relPath) && tracked.has(relPath);
+      return isTrackedPath(tracked, relPath);
     },
   };
 }
