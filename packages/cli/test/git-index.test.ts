@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
@@ -47,6 +48,19 @@ function mkRepo(files: Record<string, string>): string {
 }
 
 const readIndex = (dir: string) => fs.readFileSync(path.join(dir, '.git', 'index'));
+
+/** Damage the trailing checksum of an index file while leaving its entries intact. */
+function flipChecksumByte(file: string): void {
+  const buf = fs.readFileSync(file);
+  buf[buf.length - 1]! ^= 0xff;
+  fs.writeFileSync(file, buf);
+}
+
+const sharedIndexes = (dir: string) =>
+  fs
+    .readdirSync(path.join(dir, '.git'))
+    .filter((name) => name.startsWith('sharedindex.'))
+    .map((name) => path.join(dir, '.git', name));
 
 /** A repository whose index is split: every file below sits in the shared index. */
 function mkSplitRepo(files: Record<string, string>): string {
@@ -100,6 +114,20 @@ describe('HYG-03 with a real git index', () => {
     expect(result.passed).toBe(false);
     expect(result.evidence).toContain('Could not read the git index');
     expect(result.evidence).toContain('.env');
+  });
+
+  test('fails closed when the index checksum is damaged', async () => {
+    const dir = mkRepo({ '.env': 'API_KEY=sk_live_example' });
+    git(dir, 'add', '.env');
+    git(dir, 'commit', '-qm', 'add env');
+    fs.writeFileSync(path.join(dir, '.gitignore'), '.env\n');
+    flipChecksumByte(path.join(dir, '.git', 'index'));
+
+    const ctx = createScanContext(dir);
+    expect(ctx.isTracked?.('.env')).toBeUndefined();
+    const result = (await check('HYG-03')).run(ctx);
+    expect(result.passed).toBe(false);
+    expect(result.evidence).toContain('Could not read the git index');
   });
 
   test('falls back to .gitignore outside a git repository', async () => {
@@ -192,10 +220,42 @@ describe('readTrackedPaths', () => {
 
   test('returns null when the shared index of a split index is missing', () => {
     const dir = mkSplitRepo({ '.env': 'A=1\n' });
-    for (const name of fs.readdirSync(path.join(dir, '.git'))) {
-      if (name.startsWith('sharedindex.')) fs.rmSync(path.join(dir, '.git', name));
-    }
+    for (const file of sharedIndexes(dir)) fs.rmSync(file);
     expect(readTrackedPaths(dir)).toBeNull();
+  });
+
+  test('returns null when the main index checksum is damaged', () => {
+    const dir = mkRepo({ '.env': 'A=1\n' });
+    git(dir, 'add', '-A');
+    flipChecksumByte(path.join(dir, '.git', 'index'));
+    expect(readTrackedPaths(dir)).toBeNull();
+  });
+
+  test('returns null when the shared index checksum is damaged', () => {
+    const dir = mkSplitRepo({ '.env': 'A=1\n' });
+    const shared = sharedIndexes(dir);
+    expect(shared).toHaveLength(1);
+    flipChecksumByte(shared[0]!);
+    expect(readTrackedPaths(dir)).toBeNull();
+  });
+
+  test('accepts the all-zero checksum that index.skipHash writes', () => {
+    const dir = mkRepo({ '.env': 'A=1\n' });
+    git(dir, 'config', 'index.skipHash', 'true');
+    git(dir, 'add', '-A');
+    expect(
+      readIndex(dir)
+        .subarray(-20)
+        .every((byte) => byte === 0),
+    ).toBe(true);
+    expect(readTrackedPaths(dir)).toEqual(new Set(['.env']));
+  });
+
+  test('reads the SHA-256 checksum of a SHA-256 repository', () => {
+    const dir = mkDir({ '.env': 'A=1\n' });
+    git(dir, 'init', '-q', '--object-format=sha256');
+    git(dir, 'add', '-A');
+    expect(readTrackedPaths(dir)).toEqual(new Set(['.env']));
   });
 
   test('counts files inside a sparse index directory entry as tracked', () => {
@@ -212,7 +272,7 @@ describe('readTrackedPaths', () => {
     expect(isTrackedPath(tracked, 'other/.env')).toBe(false);
   });
 
-  // A hand-built empty version 2 index carrying one extension, then a zeroed SHA-1 checksum.
+  // A hand-built empty version 2 index carrying one extension, then its SHA-1 checksum.
   test.each([
     ['abcd', null],
     ['ABCD', new Set()],
@@ -221,7 +281,9 @@ describe('readTrackedPaths', () => {
     const header = Buffer.from('DIRC\0\0\0\x02\0\0\0\0', 'latin1');
     const extension = Buffer.alloc(8);
     extension.write(signature, 'latin1');
-    fs.writeFileSync(path.join(dir, '.git', 'index'), Buffer.concat([header, extension, Buffer.alloc(20)]));
+    const payload = Buffer.concat([header, extension]);
+    const checksum = createHash('sha1').update(payload).digest();
+    fs.writeFileSync(path.join(dir, '.git', 'index'), Buffer.concat([payload, checksum]));
     expect(readTrackedPaths(dir)).toEqual(expected);
   });
 });

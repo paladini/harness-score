@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 
@@ -8,14 +9,27 @@ interface ParsedIndex {
   link?: { sharedId: string; bitmaps: Buffer };
 }
 
-/** A git index file (versions 2–4), or null when it is malformed or uses a format this parser doesn't support. */
+/**
+ * A git index file (versions 2–4), or null when its checksum doesn't match, it is malformed, or it uses a format
+ * this parser doesn't support.
+ */
 function parseIndex(buf: Buffer): ParsedIndex | null {
   if (buf.length < 12 || buf.toString('latin1', 0, 4) !== 'DIRC') return null;
   const version = buf.readUInt32BE(4);
   if (version < 2 || version > 4) return null;
   const count = buf.readUInt32BE(8);
-  // SHA-1 repositories store 20-byte object ids, SHA-256 ones 32 bytes.
-  for (const hashLength of [20, 32]) {
+  // The file ends with a checksum of everything before it: SHA-1 (20 bytes) or SHA-256 (32 bytes), matching the
+  // repository's object ids.
+  for (const [algorithm, hashLength] of [
+    ['sha1', 20],
+    ['sha256', 32],
+  ] as const) {
+    if (buf.length < 12 + hashLength) continue;
+    const checksum = buf.subarray(buf.length - hashLength);
+    // index.skipHash writes an all-zero checksum, which git accepts without verifying.
+    const skipped = checksum.every((byte) => byte === 0);
+    const payload = buf.subarray(0, buf.length - hashLength);
+    if (!skipped && !createHash(algorithm).update(payload).digest().equals(checksum)) continue;
     const parsed = parseWithHashLength(buf, version, count, hashLength);
     if (parsed) return parsed;
   }
