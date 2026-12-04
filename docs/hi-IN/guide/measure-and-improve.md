@@ -428,6 +428,9 @@ Project guide मौजूद है: root `AGENTS.md`, `AGENT.md`, `AGENTS.loca
 
 #### CTX-02 · Context file is substantive — 3 pts {#ctx-02}
 ≥20 meaningful lines और ≥2 headings — stub को अंक नहीं मिलते।
+सिर्फ़ असली Markdown headings गिनी जाती हैं: `#` headings और setext headings (जिस line
+के नीचे `===` या `---` हो)। code block, HTML comment या frontmatter के अंदर की `#`
+line नहीं गिनी जाती।
 **सुधार:** layout, build और test commands, conventions, और वर्जित क्षेत्र कवर करें।
 विवरण से commands; rules paste करने के बजाय उनकी ओर point करें।
 

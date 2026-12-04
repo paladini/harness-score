@@ -422,6 +422,7 @@ image:{BADGE_URL}[Harness Score L4,link={LINK},height=20]
 
 #### CTX-02 · Context file is substantive — 3 pts {#ctx-02}
 ≥20 行有意义的内容且 ≥2 个标题 — 占位内容不得分。
+只计入真正的 Markdown 标题：`#` 标题和 setext 标题（下一行用 `===` 或 `---` 标出的行）。代码块、HTML 注释或 frontmatter 里的 `#` 行不算。
 **修复：** 涵盖目录结构、构建与测试命令、约定、禁止区域。
 优先写命令而非描述；指向 rules 而非粘贴全文。
 

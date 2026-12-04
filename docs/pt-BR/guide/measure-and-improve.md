@@ -456,6 +456,9 @@ and test it, what conventions hold, what must I never touch. Recipe in
 
 #### CTX-02 · Context file is substantive — 3 pts {#ctx-02}
 ≥20 meaningful lines and ≥2 headings — a stub scores nothing.
+Only real Markdown headings count: `#` headings and setext headings (a line
+underlined with `===` or `---`). A `#` line inside a code block, an HTML
+comment or frontmatter does not.
 **Correção:** cover layout, build & test commands, conventions, and no-go zones.
 Commands over descriptions; point to rules instead of pasting them.
 
