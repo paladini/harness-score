@@ -639,7 +639,9 @@ AGENTS.md, rules, और hooks config token signatures से clean हैं।
 design से exfiltrate होती है।
 
 #### HYG-07 · Lockfile committed — 3 pts {#hyg-07}
-package-lock.json, uv.lock, Cargo.lock, go.sum, या equivalent।
+package-lock.json, uv.lock, Cargo.lock, go.sum, pdm.lock, pylock.toml, या equivalent।
+npm-shrinkwrap.json भी गिना जाता है, लेकिन npm v12 इसे नहीं पढ़ता, इसलिए यह सिर्फ़
+npm 11 या पुराने versions पर installs lock करता है।
 **सुधार:** reproducible installs का मतलब sensors हर जगह same dependency
 tree test करते हैं।
 
