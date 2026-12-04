@@ -597,8 +597,8 @@ husky/lint-staged、`pre-commit`、`.githooks/pre-commit` 或 lefthook。扫描�
 **修复：** 添加 `.env` 与 `.env.*`（允许 `!.env.example`）— 最便宜的护栏。
 
 #### HYG-03 · No unprotected .env files — 4 pts {#hyg-03}
-树中无未 gitignore 的真实 env 文件（模板可保留）。
-**修复：** 移走 secrets；保留 `.env.example` 记录所需变量。
+树中无未 gitignore 或已被 git 跟踪的真实 env 文件（模板可保留）。已提交的 env 文件即使被 `.gitignore` 匹配也会失败，因为忽略规则不会取消跟踪；无法读取 git index 时，任何 env 文件同样会失败。
+**修复：** 移走 secrets（对已提交的 env 文件执行 `git rm --cached`）；保留 `.env.example` 记录所需变量。
 
 #### HYG-04 · MCP config free of credentials — 4 pts {#hyg-04}
 MCP 配置（`.cursor/mcp.json`、`.mcp.json`、`.agents/mcp_config.json`、`.continue/mcpServers/`、`.vscode/mcp.json`、`opencode.json[c]`、`.codex/config.toml` 或 Devin MCP config）中无 credential 特征。

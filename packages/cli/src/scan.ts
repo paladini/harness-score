@@ -1,5 +1,6 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { isTrackedPath, readTrackedPaths } from './git-index.js';
 import { filterGlob } from './references/glob.js';
 import type { ScanContext, ScanIncompleteReason } from './types.js';
 import { compareLexically } from './util.js';
@@ -267,6 +268,8 @@ function buildContext(
   const contentCache = new Map<string, string | null>();
   const matchCache = new Map<string, string[]>();
   const globCache = new Map<string, string[] | null>();
+  // Read lazily: only checks that care about tracking state pay for parsing the git index.
+  let tracked: Set<string> | null | undefined;
 
   return {
     root,
@@ -323,6 +326,13 @@ function buildContext(
       const result = filterGlob(pattern, files);
       globCache.set(pattern, result);
       return result;
+    },
+    isTracked(relPath: string): boolean | undefined {
+      // Overlay files live outside the repository, so git can't track them.
+      if (!repoSet.has(relPath)) return false;
+      if (tracked === undefined) tracked = readTrackedPaths(root);
+      if (tracked === null) return undefined;
+      return isTrackedPath(tracked, relPath);
     },
   };
 }

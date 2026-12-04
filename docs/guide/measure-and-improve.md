@@ -663,9 +663,12 @@ A `.env` pattern in .gitignore.
 guardrail in existence.
 
 #### HYG-03 · No unprotected .env files — 4 pts {#hyg-03}
-No real env files in the tree unless gitignored (templates are fine).
-**Fix:** move secrets out; keep `.env.example` documenting required
-variables.
+No real env files in the tree unless gitignored and not tracked by git
+(templates are fine). A committed env file fails even when `.gitignore`
+matches it, because ignore rules don't untrack files, and so does any env
+file when the git index can't be read.
+**Fix:** move secrets out (`git rm --cached` committed env files); keep
+`.env.example` documenting required variables.
 
 #### HYG-04 · MCP config free of credentials — 4 pts {#hyg-04}
 No credential signatures in MCP config (`.cursor/mcp.json`, `.mcp.json`,

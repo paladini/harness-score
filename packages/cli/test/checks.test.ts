@@ -1014,6 +1014,79 @@ describe('hygiene checks', () => {
     expect((await check('HYG-03')).run(ctx).passed).toBe(true);
   });
 
+  test.each([
+    '.envrc',
+    '.env.local',
+    '.env.example',
+    '.env*\n!.env',
+  ])('HYG-02 and HYG-03 fail when .gitignore line %j does not ignore .env', async (pattern) => {
+    const ctx = fakeContext({ '.env': 'API_KEY=oops', '.gitignore': `node_modules/\n${pattern}\n` });
+    expect((await check('HYG-02')).run(ctx).passed).toBe(false);
+    expect((await check('HYG-03')).run(ctx).passed).toBe(false);
+  });
+
+  test.each([
+    '.env',
+    '/.env',
+    '**/.env',
+    '.env*',
+    '*.env',
+    '.env\n!.env.example',
+  ])('HYG-02 and HYG-03 pass when .gitignore line %j ignores .env', async (pattern) => {
+    const ctx = fakeContext({ '.env': 'API_KEY=oops', '.gitignore': `${pattern}\n` });
+    expect((await check('HYG-02')).run(ctx).passed).toBe(true);
+    expect((await check('HYG-03')).run(ctx).passed).toBe(true);
+  });
+
+  test('HYG-03 fails on an env file the .gitignore patterns do not match', async () => {
+    const ctx = fakeContext({ '.env.local': 'API_KEY=oops', '.gitignore': '.env\n' });
+    const result = (await check('HYG-03')).run(ctx);
+    expect(result.passed).toBe(false);
+    expect(result.evidence).toContain('.env.local');
+  });
+
+  test('HYG-03 fails on a tracked .env even when .gitignore matches it', async () => {
+    const ctx = {
+      ...fakeContext({ '.env': 'API_KEY=oops', '.gitignore': '.env\n' }),
+      isTracked: (p: string) => p === '.env',
+    };
+    const result = (await check('HYG-03')).run(ctx);
+    expect(result.passed).toBe(false);
+    expect(result.evidence).toContain('tracked by git: .env');
+  });
+
+  test('HYG-03 fails when tracking state is unknown even if .gitignore matches', async () => {
+    const ctx = {
+      ...fakeContext({ '.env': 'API_KEY=oops', '.gitignore': '.env\n' }),
+      isTracked: () => undefined,
+    };
+    const result = (await check('HYG-03')).run(ctx);
+    expect(result.passed).toBe(false);
+    expect(result.evidence).toContain('Could not read the git index');
+  });
+
+  test('HYG-03 passes on an untracked .env that .gitignore matches', async () => {
+    const ctx = {
+      ...fakeContext({ '.env': 'API_KEY=oops', '.gitignore': '.env\n' }),
+      isTracked: () => false,
+    };
+    expect((await check('HYG-03')).run(ctx).passed).toBe(true);
+  });
+
+  test('HYG-03 treats a root-anchored pattern as root only', async () => {
+    const ctx = fakeContext({ 'apps/web/.env': 'API_KEY=oops', '.gitignore': '/.env\n' });
+    expect((await check('HYG-03')).run(ctx).passed).toBe(false);
+  });
+
+  test('HYG-03 passes on nested env files covered by a name or directory pattern', async () => {
+    const ctx = fakeContext({
+      'apps/web/.env': 'API_KEY=oops',
+      'secrets/.env.production': 'API_KEY=oops',
+      '.gitignore': '.env\nsecrets/\n',
+    });
+    expect((await check('HYG-03')).run(ctx).passed).toBe(true);
+  });
+
   test('HYG-04 detects an inlined API key in mcp.json', async () => {
     const ctx = fakeContext({
       '.cursor/mcp.json': JSON.stringify({
