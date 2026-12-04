@@ -169,12 +169,15 @@ function gitignoreCoversEnv(ctx: ScanContext): boolean {
 
 const LOCKFILES: Array<{ file: string; ecosystems: string[] }> = [
   { file: 'package-lock.json', ecosystems: ['node'] },
+  { file: 'npm-shrinkwrap.json', ecosystems: ['node'] },
   { file: 'pnpm-lock.yaml', ecosystems: ['node'] },
   { file: 'yarn.lock', ecosystems: ['node'] },
   { file: 'bun.lockb', ecosystems: ['node'] },
   { file: 'bun.lock', ecosystems: ['node'] },
   { file: 'uv.lock', ecosystems: ['python'] },
   { file: 'poetry.lock', ecosystems: ['python'] },
+  { file: 'pdm.lock', ecosystems: ['python'] },
+  { file: 'pylock.toml', ecosystems: ['python'] },
   { file: 'Pipfile.lock', ecosystems: ['python'] },
   { file: 'requirements.txt', ecosystems: ['python'] },
   { file: 'go.sum', ecosystems: ['go'] },

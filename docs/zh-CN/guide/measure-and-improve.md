@@ -616,7 +616,8 @@ AGENTS.md、rules 与 hooks 配置中无 token 特征。
 **修复：** 这些文件每次会话都会加载进模型上下文 — 其中的 key 按设计会被泄露。
 
 #### HYG-07 · Lockfile committed — 3 pts {#hyg-07}
-package-lock.json、uv.lock、Cargo.lock、go.sum 或等价 lockfile。
+package-lock.json、uv.lock、Cargo.lock、go.sum、pdm.lock、pylock.toml 或等价 lockfile。
+npm-shrinkwrap.json 也计入，但 npm v12 起不再读取它，因此只在 npm 11 及更早版本中锁定安装。
 **修复：** 可复现安装意味着传感器在各处测试同一依赖树。
 
 #### HYG-08 · MCP config uses env interpolation for credentials — 3 pts {#hyg-08}

@@ -1288,6 +1288,15 @@ describe('hygiene checks', () => {
     });
     expect((await check('HYG-07')).run(ctx).passed).toBe(true);
   });
+
+  test.each([
+    ['npm-shrinkwrap.json', 'package.json', JSON.stringify({ name: 'x' })],
+    ['pdm.lock', 'pyproject.toml', '[project]\nname = "x"\n'],
+    ['pylock.toml', 'pyproject.toml', '[project]\nname = "x"\n'],
+  ])('HYG-07 accepts %s as the lockfile for %s', async (lockfile, manifest, content) => {
+    const ctx = fakeContext({ [manifest]: content, [lockfile]: '' });
+    expect((await check('HYG-07')).run(ctx)).toMatchObject({ passed: true, evidence: `Found ${lockfile}.` });
+  });
 });
 
 describe('agent checks', () => {
