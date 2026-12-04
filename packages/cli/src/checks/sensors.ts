@@ -233,8 +233,10 @@ export const sensorChecks: Check[] = [
     run(ctx) {
       const ecosystems = detectEcosystems(ctx);
       const evidence: string[] = [];
-      const prettier = ctx.matching(/(^|\/)\.prettierrc(\.(json|yml|yaml|js|cjs|toml))?$/);
-      if (prettier.length > 0 || ctx.matching(/(^|\/)prettier\.config\.[cm]?js$/).length > 0) {
+      const prettier = ctx.matching(
+        /(^|\/)(\.prettierrc(\.(json5?|ya?ml|toml|[cm]?[jt]s))?|prettier\.config\.[cm]?[jt]s)$/,
+      );
+      if (prettier.length > 0) {
         evidence.push('prettier configuration');
       }
       const pkg = rootPackageJson(ctx);
