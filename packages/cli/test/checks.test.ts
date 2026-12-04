@@ -959,6 +959,15 @@ describe('ci checks', () => {
     const ctx = fakeContext({ 'docs/lefthook.yml': 'pre-commit:\n' });
     expect((await check('CI-04')).run(ctx).passed).toBe(false);
   });
+
+  test.each([
+    '.config/.lefthook.yml',
+    '.config/.lefthook.toml',
+    '.config/.lefthook.jsonc',
+  ])('CI-04 ignores the dotted lefthook name %s, which lefthook only reads at the root', async (file) => {
+    const ctx = fakeContext({ [file]: 'pre-commit:\n' });
+    expect((await check('CI-04')).run(ctx).passed).toBe(false);
+  });
 });
 
 describe('hygiene checks', () => {

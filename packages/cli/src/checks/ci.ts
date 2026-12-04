@@ -8,10 +8,16 @@ import { expandCiWithComposerScripts } from './composer.js';
 // scored those repos 0/14 on CI while the harness itself was complete.
 const WORKFLOW_RE = /(^|\/)\.(github|forgejo)\/workflows\/[^/]+\.(yml|yaml)$/;
 const BUILDKITE_RES = [/(^|\/)\.?buildkite\/pipeline\.(yml|yaml)$/, /(^|\/)buildkite\.(yml|yaml)$/];
-/** Main config names lefthook loads (https://lefthook.dev/configuration/). */
-const LEFTHOOK_CONFIGS = ['lefthook', '.lefthook', '.config/lefthook'].flatMap((base) =>
-  ['yml', 'yaml', 'toml', 'json', 'jsonc'].map((ext) => `${base}.${ext}`),
-);
+/**
+ * Main config names lefthook loads (https://lefthook.dev/configuration/):
+ * `lefthook.<ext>` and `.lefthook.<ext>` at the root, and only the undotted
+ * `lefthook.<ext>` under `.config/`.
+ */
+const LEFTHOOK_CONFIGS = ['yml', 'yaml', 'toml', 'json', 'jsonc'].flatMap((ext) => [
+  `lefthook.${ext}`,
+  `.lefthook.${ext}`,
+  `.config/lefthook.${ext}`,
+]);
 const OTHER_CI_RES = [
   /(^|\/)\.gitlab-ci\.yml$/,
   /(^|\/)azure-pipelines\.yml$/,
