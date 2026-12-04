@@ -1,5 +1,22 @@
 # harness-score
 
+## 1.12.2
+
+### Patch Changes
+
+- 15b7f1b: CI-04 now recognizes every main config name lefthook reads: `lefthook` or `.lefthook` with a `.yml`, `.yaml`, `.toml`, `.json` or `.jsonc` extension at the root, and the undotted `lefthook.<ext>` names in `.config/`. Before, only `lefthook.yml` and `.lefthook.yml` counted. The evidence now names the file that was found.
+
+  Thanks to [@JYunth](https://github.com/JYunth) for contributing this change.
+- e25494d: CTX-02 no longer counts `#` comment lines inside code blocks as headings. An AGENTS.md with no real headings but a fenced shell snippet such as `# install` used to pass the "≥2 headings" bar. Headings are now read with the same Markdown scanner the reference check uses, so code blocks, HTML comments and frontmatter are skipped, and setext headings (a line underlined with `===` or `---`) also count.
+
+  Thanks to [@JYunth](https://github.com/JYunth) for contributing this change.
+- 67c774f: HYG-07 now accepts `pdm.lock` and `pylock.toml` (the PEP 751 standard lockfile) for Python projects, and `npm-shrinkwrap.json` for Node projects. Before, a project locked with one of these failed with "Manifest present but no lockfile". npm v12 no longer reads `npm-shrinkwrap.json`, so it only locks installs on npm 11 and earlier; the check catalog notes this.
+
+  Thanks to [@JYunth](https://github.com/JYunth) for contributing this change.
+- 677a18e: SNS-04 now recognizes every config file name Prettier documents, including `.prettierrc.json5`, `.prettierrc.mjs` and the TypeScript forms (`.prettierrc.ts`, `prettier.config.mts`, and so on). Before, these only passed when `prettier` was also listed in the root `package.json`, which misses monorepo packages and non-Node repos.
+
+  Thanks to [@JYunth](https://github.com/JYunth) for contributing this change.
+
 ## 1.12.1
 
 ### Patch Changes
@@ -14,7 +31,7 @@
 
 - 37b0930: Detect Buildkite YAML pipelines and inspect their `command` and `commands` steps for CI test and lint checks.
 
-  
+
   Thanks to [@diegomfloripa](https://github.com/diegomfloripa) for reporting this false negative.
 
 ## 1.11.0
@@ -23,10 +40,10 @@
 
 - 61f4ab4: Add an opt-in reference check. `harness-score --references` (or `score(root, { references: true })`) verifies that the files, directories, glob patterns and Markdown anchors cited in `AGENTS.md`/`CLAUDE.md`/`GEMINI.md` (plus a root `AGENT.md` or `AGENTS.local.md`, the same project guides CTX-01 accepts), scoped rules, skills and OpenSpec documents exist in the repository, and reports each occurrence with its position and one of five states: consistent, inconsistent, not evaluable, not supported or ambiguous. A missing target is inconsistent only when a Markdown link or a rule scope field names it; a missing path written in inline code or a code block is ambiguous, because code does not show that the path is meant as a target. A missing anchor is not supported when an `<a name>` or `<a id>` tag declares it, and inconsistent otherwise. The result is informational: it appears as a separate terminal and Markdown section and as the optional `references` field of the JSON report, and it never changes the score, the level, the checks or the exit code. Without the flag the output is unchanged. The same section also recognizes an OpenSpec structure and reports three independent properties: whether the structure exists, whether each active document has minimum content, and the states of the references those documents contain; archived changes are counted but not assessed. Every outcome carries a documented rule id (exported as `RULES`), and `packages/cli/REFERENCE-CHECK.md` specifies the exact behavior.
 
-  
+
   `ScanContext` gains two optional read-only methods: `hasDirectory(relPath)` reports whether any scanned file lives under a directory (empty directories are not detected), and `matchingGlob(pattern)` returns the scanned files matching a glob (literal segments, `*`, `?` and `**`), or `null` for unsupported syntax such as negation, braces or character classes. Both are optional, so existing implementations of `ScanContext` keep compiling.
 
-  
+
   Thanks to [@gabriee7](https://github.com/gabriee7) for contributing this change.
 
 ## 1.10.0
@@ -47,7 +64,7 @@
 
 - c3c6d1e: Recognize oxfmt as a formatter. SNS-04 accepts `.oxfmtrc.json`, `.oxfmtrc.jsonc`, `oxfmt.config.ts`, `oxfmt.config.mts`, and `oxfmt` in the root `package.json` dependencies.
 
-  
+
   Thanks to [@jirayusueb](https://github.com/jirayusueb) for contributing this change.
 
 ## 1.8.4
