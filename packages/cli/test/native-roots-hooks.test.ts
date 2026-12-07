@@ -382,6 +382,13 @@ describe('tool-native scan roots', () => {
       gateEvents: ['PreToolUse'],
       feedbackEvents: ['PostToolUse', 'Stop'],
     });
+
+    const stopOnly = fakeContext({
+      '.commandcode/settings.json': JSON.stringify({
+        hooks: { Stop: [{ hooks: [{ type: 'command', command: 'node .commandcode/hooks/quality.js' }] }] },
+      }),
+    });
+    expect(readNormalizedHooks(stopOnly)).toMatchObject({ gateEvents: [], feedbackEvents: ['Stop'] });
   });
 
   test('keeps skill, agent, hook, and harness detection outcomes invariant', async () => {
