@@ -1,6 +1,8 @@
 import { scanMarkdown } from './references/markdown.js';
 
 const BLOCK_SCALAR_RE = /^([|>])([+-]?)$/;
+/** An indented line that opens a list item, a nested `key:` or a comment, rather than continuing a value. */
+const NESTED_START_RE = /^\s*(?:#|-(?:\s|$)|[^\s'"][^:]*:(?:\s|$))/;
 
 /** Locale-independent code-point ordering for deterministic path tie-breakers. */
 export function compareLexically(a: string, b: string): number {
@@ -49,11 +51,24 @@ function readBlockScalar(
 }
 
 /**
+ * Whether the lines after a `key: value` line continue that value: YAML folds
+ * indented lines into a plain or quoted scalar, which also lets the value
+ * start on the line after `key:`. An empty value followed by a list or a
+ * nested map is not a scalar, so it stays empty.
+ */
+function continuesValue(lines: string[], startIndex: number, keyIndent: number, rawValue: string): boolean {
+  const next = lines.slice(startIndex).find((line) => line.trim() !== '');
+  if (next === undefined || leadingWhitespace(next) <= keyIndent) return false;
+  return rawValue !== '' || !NESTED_START_RE.test(next);
+}
+
+/**
  * Minimal frontmatter parser: reads the leading `---` block and extracts
  * top-level `key: value` pairs, including multi-line YAML block scalars
- * (`key: >` folded / `key: |` literal). Intentionally supports only the
- * subset used by Cursor rules (.mdc) and skills (SKILL.md) — determinism
- * over full YAML compliance.
+ * (`key: >` folded / `key: |` literal) and plain or quoted values that wrap
+ * onto indented lines. Intentionally supports only the subset used by
+ * Cursor rules (.mdc) and skills (SKILL.md) — determinism over full YAML
+ * compliance.
  */
 export function parseFrontmatter(content: string): Record<string, string> | null {
   const normalized = content.replace(/^﻿/, '');
@@ -75,7 +90,14 @@ export function parseFrontmatter(content: string): Record<string, string> | null
       result[key] = value;
       i = lastIndex;
     } else {
-      result[key] = rawValue.replace(/^["']|["']$/g, '');
+      let value = rawValue;
+      const keyIndent = leadingWhitespace(line);
+      if (continuesValue(lines, i + 1, keyIndent, rawValue)) {
+        const folded = readBlockScalar(lines, i + 1, keyIndent, '>');
+        value = [rawValue, folded.value].filter(Boolean).join(' ');
+        i = folded.lastIndex;
+      }
+      result[key] = value.replace(/^["']|["']$/g, '');
     }
   }
   return result;

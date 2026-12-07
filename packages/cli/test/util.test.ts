@@ -53,6 +53,54 @@ body`;
     expect(fm.description).toBe('first paragraph continues here.\nsecond paragraph.');
   });
 
+  test('a plain value that wraps onto indented lines is read in full', () => {
+    const content = `---
+name: deploy
+description: Use when
+  deploying the app to production
+  or staging.
+---
+body`;
+    expect(parseFrontmatter(content)).toEqual({
+      name: 'deploy',
+      description: 'Use when deploying the app to production or staging.',
+    });
+  });
+
+  test('a plain value that starts on the line after the key is read', () => {
+    const content = `---
+description:
+  Use when deploying the app to production.
+name: deploy
+---
+body`;
+    expect(parseFrontmatter(content)).toEqual({
+      description: 'Use when deploying the app to production.',
+      name: 'deploy',
+    });
+  });
+
+  test('a quoted value that spans lines is read in full', () => {
+    const content = `---
+description: "Use when deploying the app
+  to production."
+---
+body`;
+    expect(parseFrontmatter(content)!.description).toBe('Use when deploying the app to production.');
+  });
+
+  test('a key followed by an indented list or map still reads as empty', () => {
+    const content = `---
+paths:
+  - src/**
+metadata:
+  author: someone
+description: x
+---
+body`;
+    expect(parseFrontmatter(content)).toEqual({ paths: '', metadata: '', description: 'x' });
+  });
+
   test('a key after a block scalar is parsed correctly', () => {
     const content = `---
 description: >

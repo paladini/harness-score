@@ -245,6 +245,18 @@ describe('skills checks', () => {
     expect((await check('SKL-02')).run(ctx).passed).toBe(true);
   });
 
+  test('SKL-02, SKL-04 and AGT-02 read a description written over several lines', async () => {
+    const wrapped =
+      '---\nname: deploy\ndescription:\n  Use when deploying the app\n  to production.\n---\nbody';
+    const ctx = fakeContext({
+      '.claude/skills/deploy/SKILL.md': wrapped,
+      '.claude/agents/deployer.md': wrapped,
+    });
+    expect((await check('SKL-02')).run(ctx).passed).toBe(true);
+    expect((await check('SKL-04')).run(ctx).passed).toBe(true);
+    expect((await check('AGT-02')).run(ctx).passed).toBe(true);
+  });
+
   test('SKL-03 fails with no .cursor/commands/*.md', async () => {
     const ctx = fakeContext({});
     expect((await check('SKL-03')).run(ctx).passed).toBe(false);
