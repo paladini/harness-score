@@ -452,8 +452,8 @@ stable; the CLI links each failure to its entry here.
 
 #### CTX-01 · Agent context file present — 4 pts {#ctx-01}
 A project guide exists: root `AGENTS.md`, `AGENT.md`, `AGENTS.local.md`, `CLAUDE.md`, or `GEMINI.md`, or Claude
-Code instructions at `.claude/CLAUDE.md` or `.claude/AGENTS.md` (session-start
-memory — not scoped rules).
+Code instructions at `.claude/CLAUDE.md` or `.claude/AGENTS.md`, or Command Code project memory at
+`.commandcode/AGENTS.md` (session-start memory — not scoped rules).
 **Fix:** create `AGENTS.md` answering: what is this project, how do I build
 and test it, what conventions hold, what must I never touch. Recipe in
 [chapter 3](/guide/guides-feedforward#writing-an-agents-md-that-works).
@@ -471,8 +471,8 @@ At least one rule file for any supported tool (e.g. `.cursor/rules/*.mdc`,
 `.windsurf/rules/*.md`, `.clinerules/*.md`, `.cline/rules/*.md`,
 `.devin/rules/*.md`, `.continue/rules/*.md`, `.github/copilot-instructions.md`,
 `.github/instructions/*.instructions.md`, `.rules`, `.agents/rules/*`, `.claude/rules/**/*.md`).
-Nested context files in code subdirectories (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`
-below the root, but not `.claude/CLAUDE.md` or `.claude/AGENTS.md`) also count —
+Nested context files in code subdirectories (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`,
+or `.commandcode/AGENTS.md` below the root, but not root project guides) also count —
 they are directory-scoped rules in tools like Claude Code and Codex.
 **Fix:** start with one short always-on rule holding your non-negotiables,
 then add path-scoped rules per area (or nested context files per subtree).
@@ -508,7 +508,7 @@ The deprecated single-file format is absent (or modern scoped rules also exist).
 ### Skills & Commands (17 pts)
 
 #### SKL-01 · At least one skill — 4 pts {#skl-01}
-A `SKILL.md` under `.cursor/skills/<name>/`, `.claude/skills/<name>/`, `.agents/skills/<name>/`, or — when the scan root is a Claude Code or Cursor plugin repository — under default plugin `skills/<name>/` (manifest at `.claude-plugin/plugin.json` or `.cursor-plugin/plugin.json` at the scan root).
+A `SKILL.md` under `.cursor/skills/<name>/`, `.claude/skills/<name>/`, `.commandcode/skills/**/`, `.agents/skills/<name>/`, or — when the scan root is a Claude Code or Cursor plugin repository — under default plugin `skills/<name>/` (manifest at `.claude-plugin/plugin.json` or `.cursor-plugin/plugin.json` at the scan root).
 **Fix:** package your most repeated procedure (deploy, release, migration)
 as a skill — [chapter 3](/guide/guides-feedforward#skills-the-procedural-layer).
 
@@ -519,7 +519,7 @@ alone; without them the skill is invisible.
 
 #### SKL-03 · Explicit workflows/commands defined — 3 pts {#skl-03}
 Command or workflow files (`.cursor/commands/`, `.windsurf/workflows/`,
-`.claude/commands/`, `.continue/prompts/`, `.zed/commands/`, `.agents/workflows/`, or plugin `commands/` at the scan root).
+`.claude/commands/`, `.commandcode/commands/**/*.md`, `.continue/prompts/`, `.zed/commands/`, `.agents/workflows/`, or plugin `commands/` at the scan root).
 **Fix:** encode workflows you trigger deliberately (`/review`, `/release`)
 as command/workflow files.
 
@@ -553,7 +553,7 @@ tree do not enable this aliasing. Generic roots named something else do not rece
 Evidence always uses the physical path that was read.
 
 #### HKS-01 · Hooks configuration present and valid JSON — 4 pts {#hks-01}
-`.cursor/hooks.json`, `.claude/settings.json` (`hooks` key), `.github/hooks/*.json`,
+`.cursor/hooks.json`, `.claude/settings.json` (`hooks` key), `.commandcode/settings.json` (`hooks` key), `.github/hooks/*.json`,
 `.codex/hooks.json` or inline `[[hooks.*]]` in `.codex/config.toml`, plugin `hooks/hooks.json` at the scan root, `.devin/hooks.v1.json` (standalone
 event map), or `.devin/config.json` (`hooks` key) exists and parses as JSON. When several configs
 exist, a valid non-empty config wins; native-root depth, event count, and lexical path provide
@@ -578,14 +578,14 @@ standalone map documents `PreToolUse`, `PostToolUse`, `PermissionRequest`, `User
 
 #### HKS-03 · Gate hook guards risky operations — 4 pts {#hks-03}
 A gate hook registered (Cursor: `beforeShellExecution`, `beforeMCPExecution`,
-`preToolUse`, or `beforeReadFile`; Claude Code, Codex, or Devin: `PreToolUse` or
+`preToolUse`, or `beforeReadFile`; Claude Code, Command Code, Codex, or Devin: `PreToolUse` or
 `PermissionRequest`; Copilot: `preToolUse` or `permissionRequest`).
 **Fix:** add the destructive-command deny gate from chapter 5 — prose rules
 are requests; gates are facts.
 
 #### HKS-04 · Feedback hook observes output — 2 pts {#hks-04}
 A feedback hook registered (Cursor: `afterFileEdit`, `postToolUse`, …;
-Claude Code/Codex: `PostToolUse`; Devin: `PostToolUse` or `Stop`; Copilot:
+Claude Code/Codex: `PostToolUse`; Command Code: `PostToolUse` or `Stop`; Devin: `PostToolUse` or `Stop`; Copilot:
 `postToolUse`, `postToolUseFailure`, or `agentStop`).
 **Fix:** format-and-lint on edit gives the agent instant feedback inside the
 session.

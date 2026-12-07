@@ -13,7 +13,7 @@ export const agentChecks: Check[] = [
     title: 'Custom subagent defined',
     points: 3,
     remediation:
-      'Create a subagent definition (.cursor/agents/, .claude/agents/, or .opencode/agents/) for a purpose-built delegate (planning, review, release…).',
+      'Create a subagent definition (.cursor/agents/, .claude/agents/, .commandcode/agents/, or .opencode/agents/) for a purpose-built delegate (planning, review, release…).',
     run(ctx) {
       const agents = collectSubagents(ctx);
       return agents.length > 0
@@ -21,7 +21,7 @@ export const agentChecks: Check[] = [
         : {
             passed: false,
             evidence:
-              'No subagent files found (.cursor/agents, .claude/agents, .opencode/agents, or plugin agents/).',
+              'No subagent files found (.cursor/agents, .claude/agents, .commandcode/agents, .opencode/agents, or plugin agents/).',
           };
     },
   },

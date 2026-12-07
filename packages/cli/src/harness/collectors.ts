@@ -1,10 +1,10 @@
 import type { ScanContext } from '../types.js';
 import { compareLexically } from '../util.js';
 import {
-  CLAUDE_PROJECT_GUIDE_PATHS,
   CONTEXT_ROOT_FILES,
   type HarnessKind,
   matchPathSpec,
+  PROJECT_GUIDE_PATHS,
   specsForKind,
   TOOL_DETECTION_PATHS,
   TOOL_GLOBAL_DETECTION_PATHS,
@@ -33,7 +33,7 @@ function collectByKind(ctx: ScanContext, kind: HarnessKind): HarnessArtifact[] {
 }
 
 export function collectRules(ctx: ScanContext): HarnessArtifact[] {
-  return collectByKind(ctx, 'rules').filter((a) => !CLAUDE_PROJECT_GUIDE_PATHS.has(a.path));
+  return collectByKind(ctx, 'rules').filter((a) => !PROJECT_GUIDE_PATHS.has(a.canonicalPath));
 }
 
 export function collectSkills(ctx: ScanContext): HarnessArtifact[] {

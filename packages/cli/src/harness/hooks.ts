@@ -87,6 +87,9 @@ const CLAUDE_FEEDBACK_EVENTS = new Set([
   'StopFailure',
 ]);
 const CLAUDE_HANDLER_TYPES = new Set(['command', 'http', 'mcp_tool', 'prompt', 'agent']);
+const COMMANDCODE_KNOWN_EVENTS = new Set(['PreToolUse', 'PostToolUse', 'Stop', 'SessionStart']);
+const COMMANDCODE_GATE_EVENTS = new Set(['PreToolUse']);
+const COMMANDCODE_FEEDBACK_EVENTS = new Set(['PostToolUse', 'Stop']);
 
 const DEVIN_KNOWN_EVENTS = new Set([
   'PreToolUse',
@@ -361,6 +364,50 @@ function normalizeClaude(
   return normalized;
 }
 
+function validateCommandCodeHandler(
+  event: string,
+  value: Record<string, unknown>,
+  normalized: NormalizedHooks,
+): void {
+  if (value.type !== 'command') {
+    normalized.structuralErrors.push(`${event} contains a handler with an unknown or missing type.`);
+    return;
+  }
+  if (typeof value.command !== 'string' || value.command.trim().length === 0) {
+    normalized.structuralErrors.push(`${event} contains an invalid command handler.`);
+    return;
+  }
+  normalized.handlerCount += 1;
+  normalized.commands.push({ command: value.command, args: [] });
+}
+
+function normalizeCommandCode(artifact: HarnessArtifact, content: string): NormalizedHooks | null {
+  const parsed = safeJsonParse(content);
+  if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
+  const config = parsed as Record<string, unknown>;
+  const hooks = config.hooks;
+  const hasEventMap = hooks !== null && typeof hooks === 'object' && !Array.isArray(hooks);
+  const events = hasEventMap ? Object.keys(hooks as Record<string, unknown>) : [];
+  const normalized: NormalizedHooks = {
+    ...baseNormalized(artifact, 'commandcode'),
+    hasEventMap,
+    versionRequirement: 'not-required',
+    events,
+    gateEvents: events.filter((event) => COMMANDCODE_GATE_EVENTS.has(event)),
+    feedbackEvents: events.filter((event) => COMMANDCODE_FEEDBACK_EVENTS.has(event)),
+    eventWarnings: unknownEventWarnings(artifact.path, events, COMMANDCODE_KNOWN_EVENTS),
+  };
+  if (!hasEventMap) {
+    normalized.structuralErrors.push('hooks must be an object.');
+    return normalized;
+  }
+  for (const [event, groups] of Object.entries(hooks as Record<string, unknown>)) {
+    if (event.length === 0) normalized.structuralErrors.push('Hook event names must not be empty.');
+    validateMatcherGroups(event, groups, normalized, validateCommandCodeHandler);
+  }
+  return normalized;
+}
+
 function normalizeCopilot(artifact: HarnessArtifact, content: string): NormalizedHooks | null {
   const parsed = safeJsonParse(content);
   if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
@@ -583,6 +630,7 @@ function isDevinConfigJson(artifact: HarnessArtifact): boolean {
 function normalizeArtifact(artifact: HarnessArtifact, content: string): NormalizedHooks | null {
   if (artifact.toolId === 'cursor') return normalizeCursor(artifact, content);
   if (artifact.toolId === 'claude-code') return normalizeClaude(artifact, content);
+  if (artifact.toolId === 'commandcode') return normalizeCommandCode(artifact, content);
   if (artifact.toolId === 'codex') {
     return artifact.canonicalPath.endsWith('/config.toml')
       ? normalizeCodexToml(artifact, content)
@@ -709,8 +757,14 @@ function pathValue(token: string): string {
 function isRepositoryPath(token: string): boolean {
   if (/^[a-z][a-z0-9+.-]*:\/\//i.test(token)) return false;
   if (/^[A-Za-z]:\//.test(token) || token.startsWith('/')) return false;
-  if (/^\$\{(?!(?:CLAUDE|DEVIN)_PROJECT_DIR\})[^}]+\}\//.test(token)) return false;
-  if (/^\$(?!(?:CLAUDE|DEVIN)_PROJECT_DIR\/)[A-Za-z_][A-Za-z0-9_]*\//.test(token)) return false;
+  if (/^\$\{(?!(?:(?:CLAUDE|DEVIN)_PROJECT_DIR|COMMANDCODE_(?:PROJECT_DIR|CWD))\})[^}]+\}\//.test(token))
+    return false;
+  if (
+    /^\$(?!(?:(?:CLAUDE|DEVIN)_PROJECT_DIR|COMMANDCODE_(?:PROJECT_DIR|CWD))\/)[A-Za-z_][A-Za-z0-9_]*\//.test(
+      token,
+    )
+  )
+    return false;
   return (
     token.startsWith('./') ||
     token.startsWith('../') ||
@@ -718,6 +772,10 @@ function isRepositoryPath(token: string): boolean {
     token.startsWith('$CLAUDE_PROJECT_DIR/') ||
     token.startsWith('${DEVIN_PROJECT_DIR}/') ||
     token.startsWith('$DEVIN_PROJECT_DIR/') ||
+    token.startsWith('${COMMANDCODE_PROJECT_DIR}/') ||
+    token.startsWith('$COMMANDCODE_PROJECT_DIR/') ||
+    token.startsWith('${COMMANDCODE_CWD}/') ||
+    token.startsWith('$COMMANDCODE_CWD/') ||
     token.includes('/')
   );
 }
@@ -727,8 +785,8 @@ function resolvesPathToken(token: string, ctx: ScanContext): boolean | null {
   if (!isRepositoryPath(value)) return null;
   const normalized = value.replace(/^\.\//, '');
   const stripped = normalized
-    .replace(/^\$\{(?:CLAUDE|DEVIN)_PROJECT_DIR\}\//, '')
-    .replace(/^\$(?:CLAUDE|DEVIN)_PROJECT_DIR\//, '')
+    .replace(/^\$\{(?:(?:CLAUDE|DEVIN)_PROJECT_DIR|COMMANDCODE_(?:PROJECT_DIR|CWD))\}\//, '')
+    .replace(/^\$(?:(?:CLAUDE|DEVIN)_PROJECT_DIR|COMMANDCODE_(?:PROJECT_DIR|CWD))\//, '')
     .replace(/^\.\//, '');
   if (/(^|\/)node_modules\/\.bin\//.test(stripped)) return true;
 
