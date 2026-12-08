@@ -1,7 +1,7 @@
 import type { ScanContext } from '../types.js';
 
 const KOTLIN_COMMENTS_AND_STRINGS = /"""[\s\S]*?(?:"""|$)|"(?:\\.|[^"\\\r\n])*"|\/\*|\/\/[^\r\n]*/g;
-const INCLUDE_RE = /(?:^|[;\n])[ \t]*include\s*\((\s*"[^"\r\n]+"(?:\s*,\s*"[^"\r\n]+")*\s*,?\s*)\)/g;
+const INCLUDE_RE = /(?:^|[;\n])[ \t]*include\s*\((\s*"[^"\r\n]+"(?:\s*,\s*"[^"\r\n]+")*\s*(?:,\s*)?)\)/g;
 const PROJECT_PATH_RE = /^:?[A-Za-z0-9_-][\w.-]*(?::[A-Za-z0-9_-][\w.-]*)*$/;
 const PLUGIN_RE =
   /(?:^|[;{}\n])[ \t]*(?:id\(\s*"([^"\r\n]+)"\s*\)|kotlin\(\s*"(jvm|android|multiplatform)"\s*\)|\x60(java-library)\x60|(java|application|checkstyle)\b)(?=[\s;}]|$)([^\r\n;}]*)/g;
