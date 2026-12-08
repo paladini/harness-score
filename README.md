@@ -343,14 +343,6 @@ workflow and [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) for how we expect
 people to treat each other. Security issues: see [SECURITY.md](SECURITY.md)
 instead of filing a public issue.
 
-## Roadmap
-
-What's next lives in [ROADMAP.md](ROADMAP.md): a `harness-score init`
-scaffold command that turns the diagnostic into a fixer, SARIF output for
-GitHub code-scanning integration, larger real-world corpus analyses to keep
-calibrating the maturity model, and first-class plugins for more tools
-beyond Cursor and Claude Code ([PLUGINS-ROADMAP.md](PLUGINS-ROADMAP.md)).
-
 ## License
 
 [MIT](LICENSE) © 2026 Fernando Paladini

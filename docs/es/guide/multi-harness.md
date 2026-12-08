@@ -249,12 +249,6 @@ Si cambias herramienta principal (ej.: Cursor → Claude Code), el harness trans
 - La CLI es tool-aware y totalmente multi-harness: reportes terminal y markdown muestran línea `Detected:` con toda herramienta reconocida, y `--json` incluye `detectedHarnesses`. Los plugins alcanzan con el tiempo.
 - Hooks reconocidos para Cursor, Claude Code y Devin — sistemas de hooks de otras herramientas (conforme surjan) necesitan entradas en el registry. Devin es **solo detección** en la CLI (aún sin plugin); el escáner lee únicamente rutas `.devin/` del repositorio — no `.devin/config.local.json` (gitignored) ni configuración Devin en el home del usuario.
 
-**Planeado (post-1.0):**
-
-- Scaffolding interactivo `harness-score init` (templates deterministas por herramienta).
-- Salida SARIF para integración CI/seguridad enterprise.
-- Mejoras en detector de ecosistema (más variantes y ubicaciones de config).
-
 ## FAQs
 
 **P: ¿Debo configurar todas las herramientas soportadas?**
