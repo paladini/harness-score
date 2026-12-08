@@ -599,22 +599,26 @@ passam sem scripts locais aplicáveis.
 A real test script/config (vitest, jest, pytest, go test, cargo test,
 `node --test` when a file loads `node:test`, phpunit.xml, pest.php, …) or a declared Composer test package
 (`phpunit/phpunit`, `pestphp/pest`, …).
+No Gradle Kotlin DSL, o scanner reconhece declarações explícitas de JUnit ou Kotlin Test em `build.gradle.kts`.
 **Correção:** wire up the runner with one obvious entry point and document it in
 AGENTS.md — tests are how the agent verifies its own work.
 
 #### SNS-02 · Linter configured — 5 pts {#sns-02}
 eslint/biome, ruff, golangci-lint, rubocop, phpcs/rector, or equivalent.
+Plugins Checkstyle ou ktlint aplicados em `build.gradle.kts` também contam.
 **Correção:** every convention expressible as a lint rule stops needing prose.
 
 #### SNS-03 · Type checking in place — 4 pts {#sns-03}
 tsconfig (ideally `strict: true`), mypy/pyright/ty, phpstan/psalm, or a
 statically typed language.
+Um plugin JVM ou Android explícito em um subprojeto Gradle Kotlin também conta quando o `settings.gradle.kts` da raiz lista o subprojeto em um `include(...)` literal.
 **Correção:** the type checker is the only sensor that reviews every agent edit
 for free — [capítulo 4](./sensors-feedback#type-checking-the-free-sensor).
 
 #### SNS-04 · Formatter configured — 3 pts {#sns-04}
 prettier/biome/oxfmt, black/ruff-format, gofmt/rustfmt, pint, or php-cs-fixer
 (including `laravel/pint` in `composer.json` when no config file exists).
+O plugin Spotless aplicado em `build.gradle.kts` também conta. A detecção de testes, lint e formatação do Gradle abrange o build da raiz e os subprojetos declarados com `include(...)` literal.
 **Correção:** formatting noise in diffs hides real mistakes from review.
 
 #### SNS-05 · Test files exist — 2 pts {#sns-05}

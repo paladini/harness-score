@@ -1467,6 +1467,75 @@ describe('sensor checks', () => {
     expect(outcome.evidence).toContain('go');
   });
 
+  test('Gradle Kotlin DSL supplies test, lint, and formatter evidence at the root', async () => {
+    const ctx = fakeContext({
+      'build.gradle.kts': [
+        'plugins {',
+        '  kotlin("jvm") version "2.2.0"',
+        '  checkstyle',
+        '  id("com.diffplug.spotless") version "8.0.0"',
+        '}',
+        'tasks.test { useJUnitPlatform() }',
+      ].join('\n'),
+    });
+    for (const [id, tool] of [
+      ['SNS-01', 'Gradle test configuration'],
+      ['SNS-02', 'Checkstyle'],
+      ['SNS-04', 'Spotless'],
+    ] as const) {
+      const result = (await check(id)).run(ctx);
+      expect(result).toMatchObject({ passed: true, evidence: expect.stringContaining(tool) });
+      expect(result.evidence).toContain('build.gradle.kts');
+    }
+  });
+
+  test('Gradle Kotlin DSL credits a statically included subproject and names its build file', async () => {
+    const path = 'apps/service/build.gradle.kts';
+    const ctx = fakeContext({
+      'settings.gradle.kts': 'rootProject.name = "sample"\ninclude(\n  ":apps:service",\n  "utils",\n)',
+      [path]: [
+        'plugins {',
+        '  id("org.jetbrains.kotlin.jvm")',
+        '  id("org.jlleitschuh.gradle.ktlint")',
+        '  id("com.diffplug.spotless")',
+        '}',
+        'dependencies { testImplementation(kotlin("test")) }',
+      ].join('\n'),
+    });
+    for (const id of ['SNS-01', 'SNS-02', 'SNS-03', 'SNS-04']) {
+      expect((await check(id)).run(ctx)).toMatchObject({
+        passed: true,
+        evidence: expect.stringContaining(path),
+      });
+    }
+  });
+
+  test('Gradle settings, commented-out declarations and unapplied plugins do not earn sensor credit', async () => {
+    const ctx = fakeContext({
+      'settings.gradle.kts': '// include("demo")\ninclude("app")',
+      'app/build.gradle.kts': [
+        'plugins {',
+        '  kotlin("jvm") version "2.2.0" apply false',
+        '  id("org.jlleitschuh.gradle.ktlint") version "13.0.0" apply false',
+        '  id("com.diffplug.spotless") version "8.0.0" apply false',
+        '}',
+        '// useJUnitPlatform()',
+        '/* Nested comment /* explanation */',
+        'testImplementation("junit:junit:4.13.2")',
+        '*/',
+        'val sample = """',
+        'useJUnitPlatform()',
+        '"""',
+      ].join('\n'),
+      'demo/build.gradle.kts':
+        'plugins { kotlin("jvm"); checkstyle; id("com.diffplug.spotless") }\n' +
+        'dependencies { testImplementation("junit:junit:4.13.2") }',
+    });
+    for (const id of ['SNS-01', 'SNS-02', 'SNS-03', 'SNS-04']) {
+      expect((await check(id)).run(ctx).passed).toBe(false);
+    }
+  });
+
   test('SNS-02 fails with no linter configuration', async () => {
     const ctx = fakeContext({});
     expect((await check('SNS-02')).run(ctx).passed).toBe(false);
