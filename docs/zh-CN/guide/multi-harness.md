@@ -209,12 +209,6 @@ Harness Score 在「Hooks & Guardrails」维度对任一配置均给分 — 门�
 - CLI 具备工具感知能力且完全支持多 harness：终端与 Markdown 报告会显示 `Detected:` 行，列出每个已识别工具；`--json` 输出以 `detectedHarnesses` 数组包含相同列表。插件将逐步跟上。
 - hooks 目前识别 Cursor、Claude Code 与 Devin — 其他工具的 hook 系统（随生态出现）需加入 registry。Devin 在 CLI 中**仅检测**（尚无插件）；扫描器只读取仓库中的 `.devin/` 路径 — 不读取 gitignore 的 `.devin/config.local.json` 或用户主目录中的 Devin 设置。
 
-**计划（1.0 之后）：**
-
-- 交互式 `harness-score init` 脚手架（每工具确定性模板）。
-- SARIF 输出，便于企业 CI/安全工具集成。
-- 生态检测器改进（识别更多工具变体与配置位置）。
-
 ## 常见问题
 
 **问：需要配置所有支持的工具吗？**

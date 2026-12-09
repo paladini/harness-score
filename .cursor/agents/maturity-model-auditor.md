@@ -20,5 +20,5 @@ places that must move together:
 
 Run `npm test` and `npm run scan` (must stay L4) before calling a check
 change done. Never silently change level thresholds to make a fixture pass —
-either the fixture is wrong, or the threshold decision needs its own note in
-`ROADMAP.md`.
+either the fixture is wrong, or the threshold change needs a documented
+rationale in the pull request.

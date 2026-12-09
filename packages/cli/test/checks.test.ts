@@ -245,6 +245,27 @@ describe('skills checks', () => {
     expect((await check('SKL-02')).run(ctx).passed).toBe(true);
   });
 
+  test('SKL-02, SKL-04 and AGT-02 read a description written over several lines', async () => {
+    const wrapped =
+      '---\nname: deploy\ndescription:\n  Use when deploying the app\n  to production.\n---\nbody';
+    const ctx = fakeContext({
+      '.claude/skills/deploy/SKILL.md': wrapped,
+      '.claude/agents/deployer.md': wrapped,
+    });
+    expect((await check('SKL-02')).run(ctx).passed).toBe(true);
+    expect((await check('SKL-04')).run(ctx).passed).toBe(true);
+    expect((await check('AGT-02')).run(ctx).passed).toBe(true);
+  });
+
+  test('SKL-04 does not count an indented YAML comment toward a description', async () => {
+    const ctx = fakeContext({
+      '.claude/skills/deploy/SKILL.md':
+        '---\nname: deploy\ndescription: Deploy\n  # Internal clarification about the release checklist.\n---\nbody',
+    });
+    expect((await check('SKL-02')).run(ctx).passed).toBe(true);
+    expect((await check('SKL-04')).run(ctx).passed).toBe(false);
+  });
+
   test('SKL-03 fails with no .cursor/commands/*.md', async () => {
     const ctx = fakeContext({});
     expect((await check('SKL-03')).run(ctx).passed).toBe(false);
@@ -564,18 +585,16 @@ describe('hook checks', () => {
     expect((await check('HKS-04')).run(ctx).passed).toBe(true);
   });
 
-  test.each([
-    'PostCompaction',
-    'UserPromptSubmit',
-    'SessionStart',
-    'SessionEnd',
-  ])('does not treat Devin %s as a gate or feedback event', async (event) => {
-    const ctx = fakeContext({
-      '.devin/hooks.v1.json': JSON.stringify({ [event]: devinCommand() }),
-    });
-    expect((await check('HKS-03')).run(ctx).passed).toBe(false);
-    expect((await check('HKS-04')).run(ctx).passed).toBe(false);
-  });
+  test.each(['PostCompaction', 'UserPromptSubmit', 'SessionStart', 'SessionEnd'])(
+    'does not treat Devin %s as a gate or feedback event',
+    async (event) => {
+      const ctx = fakeContext({
+        '.devin/hooks.v1.json': JSON.stringify({ [event]: devinCommand() }),
+      });
+      expect((await check('HKS-03')).run(ctx).passed).toBe(false);
+      expect((await check('HKS-04')).run(ctx).passed).toBe(false);
+    },
+  );
 
   test('HKS-03 fails with no gate hook registered', async () => {
     const ctx = fakeContext({
@@ -973,14 +992,13 @@ describe('ci checks', () => {
     expect((await check('CI-04')).run(ctx).passed).toBe(false);
   });
 
-  test.each([
-    '.config/.lefthook.yml',
-    '.config/.lefthook.toml',
-    '.config/.lefthook.jsonc',
-  ])('CI-04 ignores the dotted lefthook name %s, which lefthook only reads at the root', async (file) => {
-    const ctx = fakeContext({ [file]: 'pre-commit:\n' });
-    expect((await check('CI-04')).run(ctx).passed).toBe(false);
-  });
+  test.each(['.config/.lefthook.yml', '.config/.lefthook.toml', '.config/.lefthook.jsonc'])(
+    'CI-04 ignores the dotted lefthook name %s, which lefthook only reads at the root',
+    async (file) => {
+      const ctx = fakeContext({ [file]: 'pre-commit:\n' });
+      expect((await check('CI-04')).run(ctx).passed).toBe(false);
+    },
+  );
 });
 
 describe('hygiene checks', () => {
@@ -1014,29 +1032,23 @@ describe('hygiene checks', () => {
     expect((await check('HYG-03')).run(ctx).passed).toBe(true);
   });
 
-  test.each([
-    '.envrc',
-    '.env.local',
-    '.env.example',
-    '.env*\n!.env',
-  ])('HYG-02 and HYG-03 fail when .gitignore line %j does not ignore .env', async (pattern) => {
-    const ctx = fakeContext({ '.env': 'API_KEY=oops', '.gitignore': `node_modules/\n${pattern}\n` });
-    expect((await check('HYG-02')).run(ctx).passed).toBe(false);
-    expect((await check('HYG-03')).run(ctx).passed).toBe(false);
-  });
+  test.each(['.envrc', '.env.local', '.env.example', '.env*\n!.env'])(
+    'HYG-02 and HYG-03 fail when .gitignore line %j does not ignore .env',
+    async (pattern) => {
+      const ctx = fakeContext({ '.env': 'API_KEY=oops', '.gitignore': `node_modules/\n${pattern}\n` });
+      expect((await check('HYG-02')).run(ctx).passed).toBe(false);
+      expect((await check('HYG-03')).run(ctx).passed).toBe(false);
+    },
+  );
 
-  test.each([
-    '.env',
-    '/.env',
-    '**/.env',
-    '.env*',
-    '*.env',
-    '.env\n!.env.example',
-  ])('HYG-02 and HYG-03 pass when .gitignore line %j ignores .env', async (pattern) => {
-    const ctx = fakeContext({ '.env': 'API_KEY=oops', '.gitignore': `${pattern}\n` });
-    expect((await check('HYG-02')).run(ctx).passed).toBe(true);
-    expect((await check('HYG-03')).run(ctx).passed).toBe(true);
-  });
+  test.each(['.env', '/.env', '**/.env', '.env*', '*.env', '.env\n!.env.example'])(
+    'HYG-02 and HYG-03 pass when .gitignore line %j ignores .env',
+    async (pattern) => {
+      const ctx = fakeContext({ '.env': 'API_KEY=oops', '.gitignore': `${pattern}\n` });
+      expect((await check('HYG-02')).run(ctx).passed).toBe(true);
+      expect((await check('HYG-03')).run(ctx).passed).toBe(true);
+    },
+  );
 
   test('HYG-03 fails on an env file the .gitignore patterns do not match', async () => {
     const ctx = fakeContext({ '.env.local': 'API_KEY=oops', '.gitignore': '.env\n' });
@@ -1305,13 +1317,16 @@ describe('hygiene checks', () => {
     ],
     ['package.json', { license: 'UNLICENSED' }, 'package.json declares license "UNLICENSED"'],
     ['package.json', { license: 'Proprietary' }, 'package.json declares license "Proprietary"'],
-  ])('HYG-05 is not applicable when root %s declares a closed-source license', async (file, manifest, evidence) => {
-    const ctx = fakeContext({ [file]: JSON.stringify(manifest) });
-    const outcome = (await check('HYG-05')).run(ctx);
-    expect(outcome.passed).toBe(false);
-    expect(outcome.applicable).toBe(false);
-    expect(outcome.evidence).toBe(`${evidence}; HYG-05 does not apply.`);
-  });
+  ])(
+    'HYG-05 is not applicable when root %s declares a closed-source license',
+    async (file, manifest, evidence) => {
+      const ctx = fakeContext({ [file]: JSON.stringify(manifest) });
+      const outcome = (await check('HYG-05')).run(ctx);
+      expect(outcome.passed).toBe(false);
+      expect(outcome.applicable).toBe(false);
+      expect(outcome.evidence).toBe(`${evidence}; HYG-05 does not apply.`);
+    },
+  );
 
   test('HYG-05 still fails when package.json is private without a closed-source license', async () => {
     const ctx = fakeContext({ 'package.json': JSON.stringify({ private: true }) });
@@ -1465,6 +1480,179 @@ describe('sensor checks', () => {
     const outcome = (await check('SNS-03')).run(ctx);
     expect(outcome.passed).toBe(true);
     expect(outcome.evidence).toContain('go');
+  });
+
+  test('Gradle Kotlin DSL supplies test, lint, and formatter evidence at the root', async () => {
+    const ctx = fakeContext({
+      'build.gradle.kts': [
+        'plugins {',
+        '  kotlin("jvm") version "2.2.0"',
+        '  checkstyle',
+        '  id("com.diffplug.spotless") version "8.0.0"',
+        '}',
+        'tasks.test { useJUnitPlatform() }',
+      ].join('\n'),
+    });
+    for (const [id, tool] of [
+      ['SNS-01', 'Gradle test configuration'],
+      ['SNS-02', 'Checkstyle'],
+      ['SNS-04', 'Spotless'],
+    ] as const) {
+      const result = (await check(id)).run(ctx);
+      expect(result).toMatchObject({ passed: true, evidence: expect.stringContaining(tool) });
+      expect(result.evidence).toContain('build.gradle.kts');
+    }
+  });
+
+  test('Gradle Kotlin DSL credits a statically included subproject and names its build file', async () => {
+    const path = 'apps/service/build.gradle.kts';
+    const ctx = fakeContext({
+      'settings.gradle.kts': 'rootProject.name = "sample"\ninclude(\n  ":apps:service",\n  "utils",\n)',
+      [path]: [
+        'plugins {',
+        '  id("org.jetbrains.kotlin.jvm")',
+        '  id("org.jlleitschuh.gradle.ktlint")',
+        '  id("com.diffplug.spotless")',
+        '}',
+        'dependencies { testImplementation(kotlin("test")) }',
+      ].join('\n'),
+    });
+    for (const id of ['SNS-01', 'SNS-02', 'SNS-03', 'SNS-04']) {
+      expect((await check(id)).run(ctx)).toMatchObject({
+        passed: true,
+        evidence: expect.stringContaining(path),
+      });
+    }
+  });
+
+  test('Gradle settings, commented-out declarations and unapplied plugins do not earn sensor credit', async () => {
+    const ctx = fakeContext({
+      'settings.gradle.kts': '// include("demo")\ninclude("app")',
+      'app/build.gradle.kts': [
+        'plugins {',
+        '  kotlin("jvm") version "2.2.0" apply false',
+        '  id("org.jlleitschuh.gradle.ktlint") version "13.0.0" apply false',
+        '  id("com.diffplug.spotless") version "8.0.0" apply false',
+        '}',
+        '// useJUnitPlatform()',
+        '/* Nested comment /* explanation */',
+        'testImplementation("junit:junit:4.13.2")',
+        '*/',
+        'val sample = """',
+        'useJUnitPlatform()',
+        '"""',
+      ].join('\n'),
+      'demo/build.gradle.kts':
+        'plugins { kotlin("jvm"); checkstyle; id("com.diffplug.spotless") }\n' +
+        'dependencies { testImplementation("junit:junit:4.13.2") }',
+    });
+    for (const id of ['SNS-01', 'SNS-02', 'SNS-03', 'SNS-04']) {
+      expect((await check(id)).run(ctx).passed).toBe(false);
+    }
+  });
+
+  test('Gradle Kotlin DSL resolves applied plugin aliases from the default version catalog', async () => {
+    const path = 'app/build.gradle.kts';
+    const ctx = fakeContext({
+      'settings.gradle.kts': 'include("app")',
+      'gradle/libs.versions.toml': [
+        '[versions]',
+        'kotlin = "2.2.0"',
+        'detekt = "2.0.0-alpha.7"',
+        'spotless = "8.0.0"',
+        '[plugins]',
+        'kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }',
+        'code_quality = { version.ref = "detekt", id = "dev.detekt" } # lint',
+        'formatting = { id = "com.diffplug.spotless", version.ref = "spotless" }',
+      ].join('\n'),
+      [path]: [
+        'plugins {',
+        '  alias(libs.plugins.kotlin.jvm)',
+        '  alias(libs.plugins.code.quality)',
+        '  alias(libs.plugins.formatting)',
+        '}',
+        'testing { suites { val test = named<JvmTestSuite>("test") { useJUnitJupiter() } } }',
+      ].join('\n'),
+    });
+    for (const [id, tool] of [
+      ['SNS-01', 'Gradle test configuration'],
+      ['SNS-02', 'detekt'],
+      ['SNS-03', 'Gradle JVM or Android plugin'],
+      ['SNS-04', 'Spotless'],
+    ] as const) {
+      const result = (await check(id)).run(ctx);
+      expect(result).toMatchObject({ passed: true, evidence: expect.stringContaining(tool) });
+      expect(result.evidence).toContain(path);
+    }
+  });
+
+  test('Gradle Kotlin DSL follows a literal projectDir and skips dynamic project directories', async () => {
+    const path = 'modules/actual/build.gradle.kts';
+    const ctx = fakeContext({
+      'settings.gradle.kts': [
+        'include(":app", "dynamic")',
+        'project(":app").projectDir = file("modules/actual")',
+        'project(":dynamic").projectDir = resolveLocation()',
+      ].join('\n'),
+      [path]: 'plugins { id("com.diffplug.spotless") }',
+      'app/build.gradle.kts': 'plugins { checkstyle }',
+      'dynamic/build.gradle.kts': 'plugins { kotlin("jvm") }',
+    });
+    expect((await check('SNS-02')).run(ctx).passed).toBe(false);
+    expect((await check('SNS-03')).run(ctx).passed).toBe(false);
+    expect((await check('SNS-04')).run(ctx)).toMatchObject({
+      passed: true,
+      evidence: expect.stringContaining(path),
+    });
+  });
+
+  test.each([
+    'test-junit = "junit:junit:4.13.2"',
+    'test-junit = { module = "org.junit.jupiter:junit-jupiter", version = "5.11.0" }',
+    'test-junit = { group = "org.jetbrains.kotlin", name = "kotlin-test-junit5", version = "2.2.0" }',
+  ])('Gradle Kotlin DSL recognizes test library declared as %s', async (declaration) => {
+    const ctx = fakeContext({
+      'build.gradle.kts': 'dependencies { testImplementation(libs.test.junit) }',
+      'gradle/libs.versions.toml': `[libraries]\n${declaration}`,
+    });
+    expect((await check('SNS-01')).run(ctx)).toMatchObject({
+      passed: true,
+      evidence: expect.stringContaining('build.gradle.kts'),
+    });
+  });
+
+  test('Gradle Kotlin DSL does not count JUnit aliases unused by the test configuration', async () => {
+    const ctx = fakeContext({
+      'build.gradle.kts': 'dependencies { implementation(libs.junit); testImplementation(libs.util) }',
+      'gradle/libs.versions.toml': '[libraries]\njunit = "junit:junit:4.13.2"\nutil = "org.example:util:1.0"',
+    });
+    expect((await check('SNS-01')).run(ctx).passed).toBe(false);
+  });
+
+  test('Gradle Kotlin DSL ignores unapplied, unknown, and out-of-block plugin references', async () => {
+    const ctx = fakeContext({
+      'settings.gradle.kts': 'include("app")',
+      'gradle/libs.versions.toml': [
+        '[plugins]',
+        'unused = { id = "org.jetbrains.kotlin.jvm", version = "2.2.0" }',
+        'spotless = { id = "com.diffplug.spotless", version = "8.0.0" }',
+        '[libraries]',
+        'ktlint = { id = "org.jlleitschuh.gradle.ktlint", version = "13.0.0" }',
+      ].join('\n'),
+      'app/build.gradle.kts': [
+        'plugins {',
+        '  alias(libs.plugins.spotless) apply false',
+        '  alias(libs.plugins.ktlint)',
+        '}',
+        'buildscript {',
+        '  plugins { id("dev.detekt") }',
+        '}',
+        'val checkstyle = false',
+      ].join('\n'),
+    });
+    for (const id of ['SNS-02', 'SNS-03', 'SNS-04']) {
+      expect((await check(id)).run(ctx).passed).toBe(false);
+    }
   });
 
   test('SNS-02 fails with no linter configuration', async () => {

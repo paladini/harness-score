@@ -1,6 +1,7 @@
 import type { Check, ScanContext } from '../types.js';
 import { safeJsonParse } from '../util.js';
 import { hasComposerPackage } from './composer.js';
+import { gradleKotlinEvidence } from './gradle.js';
 
 type Ecosystem = 'node' | 'python' | 'go' | 'rust' | 'java' | 'ruby' | 'php' | 'dotnet';
 
@@ -112,6 +113,8 @@ export const sensorChecks: Check[] = [
         evidence.push('Rust tests/ directory (cargo test built-in)');
       }
       if (ctx.has('pom.xml')) evidence.push('Maven test lifecycle');
+      const gradleTest = gradleKotlinEvidence(ctx, 'test');
+      if (gradleTest) evidence.push(gradleTest);
       for (const f of [
         'phpunit.xml',
         'phpunit.xml.dist',
@@ -168,6 +171,8 @@ export const sensorChecks: Check[] = [
         ...ctx.matching(/(^|\/)rector\.php$/),
       ];
       if (pyprojectHas(ctx, '[tool.ruff')) configs.push('pyproject.toml [tool.ruff]');
+      const gradleLinter = gradleKotlinEvidence(ctx, 'lint');
+      if (gradleLinter) configs.push(gradleLinter);
       for (const pkg of ['squizlabs/php_codesniffer', 'symplify/easy-coding-standard', 'rector/rector']) {
         if (hasComposerPackage(ctx, pkg)) configs.push(`${pkg} in composer.json`);
       }
@@ -200,6 +205,10 @@ export const sensorChecks: Check[] = [
       if (ctx.has('pyrightconfig.json') || pyprojectHas(ctx, '[tool.pyright'))
         evidence.push('pyright configuration');
       if (hasTyConfig(ctx)) evidence.push('ty configuration');
+      if (!staticLangs.includes('java')) {
+        const gradleTypeChecker = gradleKotlinEvidence(ctx, 'types');
+        if (gradleTypeChecker) evidence.push(gradleTypeChecker);
+      }
       const phpstan = phpstanConfigEvidence(ctx);
       if (phpstan) evidence.push(phpstan);
       for (const f of ['psalm.xml', 'psalm.xml.dist']) {
@@ -257,6 +266,8 @@ export const sensorChecks: Check[] = [
         ctx.read('pom.xml')?.includes('<artifactId>spotless-maven-plugin</artifactId>')
       )
         evidence.push('spotless used in maven');
+      const gradleFormatter = gradleKotlinEvidence(ctx, 'format');
+      if (gradleFormatter) evidence.push(gradleFormatter);
       if (ctx.has('pint.json')) evidence.push('pint.json');
       for (const f of ['.php-cs-fixer.php', '.php-cs-fixer.dist.php', '.php_cs', '.php_cs.dist']) {
         if (ctx.has(f)) evidence.push(f);

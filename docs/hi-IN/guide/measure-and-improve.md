@@ -561,22 +561,26 @@ script नहीं होता, इसलिए वे pass होते ह�
 वास्तविक test script/config (vitest, jest, pytest, go test, cargo test,
 `node:test` load होने पर `node --test`, phpunit.xml, pest.php, …) या Composer में declared test package
 (`phpunit/phpunit`, `pestphp/pest`, …)।
+Gradle Kotlin DSL में स्कैनर `build.gradle.kts` में स्पष्ट रूप से घोषित JUnit या Kotlin Test कॉन्फ़िगरेशन पहचानता है।
 **सुधार:** runner wire करें एक obvious entry point के साथ और AGENTS.md में document करें —
 tests वह तरीका हैं जिससे एजेंट अपना काम verify करता है।
 
 #### SNS-02 · Linter configured — 5 pts {#sns-02}
 eslint/biome, ruff, golangci-lint, rubocop, phpcs/rector, या equivalent।
+`build.gradle.kts` में लागू Checkstyle, ktlint या detekt प्लगइन भी इस चेक में गिना जाता है।
 **सुधार:** हर convention जो lint rule के रूप में express हो सकती है, prose की ज़रूरत नहीं रहती।
 
 #### SNS-03 · Type checking in place — 4 pts {#sns-03}
 tsconfig (आदर्श रूप से `strict: true`), mypy/pyright/ty, phpstan/psalm, या statically typed
 language।
+अगर रूट `settings.gradle.kts` किसी Gradle Kotlin सबप्रोजेक्ट को लिटरल `include(...)` में दर्ज करता है, तो उस सबप्रोजेक्ट में स्पष्ट रूप से लागू JVM या Android प्लगइन भी गिना जाता है।
 **सुधार:** type checker वह एकमात्र sensor है जो हर agent edit की
 मुफ़्त review करता है — [अध्याय 4](./sensors-feedback#type-checking-the-free-sensor)।
 
 #### SNS-04 · Formatter configured — 3 pts {#sns-04}
 prettier/biome/oxfmt, black/ruff-format, gofmt/rustfmt, pint, या php-cs-fixer
 (जब config file न हो तो `composer.json` में `laravel/pint` भी गिनता है)।
+`build.gradle.kts` में लागू Spotless प्लगइन भी गिना जाता है। Gradle के सेंसर चेक रूट बिल्ड और लिटरल `include(...)` में दर्ज सबप्रोजेक्ट की फ़ाइलें पढ़ते हैं। इसमें `projectDir = file("...")` से मैप की गई डायरेक्टरी भी शामिल हैं। चेक `gradle/libs.versions.toml` से `libs.plugins` एलियस और `testImplementation(...)` में इस्तेमाल किए गए JUnit या Kotlin Test एलियस पहचानते हैं।
 **सुधार:** diffs में formatting noise review में real mistakes छिपा देता है।
 
 #### SNS-05 · Test files exist — 2 pts {#sns-05}

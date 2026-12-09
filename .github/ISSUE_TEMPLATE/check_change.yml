@@ -8,7 +8,6 @@ body:
         Check changes are the highest-leverage contribution this project
         takes, and the one most likely to need agreement before a PR — they
         change what every existing repository scores. See
-        [ROADMAP.md](../../ROADMAP.md) for what's already planned, and
         [CONTRIBUTING.md#adding-or-changing-a-check](../../CONTRIBUTING.md#adding-or-changing-a-check)
         for what a check-changing PR needs to include.
 
