@@ -6,19 +6,246 @@ on:
   pull_request:
 
 jobs:
-  checks:
+  compatibility:
+    name: test (${{ matrix.os }}, Node ${{ matrix.node }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            node: 22
+          - os: windows-latest
+            node: 22
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - run: npm ci
+      - name: test
+        run: npm test
+
+  runtime-node-18:
+    name: runtime (ubuntu-latest, Node 18)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 18
+          cache: npm
+      - run: npm ci
+      - name: Build and smoke-test the CLI on Node 18
+        run: |
+          npm run build -w harness-score
+          node packages/cli/dist/cli.js fixtures/level-4 --json > "$RUNNER_TEMP/harness-score-node18.json"
+          node -e "const r = require(process.argv[1]); if (r.verdicts.maturity.status !== 'complete') process.exit(1)" "$RUNNER_TEMP/harness-score-node18.json"
+
+  runtime-jsr-source:
+    name: JSR source smoke test (${{ matrix.runtime }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        runtime: [deno, bun]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - uses: denoland/setup-deno@v2
+        if: matrix.runtime == 'deno'
+        with:
+          deno-version: v2.x
+      - uses: oven-sh/setup-bun@v2
+        if: matrix.runtime == 'bun'
+        with:
+          bun-version: latest
+      - name: Exercise CLI and API against the L4 fixture
+        shell: bash
+        env:
+          RUNTIME: ${{ matrix.runtime }}
+        run: |
+          if [ "$RUNTIME" = deno ]; then
+            deno run --unstable-sloppy-imports --allow-read --allow-env packages/cli/src/cli.ts fixtures/level-4 --json > "$RUNNER_TEMP/cli.json"
+            deno eval --unstable-sloppy-imports 'import { score } from "./packages/cli/src/index.ts"; console.log(JSON.stringify(score("fixtures/level-4")))' > "$RUNNER_TEMP/api.json"
+          else
+            bun packages/cli/src/cli.ts fixtures/level-4 --json > "$RUNNER_TEMP/cli.json"
+            bun -e 'import { score } from "./packages/cli/src/index.ts"; console.log(JSON.stringify(score("fixtures/level-4")))' > "$RUNNER_TEMP/api.json"
+          fi
+          node -e 'for (const file of process.argv.slice(1)) { const r = require(file); if (r.level.index !== 4 || r.verdicts.maturity.status !== "complete") process.exit(1); }' "$RUNNER_TEMP/cli.json" "$RUNNER_TEMP/api.json"
+
+  checks:
+    name: Full checks (ubuntu-latest, Node 22)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
       - run: npm ci
+      - name: Validate JSR package and public types
+        working-directory: packages/cli
+        run: npx -y jsr@0.14.3 publish --dry-run --allow-dirty
       - name: Lint (biome)
         run: npm run lint
       - name: Build, test & coverage gate
         run: npm run test:coverage
+      - name: Prepare GitHub Action smoke fixture
+        shell: bash
+        run: cp -R fixtures/level-4 "$RUNNER_TEMP/harness-action-fixture"
+      - name: Smoke test the packaged GitHub Action
+        id: action-smoke
+        uses: ./
+        with:
+          version: 'file:${{ github.workspace }}/packages/cli'
+          working-directory: ${{ runner.temp }}/harness-action-fixture
+          min-level: '4'
+          badge: 'harness-badge.svg'
+          report: 'harness-report.md'
+      - name: Verify GitHub Action outputs and artifacts
+        shell: bash
+        env:
+          HS_LEVEL: ${{ steps.action-smoke.outputs.level }}
+          HS_LEVEL_NAME: ${{ steps.action-smoke.outputs.level-name }}
+          HS_PERCENT: ${{ steps.action-smoke.outputs.percent }}
+          HS_EFFECTIVE_LEVEL: ${{ steps.action-smoke.outputs.effective-level }}
+          HS_EFFECTIVE_PERCENT: ${{ steps.action-smoke.outputs.effective-percent }}
+        run: |
+          test "$HS_LEVEL" = "4"
+          test "$HS_LEVEL_NAME" = "Self-correcting"
+          test "$HS_PERCENT" = "100"
+          test "$HS_EFFECTIVE_LEVEL" = "4"
+          test "$HS_EFFECTIVE_PERCENT" = "100"
+          test -s "$RUNNER_TEMP/harness-action-fixture/harness-badge.svg"
+          test -s "$RUNNER_TEMP/harness-action-fixture/harness-report.md"
+      - name: Prepare effective-incomplete GitHub Action smoke fixtures
+        shell: bash
+        run: |
+          MATURITY_ROOT="$RUNNER_TEMP/harness-action-effective-maturity"
+          EFFECTIVE_ROOT="$RUNNER_TEMP/harness-action-effective-gate"
+          SHARED_ROOT="$RUNNER_TEMP/harness-action-effective-shared"
+          cp -R fixtures/level-4 "$MATURITY_ROOT"
+          cp -R fixtures/level-4 "$EFFECTIVE_ROOT"
+          mkdir -p "$SHARED_ROOT"
+          NESTED="$SHARED_ROOT"
+          for DEPTH in $(seq 0 9); do
+            NESTED="$NESTED/d$DEPTH"
+            mkdir "$NESTED"
+          done
+          printf '# Too deep\n' > "$NESTED/AGENTS.md"
+          HS_MATURITY_ROOT="$MATURITY_ROOT" \
+          HS_EFFECTIVE_ROOT="$EFFECTIVE_ROOT" \
+          HS_SHARED_ROOT="$SHARED_ROOT" \
+          node <<'NODE'
+          const fs = require('fs');
+          const path = require('path');
+          const config = JSON.stringify({
+            extraRoots: [{ id: 'team', path: process.env.HS_SHARED_ROOT }],
+          });
+          for (const root of [process.env.HS_MATURITY_ROOT, process.env.HS_EFFECTIVE_ROOT]) {
+            fs.writeFileSync(path.join(root, '.harness-score.json'), config);
+          }
+          NODE
+      - name: Keep maturity authoritative when effective is incomplete
+        id: action-effective-incomplete-maturity
+        uses: ./
+        with:
+          version: 'file:${{ github.workspace }}/packages/cli'
+          working-directory: ${{ runner.temp }}/harness-action-effective-maturity
+          gate: maturity
+          min-level: '4'
+          badge: 'maturity-badge.svg'
+          report: 'maturity-report.md'
+      - name: Verify maturity-gated effective-incomplete result
+        shell: bash
+        env:
+          HS_LEVEL: ${{ steps.action-effective-incomplete-maturity.outputs.level }}
+          HS_LEVEL_NAME: ${{ steps.action-effective-incomplete-maturity.outputs.level-name }}
+          HS_PERCENT: ${{ steps.action-effective-incomplete-maturity.outputs.percent }}
+          HS_EFFECTIVE_LEVEL: ${{ steps.action-effective-incomplete-maturity.outputs.effective-level }}
+          HS_EFFECTIVE_PERCENT: ${{ steps.action-effective-incomplete-maturity.outputs.effective-percent }}
+        run: |
+          test "$HS_LEVEL" = "4"
+          test "$HS_LEVEL_NAME" = "Self-correcting"
+          test "$HS_PERCENT" = "100"
+          test -z "$HS_EFFECTIVE_LEVEL"
+          test -z "$HS_EFFECTIVE_PERCENT"
+          test -s "$RUNNER_TEMP/harness-action-effective-maturity/maturity-badge.svg"
+          test -s "$RUNNER_TEMP/harness-action-effective-maturity/maturity-report.md"
+      - name: Reject effective gate when effective is incomplete
+        id: action-effective-incomplete-gate
+        continue-on-error: true
+        uses: ./
+        with:
+          version: 'file:${{ github.workspace }}/packages/cli'
+          working-directory: ${{ runner.temp }}/harness-action-effective-gate
+          gate: effective
+          min-level: '4'
+          badge: 'maturity-badge.svg'
+          report: 'maturity-report.md'
+      - name: Verify failed effective gate keeps only maturity authoritative
+        if: ${{ always() }}
+        shell: bash
+        env:
+          HS_OUTCOME: ${{ steps.action-effective-incomplete-gate.outcome }}
+          HS_LEVEL: ${{ steps.action-effective-incomplete-gate.outputs.level }}
+          HS_LEVEL_NAME: ${{ steps.action-effective-incomplete-gate.outputs.level-name }}
+          HS_PERCENT: ${{ steps.action-effective-incomplete-gate.outputs.percent }}
+          HS_EFFECTIVE_LEVEL: ${{ steps.action-effective-incomplete-gate.outputs.effective-level }}
+          HS_EFFECTIVE_PERCENT: ${{ steps.action-effective-incomplete-gate.outputs.effective-percent }}
+        run: |
+          test "$HS_OUTCOME" = "failure"
+          test "$HS_LEVEL" = "4"
+          test "$HS_LEVEL_NAME" = "Self-correcting"
+          test "$HS_PERCENT" = "100"
+          test -z "$HS_EFFECTIVE_LEVEL"
+          test -z "$HS_EFFECTIVE_PERCENT"
+          test -s "$RUNNER_TEMP/harness-action-effective-gate/maturity-badge.svg"
+          test -s "$RUNNER_TEMP/harness-action-effective-gate/maturity-report.md"
+      - name: Prepare unreadable maturity smoke fixture
+        shell: bash
+        run: |
+          ROOT="$RUNNER_TEMP/harness-action-maturity-incomplete"
+          mkdir -p "$ROOT/blocked"
+          printf 'unreadable\n' > "$ROOT/blocked/evidence.txt"
+          chmod 000 "$ROOT/blocked"
+      - name: Reject incomplete maturity scan
+        id: action-maturity-incomplete
+        continue-on-error: true
+        uses: ./
+        with:
+          version: 'file:${{ github.workspace }}/packages/cli'
+          working-directory: ${{ runner.temp }}/harness-action-maturity-incomplete
+          min-level: '0'
+          badge: 'incomplete-badge.svg'
+          report: 'incomplete-report.md'
+      - name: Verify incomplete maturity publishes no authoritative outputs or artifacts
+        if: ${{ always() }}
+        shell: bash
+        env:
+          HS_OUTCOME: ${{ steps.action-maturity-incomplete.outcome }}
+          HS_LEVEL: ${{ steps.action-maturity-incomplete.outputs.level }}
+          HS_LEVEL_NAME: ${{ steps.action-maturity-incomplete.outputs.level-name }}
+          HS_PERCENT: ${{ steps.action-maturity-incomplete.outputs.percent }}
+          HS_EFFECTIVE_LEVEL: ${{ steps.action-maturity-incomplete.outputs.effective-level }}
+          HS_EFFECTIVE_PERCENT: ${{ steps.action-maturity-incomplete.outputs.effective-percent }}
+        run: |
+          ROOT="$RUNNER_TEMP/harness-action-maturity-incomplete"
+          trap 'chmod 700 "$ROOT/blocked"' EXIT
+          test "$HS_OUTCOME" = "failure"
+          test -z "$HS_LEVEL"
+          test -z "$HS_LEVEL_NAME"
+          test -z "$HS_PERCENT"
+          test -z "$HS_EFFECTIVE_LEVEL"
+          test -z "$HS_EFFECTIVE_PERCENT"
+          test ! -e "$ROOT/incomplete-badge.svg"
+          test ! -e "$ROOT/incomplete-report.md"
+          test "$(node -p "require('$ROOT/harness-report.json').verdicts.maturity.status")" = "incomplete"
+          test "$(node -p "require('$ROOT/harness-report.json').verdicts.maturity.reasons[0].code")" = "unreadable-directory"
       - name: Consumer-facing type packaging check (typecheck:consumer)
         run: npm run typecheck:consumer -w harness-score
       - name: Published types match runtime exports (attw)

@@ -1,17 +1,17 @@
 # Multi-harness plugin plan
 
 This document plans extending harness-score's single Cursor plugin
-(`plugin/`) into a family of thin, per-tool plugins — Claude Code, Windsurf,
+(originally `plugin/`, now `plugins/cursor/`) into a family of thin,
+per-tool plugins — Claude Code, Windsurf,
 OpenAI Codex CLI, VS Code, OpenCode, Cline, Continue.dev, Zed, JetBrains
 AI Assistant (Junie), and others — that all wrap the same deterministic
-scanner, published from one repository. It answers the question raised (but
-deliberately not designed) in [ROADMAP.md](ROADMAP.md#also-under-consideration-not-yet-scheduled):
-*"expanding beyond Cursor-specific artifacts... needs its own branding/scope
-decision before design."*
+scanner, published from one repository.
 
-This is a **planning document only** — nothing here has been implemented.
-See [Open decisions](#open-decisions-before-any-implementation) for what
-needs a call from the maintainer before Phase 0 starts.
+**Phase 0 (Claude Code) is implemented** — see
+[Suggested sequencing](#suggested-sequencing) below for what shipped.
+Everything else here is still planning only. See
+[Open decisions](#open-decisions-before-any-implementation) for what needs
+a maintainer call before picking up Phase 1.
 
 ## Why this is easy to reuse
 
@@ -21,7 +21,7 @@ deterministic, offline CLI. None of the per-tool work below touches
 invoke the same npm package and present the same report, plus a tool-specific
 way to teach the agent the harness-engineering recipes. That means:
 
-- The rubric, checks, fixtures, and test suite are already shared — zero
+- The maturity model, checks, fixtures, and test suite are already shared — zero
   duplication risk there.
 - The only genuinely new content per tool is (a) an invocation wrapper
   (command/workflow file) and (b) the remediation guidance (skill/rule
@@ -47,7 +47,7 @@ enough that stale assumptions are a real risk):
    layer of cross-tool compatibility is close to free. The real
    differentiation work is in the richer artifacts (scoped rules, skills,
    subagents, hooks) that go beyond plain `AGENTS.md` — exactly what the
-   deeper rubric dimensions (Skills & Commands, Hooks & Guardrails) already
+   deeper maturity model dimensions (Skills & Commands, Hooks & Guardrails) already
    measure.
 2. **MCP (Model Context Protocol) is now near-universal.** Donated to the
    Linux Foundation in December 2025; supported natively by Cursor, Claude
@@ -109,11 +109,7 @@ implementing, since these surfaces move fast.
   6,000-char global / 12,000-char per-file limit).
 - **Distribution:** there is no marketplace or install command — these are
   plain files a user copies into their own repo's `.windsurf/` directory.
-  Distribution means: a docs page with the file contents to copy, or a
-  copier script (`npx harness-score --emit windsurf > .windsurf/workflows/harness-audit.md`,
-  see [Also under consideration](ROADMAP.md#also-under-consideration-not-yet-scheduled)'s
-  `harness-score init` idea — this is a natural place for that command to
-  grow into).
+  Distribution means a docs page with the file contents to copy.
 - **Effort:** low. Markdown only, but respect the character limits (the
   Cursor skill content should be checked against the 12k ceiling before
   reuse).
@@ -156,7 +152,7 @@ implementing, since these surfaces move fast.
   `paths: ["src/**", ...]` glob-scopes a rule, structurally close to
   Cursor's `.mdc` scoped rules. Also has a "Memory Bank" convention
   (persistent markdown files the agent is told to update) — a different
-  concept from this repo's rubric (session memory, not static guidance) and
+  concept from this repo's maturity model (session memory, not static guidance) and
   likely out of scope for a first pass.
 - **Distribution:** no marketplace of its own for rule content (Cline
   itself installs from the VS Code Marketplace); rule files ship as docs +
@@ -291,7 +287,7 @@ constraint the existing `.cursor-plugin/plugin.json` already has relative to
 
 ## Avoiding drift: a sync test, like `docs-sync` already does
 
-This repo already enforces rubric consistency across `score.ts` /
+This repo already enforces maturity model consistency across `score.ts` /
 `maturity-model.md` / `measure-and-improve.md` with a `docs-sync` vitest
 suite (see `AGENTS.md`). Apply the same idea here: `shared/generate.mjs`
 regenerates each `plugins/<tool>/.../SKILL.md` (or workflow/rule file) from
@@ -312,9 +308,8 @@ npm/GitHub Packages/JSR jobs:
   repo. A version bump in `plugins/claude-code/.claude-plugin/plugin.json`
   and a push to `main` is the entire "release."
 - **Windsurf / Codex / OpenCode / Cline / Continue.dev / Zed:** no publish
-  job — these all ship as documentation (a guide page with copy-paste
-  content, or files a user pulls via `npx harness-score init`, once that
-  command exists). Add a `plugins-sync` CI check (see above) so stale
+  job — these all ship as documentation with copy-paste content.
+  Add a `plugins-sync` CI check (see above) so stale
   copies can't merge.
 - **JetBrains AI Assistant / Junie:** no artifact to publish at all — this
   is a doc-only note ("`.junie/AGENTS.md` also works"), not a new package.
@@ -325,11 +320,23 @@ npm/GitHub Packages/JSR jobs:
 
 ## Suggested sequencing
 
-1. **Claude Code** — smallest diff from what already exists, reuses the
-   exact same content shape as the Cursor plugin, dogfoodable immediately
-   (this very repo already uses Claude Code as a harness). Also validates
-   the `shared/` + sync-test mechanism cheaply before more tools depend on
-   it.
+1. **Claude Code — shipped.** `plugin/` → `plugins/cursor/`, the
+   `plugins/shared/` templating system (`harness-engineering-recipe.md` +
+   `tools.mjs` + `generate.mjs`, with a `plugins:sync-check` CI gate),
+   `plugins/claude-code/` (manifest, generated skill, generated command),
+   and the root `.claude-plugin/marketplace.json`. Verified against the
+   real `claude` CLI (v2.1.191): `claude plugin validate .` and
+   `claude plugin validate ./plugins/claude-code` both pass clean, and a
+   real `claude plugin marketplace add ./` + `claude plugin install
+   harness-score@harness-score` round-trip installed correctly (cache
+   contained exactly `commands/harness-audit.md` and
+   `skills/harness-engineering/SKILL.md`), then was uninstalled/removed
+   again to leave no test state behind. Cursor's plugin content is now
+   *generated* from the same shared recipe as Claude Code's, reworded to
+   drop tool-specific language it no longer needs — its own file is
+   unaffected where it didn't need to change (verified: the command file's
+   generated output is byte-identical to what was hand-written before,
+   since it was already tool-agnostic prose).
 2. **OpenCode, Codex, JetBrains/Junie** — all read `AGENTS.md` natively, so
    these are close to zero marginal content cost once Claude Code's
    `shared/` recipe exists; OpenCode additionally gets a small subagent
@@ -369,7 +376,5 @@ These need a maintainer call, not a default assumption:
 
 ## Non-goals
 
-- No change to `packages/cli/`, the rubric, or fixtures — this plan is
+- No change to `packages/cli/`, the maturity model, or fixtures — this plan is
   entirely about presentation-layer wrappers.
-- No new check dimensions (unrelated to the deferred `AGT-*`/`HYG-08`-style
-  rubric work already tracked in `ROADMAP.md`).

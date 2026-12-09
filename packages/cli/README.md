@@ -17,7 +17,15 @@ The scan reads your filesystem and parses config — that's it. No network
 calls, no telemetry, no model in the loop. Same repo in, same score out,
 every time.
 
-Full rubric, check catalog, and remediation guide:
+Repository discovery walks the complete relevant filesystem tree without a
+production depth cap, including tracked, untracked, and ignored files. Known
+dependency and generated directories are skipped, followed symlink targets
+must remain inside the scan root, and file bodies above 512 KiB are not read. A
+1,000,000-file emergency fuse protects against pathological trees; reaching it,
+finding an out-of-root symlink, or encountering an unreadable relevant path
+marks the affected snapshot as incomplete instead of authoritative.
+
+Full maturity model, check catalog, and remediation guide:
 **[paladini.github.io/harness-score](https://paladini.github.io/harness-score/)**
 
 ## Install
@@ -35,8 +43,16 @@ npm install --save-dev harness-score
 ```
 
 Also published on [GitHub Packages](https://github.com/paladini/harness-score/pkgs/npm/harness-score)
-as `@paladini/harness-score` and on [JSR](https://jsr.io/@paladini/harness-score)
-for Deno/Bun users.
+as `@paladini/harness-score` and on [JSR](https://jsr.io/@paladini/harness-score).
+To run the JSR CLI with Deno, allow it to read the repository and environment:
+
+```bash
+deno run --allow-read --allow-env jsr:@paladini/harness-score/cli .
+```
+
+Pin a package version in automated workflows for reproducible results. The
+scanner requires local filesystem access and is not a browser or edge-worker
+package.
 
 ## Usage
 
@@ -46,14 +62,43 @@ harness-score --json              # full report as JSON
 harness-score --md report.md      # markdown report ("-" for stdout)
 harness-score --badge badge.svg   # SVG pill: harness + detected level (L0–L4)
 harness-score --min-level 3       # exit 1 if below L3 — the CI gate
+harness-score --references        # also check the references written in AGENTS.md, rules, skills and specs
 ```
+
+### Reference check (`--references`)
+
+`--references` adds an informational section that checks whether the files,
+directories, glob patterns and Markdown anchors cited in `AGENTS.md`,
+`CLAUDE.md`, `GEMINI.md`, a root `AGENT.md` or `AGENTS.local.md`, scoped
+rules, skills and OpenSpec documents exist in
+the repository. Each occurrence is reported with its position and one of five
+states: consistent, inconsistent, not evaluable, not supported or ambiguous.
+
+It is opt-in and purely additional: without the flag the output is unchanged,
+and with it the score, the level and the exit code are unchanged too. In the
+JSON report the result is the optional `references` field, kept apart from
+`checks`. Documents under example, tutorial, fixture or demo directories and
+archived spec changes are listed but not checked. The check reads files only:
+no network, no commands, nothing outside the scanned root.
+
+When the repository has an OpenSpec layout (`openspec/specs/`,
+`openspec/changes/`), the section also reports three independent properties:
+whether the structure is there, whether each active document has minimum
+content (a heading and some body; a `tasks.md` needs a list item), and the
+states of the references those documents contain. It never judges what the
+specification says, and there is no combined verdict.
+
+The exact rules (what counts as a reference, every outcome and its rule id, the
+glob language and the anchor convention) are in
+[REFERENCE-CHECK.md](REFERENCE-CHECK.md).
 
 Example:
 
 ```
-  harness-score v0.3.0  /work/my-app
+  harness-score v1.0.0  /work/my-app
 
   Maturity: L2 · Guided   Score: 66/108 (61%)
+  Detected: Cursor, Claude Code
 
   Context & Guides     ████████████████░░░░  80%
   Hooks & Guardrails   ░░░░░░░░░░░░░░░░░░░░   0%
@@ -70,6 +115,15 @@ const report = score('/path/to/repo');
 console.log(report.level.index, report.level.name, report.score.percent);
 ```
 
+For Deno, the same API is available from JSR:
+
+```ts
+import { score } from 'jsr:@paladini/harness-score@1';
+
+const report = score('.');
+console.log(report.level.name);
+```
+
 `Report`, `Check`, `DimensionScore`, and every other shape are exported as
 TypeScript types, resolved via an explicit `"types"` field — no extra
 config needed in a consuming project. `dist/` is a small, bundled build
@@ -83,6 +137,12 @@ project before each release.
 - run: npx harness-score --min-level 3
 ```
 
+The exit status follows the snapshot selected by `--gate`. An incomplete gated
+snapshot exits 2. If `maturity` is complete and only an additional `effective`
+scope is incomplete, `--gate maturity` can still pass and reports the effective
+snapshot as unavailable. JSON output keeps incomplete values for diagnosis and
+marks their authority through `verdicts`.
+
 Or use the [packaged GitHub Action](https://github.com/paladini/harness-score/tree/main/action),
 which also emits the badge.
 
@@ -94,7 +154,7 @@ Gallery and CI wiring:
 ## Cursor plugin
 
 Install **Harness Score** from
-[its plugin directory in this repo](https://github.com/paladini/harness-score/tree/main/plugin)
+[its plugin directory in this repo](https://github.com/paladini/harness-score/tree/main/plugins/cursor)
 for a `/harness-audit` command and a remediation skill that fixes gaps
 directly in your editor. (Cursor Marketplace listing submitted, pending
 review.)

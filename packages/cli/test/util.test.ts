@@ -1,5 +1,11 @@
 import { describe, expect, test } from 'vitest';
-import { findSecret, parseFrontmatter, safeJsonParse } from '../src/util.js';
+import { compareLexically, findSecret, parseFrontmatter, safeJsonParse } from '../src/util.js';
+
+describe('compareLexically', () => {
+  test('uses locale-independent code-point ordering', () => {
+    expect(['z', 'A', 'a', '.cursor'].sort(compareLexically)).toEqual(['.cursor', 'A', 'a', 'z']);
+  });
+});
 
 describe('parseFrontmatter', () => {
   test('plain single-line values still work', () => {
@@ -45,6 +51,80 @@ description: >
 body`;
     const fm = parseFrontmatter(content)!;
     expect(fm.description).toBe('first paragraph continues here.\nsecond paragraph.');
+  });
+
+  test('a plain value that wraps onto indented lines is read in full', () => {
+    const content = `---
+name: deploy
+description: Use when
+  deploying the app to production
+  or staging.
+---
+body`;
+    expect(parseFrontmatter(content)).toEqual({
+      name: 'deploy',
+      description: 'Use when deploying the app to production or staging.',
+    });
+  });
+
+  test('a plain value that starts on the line after the key is read', () => {
+    const content = `---
+description:
+  Use when deploying the app to production.
+name: deploy
+---
+body`;
+    expect(parseFrontmatter(content)).toEqual({
+      description: 'Use when deploying the app to production.',
+      name: 'deploy',
+    });
+  });
+
+  test('a quoted value that spans lines is read in full', () => {
+    const content = `---
+description: "Use when deploying the app
+  to production."
+---
+body`;
+    expect(parseFrontmatter(content)!.description).toBe('Use when deploying the app to production.');
+  });
+
+  test('a key followed by an indented list or map still reads as empty', () => {
+    const content = `---
+paths:
+  - src/**
+metadata:
+  author: someone
+description: x
+---
+body`;
+    expect(parseFrontmatter(content)).toEqual({ paths: '', metadata: '', description: 'x' });
+  });
+
+  test.each([
+    ['Deploy\n  # Internal clarification about the release checklist.', 'Deploy'],
+    ['Deploy # Internal clarification about the release checklist.', 'Deploy'],
+    ['Deploy issue#123\n  with the existing checklist.', 'Deploy issue#123 with the existing checklist.'],
+    [
+      '\n  # Internal note before the value\n  Deploy with the existing checklist.',
+      'Deploy with the existing checklist.',
+    ],
+    ['# Internal note\n  Deploy with the existing checklist.', 'Deploy with the existing checklist.'],
+    ['\n  # Internal note before the list\n  - deploy', ''],
+    [
+      '"Deploy using\n  #release and the checklist." # internal note',
+      'Deploy using #release and the checklist.',
+    ],
+    [
+      "'Deploy using\n  #release and the team''s checklist.' # internal note",
+      "Deploy using #release and the team''s checklist.",
+    ],
+    ['| # block header comment\n  Deploy\n  #release', 'Deploy\n#release'],
+    ['>\n  Deploy\n  #release', 'Deploy #release'],
+    ['|\n    Deploy\n    #release\n  # comment outside the block', 'Deploy\n#release'],
+  ])('handles comments in description: %j', (description, expected) => {
+    const parsed = parseFrontmatter(`---\ndescription: ${description}\nname: deploy\n---\nbody`);
+    expect(parsed).toEqual({ name: 'deploy', description: expected });
   });
 
   test('a key after a block scalar is parsed correctly', () => {
