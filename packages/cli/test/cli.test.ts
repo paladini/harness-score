@@ -124,43 +124,46 @@ describe('cli', () => {
     ['maturity', 0, 0],
     ['maturity', 4, 1],
     ['effective', 0, 2],
-  ] as const)('gate %s with --min-level L%i returns %i when only effective is incomplete', (gate, minLevel, expectedStatus) => {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'hs-effective-root-'));
-    const shared = makeIncompleteRoot();
-    fs.writeFileSync(
-      path.join(root, '.harness-score.json'),
-      JSON.stringify({ extraRoots: [{ id: 'team', path: shared }], gate }),
-      'utf8',
-    );
-    try {
-      const result = run([root, '--json', '--quiet', '--min-level', String(minLevel)]);
-      expect(result.status).toBe(expectedStatus);
-      const report = JSON.parse(result.stdout);
-      expect(report.verdicts.maturity.status).toBe('complete');
-      expect(report.verdicts.effective.status).toBe('incomplete');
-      expect(result.stderr).toContain('effective scan is incomplete');
-      if (expectedStatus === 1) expect(result.stderr).toContain('maturity L0 is below required L4');
-    } finally {
-      fs.rmSync(root, { recursive: true, force: true });
-      removeIncompleteRoot(shared);
-    }
-  });
+  ] as const)(
+    'gate %s with --min-level L%i returns %i when only effective is incomplete',
+    (gate, minLevel, expectedStatus) => {
+      const root = fs.mkdtempSync(path.join(os.tmpdir(), 'hs-effective-root-'));
+      const shared = makeIncompleteRoot();
+      fs.writeFileSync(
+        path.join(root, '.harness-score.json'),
+        JSON.stringify({ extraRoots: [{ id: 'team', path: shared }], gate }),
+        'utf8',
+      );
+      try {
+        const result = run([root, '--json', '--quiet', '--min-level', String(minLevel)]);
+        expect(result.status).toBe(expectedStatus);
+        const report = JSON.parse(result.stdout);
+        expect(report.verdicts.maturity.status).toBe('complete');
+        expect(report.verdicts.effective.status).toBe('incomplete');
+        expect(result.stderr).toContain('effective scan is incomplete');
+        if (expectedStatus === 1) expect(result.stderr).toContain('maturity L0 is below required L4');
+      } finally {
+        fs.rmSync(root, { recursive: true, force: true });
+        removeIncompleteRoot(shared);
+      }
+    },
+  );
 
-  test.each([
-    'maturity',
-    'effective',
-  ] as const)('exits 2 with gate %s when maturity is incomplete', (gate) => {
-    const root = makeIncompleteRoot();
-    try {
-      const result = run([root, '--json', '--quiet', '--gate', gate, '--min-level', '0']);
-      expect(result.status).toBe(2);
-      const report = JSON.parse(result.stdout);
-      expect(report.verdicts.maturity.status).toBe('incomplete');
-      expect(report.verdicts.effective.status).toBe('incomplete');
-    } finally {
-      removeIncompleteRoot(root);
-    }
-  });
+  test.each(['maturity', 'effective'] as const)(
+    'exits 2 with gate %s when maturity is incomplete',
+    (gate) => {
+      const root = makeIncompleteRoot();
+      try {
+        const result = run([root, '--json', '--quiet', '--gate', gate, '--min-level', '0']);
+        expect(result.status).toBe(2);
+        const report = JSON.parse(result.stdout);
+        expect(report.verdicts.maturity.status).toBe('incomplete');
+        expect(report.verdicts.effective.status).toBe('incomplete');
+      } finally {
+        removeIncompleteRoot(root);
+      }
+    },
+  );
 
   test('rejects a nonexistent directory', () => {
     const result = run([path.join(FIXTURES, 'does-not-exist')]);

@@ -37,12 +37,12 @@ describe('context instructions', () => {
 });
 
 describe('root-only project guides', () => {
-  test.each([
-    'packages/api/AGENT.md',
-    'services/web/AGENTS.local.md',
-  ])('nested %s stays a scoped rule', (file) => {
-    expect(byPath([file])[file]).toEqual({ path: file, kind: 'scoped-rule', scope: 'operational' });
-  });
+  test.each(['packages/api/AGENT.md', 'services/web/AGENTS.local.md'])(
+    'nested %s stays a scoped rule',
+    (file) => {
+      expect(byPath([file])[file]).toEqual({ path: file, kind: 'scoped-rule', scope: 'operational' });
+    },
+  );
 
   test('every root guide accepted by CTX-01 is a context instruction', () => {
     const docs = byPath([...CONTEXT_ROOT_FILES]);
