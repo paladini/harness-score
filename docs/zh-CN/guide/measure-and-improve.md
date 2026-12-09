@@ -547,21 +547,25 @@ Claude Code/Codex：`PostToolUse`；Devin：`PostToolUse` 或 `Stop`；Copilot�
 存在真实的测试脚本/配置（vitest、jest、pytest、go test、cargo test、
 文件加载 `node:test` 时的 `node --test`、phpunit.xml、pest.php 等），或在 Composer 中声明的测试包
 （`phpunit/phpunit`、`pestphp/pest` 等）。
+对于 Gradle Kotlin DSL，扫描器识别 `build.gradle.kts` 中显式声明的 JUnit 或 Kotlin Test。
 **修复：** 配置 runner 并提供一个明确的入口，在 AGENTS.md 中记录 —
 测试是智能体验证自身工作的方式。
 
 #### SNS-02 · Linter configured — 5 pts {#sns-02}
 eslint/biome、ruff、golangci-lint、rubocop、phpcs/rector 或等价工具。
+在 `build.gradle.kts` 中应用 Checkstyle、ktlint 或 detekt 插件也可通过此检查。
 **修复：** 能用 lint rule 表达的约定就不再需要文字说明。
 
 #### SNS-03 · Type checking in place — 4 pts {#sns-03}
 tsconfig（理想情况下 `strict: true`）、mypy/pyright/ty、phpstan/psalm，或静态类型语言。
+如果根目录的 `settings.gradle.kts` 通过字面量 `include(...)` 声明了某个 Gradle Kotlin 子项目，该子项目中显式应用的 JVM 或 Android 插件也可作为证据。
 **修复：** 类型检查器是唯一免费审查每次智能体编辑的传感器 —
 [第 4 章](./sensors-feedback#type-checking-the-free-sensor)。
 
 #### SNS-04 · Formatter configured — 3 pts {#sns-04}
 prettier/biome/oxfmt、black/ruff-format、gofmt/rustfmt、pint 或 php-cs-fixer
 （无配置文件时，`composer.json` 中的 `laravel/pint` 也算）。
+在 `build.gradle.kts` 中应用 Spotless 插件也可通过此检查。Gradle 传感器检查覆盖根项目以及通过字面量 `include(...)` 声明的子项目，包括用 `projectDir = file("...")` 映射的目录。检查可解析 `gradle/libs.versions.toml` 中的 `libs.plugins` 别名，以及 `testImplementation(...)` 所用的 JUnit 或 Kotlin Test 别名。
 **修复：** diff 中的格式噪音会掩盖审查中的真实错误。
 
 #### SNS-05 · Test files exist — 2 pts {#sns-05}
