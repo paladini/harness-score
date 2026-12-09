@@ -2,6 +2,6 @@
 'harness-score': patch
 ---
 
-Detect test, lint, and formatting configuration in Gradle Kotlin DSL builds, including statically declared subprojects. Recognize explicit JVM and Android plugins in subprojects as type-checking evidence.
+Detect configured tests, linters, formatters, and JVM or Android plugins in Gradle Kotlin DSL projects. Resolve applied plugin aliases and JUnit or Kotlin Test dependencies from the default version catalog, and follow literal directory mappings for declared subprojects.
 
 Thanks to [@romulofreires1](https://github.com/romulofreires1) for reporting the missing Gradle Kotlin DSL signals.

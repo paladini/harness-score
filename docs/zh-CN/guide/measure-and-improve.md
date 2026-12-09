@@ -553,7 +553,7 @@ Claude Code/Codex：`PostToolUse`；Devin：`PostToolUse` 或 `Stop`；Copilot�
 
 #### SNS-02 · Linter configured — 5 pts {#sns-02}
 eslint/biome、ruff、golangci-lint、rubocop、phpcs/rector 或等价工具。
-在 `build.gradle.kts` 中应用 Checkstyle 或 ktlint 插件也可通过此检查。
+在 `build.gradle.kts` 中应用 Checkstyle、ktlint 或 detekt 插件也可通过此检查。
 **修复：** 能用 lint rule 表达的约定就不再需要文字说明。
 
 #### SNS-03 · Type checking in place — 4 pts {#sns-03}
@@ -565,7 +565,7 @@ tsconfig（理想情况下 `strict: true`）、mypy/pyright/ty、phpstan/psalm�
 #### SNS-04 · Formatter configured — 3 pts {#sns-04}
 prettier/biome/oxfmt、black/ruff-format、gofmt/rustfmt、pint 或 php-cs-fixer
 （无配置文件时，`composer.json` 中的 `laravel/pint` 也算）。
-在 `build.gradle.kts` 中应用 Spotless 插件也可通过此检查。Gradle 的测试、lint 和格式化检测覆盖根项目以及通过字面量 `include(...)` 声明的子项目。
+在 `build.gradle.kts` 中应用 Spotless 插件也可通过此检查。Gradle 传感器检查覆盖根项目以及通过字面量 `include(...)` 声明的子项目，包括用 `projectDir = file("...")` 映射的目录。检查可解析 `gradle/libs.versions.toml` 中的 `libs.plugins` 别名，以及 `testImplementation(...)` 所用的 JUnit 或 Kotlin Test 别名。
 **修复：** diff 中的格式噪音会掩盖审查中的真实错误。
 
 #### SNS-05 · Test files exist — 2 pts {#sns-05}

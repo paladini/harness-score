@@ -567,7 +567,7 @@ tests वह तरीका हैं जिससे एजेंट अपन
 
 #### SNS-02 · Linter configured — 5 pts {#sns-02}
 eslint/biome, ruff, golangci-lint, rubocop, phpcs/rector, या equivalent।
-`build.gradle.kts` में लागू Checkstyle या ktlint प्लगइन भी इस चेक में गिना जाता है।
+`build.gradle.kts` में लागू Checkstyle, ktlint या detekt प्लगइन भी इस चेक में गिना जाता है।
 **सुधार:** हर convention जो lint rule के रूप में express हो सकती है, prose की ज़रूरत नहीं रहती।
 
 #### SNS-03 · Type checking in place — 4 pts {#sns-03}
@@ -580,7 +580,7 @@ language।
 #### SNS-04 · Formatter configured — 3 pts {#sns-04}
 prettier/biome/oxfmt, black/ruff-format, gofmt/rustfmt, pint, या php-cs-fixer
 (जब config file न हो तो `composer.json` में `laravel/pint` भी गिनता है)।
-`build.gradle.kts` में लागू Spotless प्लगइन भी गिना जाता है। Gradle के टेस्ट, लिंट और फ़ॉर्मैट चेक रूट बिल्ड और लिटरल `include(...)` में दर्ज सबप्रोजेक्ट पर लागू होते हैं।
+`build.gradle.kts` में लागू Spotless प्लगइन भी गिना जाता है। Gradle के सेंसर चेक रूट बिल्ड और लिटरल `include(...)` में दर्ज सबप्रोजेक्ट की फ़ाइलें पढ़ते हैं। इसमें `projectDir = file("...")` से मैप की गई डायरेक्टरी भी शामिल हैं। चेक `gradle/libs.versions.toml` से `libs.plugins` एलियस और `testImplementation(...)` में इस्तेमाल किए गए JUnit या Kotlin Test एलियस पहचानते हैं।
 **सुधार:** diffs में formatting noise review में real mistakes छिपा देता है।
 
 #### SNS-05 · Test files exist — 2 pts {#sns-05}
