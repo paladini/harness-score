@@ -257,6 +257,15 @@ describe('skills checks', () => {
     expect((await check('AGT-02')).run(ctx).passed).toBe(true);
   });
 
+  test('SKL-04 does not count an indented YAML comment toward a description', async () => {
+    const ctx = fakeContext({
+      '.claude/skills/deploy/SKILL.md':
+        '---\nname: deploy\ndescription: Deploy\n  # Internal clarification about the release checklist.\n---\nbody',
+    });
+    expect((await check('SKL-02')).run(ctx).passed).toBe(true);
+    expect((await check('SKL-04')).run(ctx).passed).toBe(false);
+  });
+
   test('SKL-03 fails with no .cursor/commands/*.md', async () => {
     const ctx = fakeContext({});
     expect((await check('SKL-03')).run(ctx).passed).toBe(false);

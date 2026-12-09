@@ -1,8 +1,10 @@
 import { scanMarkdown } from './references/markdown.js';
 
-const BLOCK_SCALAR_RE = /^([|>])([+-]?)$/;
-/** An indented line that opens a list item, a nested `key:` or a comment, rather than continuing a value. */
-const NESTED_START_RE = /^\s*(?:#|-(?:\s|$)|[^\s'"][^:]*:(?:\s|$))/;
+const BLOCK_SCALAR_RE = /^([|>])[+-]?(?:[ \t]+#.*)?$/;
+const NESTED_START_RE = /^(?:-(?:\s|$)|[^\s'"][^:]*:(?:\s|$))/;
+const PLAIN_COMMENT_RE = /(?:^|\s)#/;
+const DOUBLE_QUOTE_END_RE = /^(?:[^"\\]|\\.)*"/;
+const SINGLE_QUOTE_END_RE = /^(?:[^']|'')*'/;
 
 /** Locale-independent code-point ordering for deterministic path tie-breakers. */
 export function compareLexically(a: string, b: string): number {
@@ -34,7 +36,7 @@ function readBlockScalar(
       continue;
     }
     const indent = leadingWhitespace(line);
-    if (indent <= keyIndent) break;
+    if (indent <= keyIndent || (blockIndent !== null && indent < blockIndent)) break;
     if (blockIndent === null) blockIndent = indent;
     collected.push(line.slice(blockIndent));
   }
@@ -50,16 +52,64 @@ function readBlockScalar(
   return { value, lastIndex: i - 1 };
 }
 
-/**
- * Whether the lines after a `key: value` line continue that value: YAML folds
- * indented lines into a plain or quoted scalar, which also lets the value
- * start on the line after `key:`. An empty value followed by a list or a
- * nested map is not a scalar, so it stays empty.
- */
-function continuesValue(lines: string[], startIndex: number, keyIndent: number, rawValue: string): boolean {
-  const next = lines.slice(startIndex).find((line) => line.trim() !== '');
-  if (next === undefined || leadingWhitespace(next) <= keyIndent) return false;
-  return rawValue !== '' || !NESTED_START_RE.test(next);
+function foldFlowScalar(lines: string[]): string {
+  const last = lines.length - 1;
+  return lines
+    .map((line, index) => {
+      const fromBreak = index === 0 ? line : line.trimStart();
+      return index === last ? fromBreak : fromBreak.trimEnd();
+    })
+    .join('\n')
+    .replace(/\n+/g, (breaks) => (breaks.length === 1 ? ' ' : breaks.slice(1)));
+}
+
+/** Read a plain or quoted scalar, preserving hashes inside quotes. */
+function readFlowScalar(
+  lines: string[],
+  keyIndex: number,
+  keyIndent: number,
+  rawValue: string,
+): { value: string; lastIndex: number } {
+  let firstIndex = keyIndex;
+  let text = rawValue;
+  if (text === '' || text.startsWith('#')) {
+    do {
+      firstIndex++;
+      text = lines[firstIndex]?.trim() ?? '';
+    } while (firstIndex < lines.length && (text === '' || text.startsWith('#')));
+    const firstLine = lines[firstIndex];
+    if (!firstLine || leadingWhitespace(firstLine) <= keyIndent || NESTED_START_RE.test(text)) {
+      return { value: '', lastIndex: keyIndex };
+    }
+  }
+
+  const closingQuote = text.startsWith('"')
+    ? DOUBLE_QUOTE_END_RE
+    : text.startsWith("'")
+      ? SINGLE_QUOTE_END_RE
+      : null;
+  if (closingQuote) text = text.slice(1);
+  const parts: string[] = [];
+  let i = firstIndex;
+  for (; i < lines.length; i++) {
+    const line = i === firstIndex ? text : lines[i]!;
+    if (i !== firstIndex && line.trim() !== '' && leadingWhitespace(line) <= keyIndent) break;
+    if (closingQuote) {
+      const match = line.match(closingQuote);
+      if (match) {
+        parts.push(match[0].slice(0, -1));
+        return { value: foldFlowScalar(parts), lastIndex: i };
+      }
+    } else {
+      const comment = line.search(PLAIN_COMMENT_RE);
+      if (comment !== -1) {
+        parts.push(line.slice(0, comment));
+        return { value: foldFlowScalar(parts).trim(), lastIndex: i };
+      }
+    }
+    parts.push(line);
+  }
+  return { value: foldFlowScalar(parts).trim(), lastIndex: i - 1 };
 }
 
 /**
@@ -83,22 +133,12 @@ export function parseFrontmatter(content: string): Record<string, string> | null
     const key = kv[1]!;
     const rawValue = kv[2]!.trim();
     const blockMatch = rawValue.match(BLOCK_SCALAR_RE);
-    if (blockMatch) {
-      const style = blockMatch[1] as '|' | '>';
-      const keyIndent = leadingWhitespace(line);
-      const { value, lastIndex } = readBlockScalar(lines, i + 1, keyIndent, style);
-      result[key] = value;
-      i = lastIndex;
-    } else {
-      let value = rawValue;
-      const keyIndent = leadingWhitespace(line);
-      if (continuesValue(lines, i + 1, keyIndent, rawValue)) {
-        const folded = readBlockScalar(lines, i + 1, keyIndent, '>');
-        value = [rawValue, folded.value].filter(Boolean).join(' ');
-        i = folded.lastIndex;
-      }
-      result[key] = value.replace(/^["']|["']$/g, '');
-    }
+    const keyIndent = leadingWhitespace(line);
+    const { value, lastIndex } = blockMatch
+      ? readBlockScalar(lines, i + 1, keyIndent, blockMatch[1] as '|' | '>')
+      : readFlowScalar(lines, i, keyIndent, rawValue);
+    result[key] = value;
+    i = lastIndex;
   }
   return result;
 }

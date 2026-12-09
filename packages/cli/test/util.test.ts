@@ -101,6 +101,32 @@ body`;
     expect(parseFrontmatter(content)).toEqual({ paths: '', metadata: '', description: 'x' });
   });
 
+  test.each([
+    ['Deploy\n  # Internal clarification about the release checklist.', 'Deploy'],
+    ['Deploy # Internal clarification about the release checklist.', 'Deploy'],
+    ['Deploy issue#123\n  with the existing checklist.', 'Deploy issue#123 with the existing checklist.'],
+    [
+      '\n  # Internal note before the value\n  Deploy with the existing checklist.',
+      'Deploy with the existing checklist.',
+    ],
+    ['# Internal note\n  Deploy with the existing checklist.', 'Deploy with the existing checklist.'],
+    ['\n  # Internal note before the list\n  - deploy', ''],
+    [
+      '"Deploy using\n  #release and the checklist." # internal note',
+      'Deploy using #release and the checklist.',
+    ],
+    [
+      "'Deploy using\n  #release and the team''s checklist.' # internal note",
+      "Deploy using #release and the team''s checklist.",
+    ],
+    ['| # block header comment\n  Deploy\n  #release', 'Deploy\n#release'],
+    ['>\n  Deploy\n  #release', 'Deploy #release'],
+    ['|\n    Deploy\n    #release\n  # comment outside the block', 'Deploy\n#release'],
+  ])('handles comments in description: %j', (description, expected) => {
+    const parsed = parseFrontmatter(`---\ndescription: ${description}\nname: deploy\n---\nbody`);
+    expect(parsed).toEqual({ name: 'deploy', description: expected });
+  });
+
   test('a key after a block scalar is parsed correctly', () => {
     const content = `---
 description: >
