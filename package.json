@@ -36,6 +36,7 @@
     "esbuild": "^0.28.2",
     "husky": "^9.1.7",
     "tsup": "^8.5.1",
+    "typescript": "npm:@typescript/typescript6@^6.0.2",
     "vitepress": "^1.6.0"
   },
   "engines": {

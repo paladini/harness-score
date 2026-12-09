@@ -9,7 +9,10 @@ export default defineConfig({
   format: ['esm'],
   target: 'es2022',
   platform: 'node',
-  dts: true,
+  dts: {
+    // tsup 8 injects baseUrl into its declaration build, which still uses TypeScript 6.
+    compilerOptions: { ignoreDeprecations: '6.0' },
+  },
   clean: true,
   sourcemap: false,
   splitting: true,
