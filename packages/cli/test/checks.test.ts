@@ -585,18 +585,16 @@ describe('hook checks', () => {
     expect((await check('HKS-04')).run(ctx).passed).toBe(true);
   });
 
-  test.each([
-    'PostCompaction',
-    'UserPromptSubmit',
-    'SessionStart',
-    'SessionEnd',
-  ])('does not treat Devin %s as a gate or feedback event', async (event) => {
-    const ctx = fakeContext({
-      '.devin/hooks.v1.json': JSON.stringify({ [event]: devinCommand() }),
-    });
-    expect((await check('HKS-03')).run(ctx).passed).toBe(false);
-    expect((await check('HKS-04')).run(ctx).passed).toBe(false);
-  });
+  test.each(['PostCompaction', 'UserPromptSubmit', 'SessionStart', 'SessionEnd'])(
+    'does not treat Devin %s as a gate or feedback event',
+    async (event) => {
+      const ctx = fakeContext({
+        '.devin/hooks.v1.json': JSON.stringify({ [event]: devinCommand() }),
+      });
+      expect((await check('HKS-03')).run(ctx).passed).toBe(false);
+      expect((await check('HKS-04')).run(ctx).passed).toBe(false);
+    },
+  );
 
   test('HKS-03 fails with no gate hook registered', async () => {
     const ctx = fakeContext({
@@ -994,14 +992,13 @@ describe('ci checks', () => {
     expect((await check('CI-04')).run(ctx).passed).toBe(false);
   });
 
-  test.each([
-    '.config/.lefthook.yml',
-    '.config/.lefthook.toml',
-    '.config/.lefthook.jsonc',
-  ])('CI-04 ignores the dotted lefthook name %s, which lefthook only reads at the root', async (file) => {
-    const ctx = fakeContext({ [file]: 'pre-commit:\n' });
-    expect((await check('CI-04')).run(ctx).passed).toBe(false);
-  });
+  test.each(['.config/.lefthook.yml', '.config/.lefthook.toml', '.config/.lefthook.jsonc'])(
+    'CI-04 ignores the dotted lefthook name %s, which lefthook only reads at the root',
+    async (file) => {
+      const ctx = fakeContext({ [file]: 'pre-commit:\n' });
+      expect((await check('CI-04')).run(ctx).passed).toBe(false);
+    },
+  );
 });
 
 describe('hygiene checks', () => {
@@ -1035,29 +1032,23 @@ describe('hygiene checks', () => {
     expect((await check('HYG-03')).run(ctx).passed).toBe(true);
   });
 
-  test.each([
-    '.envrc',
-    '.env.local',
-    '.env.example',
-    '.env*\n!.env',
-  ])('HYG-02 and HYG-03 fail when .gitignore line %j does not ignore .env', async (pattern) => {
-    const ctx = fakeContext({ '.env': 'API_KEY=oops', '.gitignore': `node_modules/\n${pattern}\n` });
-    expect((await check('HYG-02')).run(ctx).passed).toBe(false);
-    expect((await check('HYG-03')).run(ctx).passed).toBe(false);
-  });
+  test.each(['.envrc', '.env.local', '.env.example', '.env*\n!.env'])(
+    'HYG-02 and HYG-03 fail when .gitignore line %j does not ignore .env',
+    async (pattern) => {
+      const ctx = fakeContext({ '.env': 'API_KEY=oops', '.gitignore': `node_modules/\n${pattern}\n` });
+      expect((await check('HYG-02')).run(ctx).passed).toBe(false);
+      expect((await check('HYG-03')).run(ctx).passed).toBe(false);
+    },
+  );
 
-  test.each([
-    '.env',
-    '/.env',
-    '**/.env',
-    '.env*',
-    '*.env',
-    '.env\n!.env.example',
-  ])('HYG-02 and HYG-03 pass when .gitignore line %j ignores .env', async (pattern) => {
-    const ctx = fakeContext({ '.env': 'API_KEY=oops', '.gitignore': `${pattern}\n` });
-    expect((await check('HYG-02')).run(ctx).passed).toBe(true);
-    expect((await check('HYG-03')).run(ctx).passed).toBe(true);
-  });
+  test.each(['.env', '/.env', '**/.env', '.env*', '*.env', '.env\n!.env.example'])(
+    'HYG-02 and HYG-03 pass when .gitignore line %j ignores .env',
+    async (pattern) => {
+      const ctx = fakeContext({ '.env': 'API_KEY=oops', '.gitignore': `${pattern}\n` });
+      expect((await check('HYG-02')).run(ctx).passed).toBe(true);
+      expect((await check('HYG-03')).run(ctx).passed).toBe(true);
+    },
+  );
 
   test('HYG-03 fails on an env file the .gitignore patterns do not match', async () => {
     const ctx = fakeContext({ '.env.local': 'API_KEY=oops', '.gitignore': '.env\n' });
@@ -1326,13 +1317,16 @@ describe('hygiene checks', () => {
     ],
     ['package.json', { license: 'UNLICENSED' }, 'package.json declares license "UNLICENSED"'],
     ['package.json', { license: 'Proprietary' }, 'package.json declares license "Proprietary"'],
-  ])('HYG-05 is not applicable when root %s declares a closed-source license', async (file, manifest, evidence) => {
-    const ctx = fakeContext({ [file]: JSON.stringify(manifest) });
-    const outcome = (await check('HYG-05')).run(ctx);
-    expect(outcome.passed).toBe(false);
-    expect(outcome.applicable).toBe(false);
-    expect(outcome.evidence).toBe(`${evidence}; HYG-05 does not apply.`);
-  });
+  ])(
+    'HYG-05 is not applicable when root %s declares a closed-source license',
+    async (file, manifest, evidence) => {
+      const ctx = fakeContext({ [file]: JSON.stringify(manifest) });
+      const outcome = (await check('HYG-05')).run(ctx);
+      expect(outcome.passed).toBe(false);
+      expect(outcome.applicable).toBe(false);
+      expect(outcome.evidence).toBe(`${evidence}; HYG-05 does not apply.`);
+    },
+  );
 
   test('HYG-05 still fails when package.json is private without a closed-source license', async () => {
     const ctx = fakeContext({ 'package.json': JSON.stringify({ private: true }) });

@@ -79,8 +79,11 @@ from L2 to L3 in this PR" instead of just a snapshot. It updates the same
 comment on every push (matched via a hidden marker), rather than posting a
 new one each time.
 
-This is opt-in and requires the calling workflow to grant
-`pull-requests: write` — the action cannot request that permission for you:
+Opt in to sticky comments by granting the calling workflow `pull-requests: write`
+and enabling `comment: 'true'`.
+
+For sticky comments on self-hosted runners, use GitHub Actions Runner v2.327.1
+or later. [GitHub Script runtime requirements](https://github.com/actions/github-script/tree/v9#v8)
 
 When `config` is set, the main scan, base-branch baseline, and current diff all
 use that same explicit configuration. Leave `config` empty to preserve config

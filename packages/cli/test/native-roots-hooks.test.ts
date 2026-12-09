@@ -185,17 +185,18 @@ describe('tool-native scan roots', () => {
     ]);
   });
 
-  test.each(
-    PATH_SPECS.filter((spec) => spec.nativeRoot),
-  )('$toolId $kind recognizes its physical path when $nativeRoot is the scan root', (spec) => {
-    const canonicalPath = canonicalExamples.find(
-      (candidate) => candidate.startsWith(`${spec.nativeRoot}/`) && spec.pathRegex.test(candidate),
-    );
-    expect(canonicalPath).toBeDefined();
-    const physicalPath = canonicalPath!.slice(spec.nativeRoot!.length + 1);
-    const ctx = fakeContext({ [physicalPath]: 'content' }, `/repo/${spec.nativeRoot}`);
-    expect(matchPathSpec(ctx, spec)).toEqual([{ path: physicalPath, canonicalPath, nativeDepth: 0 }]);
-  });
+  test.each(PATH_SPECS.filter((spec) => spec.nativeRoot))(
+    '$toolId $kind recognizes its physical path when $nativeRoot is the scan root',
+    (spec) => {
+      const canonicalPath = canonicalExamples.find(
+        (candidate) => candidate.startsWith(`${spec.nativeRoot}/`) && spec.pathRegex.test(candidate),
+      );
+      expect(canonicalPath).toBeDefined();
+      const physicalPath = canonicalPath!.slice(spec.nativeRoot!.length + 1);
+      const ctx = fakeContext({ [physicalPath]: 'content' }, `/repo/${spec.nativeRoot}`);
+      expect(matchPathSpec(ctx, spec)).toEqual([{ path: physicalPath, canonicalPath, nativeDepth: 0 }]);
+    },
+  );
 
   test('does not treat generic config filenames as harness artifacts under an arbitrary root', () => {
     const ctx = fakeContext(
