@@ -14,7 +14,8 @@ here should be all you need before opening a PR.
   our own history for an example of a real-world test that shipped several
   fixes.
 - **Propose or add a check.** New tools, new conventions, new artifacts worth
-  rewarding. See [ROADMAP.md](ROADMAP.md) for what's already planned.
+  rewarding. Search the [open issues](https://github.com/paladini/harness-score/issues)
+  for existing proposals.
 - **Improve the guide.** Docs fixes, clearer recipes, better examples.
 - **Fix a bug** in the CLI, the plugin, or the GitHub Action.
 

@@ -5,10 +5,7 @@ This document plans extending harness-score's single Cursor plugin
 per-tool plugins — Claude Code, Windsurf,
 OpenAI Codex CLI, VS Code, OpenCode, Cline, Continue.dev, Zed, JetBrains
 AI Assistant (Junie), and others — that all wrap the same deterministic
-scanner, published from one repository. It answers the question raised (but
-deliberately not designed) in [ROADMAP.md](ROADMAP.md#also-under-consideration-not-yet-scheduled):
-*"expanding beyond Cursor-specific artifacts... needs its own branding/scope
-decision before design."*
+scanner, published from one repository.
 
 **Phase 0 (Claude Code) is implemented** — see
 [Suggested sequencing](#suggested-sequencing) below for what shipped.
@@ -112,11 +109,7 @@ implementing, since these surfaces move fast.
   6,000-char global / 12,000-char per-file limit).
 - **Distribution:** there is no marketplace or install command — these are
   plain files a user copies into their own repo's `.windsurf/` directory.
-  Distribution means: a docs page with the file contents to copy, or a
-  copier script (`npx harness-score --emit windsurf > .windsurf/workflows/harness-audit.md`,
-  see [Also under consideration](ROADMAP.md#also-under-consideration-not-yet-scheduled)'s
-  `harness-score init` idea — this is a natural place for that command to
-  grow into).
+  Distribution means a docs page with the file contents to copy.
 - **Effort:** low. Markdown only, but respect the character limits (the
   Cursor skill content should be checked against the 12k ceiling before
   reuse).
@@ -315,9 +308,8 @@ npm/GitHub Packages/JSR jobs:
   repo. A version bump in `plugins/claude-code/.claude-plugin/plugin.json`
   and a push to `main` is the entire "release."
 - **Windsurf / Codex / OpenCode / Cline / Continue.dev / Zed:** no publish
-  job — these all ship as documentation (a guide page with copy-paste
-  content, or files a user pulls via `npx harness-score init`, once that
-  command exists). Add a `plugins-sync` CI check (see above) so stale
+  job — these all ship as documentation with copy-paste content.
+  Add a `plugins-sync` CI check (see above) so stale
   copies can't merge.
 - **JetBrains AI Assistant / Junie:** no artifact to publish at all — this
   is a doc-only note ("`.junie/AGENTS.md` also works"), not a new package.
@@ -386,5 +378,3 @@ These need a maintainer call, not a default assumption:
 
 - No change to `packages/cli/`, the maturity model, or fixtures — this plan is
   entirely about presentation-layer wrappers.
-- No new check dimensions (unrelated to the deferred `AGT-*`/`HYG-08`-style
-  maturity model work already tracked in `ROADMAP.md`).

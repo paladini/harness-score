@@ -254,12 +254,6 @@ If you switch primary tools (e.g., Cursor → Claude Code), the harness transfer
 - The CLI is tool-aware and fully multi-harness: the terminal and markdown reports show a `Detected:` line naming every recognized tool, and `--json` output includes the same list as a `detectedHarnesses` array. Plugins catch up over time.
 - Hooks are normalized for Cursor, Claude Code, Copilot, Codex, and Devin. Devin is **detection-only** in the CLI (no plugin yet); the scanner reads supported repository `.devin/` paths and allowlisted Devin Local user paths, not gitignored `.devin/config.local.json`.
 
-**Planned (post-1.0):**
-
-- Interactive `harness-score init` scaffolding (deterministic templates per tool).
-- SARIF output for enterprise CI/security tooling integration.
-- Ecosystem detector improvements (recognize more tool variants and config locations).
-
 ## FAQs
 
 **Q: Do I need to configure all supported tools?**

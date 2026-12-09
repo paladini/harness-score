@@ -212,12 +212,6 @@ Primary tool बदलें (जैसे Cursor → Claude Code), harness grad
 - CLI tool-aware और fully multi-harness: terminal और markdown reports `Detected:` line दिखाते हैं जो हर recognized tool नाम लेती है, `--json` output में `detectedHarnesses` array। Plugins समय के साथ catch up करेंगे।
 - Hooks Cursor, Claude Code और Devin के लिए recognized — अन्य tools के hook systems (जैसे emerge हों) registry entries चाहिए। Devin CLI में **केवल detection** है (अभी plugin नहीं); scanner केवल repository `.devin/` paths पढ़ता है — gitignored `.devin/config.local.json` या user-home Devin settings नहीं।
 
-**Planned (post-1.0):**
-
-- Interactive `harness-score init` scaffolding (per tool deterministic templates)।
-- Enterprise CI/security tooling के लिए SARIF output।
-- Ecosystem detector improvements (और tool variants और config locations recognize)।
-
 ## FAQs
 
 **Q: क्या सभी supported tools configure करने होंगे?**
