@@ -23,7 +23,8 @@
 严格的类型检查器对智能体工作价值最高，因为它在每次编辑时以零边际成本运行、完全确定性，且错误信息足够精确，智能体可自主据此行动。
 
 - TypeScript：`"strict": true` — 非 strict 的 TS 会静默放弃大部分价值。
-- Python：mypy 或 pyright，放在 CI 中，而非仅在 IDE。
+- Python：mypy、pyright 或 ty，放在 CI 中，而非仅在 IDE。
+- PHP：phpstan 或 psalm（存在时在 `phpstan.neon*` 中读取 `level:`），放在 CI 中，而非仅在本地。
 - Go、Rust、Java、C#：编译器已承担此职责；确保智能体宣布完成前先完成构建。
 
 这也是语言策略上的论据：类型化代码库在度量上更*易于 harness 化* — 编译器免费监督每一次智能体编辑。
@@ -35,7 +36,7 @@
 1. **快。** 智能体能在几秒内跑完的套件，会在每次改动后运行；需要 20 分钟的套件则几乎不会跑。即使完整套件较慢，也应保留快速子集（`npm test`）。
 2. **一条清晰命令即可运行**，并在 `AGENTS.md` 中写清。若测试需要三个环境变量和数据库，请用脚本封装初始化。
 3. **确定性。** 不稳定的测试会教智能体（像人类一样）忽略红灯。
-4. **行为导向。** 锁定实现细节的测试会阻碍合法重构；锁定行为的测试能捕获真实回归。Fowler 的「经核准 fixtures」模式 — 经人工审查的黄金基准文件、由机器检查 — 对智能体密集型代码库很有效。
+4. **行为导向。** 锁定实现细节的测试会阻碍合法重构；锁定行为的测试能捕获真实回归。[approved fixtures](https://lexler.github.io/augmented-coding-patterns/patterns/approved-fixtures/) 模式 — 经人工审查的黄金基准文件、由机器检查 — Böckeler 提到同事有选择地使用它，对智能体密集型代码库很有效。
 
 值得写入 rule 的约定：**新行为应伴随测试落地，且为变绿而删除失败测试绝不可接受。** 若允许，智能体两者都会做。
 
@@ -51,7 +52,7 @@
 
 ## 架构适切性：结构的传感器
 
-Fowler 的第二项调节维度是架构适切性 — 验证结构、而非仅语法的传感器：
+Böckeler 的第二项调节维度是架构适切性 — 验证结构、而非仅语法的传感器：
 
 - **依赖规则**：「core 永不从 api import」— ArchUnit（JVM）、dependency-cruiser（JS/TS）、import-linter（Python）。
 - Monorepo 中的**模块边界**：Nx/Turborepo 边界检查。

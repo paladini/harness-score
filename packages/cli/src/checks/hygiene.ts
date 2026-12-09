@@ -7,7 +7,62 @@ import { detectEcosystems } from './sensors.js';
 const ENV_FILE_RE = /(^|\/)\.env(\.[^/]+)?$/;
 const ENV_TEMPLATE_RE = /\.(example|sample|template|dist)$/;
 const CREDENTIAL_WORDS = new Set(['token', 'key', 'secret', 'password', 'passwd', 'auth', 'apikey']);
-const ENV_INTERPOLATION_RE = /\$\{[A-Za-z_][A-Za-z0-9_]*\}/;
+/**
+ * Secret references in each MCP client's documented syntax: `${VAR}` and
+ * `${VAR:-}` (Claude Code), `${env:VAR}` (Cursor, VS Code),
+ * `${input:id}` (VS Code), `{env:VAR}` (OpenCode), `${{ secrets.NAME }}` (Continue).
+ */
+const SECRET_REFERENCE_RE =
+  /\$\{[A-Za-z_][A-Za-z0-9_]*(?::-)?\}|\$?\{env:[A-Za-z_][A-Za-z0-9_]*\}|\$\{input:[\w.-]+\}|\$\{\{\s*secrets\.[\w-]+\s*\}\}/;
+/** A Claude Code `${VAR:-default}` with a non-empty default commits that default as a literal. */
+const LITERAL_FALLBACK_RE = /\$\{[A-Za-z_][A-Za-z0-9_]*:-[^}]/;
+
+function isSecretReference(value: string): boolean {
+  return SECRET_REFERENCE_RE.test(value) && !LITERAL_FALLBACK_RE.test(value);
+}
+
+const CLOSED_SOURCE_LICENSES = new Set(['proprietary', 'unlicensed']);
+
+function readJsonObject(ctx: ScanContext, path: string): Record<string, unknown> | null {
+  const content = ctx.read(path);
+  if (content === null) return null;
+  const parsed = safeJsonParse(content);
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
+  return parsed as Record<string, unknown>;
+}
+
+/** npm/Composer closed-source token, quoted as declared. Arrays are not a package.json license. */
+function closedSourceLicenseString(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const trimmed = value.trim();
+  if (!CLOSED_SOURCE_LICENSES.has(trimmed.toLowerCase())) return null;
+  return JSON.stringify(trimmed);
+}
+
+/** Composer `license` is a string or an array; every entry must be closed-source. */
+function closedSourceComposerLicense(value: unknown): string | null {
+  const asString = closedSourceLicenseString(value);
+  if (asString) return asString;
+  if (!Array.isArray(value) || value.length === 0) return null;
+  const labels = value.map((entry) => closedSourceLicenseString(entry));
+  if (labels.some((label) => label === null)) return null;
+  return JSON.stringify(value.map((entry) => (entry as string).trim()));
+}
+
+/** Root manifests only. A nested package must not waive the repository LICENSE check. */
+function closedSourceLicenseEvidence(ctx: ScanContext): string | null {
+  const composer = readJsonObject(ctx, 'composer.json');
+  const composerLicense = composer ? closedSourceComposerLicense(composer.license) : null;
+  if (composerLicense) {
+    return `composer.json declares license ${composerLicense}; HYG-05 does not apply.`;
+  }
+  const pkg = readJsonObject(ctx, 'package.json');
+  const pkgLicense = pkg ? closedSourceLicenseString(pkg.license) : null;
+  if (pkgLicense) {
+    return `package.json declares license ${pkgLicense}; HYG-05 does not apply.`;
+  }
+  return null;
+}
 
 /**
  * A key is credential-shaped only if one of its camelCase/snake_case/kebab-case
@@ -22,6 +77,8 @@ function isCredentialShapedKey(key: string): boolean {
     .split(/[_\-\s]+/)
     .map((s) => s.toLowerCase())
     .filter(Boolean);
+  // Codex `bearer_token_env_var = "NAME"` holds the variable's name, not the secret.
+  if (segments.at(-2) === 'env' && segments.at(-1) === 'var') return false;
   return segments.some(
     (s) => CREDENTIAL_WORDS.has(s) || (s.endsWith('s') && CREDENTIAL_WORDS.has(s.slice(0, -1))),
   );
@@ -64,20 +121,115 @@ function credentialShapedValues(node: unknown, keyIsCredential = false): string[
   return values;
 }
 
-function gitignoreCoversEnv(ctx: ScanContext): boolean {
-  const content = ctx.read('.gitignore');
-  if (content === null) return false;
-  return content.split(/\r?\n/).some((l) => /^\s*\*?\*?\/?\.env/.test(l.trim()));
+/**
+ * VS Code's top-level `inputs` only declare prompts (`"password": true` hides
+ * what the user types), so they never hold a secret value.
+ */
+function withoutVsCodeInputs(file: string, parsed: unknown): unknown {
+  if (
+    !/(^|\/)\.vscode\/mcp\.json$/.test(file) ||
+    !parsed ||
+    typeof parsed !== 'object' ||
+    Array.isArray(parsed)
+  ) {
+    return parsed;
+  }
+  const { inputs: _inputs, ...rest } = parsed as Record<string, unknown>;
+  return rest;
+}
+
+/** Credential-valued YAML/TOML entries used by Continue and Codex MCP configs. */
+function credentialValuesFromKeyValueConfig(content: string): string[] {
+  const values: string[] = [];
+  for (const line of content.split(/\r?\n/)) {
+    const match = line.match(/^\s*["']?([A-Za-z_][\w-]*)["']?\s*[:=]\s*(.*?)\s*(?:#.*)?$/);
+    if (!match || !isCredentialShapedKey(match[1]!)) continue;
+    const raw = match[2]!.trim().replace(/,\s*$/, '');
+    if (!raw || raw === '|' || raw === '>') continue;
+    const unwrapped = raw.replace(/^(?:['"])(.*)(?:['"])$/, '$1');
+    if (unwrapped.startsWith('[') && unwrapped.endsWith(']')) {
+      values.push(
+        ...unwrapped
+          .slice(1, -1)
+          .split(',')
+          .map((value) => value.trim().replace(/^['"]|['"]$/g, '')),
+      );
+    } else {
+      values.push(unwrapped);
+    }
+  }
+  return values;
+}
+
+interface IgnoreRule {
+  re: RegExp;
+  negate: boolean;
+  dirOnly: boolean;
+  /** Patterns with a slash match from the root; others match a name at any depth. */
+  anchored: boolean;
+}
+
+function globToRegExp(glob: string): RegExp {
+  let src = '';
+  for (let i = 0; i < glob.length; i++) {
+    const c = glob.charAt(i);
+    if (glob.startsWith('**/', i)) {
+      src += '(?:.*/)?';
+      i += 2;
+    } else if (glob.startsWith('**', i)) {
+      src += '.*';
+      i += 1;
+    } else if (c === '*') src += '[^/]*';
+    else if (c === '?') src += '[^/]';
+    else src += c.replace(/[.+^${}()|[\]\\]/g, '\\$&');
+  }
+  return new RegExp(`^${src}$`);
+}
+
+/** The root .gitignore as ordered rules (wildcards, `**`, `!` and trailing `/`). */
+function gitignoreRules(ctx: ScanContext): IgnoreRule[] {
+  const rules: IgnoreRule[] = [];
+  for (const raw of (ctx.read('.gitignore') ?? '').split(/\r?\n/)) {
+    let line = raw.trim();
+    if (line === '' || line.startsWith('#')) continue;
+    const negate = line.startsWith('!');
+    if (negate) line = line.slice(1);
+    const dirOnly = line.endsWith('/');
+    if (dirOnly) line = line.slice(0, -1);
+    const anchored = line.includes('/');
+    if (line.startsWith('/')) line = line.slice(1);
+    if (line !== '') rules.push({ re: globToRegExp(line), negate, dirOnly, anchored });
+  }
+  return rules;
+}
+
+/** Whether `path` is ignored: the last matching rule wins, and an ignored parent directory ignores everything in it. */
+function isIgnored(rules: IgnoreRule[], path: string): boolean {
+  const parts = path.split('/');
+  for (let i = 1; i <= parts.length; i++) {
+    const isDir = i < parts.length;
+    const subpath = parts.slice(0, i).join('/');
+    let ignored = false;
+    for (const rule of rules) {
+      if (rule.dirOnly && !isDir) continue;
+      if (rule.re.test(rule.anchored ? subpath : (parts[i - 1] ?? ''))) ignored = !rule.negate;
+    }
+    if (ignored) return true;
+  }
+  return false;
 }
 
 const LOCKFILES: Array<{ file: string; ecosystems: string[] }> = [
   { file: 'package-lock.json', ecosystems: ['node'] },
+  { file: 'npm-shrinkwrap.json', ecosystems: ['node'] },
   { file: 'pnpm-lock.yaml', ecosystems: ['node'] },
   { file: 'yarn.lock', ecosystems: ['node'] },
   { file: 'bun.lockb', ecosystems: ['node'] },
   { file: 'bun.lock', ecosystems: ['node'] },
   { file: 'uv.lock', ecosystems: ['python'] },
   { file: 'poetry.lock', ecosystems: ['python'] },
+  { file: 'pdm.lock', ecosystems: ['python'] },
+  { file: 'pylock.toml', ecosystems: ['python'] },
   { file: 'Pipfile.lock', ecosystems: ['python'] },
   { file: 'requirements.txt', ecosystems: ['python'] },
   { file: 'go.sum', ecosystems: ['go'] },
@@ -110,7 +262,7 @@ export const hygieneChecks: Check[] = [
       if (!ctx.has('.gitignore')) {
         return { passed: false, evidence: 'No .gitignore to inspect.' };
       }
-      return gitignoreCoversEnv(ctx)
+      return isIgnored(gitignoreRules(ctx), '.env')
         ? { passed: true, evidence: '.gitignore contains a .env pattern.' }
         : { passed: false, evidence: '.gitignore has no .env pattern.' };
     },
@@ -130,10 +282,28 @@ export const hygieneChecks: Check[] = [
           evidence: 'No real .env files in the tree (templates like .env.example are fine).',
         };
       }
-      const covered = gitignoreCoversEnv(ctx);
-      return covered
+      // .gitignore only affects untracked files, so a committed env file is exposed whatever it says.
+      const tracked = envFiles.filter((f) => ctx.isTracked?.(f) === true);
+      if (tracked.length > 0) {
+        return {
+          passed: false,
+          evidence: `Env file(s) tracked by git: ${tracked.slice(0, 3).join(', ')}. .gitignore does not untrack committed files; run git rm --cached.`,
+        };
+      }
+      // undefined means a repository whose index couldn't be read, so a .gitignore match proves nothing.
+      // A context without isTracked() can't see git at all and is judged on .gitignore alone.
+      const unknown = ctx.isTracked ? envFiles.filter((f) => ctx.isTracked?.(f) === undefined) : [];
+      if (unknown.length > 0) {
+        return {
+          passed: false,
+          evidence: `Could not read the git index to tell whether git tracks env file(s): ${unknown.slice(0, 3).join(', ')}. Check with git ls-files.`,
+        };
+      }
+      const rules = gitignoreRules(ctx);
+      const unignored = envFiles.filter((f) => !isIgnored(rules, f));
+      return unignored.length === 0
         ? { passed: true, evidence: `${envFiles.length} .env file(s) present but covered by .gitignore.` }
-        : { passed: false, evidence: `Unignored env file(s): ${envFiles.slice(0, 3).join(', ')}.` };
+        : { passed: false, evidence: `Unignored env file(s): ${unignored.slice(0, 3).join(', ')}.` };
     },
   },
   {
@@ -142,7 +312,7 @@ export const hygieneChecks: Check[] = [
     title: 'MCP configuration free of credentials',
     points: 4,
     remediation:
-      'Never inline API keys in MCP config (.cursor/mcp.json, .mcp.json, .agents/mcp_config.json) — use ${VAR} interpolation and document required variables in .env.example.',
+      'Never inline API keys in MCP config (.cursor/mcp.json, .mcp.json, .agents/mcp_config.json, .continue/mcpServers/, .vscode/mcp.json, opencode.json, or Devin MCP config) — use environment interpolation and document required variables in .env.example.',
     run(ctx) {
       const mcpFiles = mcpConfigPaths(ctx);
       if (mcpFiles.length === 0) {
@@ -166,9 +336,10 @@ export const hygieneChecks: Check[] = [
     remediation: 'Add a LICENSE file — required for open-source distribution and plugin marketplaces.',
     run(ctx) {
       const license = ['LICENSE', 'LICENSE.md', 'LICENSE.txt', 'COPYING'].find((f) => ctx.has(f));
-      return license
-        ? { passed: true, evidence: `Found ${license}.` }
-        : { passed: false, evidence: 'No LICENSE file at repository root.' };
+      if (license) return { passed: true, evidence: `Found ${license}.` };
+      const declared = closedSourceLicenseEvidence(ctx);
+      if (declared) return { passed: false, applicable: false, evidence: declared };
+      return { passed: false, evidence: 'No LICENSE file at repository root.' };
     },
   },
   {
@@ -237,7 +408,8 @@ export const hygieneChecks: Check[] = [
       if (mcpFiles.length === 0) {
         return {
           passed: false,
-          evidence: 'No MCP config found (.cursor/mcp.json, .mcp.json, or .agents/mcp_config.json).',
+          applicable: false,
+          evidence: 'No MCP config is in use; HYG-08 does not apply.',
         };
       }
       for (const file of mcpFiles) {
@@ -246,11 +418,17 @@ export const hygieneChecks: Check[] = [
           return { passed: false, evidence: `${file} contains a literal credential signature (see HYG-04).` };
         }
         const parsed = safeJsonParse(content);
-        if (parsed === undefined) {
+        let credentialValues: string[];
+        if (parsed !== undefined) {
+          credentialValues = credentialShapedValues(withoutVsCodeInputs(file, parsed));
+        } else if (/\.(?:ya?ml|toml)$/i.test(file)) {
+          credentialValues = credentialValuesFromKeyValueConfig(content);
+        } else if (/\.jsonc$/i.test(file)) {
+          credentialValues = credentialValuesFromKeyValueConfig(content);
+        } else {
           return { passed: false, evidence: `${file} is not valid JSON.` };
         }
-        const credentialValues = credentialShapedValues(parsed);
-        const uninterpolated = credentialValues.filter((v) => !ENV_INTERPOLATION_RE.test(v));
+        const uninterpolated = credentialValues.filter((v) => !isSecretReference(v));
         if (uninterpolated.length > 0) {
           return {
             passed: false,

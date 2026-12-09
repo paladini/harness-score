@@ -1,4 +1,11 @@
 #!/usr/bin/env node
+/**
+ * Command-line entrypoint for scanning a repository and rendering its report.
+ *
+ * Run with `harness-score --help` to see available options. Import the main
+ * package entrypoint instead when integrating the scanner into an application.
+ * @module
+ */
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import {
@@ -14,6 +21,7 @@ import { renderMarkdown } from './report/markdown.js';
 import { renderTerminal } from './report/terminal.js';
 import { buildReport, TOOL_VERSION } from './score.js';
 import type { Report } from './types.js';
+import { formatIncompleteReason, reportScopeIsComplete, reportVerdict } from './verdict.js';
 
 const HELP = `harness-score — deterministic harness-maturity scanner for AI-assisted repositories
 
@@ -29,9 +37,14 @@ Options:
   --config <file>      Load scan configuration from a JSON file
   --scope <scopes>     Include global harness scopes: user, system (comma-separated)
   --gate <mode>        Score used for --min-level: maturity (repo-only, default) or effective
+  --references         Also check the file, directory, glob and anchor references written in
+                       AGENTS.md, rules, skills and specs (informational: never changes the
+                       score, the level or the exit code)
   --quiet              Suppress the terminal report
   --version            Print version
   --help               Show this help
+
+Exit codes: 0 complete/pass, 1 complete scan below --min-level, 2 invalid usage or incomplete gated scan.
 
 Configuration file (optional): .harness-score.json in the scan root.
 See the guide: https://paladini.github.io/harness-score/guide/measure-and-improve
@@ -53,6 +66,7 @@ interface Args {
   configPath: string | null;
   scopeFlags: ScopeFlag[] | null;
   gate: GateMode | null;
+  references: boolean;
 }
 
 function parseArgs(argv: string[]): Args {
@@ -67,6 +81,7 @@ function parseArgs(argv: string[]): Args {
     configPath: null,
     scopeFlags: null,
     gate: null,
+    references: false,
   };
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i]!;
@@ -83,6 +98,9 @@ function parseArgs(argv: string[]): Args {
         break;
       case '--json':
         args.json = true;
+        break;
+      case '--references':
+        args.references = true;
         break;
       case '--quiet':
       case '-q':
@@ -169,6 +187,24 @@ function gatedLevel(report: Report): Report['level'] {
   return report.level;
 }
 
+function requestedVerdictScopes(report: Report): Array<'maturity' | 'effective'> {
+  const scopes: Array<'maturity' | 'effective'> = ['maturity'];
+  if (report.gate === 'effective' || report.scopes.effective.some((scope) => scope !== 'repo')) {
+    scopes.push('effective');
+  }
+  return scopes;
+}
+
+function incompleteRequestedScopes(report: Report): Array<'maturity' | 'effective'> {
+  return requestedVerdictScopes(report).filter((scope) => !reportScopeIsComplete(report, scope));
+}
+
+function gateExitCode(report: Report, minLevel: number | null): 0 | 1 | 2 {
+  if (!reportScopeIsComplete(report, report.gate)) return 2;
+  if (minLevel !== null && gatedLevel(report).index < minLevel) return 1;
+  return 0;
+}
+
 const args = parseArgs(process.argv.slice(2));
 const rootAbs = path.resolve(args.root);
 if (!fs.existsSync(rootAbs) || !fs.statSync(rootAbs).isDirectory()) {
@@ -186,7 +222,7 @@ try {
   fail(String(error).replace(/^Error: /, ''));
 }
 
-const report = buildReport(rootAbs, scanConfig);
+const report = buildReport(rootAbs, scanConfig, { references: args.references });
 
 let baseline: Report | null = null;
 let diff: ReturnType<typeof computeDiff> | null = null;
@@ -204,6 +240,12 @@ if (args.diff !== null) {
     );
   }
   baseline = parsed;
+  if (!reportScopeIsComplete(baseline, 'maturity')) {
+    fail('--diff: baseline maturity report is incomplete and cannot be compared.');
+  }
+  if (!reportScopeIsComplete(report, 'maturity')) {
+    fail('--diff: current maturity report is incomplete and cannot be compared.');
+  }
   diff = computeDiff(baseline, report);
 }
 
@@ -229,14 +271,25 @@ if (args.badge !== null) {
   if (!args.quiet) process.stderr.write(`badge written to ${args.badge}\n`);
 }
 
-if (args.minLevel !== null) {
+const incompleteScopes = incompleteRequestedScopes(report);
+for (const scope of incompleteScopes) {
+  const reasons = reportVerdict(report, scope).reasons.map(formatIncompleteReason).join('; ');
+  process.stderr.write(
+    `harness-score: ${scope} scan is incomplete; no authoritative ${scope} verdict is available` +
+      `${reasons ? `: ${reasons}` : '.'}\n`,
+  );
+}
+
+const exitCode = gateExitCode(report, args.minLevel);
+if (exitCode === 2) {
+  process.exit(2);
+}
+
+if (exitCode === 1 && args.minLevel !== null) {
   const level = gatedLevel(report);
-  if (level.index < args.minLevel) {
-    const gateLabel = report.gate === 'effective' ? 'effective' : 'maturity';
-    process.stderr.write(
-      `harness-score: ${gateLabel} L${level.index} is below required L${args.minLevel} — ` +
-        `missing: ${level.nextLevelGaps.join('; ') || 'see failed checks'}\n`,
-    );
-    process.exit(1);
-  }
+  process.stderr.write(
+    `harness-score: ${report.gate} L${level.index} is below required L${args.minLevel} — ` +
+      `missing: ${level.nextLevelGaps.join('; ') || 'see failed checks'}\n`,
+  );
+  process.exit(1);
 }

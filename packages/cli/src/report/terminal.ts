@@ -1,6 +1,9 @@
 import type { ReportDiff } from '../diff.js';
 import { toolDisplayName } from '../harness/registry.js';
-import type { Report } from '../types.js';
+import { label, referenceOverview } from '../references/format.js';
+import { checkIsScored } from '../score.js';
+import type { CheckResult, ReferenceReport, Report } from '../types.js';
+import { formatIncompleteReason, reportScopeIsComplete, reportVerdict } from '../verdict.js';
 
 const useColor = process.stdout.isTTY === true && process.env.NO_COLOR === undefined;
 
@@ -47,6 +50,13 @@ function renderDiffSection(diff: ReportDiff): string[] {
       ),
     );
   }
+  if (diff.scanIncludePathsChanged) {
+    lines.push(
+      yellow(
+        `  ${WARN} Baseline used different scan.includePaths ${MIDDOT} score deltas may reflect visibility of additional repository paths.`,
+      ),
+    );
+  }
   lines.push(
     `    Level: L${diff.level.before} ${MIDDOT} ${diff.level.beforeName} ${ARROW} ` +
       `L${diff.level.after} ${MIDDOT} ${diff.level.afterName} (${signed(diff.level.delta)})`,
@@ -62,13 +72,27 @@ function renderDiffSection(diff: ReportDiff): string[] {
   }
   const gained = diff.checksChanged.filter((c) => c.change === 'newly-passing');
   const lost = diff.checksChanged.filter((c) => c.change === 'newly-failing');
+  const becameApplicable = diff.checksChanged.filter((c) => c.change === 'became-applicable');
+  const becameNotApplicable = diff.checksChanged.filter((c) => c.change === 'became-not-applicable');
   if (gained.length > 0) {
     lines.push(`    ${green('Newly passing:')} ${gained.map((c) => c.id).join(', ')}`);
   }
   if (lost.length > 0) {
     lines.push(`    ${red('Newly failing:')} ${lost.map((c) => c.id).join(', ')}`);
   }
-  if (gained.length === 0 && lost.length === 0 && diff.dimensions.every((d) => d.delta === 0)) {
+  if (becameApplicable.length > 0) {
+    lines.push(`    ${dim('Now applicable:')} ${becameApplicable.map((c) => c.id).join(', ')}`);
+  }
+  if (becameNotApplicable.length > 0) {
+    lines.push(`    ${dim('Now not applicable:')} ${becameNotApplicable.map((c) => c.id).join(', ')}`);
+  }
+  if (
+    gained.length === 0 &&
+    lost.length === 0 &&
+    becameApplicable.length === 0 &&
+    becameNotApplicable.length === 0 &&
+    diff.dimensions.every((d) => d.delta === 0)
+  ) {
     lines.push(dim('    No change.'));
   }
   lines.push('');
@@ -77,40 +101,114 @@ function renderDiffSection(diff: ReportDiff): string[] {
 
 function effectiveDiffers(report: Report): boolean {
   return (
+    reportVerdict(report, 'effective').status !== reportVerdict(report, 'maturity').status ||
     report.effective.level.index !== report.level.index ||
     report.effective.score.percent !== report.score.percent
   );
+}
+
+function hasEffectiveScope(report: Report): boolean {
+  return report.scopes.effective.some((scope) => scope !== 'repo');
+}
+
+function renderIncompleteReasons(report: Report, scope: 'maturity' | 'effective'): string[] {
+  return reportVerdict(report, scope).reasons.map(
+    (reason) => `    ${yellow(WARN)} ${scope}: ${formatIncompleteReason(reason)}`,
+  );
+}
+
+function notApplicableChecks(checks: CheckResult[]): CheckResult[] {
+  return checks.filter((check) => check.applicable === false && check.severity !== 'off');
 }
 
 function formatScopes(scopes: string[]): string {
   return scopes.join(', ');
 }
 
+function renderReferencesSection(references: ReferenceReport): string[] {
+  const overview = referenceOverview(references);
+  const lines = [bold('  References') + dim(' (informational, not part of the score)')];
+  lines.push(`  ${overview.documents}`);
+  lines.push(`  ${overview.states}`);
+  if (overview.incomplete) {
+    lines.push(yellow(`  ${WARN} the scan was incomplete, so a missing target may not be a defect`));
+  }
+  if (overview.inconsistent.length > 0) {
+    lines.push(bold('  Inconsistent:'));
+    for (const item of overview.inconsistent) {
+      lines.push(`   ${red(CROSS)} ${bold(item.location)} ${item.text} ${dim(`${ARROW} ${item.evidence}`)}`);
+    }
+    if (overview.hidden > 0) {
+      lines.push(dim(`   ${MIDDOT} and ${overview.hidden} more (use --json for the full list)`));
+    }
+  }
+  if (overview.other.length > 0) {
+    lines.push(bold('  Other outcomes:'));
+    for (const item of overview.other) {
+      lines.push(`   ${dim(MIDDOT)} ${label(item.state)} / ${item.reason}: ${item.count}`);
+    }
+  }
+  const [heading, ...details] = overview.specifications;
+  lines.push(`  ${bold(heading!)}`);
+  for (const detail of details) lines.push(`   ${dim(MIDDOT)} ${detail}`);
+  lines.push('');
+  return lines;
+}
+
+/** Render a report and optional comparison for a terminal. */
 export function renderTerminal(report: Report, diff?: ReportDiff | null): string {
   const lines: string[] = [];
   const levelPaint = LEVEL_COLOR[report.level.index] ?? red;
+  const maturityComplete = reportScopeIsComplete(report, 'maturity');
+  const effectiveComplete = reportScopeIsComplete(report, 'effective');
+  const showEffective = hasEffectiveScope(report) || effectiveDiffers(report);
   lines.push('');
   lines.push(bold(`  harness-score v${report.tool.version}`) + dim(`  ${report.root}`));
   lines.push('');
-  if (report.truncated) {
+  if (!maturityComplete) {
     lines.push(
       yellow(
-        `  ${WARN} Scan stopped early after hitting the file-count cap ${MIDDOT} results below may be incomplete.`,
+        `  ${WARN} Maturity scan incomplete ${MIDDOT} provisional maturity results are not authoritative.`,
       ),
     );
+    lines.push(...renderIncompleteReasons(report, 'maturity'));
+  }
+  if (showEffective && !effectiveComplete) {
+    lines.push(
+      yellow(
+        `  ${WARN} Effective scan incomplete ${MIDDOT} provisional effective results are not authoritative.`,
+      ),
+    );
+    lines.push(...renderIncompleteReasons(report, 'effective'));
+  }
+  if (!maturityComplete || (showEffective && !effectiveComplete)) {
     lines.push('');
   }
-  const cappedMarker = report.level.capped ? ` ${yellow('(capped)')}` : '';
-  lines.push(
-    `  ${bold('Maturity:')} ${levelPaint(bold(`L${report.level.index} ${MIDDOT} ${report.level.name}`))}${cappedMarker}` +
-      `   ${bold('Score:')} ${report.score.earned}/${report.score.max} (${report.score.percent}%)` +
-      dim(`   scopes: ${formatScopes(report.scopes.maturity)}`),
-  );
-  if (effectiveDiffers(report)) {
+  if (maturityComplete) {
+    const cappedMarker = report.level.capped ? ` ${yellow('(capped)')}` : '';
+    lines.push(
+      `  ${bold('Maturity:')} ${levelPaint(bold(`L${report.level.index} ${MIDDOT} ${report.level.name}`))}${cappedMarker}` +
+        `   ${bold('Score:')} ${report.score.earned}/${report.score.max} (${report.score.percent}%)` +
+        dim(`   scopes: ${formatScopes(report.scopes.maturity)}`),
+    );
+  } else {
+    lines.push(
+      `  ${bold('Maturity:')} ${yellow(bold('unavailable - incomplete scan'))}` +
+        `   ${bold('Provisional score:')} ${report.score.earned}/${report.score.max} (${report.score.percent}%)` +
+        dim(`   scopes: ${formatScopes(report.scopes.maturity)}`),
+    );
+  }
+  if (showEffective && effectiveComplete) {
     const effPaint = LEVEL_COLOR[report.effective.level.index] ?? red;
     lines.push(
       `  ${bold('Effective:')} ${effPaint(bold(`L${report.effective.level.index} ${MIDDOT} ${report.effective.level.name}`))}` +
         `   ${bold('Score:')} ${report.effective.score.earned}/${report.effective.score.max} (${report.effective.score.percent}%)` +
+        dim(`   scopes: ${formatScopes(report.scopes.effective)}`),
+    );
+  } else if (showEffective) {
+    lines.push(
+      `  ${bold('Effective:')} ${yellow(bold('unavailable - incomplete scan'))}` +
+        `   ${bold('Provisional score:')} ${report.effective.score.earned}/${report.effective.score.max} (${report.effective.score.percent}%)` +
         dim(`   scopes: ${formatScopes(report.scopes.effective)}`),
     );
   }
@@ -127,10 +225,13 @@ export function renderTerminal(report: Report, diff?: ReportDiff | null): string
     const offText = offIds.length > 0 ? ` ${MIDDOT} ${offIds.join(', ')} ${ARROW} off` : '';
     lines.push(dim(`  Preset: ${extendsLabel}${offText}`));
   }
+  const includePaths = report.scan?.includePaths ?? [];
+  if (includePaths.length > 0) lines.push(dim(`  Scan include paths: ${includePaths.join(', ')}`));
   lines.push('');
   if (diff) {
     lines.push(...renderDiffSection(diff));
   }
+  if (!maturityComplete) lines.push(bold('  Provisional dimensions:'));
   for (const dimension of report.dimensions) {
     if (!dimension.applicable) {
       lines.push(`  ${dimension.title.padEnd(20)} ${dim('excluded by preset')}`);
@@ -143,11 +244,16 @@ export function renderTerminal(report: Report, diff?: ReportDiff | null): string
   }
   lines.push('');
 
-  const failed = report.checks.filter((c) => !c.passed && c.severity !== 'off');
+  const failed = report.checks.filter((c) => !c.passed && checkIsScored(c));
+  const notApplicable = notApplicableChecks(report.checks);
   if (failed.length === 0) {
-    lines.push(green(`  All checks passed ${MIDDOT} this repository is fully harnessed.`));
+    lines.push(
+      maturityComplete
+        ? green(`  All checks passed ${MIDDOT} this repository is fully harnessed.`)
+        : yellow(`  All provisional checks passed ${MIDDOT} completeness is required before a verdict.`),
+    );
   } else {
-    lines.push(bold(`  Improvements (${failed.length}):`));
+    lines.push(bold(`  ${maturityComplete ? '' : 'Provisional '}Improvements (${failed.length}):`));
     for (const check of failed) {
       lines.push(`   ${red(CROSS)} ${bold(check.id)} ${check.title} ${dim(`(+${check.points} pts)`)}`);
       lines.push(`     ${check.remediation}`);
@@ -155,13 +261,41 @@ export function renderTerminal(report: Report, diff?: ReportDiff | null): string
       lines.push(`     ${cyan(check.docsUrl)}`);
     }
   }
+  if (notApplicable.length > 0) {
+    lines.push('');
+    lines.push(dim(`  Not applicable (${notApplicable.length}):`));
+    for (const check of notApplicable) {
+      lines.push(`   ${dim(MIDDOT)} ${bold(check.id)} ${check.title}`);
+      lines.push(`     ${dim(check.evidence)}`);
+    }
+  }
+  const warningKeys = new Set<string>();
+  const warnings = report.checks.flatMap((check) =>
+    (check.warnings ?? [])
+      .filter((warning) => {
+        const key = `${warning.code}\0${warning.source ?? ''}\0${warning.message}`;
+        if (warningKeys.has(key)) return false;
+        warningKeys.add(key);
+        return true;
+      })
+      .map((warning) => ({ checkId: check.id, ...warning })),
+  );
+  if (warnings.length > 0) {
+    lines.push('');
+    lines.push(yellow(bold(`  Warnings (${warnings.length}):`)));
+    for (const warning of warnings) {
+      const source = warning.source ? ` ${dim(`[${warning.source}]`)}` : '';
+      lines.push(`   ${yellow(WARN)} ${bold(warning.checkId)} ${warning.code}: ${warning.message}${source}`);
+    }
+  }
   lines.push('');
-  if (report.level.nextLevelGaps.length > 0) {
+  if (maturityComplete && report.level.nextLevelGaps.length > 0) {
     lines.push(`  ${bold(`To reach L${report.level.index + 1}:`)} ${report.level.nextLevelGaps.join('; ')}`);
     if (report.level.capped && report.level.capReason) {
       lines.push(yellow(`  ${WARN} ${report.level.capReason}`));
     }
     lines.push('');
   }
+  if (report.references) lines.push(...renderReferencesSection(report.references));
   return lines.join('\n');
 }

@@ -14,7 +14,8 @@ here should be all you need before opening a PR.
   our own history for an example of a real-world test that shipped several
   fixes.
 - **Propose or add a check.** New tools, new conventions, new artifacts worth
-  rewarding. See [ROADMAP.md](ROADMAP.md) for what's already planned.
+  rewarding. Search the [open issues](https://github.com/paladini/harness-score/issues)
+  for existing proposals.
 - **Improve the guide.** Docs fixes, clearer recipes, better examples.
 - **Fix a bug** in the CLI, the plugin, or the GitHub Action.
 
@@ -22,6 +23,33 @@ Open an issue before a large PR (a new check, a check change) so we can
 agree on the approach first — check changes touch multiple files that must
 stay in sync (see below) and are easiest to get right with agreement up
 front. Small fixes (typos, docs, obvious bugs) can go straight to a PR.
+
+### Localized documentation parity
+
+The pre-commit hook checks staged documentation under `docs/index.md` and
+`docs/guide/`. If one localized version changes, stage the corresponding file
+for every maintained locale (`en`, `pt-BR`, `es`, `zh-CN`, and `hi-IN`) in the
+same commit. The check matches file paths only; it does not translate or compare
+the content. Documentation without localized counterparts, such as files under
+`docs/i18n/`, is outside this check.
+
+Install dependencies with `npm install` to enable Husky. The hook blocks normal
+commits when a counterpart is missing and lists the paths to stage. Local Git
+hooks can be bypassed with `--no-verify` or by disabling Husky, so this is a
+developer-side safeguard, not a server-side merge restriction.
+
+## Language on GitHub
+
+You may open issues and PR descriptions in any language. **Maintainer and
+bot comments on this repo's GitHub threads (issues, PRs, reviews) are in
+English** so the record stays accessible to all contributors. Changeset
+summaries that ship in `packages/cli/CHANGELOG.md` should also be in English,
+with explicit `@username` credit when someone other than the merge author
+contributed the change.
+
+Maintainers helping on a **fork PR** should push fixes to the PR's head
+branch so CI and review stay on that PR — not to `main` locally ahead of
+`origin/main`.
 
 ## Project layout
 

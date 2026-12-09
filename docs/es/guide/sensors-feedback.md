@@ -31,7 +31,9 @@ sus mensajes de error son lo bastante precisos para que el agente actúe solo.
 
 - TypeScript: `"strict": true` — TS no estricto renuncia silenciosamente a la
   mayor parte del valor.
-- Python: mypy o pyright, en CI, no solo en el IDE.
+- Python: mypy, pyright o ty, en CI, no solo en el IDE.
+- PHP: phpstan o psalm (lee `level:` en `phpstan.neon*` cuando exista), en
+  CI, no solo localmente.
 - Go, Rust, Java, C#: el compilador ya hace esto; asegura que el agente compile
   antes de declarar listo.
 
@@ -53,9 +55,11 @@ cambia qué significa "buenos tests":
 3. **Deterministas.** Tests flaky enseñan a agentes (como humanos) a ignorar rojo.
 4. **Comportamentales.** Tests que fijan detalles de implementación bloquean
    refactors legítimos; tests que fijan comportamiento atrapan regresiones
-   reales. El patrón "approved fixtures" de Fowler — archivos golden revisados
-   por humanos, checados por máquinas — funciona bien en codebases con muchos
-   agentes.
+   reales. El patrón
+   [approved fixtures](https://lexler.github.io/augmented-coding-patterns/patterns/approved-fixtures/)
+   — archivos golden revisados por humanos, checados por máquinas — que
+   Böckeler observa que colegas usan de forma selectiva, funciona bien en
+   codebases con muchos agentes.
 
 Y una convención que vale poner en rule: **comportamiento nuevo llega con test,
 y un test fallando nunca se borra para quedar verde.** Los agentes harán ambos
@@ -77,7 +81,7 @@ Prioridad para trabajo con agente:
 
 ## Fitness arquitectónico: sensores de estructura
 
-La segunda dimensión de regulación de Fowler es fitness arquitectónico —
+La segunda dimensión de regulación de Böckeler es fitness arquitectónico —
 sensores que verifican estructura, no solo sintaxis:
 
 - **Reglas de dependencia**: "core nunca importa de api" — ArchUnit (JVM),

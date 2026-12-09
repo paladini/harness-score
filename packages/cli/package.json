@@ -1,6 +1,6 @@
 {
   "name": "harness-score",
-  "version": "1.5.1",
+  "version": "1.12.5",
   "description": "Deterministic AI coding harness-maturity scanner for AI-assisted repositories (Cursor-flagship, expanding to other AI-first dev tools). Zero LLM calls, zero network, zero runtime dependencies.",
   "type": "module",
   "bin": {
@@ -33,6 +33,11 @@
     "cursor",
     "harness-engineering",
     "ai-assisted-development",
+    "ai-agents",
+    "coding-agents",
+    "agents-md",
+    "claude-code",
+    "codex",
     "agents",
     "guardrails",
     "maturity-model",
@@ -52,10 +57,9 @@
   },
   "devDependencies": {
     "@arethetypeswrong/cli": "^0.18.5",
-    "@types/node": "^24.0.0",
-    "@vitest/coverage-v8": "^3.0.0",
-    "tsup": "^8.5.1",
+    "@types/node": "^26.1.1",
+    "@vitest/coverage-v8": "^5.0.4",
     "typescript": "^5.6.0",
-    "vitest": "^3.0.0"
+    "vitest": "^5.0.4"
   }
 }

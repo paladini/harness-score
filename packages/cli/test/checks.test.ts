@@ -1,6 +1,84 @@
 import { describe, expect, test } from 'vitest';
 import { ALL_CHECKS } from '../src/checks/index.js';
+import { detectEcosystems } from '../src/checks/sensors.js';
+import type { HarnessArtifact } from '../src/harness/collectors.js';
+import { countRuleScopes, ruleHasValidFrontmatter, ruleIsScoped } from '../src/harness/frontmatter.js';
+import { readNormalizedHooks } from '../src/harness/hooks.js';
+import type { ToolId } from '../src/harness/registry.js';
 import { check, fakeContext } from './helpers.js';
+
+const ruleFrontmatter = (body: string) => `---\n${body}\n---\n`;
+
+describe('rule activation metadata', () => {
+  test.each([
+    ['.continue/rules/review.md', 'continue', null, true],
+    ['.claude/rules/review.md', 'claude-code', null, true],
+    ['docs/AGENTS.md', 'cursor', null, true],
+    ['.cursor/rules/review.mdc', 'cursor', ruleFrontmatter('globs: src/**'), true],
+    ['.windsurf/rules/review.md', 'windsurf', ruleFrontmatter('trigger: glob'), true],
+    ['.clinerules/review.md', 'cline', ruleFrontmatter('paths: src/**'), true],
+    ['.cline/rules/review.md', 'cline', null, true],
+    ['.github/copilot-instructions.md', 'copilot', null, true],
+    ['.rules', 'zed', null, true],
+    ['.devin/global_rules.md', 'devin', null, true],
+    ['.devin/rules/review.md', 'devin', ruleFrontmatter('globs: src/**'), true],
+    ['.github/instructions/review.md', 'copilot', ruleFrontmatter('applyTo: src/**'), true],
+    ['.continue/rules/custom.md', 'continue', ruleFrontmatter('description: applies'), true],
+    ['.agent/rules/review.md', 'antigravity', ruleFrontmatter('globs: src/**'), true],
+    ['.codex/rules/review.md', 'codex', ruleFrontmatter('description: applies'), true],
+    ['.cursor/rules/review.mdc', 'cursor', 'plain text', false],
+    ['.clinerules/review.md', 'cline', ruleFrontmatter('paths: ""'), false],
+    ['.github/instructions/review.md', 'copilot', ruleFrontmatter('applyTo: ""'), false],
+    ['.codex/rules/review.md', 'codex', ruleFrontmatter('name: review'), false],
+  ] as const)('validates activation metadata for %s (%s)', (path, tool, content, expected) => {
+    expect(ruleHasValidFrontmatter(path, tool, content)).toBe(expected);
+  });
+
+  test.each([
+    ['.cursor/rules/review.mdc', 'cursor', ruleFrontmatter('globs: src/**'), [], true],
+    ['.windsurf/rules/review.md', 'windsurf', ruleFrontmatter('trigger: src/**'), [], true],
+    ['.windsurf/rules/review.md', 'windsurf', ruleFrontmatter('trigger: always-on'), [], false],
+    ['.clinerules/review.md', 'cline', ruleFrontmatter('paths: src/**'), [], true],
+    ['.clinerules/review.md', 'cline', ruleFrontmatter('paths: x'), [], false],
+    ['.devin/rules/review.md', 'devin', ruleFrontmatter('trigger: glob'), [], true],
+    ['.devin/rules/review.md', 'devin', ruleFrontmatter('trigger: always-on'), [], false],
+    ['.github/instructions/review.md', 'copilot', ruleFrontmatter('applyTo: src/**'), [], true],
+    ['.claude/rules/review.md', 'claude-code', ruleFrontmatter('paths:\n  - src/**'), [], true],
+    ['.claude/rules/review.md', 'claude-code', ruleFrontmatter('description: always'), [], false],
+    ['.continue/rules/a.md', 'continue', null, [{ toolId: 'continue' }], false],
+    ['.continue/rules/a.md', 'continue', null, [{ toolId: 'continue' }, { toolId: 'continue' }], true],
+    ['.agent/rules/review.md', 'antigravity', ruleFrontmatter('trigger: src/**'), [], true],
+    ['.agent/rules/review.md', 'antigravity', ruleFrontmatter('trigger: always on'), [], false],
+    ['.zed/rules/review.md', 'zed', ruleFrontmatter('description: rule'), [], false],
+    ['docs/AGENTS.md', 'cursor', null, [], true],
+  ] as const)('counts scope for %s (%s)', (path, tool, content, rules, expected) => {
+    expect(ruleIsScoped(path, tool, content, rules as HarnessArtifact[])).toBe(expected);
+  });
+
+  test('counts scoped, always-on, and auto-loaded rules', () => {
+    const rules = [
+      '.cursor/rules/scoped.mdc',
+      '.cursor/rules/always.mdc',
+      '.claude/rules/implicit.md',
+      '.continue/rules/one.md',
+      '.continue/rules/two.md',
+    ].map((path, i) => ({
+      path,
+      canonicalPath: path,
+      nativeDepth: 0,
+      toolId: (i < 2 ? 'cursor' : i === 2 ? 'claude-code' : 'continue') as ToolId,
+      kind: 'rules' as const,
+    }));
+    const contents = new Map([
+      [rules[0]!.path, ruleFrontmatter('globs: src/**')],
+      [rules[1]!.path, ruleFrontmatter('alwaysApply: true')],
+      [rules[3]!.path, null],
+      [rules[4]!.path, null],
+    ]);
+
+    expect(countRuleScopes(rules, (path) => contents.get(path) ?? null)).toEqual({ scoped: 3, alwaysOn: 2 });
+  });
+});
 
 describe('context checks', () => {
   test('CTX-01 fails with no AGENTS.md or CLAUDE.md', async () => {
@@ -11,6 +89,19 @@ describe('context checks', () => {
   test('CTX-01 passes when AGENTS.md exists', async () => {
     const ctx = fakeContext({ 'AGENTS.md': '# Hi' });
     expect((await check('CTX-01')).run(ctx).passed).toBe(true);
+  });
+
+  test('CTX-02 does not count # comments inside code fences as headings', async () => {
+    const filler = Array.from({ length: 20 }, (_, i) => `Line ${i}`).join('\n');
+    const fenced = `Notes\n\n\`\`\`bash\n# install\nnpm ci\n# test\nnpm test\n\`\`\`\n\n~~~sh\n# lint\n~~~\n${filler}\n`;
+    const result = (await check('CTX-02')).run(fakeContext({ 'AGENTS.md': fenced }));
+    expect(result).toMatchObject({ passed: false, evidence: expect.stringContaining('0 headings') });
+
+    const real = `# Setup\n\n\`\`\`bash\n# install\nnpm ci\n\`\`\`\n\n## Test\n${filler}\n`;
+    expect((await check('CTX-02')).run(fakeContext({ 'AGENTS.md': real }))).toMatchObject({
+      passed: true,
+      evidence: expect.stringContaining('2 headings'),
+    });
   });
 
   test('CTX-02 fails on a thin AGENTS.md', async () => {
@@ -122,6 +213,25 @@ describe('skills checks', () => {
     expect((await check('SKL-01')).run(ctx).passed).toBe(true);
   });
 
+  test('Devin skills pass SKL-01/02/04 without counting as SKL-03 commands', async () => {
+    const ctx = fakeContext({
+      '.devin/skills/review/SKILL.md':
+        '---\nname: review\ndescription: Use when reviewing changes with deterministic project checks.\n---\nbody',
+    });
+    const outcomes = await Promise.all(
+      ['SKL-01', 'SKL-02', 'SKL-03', 'SKL-04'].map(async (id) => (await check(id)).run(ctx)),
+    );
+    expect(outcomes.map((outcome) => outcome.passed)).toEqual([true, true, false, true]);
+    expect(outcomes[0]?.evidence).toContain('(devin)');
+  });
+
+  test('Devin skills without frontmatter still fail metadata checks', async () => {
+    const ctx = fakeContext({ '.devin/skills/review/SKILL.md': '# Review\nNo frontmatter.' });
+    expect((await check('SKL-01')).run(ctx).passed).toBe(true);
+    expect((await check('SKL-02')).run(ctx).passed).toBe(false);
+    expect((await check('SKL-04')).run(ctx).passed).toBe(false);
+  });
+
   test('SKL-02 fails when a skill is missing name/description frontmatter', async () => {
     const ctx = fakeContext({ '.cursor/skills/deploy/SKILL.md': '# Deploy\nNo frontmatter.' });
     expect((await check('SKL-02')).run(ctx).passed).toBe(false);
@@ -133,6 +243,27 @@ describe('skills checks', () => {
         '---\nname: deploy\ndescription: Use when deploying the app to production.\n---\nbody',
     });
     expect((await check('SKL-02')).run(ctx).passed).toBe(true);
+  });
+
+  test('SKL-02, SKL-04 and AGT-02 read a description written over several lines', async () => {
+    const wrapped =
+      '---\nname: deploy\ndescription:\n  Use when deploying the app\n  to production.\n---\nbody';
+    const ctx = fakeContext({
+      '.claude/skills/deploy/SKILL.md': wrapped,
+      '.claude/agents/deployer.md': wrapped,
+    });
+    expect((await check('SKL-02')).run(ctx).passed).toBe(true);
+    expect((await check('SKL-04')).run(ctx).passed).toBe(true);
+    expect((await check('AGT-02')).run(ctx).passed).toBe(true);
+  });
+
+  test('SKL-04 does not count an indented YAML comment toward a description', async () => {
+    const ctx = fakeContext({
+      '.claude/skills/deploy/SKILL.md':
+        '---\nname: deploy\ndescription: Deploy\n  # Internal clarification about the release checklist.\n---\nbody',
+    });
+    expect((await check('SKL-02')).run(ctx).passed).toBe(true);
+    expect((await check('SKL-04')).run(ctx).passed).toBe(false);
   });
 
   test('SKL-03 fails with no .cursor/commands/*.md', async () => {
@@ -167,18 +298,142 @@ describe('skills checks', () => {
 });
 
 describe('hook checks', () => {
-  test('HKS-01 fails on invalid JSON', async () => {
-    const ctx = fakeContext({ '.cursor/hooks.json': '{ not json' });
+  const devinCommand = (command = 'echo ok') => [{ hooks: [{ type: 'command', command }] }];
+  const devinPythonCommand = (script: string) =>
+    `python -c "import os, runpy; runpy.run_path(os.path.join(os.environ['DEVIN_PROJECT_DIR'], '.devin', 'hooks', '${script}'), run_name='__main__')"`;
+
+  test('HKS-01 and HKS-02 accept standalone Devin events without a wrapper or version', async () => {
+    const ctx = fakeContext({
+      '.devin/hooks.v1.json': JSON.stringify({ PreToolUse: devinCommand() }),
+    });
+    expect((await check('HKS-01')).run(ctx).passed).toBe(true);
+    expect((await check('HKS-02')).run(ctx).passed).toBe(true);
+    expect(readNormalizedHooks(ctx)?.versionRequirement).toBe('not-required');
+  });
+
+  test('HKS-01 accepts Devin hooks nested under .devin/config.json', async () => {
+    const ctxWithoutHooks = fakeContext({
+      '.devin/config.json': JSON.stringify({ model: 'default' }),
+    });
+    expect((await check('HKS-01')).run(ctxWithoutHooks).passed).toBe(false);
+    const ctxWithHooks = fakeContext({
+      '.devin/config.json': JSON.stringify({ hooks: { PreToolUse: devinCommand() } }),
+    });
+    expect((await check('HKS-01')).run(ctxWithHooks).passed).toBe(true);
+    expect(readNormalizedHooks(ctxWithHooks)?.source).toBe('.devin/config.json');
+  });
+
+  test('HKS-01 preserves Devin ownership and version policy for invalid JSON', async () => {
+    const ctx = fakeContext({ '.devin/hooks.v1.json': '{ not json' });
+    const normalized = readNormalizedHooks(ctx);
+    expect(normalized?.toolId).toBe('devin');
+    expect(normalized?.versionRequirement).toBe('not-required');
+    expect(normalized?.structuralErrors).toEqual(['Hook configuration is not valid JSON.']);
     expect((await check('HKS-01')).run(ctx).passed).toBe(false);
   });
 
-  test('HKS-02 flags unknown event names', async () => {
+  test('HKS-01 treats a valid non-object Devin root as a structural error', async () => {
+    const ctx = fakeContext({ '.devin/hooks.v1.json': 'null' });
+    const normalized = readNormalizedHooks(ctx);
+    expect(normalized?.versionRequirement).toBe('not-required');
+    expect(normalized?.structuralErrors).toEqual(['The root value must be an event map object.']);
+    expect((await check('HKS-01')).run(ctx).passed).toBe(false);
+  });
+
+  test('HKS-02 accepts every documented Devin event without warnings', async () => {
+    const events = [
+      'PreToolUse',
+      'PostToolUse',
+      'PermissionRequest',
+      'UserPromptSubmit',
+      'Stop',
+      'PostCompaction',
+      'SessionStart',
+      'SessionEnd',
+    ];
+    const ctx = fakeContext({
+      '.devin/hooks.v1.json': JSON.stringify(
+        Object.fromEntries(events.map((event) => [event, devinCommand()])),
+      ),
+    });
+    const outcome = (await check('HKS-02')).run(ctx);
+    expect(outcome.passed).toBe(true);
+    expect(outcome.warnings).toEqual([]);
+  });
+
+  test('HKS-02 preserves points for a structurally valid future Devin event and emits a warning', async () => {
+    const ctx = fakeContext({
+      '.devin/hooks.v1.json': JSON.stringify({ FutureLifecycleEvent: devinCommand() }),
+    });
+    const outcome = (await check('HKS-02')).run(ctx);
+    expect(outcome.passed).toBe(true);
+    expect(outcome.evidence).toContain('FutureLifecycleEvent');
+    expect(outcome.warnings).toEqual([
+      expect.objectContaining({ code: 'unknown-hook-event', source: '.devin/hooks.v1.json' }),
+    ]);
+  });
+
+  test.each([
+    ['empty matcher groups', { PreToolUse: [] }],
+    ['non-object matcher groups', { PreToolUse: [null] }],
+    ['empty hooks arrays', { PreToolUse: [{ hooks: [] }] }],
+    ['non-object handlers', { PreToolUse: [{ hooks: [null] }] }],
+    ['handlers without a type', { PreToolUse: [{ hooks: [{ command: 'echo invalid' }] }] }],
+    ['unknown handler types', { PreToolUse: [{ hooks: [{ type: 'http', url: 'https://example.test' }] }] }],
+    ['command handlers without command', { PreToolUse: [{ hooks: [{ type: 'command' }] }] }],
+    ['prompt handlers without prompt', { PreToolUse: [{ hooks: [{ type: 'prompt' }] }] }],
+  ])('HKS-02 rejects Devin %s', async (_label, hooks) => {
+    const ctx = fakeContext({ '.devin/hooks.v1.json': JSON.stringify(hooks) });
+    expect((await check('HKS-02')).run(ctx).passed).toBe(false);
+  });
+
+  test('HKS-02 accepts documented optional Devin matcher and timeout fields', async () => {
+    const ctx = fakeContext({
+      '.devin/hooks.v1.json': JSON.stringify({
+        PreToolUse: [
+          {
+            matcher: '^exec$',
+            hooks: [
+              { type: 'command', command: 'echo ok', timeout: 5 },
+              { type: 'prompt', prompt: 'Review this operation.', timeout: 10 },
+            ],
+          },
+        ],
+      }),
+    });
+    expect((await check('HKS-02')).run(ctx).passed).toBe(true);
+  });
+
+  test('HKS-05 does not invent a script path for a Devin prompt handler', async () => {
+    const ctx = fakeContext({
+      '.devin/hooks.v1.json': JSON.stringify({
+        UserPromptSubmit: [{ hooks: [{ type: 'prompt', prompt: 'Review the prompt.' }] }],
+      }),
+    });
+    const outcome = (await check('HKS-05')).run(ctx);
+    expect(outcome.passed).toBe(true);
+    expect(outcome.evidence).toContain('no repository scripts');
+  });
+
+  test('HKS-01 fails on invalid JSON', async () => {
+    const ctx = fakeContext({ '.cursor/hooks.json': '{ not json' });
+    const outcome = (await check('HKS-01')).run(ctx);
+    expect(outcome.passed).toBe(false);
+    expect(outcome.warnings).toEqual([
+      expect.objectContaining({ code: 'invalid-hook-config', source: '.cursor/hooks.json' }),
+    ]);
+  });
+
+  test('HKS-02 preserves points for structurally valid future events and emits a warning', async () => {
     const ctx = fakeContext({
       '.cursor/hooks.json': JSON.stringify({ version: 1, hooks: { onFileSave: [{ command: 'x' }] } }),
     });
     const outcome = (await check('HKS-02')).run(ctx);
-    expect(outcome.passed).toBe(false);
+    expect(outcome.passed).toBe(true);
     expect(outcome.evidence).toContain('onFileSave');
+    expect(outcome.warnings).toEqual([
+      expect.objectContaining({ code: 'unknown-hook-event', source: '.cursor/hooks.json' }),
+    ]);
   });
 
   test('HKS-05 flags hook scripts that do not exist', async () => {
@@ -268,6 +523,81 @@ describe('hook checks', () => {
     expect((await check('HKS-05')).run(ctx).passed).toBe(true);
   });
 
+  test.each([
+    '${DEVIN_PROJECT_DIR}/.devin/hooks/guard.py',
+    '$DEVIN_PROJECT_DIR/.devin/hooks/guard.py',
+    '$DEVIN_PROJECT_DIR\\.devin\\hooks\\guard.py',
+  ])('HKS-05 resolves a Devin project path when the script exists: %s', async (command) => {
+    const ctx = fakeContext({
+      '.devin/hooks.v1.json': JSON.stringify({ PreToolUse: devinCommand(command) }),
+      '.devin/hooks/guard.py': '# present',
+    });
+    expect((await check('HKS-05')).run(ctx).passed).toBe(true);
+  });
+
+  test('HKS-05 resolves canonical Devin os.path.join commands without executing Python', async () => {
+    const ctx = fakeContext({
+      '.devin/hooks.v1.json': JSON.stringify({
+        PreToolUse: devinCommand(devinPythonCommand('guard.py')),
+      }),
+      '.devin/hooks/guard.py': '# present',
+    });
+    const outcome = (await check('HKS-05')).run(ctx);
+    expect(outcome.passed).toBe(true);
+    expect(outcome.evidence).toContain('1 repository path reference');
+  });
+
+  test('HKS-05 fails when a canonical Devin os.path.join script is absent', async () => {
+    const ctx = fakeContext({
+      '.devin/hooks.v1.json': JSON.stringify({
+        PreToolUse: devinCommand(devinPythonCommand('missing.py')),
+      }),
+    });
+    const outcome = (await check('HKS-05')).run(ctx);
+    expect(outcome.passed).toBe(false);
+    expect(outcome.evidence).toContain('.devin/hooks/missing.py');
+  });
+
+  test('HKS-05 ignores lookalike Devin os.path.join identifiers', async () => {
+    const ctx = fakeContext({
+      '.devin/hooks.v1.json': JSON.stringify({
+        PreToolUse: devinCommand(
+          `python -c "not_os.path.join(os.environ['DEVIN_PROJECT_DIR'], '.devin', 'hooks', 'missing.py')"`,
+        ),
+      }),
+    });
+    const outcome = (await check('HKS-05')).run(ctx);
+    expect(outcome.passed).toBe(true);
+    expect(outcome.evidence).toContain('nothing to resolve');
+  });
+
+  test.each(['PreToolUse', 'PermissionRequest'])('HKS-03 treats Devin %s as a gate', async (event) => {
+    const ctx = fakeContext({
+      '.devin/hooks.v1.json': JSON.stringify({ [event]: devinCommand() }),
+    });
+    expect((await check('HKS-03')).run(ctx).passed).toBe(true);
+  });
+
+  test.each(['PostToolUse', 'Stop'])('HKS-04 treats Devin %s as feedback', async (event) => {
+    const ctx = fakeContext({
+      '.devin/hooks.v1.json': JSON.stringify({ [event]: devinCommand() }),
+    });
+    expect((await check('HKS-04')).run(ctx).passed).toBe(true);
+  });
+
+  test.each([
+    'PostCompaction',
+    'UserPromptSubmit',
+    'SessionStart',
+    'SessionEnd',
+  ])('does not treat Devin %s as a gate or feedback event', async (event) => {
+    const ctx = fakeContext({
+      '.devin/hooks.v1.json': JSON.stringify({ [event]: devinCommand() }),
+    });
+    expect((await check('HKS-03')).run(ctx).passed).toBe(false);
+    expect((await check('HKS-04')).run(ctx).passed).toBe(false);
+  });
+
   test('HKS-03 fails with no gate hook registered', async () => {
     const ctx = fakeContext({
       '.cursor/hooks.json': JSON.stringify({ version: 1, hooks: { afterFileEdit: [{ command: 'x' }] } }),
@@ -336,12 +666,213 @@ describe('hook checks', () => {
 describe('ci checks', () => {
   test('CI-01 fails with no CI configuration', async () => {
     const ctx = fakeContext({});
-    expect((await check('CI-01')).run(ctx).passed).toBe(false);
+    const outcome = (await check('CI-01')).run(ctx);
+    expect(outcome.passed).toBe(false);
+    expect(outcome.evidence).toContain('Buildkite');
   });
 
   test('CI-01 passes with a GitHub Actions workflow', async () => {
     const ctx = fakeContext({ '.github/workflows/ci.yml': 'run: npm test' });
     expect((await check('CI-01')).run(ctx).passed).toBe(true);
+  });
+
+  test('CI-01, CI-02, and CI-03 recognize a Forgejo Actions workflow', async () => {
+    const file = '.forgejo/workflows/verify.yaml';
+    const ctx = fakeContext({ [file]: 'run: pnpm test\nrun: pnpm lint' });
+
+    expect((await check('CI-01')).run(ctx)).toMatchObject({
+      passed: true,
+      evidence: `Found: ${file}.`,
+    });
+    expect((await check('CI-02')).run(ctx).passed).toBe(true);
+    expect((await check('CI-03')).run(ctx).passed).toBe(true);
+  });
+
+  test('CI-01 passes with a root Jenkinsfile', async () => {
+    const ctx = fakeContext({ Jenkinsfile: 'pipeline { agent any }' });
+    expect((await check('CI-01')).run(ctx).passed).toBe(true);
+  });
+
+  test.each([
+    'buildkite.yml',
+    'buildkite.yaml',
+    '.buildkite/pipeline.yml',
+    '.buildkite/pipeline.yaml',
+    'buildkite/pipeline.yml',
+    'buildkite/pipeline.yaml',
+    'services/api/.buildkite/pipeline.yml',
+    'services/api/buildkite.yml',
+  ])('CI-01 detects a Buildkite pipeline at %s', async (file) => {
+    const ctx = fakeContext({ [file]: 'steps: []' });
+    const outcome = (await check('CI-01')).run(ctx);
+    expect(outcome.passed, file).toBe(true);
+    expect(outcome.evidence).toContain(file);
+  });
+
+  test('CI-01 does not detect Buildkite JSON pipeline files', async () => {
+    const ctx = fakeContext({
+      'buildkite.json': '{"steps": []}',
+      '.buildkite/pipeline.json': '{"steps": []}',
+      'buildkite/pipeline.json': '{"steps": []}',
+    });
+    expect((await check('CI-01')).run(ctx).passed).toBe(false);
+  });
+
+  test('CI-02 and CI-03 inspect Buildkite command strings and command lists at nested paths', async () => {
+    const stringCommands = fakeContext({
+      'buildkite.yml':
+        'steps:\n  - label: Test\n    command: npm test\n  - label: Lint\n    commands: npm run lint',
+    });
+    expect((await check('CI-02')).run(stringCommands).passed).toBe(true);
+    expect((await check('CI-03')).run(stringCommands).passed).toBe(true);
+
+    const listCommands = fakeContext({
+      'services/api/.buildkite/pipeline.yaml':
+        'steps:\n  - label: Test\n    command:\n      - npm ci\n      - npm test\n  - label: Lint\n    commands:\n      - npm run lint\n      - npm run typecheck',
+    });
+    expect((await check('CI-02')).run(listCommands).passed).toBe(true);
+    expect((await check('CI-03')).run(listCommands).passed).toBe(true);
+  });
+
+  test('CI-01 de-duplicates files that match multiple provider patterns', async () => {
+    const file = '.github/workflows/bitbucket-pipelines.yml';
+    const ctx = fakeContext({ [file]: 'run: npm test' });
+    const outcome = (await check('CI-01')).run(ctx);
+
+    expect(outcome.passed).toBe(true);
+    expect(outcome.evidence).toBe(`Found: ${file}.`);
+  });
+
+  // Workspace layout: the harness lives in a control repo at the root and each
+  // code repo is a subfolder with its own pipeline file. GitHub Actions already
+  // matched at depth; the other providers did not.
+  test('CI-01 detects non-GitHub CI files below the scan root', async () => {
+    for (const file of [
+      'backend/Jenkinsfile',
+      'services/api/.gitlab-ci.yml',
+      'apps/web/azure-pipelines.yml',
+      'packages/cli/.circleci/config.yml',
+      'infra/bitbucket-pipelines.yml',
+    ]) {
+      const ctx = fakeContext({ [file]: 'sh "npm test"' });
+      expect((await check('CI-01')).run(ctx).passed, file).toBe(true);
+    }
+  });
+
+  test('CI-02 and CI-03 inspect a nested pipeline file', async () => {
+    const ctx = fakeContext({ 'backend/Jenkinsfile': 'bat "npm test"\npowershell(script: "npm run lint")' });
+    expect((await check('CI-02')).run(ctx).passed).toBe(true);
+    expect((await check('CI-03')).run(ctx).passed).toBe(true);
+  });
+
+  test('CI-02 and CI-03 ignore workflow labels and inspect only executed commands', async () => {
+    const testLabel = fakeContext({
+      '.github/workflows/ci.yml':
+        'name: Test\njobs:\n  check:\n    steps:\n      - name: Test\n        run: echo preparing the release',
+    });
+    expect((await check('CI-02')).run(testLabel).passed).toBe(false);
+
+    const lintLabel = fakeContext({
+      'composer.json': JSON.stringify({ scripts: { teste: 'vendor/bin/pest' } }),
+      '.github/workflows/ci.yml':
+        'jobs:\n  check:\n    steps:\n      - name: Lint\n        run: composer teste',
+    });
+    expect((await check('CI-02')).run(lintLabel).passed).toBe(true);
+    expect((await check('CI-03')).run(lintLabel).passed).toBe(false);
+  });
+
+  test('CI-02 and CI-03 continue to match executed commands across supported YAML providers', async () => {
+    const cases = [
+      ['.gitlab-ci.yml', 'test:\n  script:\n    - npm test\nlint:\n  script:\n    - npm run lint'],
+      ['azure-pipelines.yml', 'steps:\n  - script: npm test\n  - bash: npm run lint'],
+      [
+        '.circleci/config.yml',
+        'jobs:\n  test:\n    steps:\n      - run:\n          command: npm test\n      - run: npm run lint',
+      ],
+      [
+        'bitbucket-pipelines.yml',
+        'pipelines:\n  default:\n    - step:\n        script:\n          - npm test\n          - npm run lint',
+      ],
+    ] as const;
+
+    for (const [file, content] of cases) {
+      const ctx = fakeContext({ [file]: content });
+      expect((await check('CI-02')).run(ctx).passed, file).toBe(true);
+      expect((await check('CI-03')).run(ctx).passed, file).toBe(true);
+    }
+  });
+
+  test('CI-02 recognizes an Azure DotNetCoreCLI test task', async () => {
+    const ctx = fakeContext({
+      'azure-pipelines.yml': 'steps:\n  - task: DotNetCoreCLI@2\n    inputs:\n      command: test',
+    });
+    expect((await check('CI-02')).run(ctx).passed).toBe(true);
+  });
+
+  test('CI-03 ignores the CircleCI run step name when its command does not lint', async () => {
+    const ctx = fakeContext({
+      '.circleci/config.yml':
+        'jobs:\n  check:\n    steps:\n      - run:\n          name: Lint\n          command: echo preparing',
+    });
+    expect((await check('CI-03')).run(ctx).passed).toBe(false);
+  });
+
+  test('CI-02 and CI-03 still inspect nested workflow files', async () => {
+    const ctx = fakeContext({
+      'backend/.github/workflows/ci.yml':
+        'name: Build\njobs:\n  check:\n    steps:\n      - name: Run tests\n        run: npm test\n      - name: Static checks\n        run: npm run lint',
+    });
+    expect((await check('CI-02')).run(ctx).passed).toBe(true);
+    expect((await check('CI-03')).run(ctx).passed).toBe(true);
+  });
+
+  test('CI-01 detects cloudbuild/**/*.yml and reports its path', async () => {
+    const file = 'cloudbuild/test/test.yml';
+    const ctx = fakeContext({ [file]: 'steps:\n  - name: node:20\n    args: ["test"]' });
+    const outcome = (await check('CI-01')).run(ctx);
+    expect(outcome.passed).toBe(true);
+    expect(outcome.evidence).toBe(`Found: ${file}.`);
+  });
+
+  test('CI-01 detects cloudbuild/**/*.yaml only (not arbitrary YAML)', async () => {
+    const cloudbuild = fakeContext({ 'cloudbuild/prod/pipeline.yaml': 'steps: []' });
+    expect((await check('CI-01')).run(cloudbuild).passed).toBe(true);
+
+    const nonCiYaml = fakeContext({ 'docs/cloudbuild.yaml': 'steps: []' });
+    expect((await check('CI-01')).run(nonCiYaml).passed).toBe(false);
+  });
+
+  test('CI-02 recognizes npm test and npm run test in Cloud Build', async () => {
+    const npmTest = fakeContext({
+      'cloudbuild/test/test.yml': 'steps:\n  - args: ["test"]\n    entrypoint: npm',
+    });
+    expect((await check('CI-02')).run(npmTest).passed).toBe(true);
+
+    const npmRunTest = fakeContext({
+      'cloudbuild/test/test.yml': 'steps:\n  - args: ["run", "test"]\n    entrypoint: npm',
+    });
+    expect((await check('CI-02')).run(npmRunTest).passed).toBe(true);
+  });
+
+  test('CI-03 recognizes npm run lint and npm run type-check in Cloud Build', async () => {
+    const ctx = fakeContext({
+      'cloudbuild/test/test.yml':
+        'steps:\n  - args: ["run", "lint"]\n    entrypoint: npm\n  - args: ["run", "type-check"]\n    entrypoint: npm',
+    });
+    expect((await check('CI-03')).run(ctx).passed).toBe(true);
+  });
+
+  test('CI-02 and CI-03 recognize Cloud Build script fields', async () => {
+    const ctx = fakeContext({
+      'cloudbuild/test/test.yml': 'steps:\n  - name: node:20\n    script: npm test && npm run lint',
+    });
+    expect((await check('CI-02')).run(ctx).passed).toBe(true);
+    expect((await check('CI-03')).run(ctx).passed).toBe(true);
+  });
+
+  test('CI-01 does not match a filename that merely ends with a CI file name', async () => {
+    const ctx = fakeContext({ 'docs/not-a-Jenkinsfile': 'x', 'docs/Jenkinsfile.md': 'x' });
+    expect((await check('CI-01')).run(ctx).passed).toBe(false);
   });
 
   test('CI-02 recognizes turbo/nx/pnpm-filter monorepo test invocations', async () => {
@@ -367,6 +898,55 @@ describe('ci checks', () => {
     expect((await check('CI-03')).run(ctx).passed).toBe(true);
   });
 
+  test('CI-03 recognizes Astral ty check, including uv runners and quotes', async () => {
+    for (const run of ['ty check', 'uv run ty check', 'uvx ty check', 'uvx ty@0.0.18 check', '"ty check"']) {
+      const ctx = fakeContext({ '.github/workflows/ci.yml': `run: ${run}` });
+      expect((await check('CI-03')).run(ctx).passed, run).toBe(true);
+    }
+  });
+
+  test('CI-03 does not pass when CI only mentions ty without running it', async () => {
+    const ctx = fakeContext({ '.github/workflows/ci.yml': 'run: echo "install ty later"' });
+    expect((await check('CI-03')).run(ctx).passed).toBe(false);
+  });
+
+  test('CI-03 resolves Portuguese composer script names to phpstan/pint commands', async () => {
+    const composer = JSON.stringify({
+      scripts: {
+        analise: 'vendor/bin/phpstan analyse',
+        estilo: 'vendor/bin/pint',
+        teste: 'vendor/bin/pest',
+      },
+    });
+    const ciPhpstan = fakeContext({
+      'composer.json': composer,
+      '.github/workflows/ci.yml': 'run: composer analise',
+    });
+    expect((await check('CI-03')).run(ciPhpstan).passed).toBe(true);
+
+    const ciPint = fakeContext({
+      'composer.json': composer,
+      '.github/workflows/ci.yml': 'run: composer estilo',
+    });
+    expect((await check('CI-03')).run(ciPint).passed).toBe(true);
+  });
+
+  test('CI-02 resolves composer teste script to pest', async () => {
+    const ctx = fakeContext({
+      'composer.json': JSON.stringify({ scripts: { teste: 'vendor/bin/pest' } }),
+      '.github/workflows/ci.yml': 'run: composer teste',
+    });
+    expect((await check('CI-02')).run(ctx).passed).toBe(true);
+  });
+
+  test('CI-03 does not pass when CI only invokes a pest composer script', async () => {
+    const ctx = fakeContext({
+      'composer.json': JSON.stringify({ scripts: { teste: 'vendor/bin/pest' } }),
+      '.github/workflows/ci.yml': 'run: composer teste',
+    });
+    expect((await check('CI-03')).run(ctx).passed).toBe(false);
+  });
+
   test('CI-04 fails with no pre-commit tooling', async () => {
     const ctx = fakeContext({ 'package.json': JSON.stringify({}) });
     expect((await check('CI-04')).run(ctx).passed).toBe(false);
@@ -375,6 +955,52 @@ describe('ci checks', () => {
   test('CI-04 passes with a .husky/ directory', async () => {
     const ctx = fakeContext({ '.husky/pre-commit': 'npm test' });
     expect((await check('CI-04')).run(ctx).passed).toBe(true);
+  });
+
+  test('CI-04 recognizes .githooks and nested pre-commit configuration', async () => {
+    const gitHook = fakeContext({ '.githooks/pre-commit': 'make precommit' });
+    expect((await check('CI-04')).run(gitHook)).toMatchObject({
+      passed: true,
+      evidence: expect.stringContaining('.githooks/pre-commit'),
+    });
+
+    const nestedConfig = fakeContext({ 'build/ci/.pre-commit-config.yaml': 'repos: []' });
+    expect((await check('CI-04')).run(nestedConfig)).toMatchObject({
+      passed: true,
+      evidence: expect.stringContaining('build/ci/.pre-commit-config.yaml'),
+    });
+  });
+
+  test.each([
+    'lefthook.yml',
+    '.lefthook.yml',
+    'lefthook.yaml',
+    '.lefthook.yaml',
+    'lefthook.toml',
+    'lefthook.json',
+    '.lefthook.jsonc',
+    '.config/lefthook.yml',
+    '.config/lefthook.toml',
+  ])('CI-04 recognizes the lefthook config %s', async (file) => {
+    const ctx = fakeContext({ [file]: 'pre-commit:\n' });
+    expect((await check('CI-04')).run(ctx)).toMatchObject({
+      passed: true,
+      evidence: expect.stringContaining(file),
+    });
+  });
+
+  test('CI-04 ignores a lefthook config outside the root or .config/', async () => {
+    const ctx = fakeContext({ 'docs/lefthook.yml': 'pre-commit:\n' });
+    expect((await check('CI-04')).run(ctx).passed).toBe(false);
+  });
+
+  test.each([
+    '.config/.lefthook.yml',
+    '.config/.lefthook.toml',
+    '.config/.lefthook.jsonc',
+  ])('CI-04 ignores the dotted lefthook name %s, which lefthook only reads at the root', async (file) => {
+    const ctx = fakeContext({ [file]: 'pre-commit:\n' });
+    expect((await check('CI-04')).run(ctx).passed).toBe(false);
   });
 });
 
@@ -409,6 +1035,79 @@ describe('hygiene checks', () => {
     expect((await check('HYG-03')).run(ctx).passed).toBe(true);
   });
 
+  test.each([
+    '.envrc',
+    '.env.local',
+    '.env.example',
+    '.env*\n!.env',
+  ])('HYG-02 and HYG-03 fail when .gitignore line %j does not ignore .env', async (pattern) => {
+    const ctx = fakeContext({ '.env': 'API_KEY=oops', '.gitignore': `node_modules/\n${pattern}\n` });
+    expect((await check('HYG-02')).run(ctx).passed).toBe(false);
+    expect((await check('HYG-03')).run(ctx).passed).toBe(false);
+  });
+
+  test.each([
+    '.env',
+    '/.env',
+    '**/.env',
+    '.env*',
+    '*.env',
+    '.env\n!.env.example',
+  ])('HYG-02 and HYG-03 pass when .gitignore line %j ignores .env', async (pattern) => {
+    const ctx = fakeContext({ '.env': 'API_KEY=oops', '.gitignore': `${pattern}\n` });
+    expect((await check('HYG-02')).run(ctx).passed).toBe(true);
+    expect((await check('HYG-03')).run(ctx).passed).toBe(true);
+  });
+
+  test('HYG-03 fails on an env file the .gitignore patterns do not match', async () => {
+    const ctx = fakeContext({ '.env.local': 'API_KEY=oops', '.gitignore': '.env\n' });
+    const result = (await check('HYG-03')).run(ctx);
+    expect(result.passed).toBe(false);
+    expect(result.evidence).toContain('.env.local');
+  });
+
+  test('HYG-03 fails on a tracked .env even when .gitignore matches it', async () => {
+    const ctx = {
+      ...fakeContext({ '.env': 'API_KEY=oops', '.gitignore': '.env\n' }),
+      isTracked: (p: string) => p === '.env',
+    };
+    const result = (await check('HYG-03')).run(ctx);
+    expect(result.passed).toBe(false);
+    expect(result.evidence).toContain('tracked by git: .env');
+  });
+
+  test('HYG-03 fails when tracking state is unknown even if .gitignore matches', async () => {
+    const ctx = {
+      ...fakeContext({ '.env': 'API_KEY=oops', '.gitignore': '.env\n' }),
+      isTracked: () => undefined,
+    };
+    const result = (await check('HYG-03')).run(ctx);
+    expect(result.passed).toBe(false);
+    expect(result.evidence).toContain('Could not read the git index');
+  });
+
+  test('HYG-03 passes on an untracked .env that .gitignore matches', async () => {
+    const ctx = {
+      ...fakeContext({ '.env': 'API_KEY=oops', '.gitignore': '.env\n' }),
+      isTracked: () => false,
+    };
+    expect((await check('HYG-03')).run(ctx).passed).toBe(true);
+  });
+
+  test('HYG-03 treats a root-anchored pattern as root only', async () => {
+    const ctx = fakeContext({ 'apps/web/.env': 'API_KEY=oops', '.gitignore': '/.env\n' });
+    expect((await check('HYG-03')).run(ctx).passed).toBe(false);
+  });
+
+  test('HYG-03 passes on nested env files covered by a name or directory pattern', async () => {
+    const ctx = fakeContext({
+      'apps/web/.env': 'API_KEY=oops',
+      'secrets/.env.production': 'API_KEY=oops',
+      '.gitignore': '.env\nsecrets/\n',
+    });
+    expect((await check('HYG-03')).run(ctx).passed).toBe(true);
+  });
+
   test('HYG-04 detects an inlined API key in mcp.json', async () => {
     const ctx = fakeContext({
       '.cursor/mcp.json': JSON.stringify({
@@ -428,9 +1127,12 @@ describe('hygiene checks', () => {
     expect((await check('HYG-04')).run(ctx).passed).toBe(true);
   });
 
-  test('HYG-08 fails when there is no mcp.json', async () => {
+  test('HYG-08 is not applicable when there is no mcp.json', async () => {
     const ctx = fakeContext({});
-    expect((await check('HYG-08')).run(ctx).passed).toBe(false);
+    const outcome = (await check('HYG-08')).run(ctx);
+    expect(outcome.passed).toBe(false);
+    expect(outcome.applicable).toBe(false);
+    expect(outcome.evidence).toContain('does not apply');
   });
 
   test('HYG-08 fails on a literal credential-shaped value', async () => {
@@ -503,14 +1205,172 @@ describe('hygiene checks', () => {
     expect(outcome.evidence).toContain('not valid JSON');
   });
 
+  test('HYG-08 handles Continue YAML and Codex TOML MCP configuration', async () => {
+    const continueCtx = fakeContext({
+      '.continue/mcpServers/tool.yaml':
+        'name: Tool\nversion: 1.0.0\nschema: v1\nmcpServers:\n  - name: Service\n    env:\n      API_TOKEN: ${API_TOKEN}\n',
+    });
+    expect((await check('HYG-08')).run(continueCtx).passed).toBe(true);
+
+    const codexCtx = fakeContext({
+      '.codex/config.toml': '[mcp_servers.docs]\ncommand = "node"\napi_key = "${DOCS_TOKEN}"\n',
+    });
+    expect((await check('HYG-08')).run(codexCtx).passed).toBe(true);
+
+    const codexWithoutMcp = fakeContext({ '.codex/config.toml': 'model = "gpt-5-codex"\n' });
+    expect((await check('HYG-08')).run(codexWithoutMcp).applicable).toBe(false);
+
+    const opencode = fakeContext({
+      'opencode.jsonc':
+        '{\n  // MCP servers\n  "mcp": {\n    "docs": {\n      "env": { "API_TOKEN": "${DOCS_TOKEN}" },\n    },\n  },\n}\n',
+    });
+    expect((await check('HYG-08')).run(opencode).passed).toBe(true);
+  });
+
+  test.each([
+    ['Cursor ${env:NAME}', '.cursor/mcp.json', '${env:GITHUB_TOKEN}'],
+    ['Claude Code ${VAR:-}', '.mcp.json', '${API_TOKEN:-}'],
+    ['VS Code ${input:id}', '.vscode/mcp.json', '${input:api-token}'],
+    ['VS Code ${env:NAME}', '.vscode/mcp.json', '${env:API_TOKEN}'],
+    ['OpenCode {env:VAR}', 'opencode.json', '{env:API_TOKEN}'],
+    ['a reference inside a header value', '.mcp.json', 'Bearer ${env:API_TOKEN}'],
+  ])('HYG-08 passes with %s', async (_name, file, value) => {
+    const config = file.startsWith('opencode')
+      ? { mcp: { svc: { type: 'local', command: ['npx'], environment: { API_TOKEN: value } } } }
+      : { mcpServers: { svc: { command: 'npx', env: { API_TOKEN: value } } } };
+    const ctx = fakeContext({ [file]: JSON.stringify(config) });
+    expect((await check('HYG-08')).run(ctx).passed).toBe(true);
+  });
+
+  test.each([
+    ['a literal fallback', '${API_TOKEN:-literal-value-not-interpolated}'],
+    ['a literal fallback next to another reference', '${API_TOKEN:-literal-value}${OTHER_TOKEN}'],
+  ])('HYG-08 fails on a credential reference with %s', async (_name, value) => {
+    const ctx = fakeContext({
+      '.mcp.json': JSON.stringify({ mcpServers: { svc: { env: { API_TOKEN: value } } } }),
+    });
+    expect((await check('HYG-08')).run(ctx).passed).toBe(false);
+  });
+
+  test('HYG-08 allows a fallback on a field that is not credential-shaped', async () => {
+    const ctx = fakeContext({
+      '.mcp.json': JSON.stringify({
+        mcpServers: {
+          svc: {
+            type: 'http',
+            url: '${API_BASE_URL:-https://api.example.com}/mcp',
+            headers: { Authorization: 'Bearer ${API_KEY}' },
+          },
+        },
+      }),
+    });
+    expect((await check('HYG-08')).run(ctx).passed).toBe(true);
+  });
+
+  test('HYG-08 ignores VS Code input declarations such as "password": true', async () => {
+    const ctx = fakeContext({
+      '.vscode/mcp.json': JSON.stringify({
+        inputs: [{ type: 'promptString', id: 'api-key', description: 'API Key', password: true }],
+        servers: { svc: { command: 'npx', env: { API_KEY: '${input:api-key}' } } },
+      }),
+    });
+    expect((await check('HYG-08')).run(ctx).passed).toBe(true);
+  });
+
+  test('HYG-08 passes with a Continue ${{ secrets.NAME }} reference', async () => {
+    const ctx = fakeContext({
+      '.continue/mcpServers/tool.yaml':
+        'name: Tool\nversion: 1.0.0\nschema: v1\nmcpServers:\n  - name: Service\n    command: npx\n    env:\n      API_TOKEN: ${{ secrets.API_TOKEN }}\n',
+    });
+    expect((await check('HYG-08')).run(ctx).passed).toBe(true);
+  });
+
+  test('HYG-08 treats Codex *_env_var keys as variable names, not credentials', async () => {
+    const ctx = fakeContext({
+      '.codex/config.toml':
+        '[mcp_servers.docs]\nurl = "https://example.com/mcp"\nbearer_token_env_var = "DOCS_TOKEN"\n',
+    });
+    expect((await check('HYG-08')).run(ctx).passed).toBe(true);
+  });
+
+  test.each([
+    ['an unknown ${prefix:NAME} form', '${foo:API_TOKEN}'],
+    ['an unterminated reference', '${env:API_TOKEN'],
+    ['a literal that only mentions env:', 'env:API_TOKEN'],
+  ])('HYG-08 still fails on %s', async (_name, value) => {
+    const ctx = fakeContext({
+      '.cursor/mcp.json': JSON.stringify({ mcpServers: { svc: { env: { API_TOKEN: value } } } }),
+    });
+    expect((await check('HYG-08')).run(ctx).passed).toBe(false);
+  });
+
   test('HYG-05 fails with no LICENSE file', async () => {
     const ctx = fakeContext({});
-    expect((await check('HYG-05')).run(ctx).passed).toBe(false);
+    const outcome = (await check('HYG-05')).run(ctx);
+    expect(outcome.passed).toBe(false);
+    expect(outcome.applicable).not.toBe(false);
   });
 
   test('HYG-05 passes with a LICENSE file', async () => {
     const ctx = fakeContext({ LICENSE: 'MIT' });
     expect((await check('HYG-05')).run(ctx).passed).toBe(true);
+  });
+
+  test.each([
+    ['composer.json', { license: 'proprietary' }, 'composer.json declares license "proprietary"'],
+    ['composer.json', { license: 'UNLICENSED' }, 'composer.json declares license "UNLICENSED"'],
+    [
+      'composer.json',
+      { license: ['proprietary', 'UNLICENSED'] },
+      'composer.json declares license ["proprietary","UNLICENSED"]',
+    ],
+    ['package.json', { license: 'UNLICENSED' }, 'package.json declares license "UNLICENSED"'],
+    ['package.json', { license: 'Proprietary' }, 'package.json declares license "Proprietary"'],
+  ])('HYG-05 is not applicable when root %s declares a closed-source license', async (file, manifest, evidence) => {
+    const ctx = fakeContext({ [file]: JSON.stringify(manifest) });
+    const outcome = (await check('HYG-05')).run(ctx);
+    expect(outcome.passed).toBe(false);
+    expect(outcome.applicable).toBe(false);
+    expect(outcome.evidence).toBe(`${evidence}; HYG-05 does not apply.`);
+  });
+
+  test('HYG-05 still fails when package.json is private without a closed-source license', async () => {
+    const ctx = fakeContext({ 'package.json': JSON.stringify({ private: true }) });
+    const outcome = (await check('HYG-05')).run(ctx);
+    expect(outcome.passed).toBe(false);
+    expect(outcome.applicable).not.toBe(false);
+    expect(outcome.evidence).toBe('No LICENSE file at repository root.');
+  });
+
+  test('HYG-05 still fails when the license is an SPDX id and no LICENSE file exists', async () => {
+    const ctx = fakeContext({ 'package.json': JSON.stringify({ license: 'MIT' }) });
+    const outcome = (await check('HYG-05')).run(ctx);
+    expect(outcome.passed).toBe(false);
+    expect(outcome.applicable).not.toBe(false);
+  });
+
+  test('HYG-05 still fails when a composer license array mixes proprietary with an SPDX id', async () => {
+    const ctx = fakeContext({ 'composer.json': JSON.stringify({ license: ['MIT', 'proprietary'] }) });
+    const outcome = (await check('HYG-05')).run(ctx);
+    expect(outcome.passed).toBe(false);
+    expect(outcome.applicable).not.toBe(false);
+  });
+
+  test('HYG-05 still fails when only a nested composer.json is proprietary', async () => {
+    const ctx = fakeContext({ 'packages/app/composer.json': JSON.stringify({ license: 'proprietary' }) });
+    const outcome = (await check('HYG-05')).run(ctx);
+    expect(outcome.passed).toBe(false);
+    expect(outcome.applicable).not.toBe(false);
+  });
+
+  test('HYG-05 passes when a LICENSE file exists beside a proprietary declaration', async () => {
+    const ctx = fakeContext({
+      LICENSE: 'Proprietary',
+      'composer.json': JSON.stringify({ license: 'proprietary' }),
+    });
+    const outcome = (await check('HYG-05')).run(ctx);
+    expect(outcome.passed).toBe(true);
+    expect(outcome.applicable).not.toBe(false);
   });
 
   test('HYG-06 fails when a harness file contains a credential signature', async () => {
@@ -534,6 +1394,15 @@ describe('hygiene checks', () => {
       'package-lock.json': '{}',
     });
     expect((await check('HYG-07')).run(ctx).passed).toBe(true);
+  });
+
+  test.each([
+    ['npm-shrinkwrap.json', 'package.json', JSON.stringify({ name: 'x' })],
+    ['pdm.lock', 'pyproject.toml', '[project]\nname = "x"\n'],
+    ['pylock.toml', 'pyproject.toml', '[project]\nname = "x"\n'],
+  ])('HYG-07 accepts %s as the lockfile for %s', async (lockfile, manifest, content) => {
+    const ctx = fakeContext({ [manifest]: content, [lockfile]: '' });
+    expect((await check('HYG-07')).run(ctx)).toMatchObject({ passed: true, evidence: `Found ${lockfile}.` });
   });
 });
 
@@ -562,7 +1431,49 @@ describe('agent checks', () => {
   });
 });
 
+/** Keeps the specifier out of this file so a self-scan does not treat the test source as a runner. */
+function nodeTestSource(source: string): string {
+  return source.replaceAll('__NODE_TEST__', ['node', 'test'].join(':'));
+}
+
 describe('sensor checks', () => {
+  test('detects every supported ecosystem and sensor configuration family', async () => {
+    const ctx = fakeContext({
+      'package.json': JSON.stringify({
+        scripts: { test: 'vitest run' },
+        dependencies: { 'phpunit/phpunit': '*', 'friendsofphp/php-cs-fixer': '*' },
+        devDependencies: { vitest: '*', eslint: '*', prettier: '*', 'laravel/pint': '*' },
+        prettier: {},
+      }),
+      'pyproject.toml': '[tool.pytest.ini_options]\n[tool.ruff]\n[tool.mypy]\n[tool.pyright]\n',
+      'requirements.txt': 'pytest',
+      'go.mod': 'module example.test/app',
+      'example_test.go': 'package app',
+      'Cargo.toml': '[package]\nname = "app"',
+      'tests/unit.rs': '#[test] fn works() {}',
+      'pom.xml': '<artifactId>spotless-maven-plugin</artifactId>',
+      Gemfile: 'source "https://rubygems.org"',
+      'composer.json': JSON.stringify({
+        require: { 'friendsofphp/php-cs-fixer': '*', 'laravel/pint': '*' },
+        'require-dev': { 'phpunit/phpunit': '*', 'pestphp/pest': '*' },
+      }),
+      'app.csproj': '<Project />',
+      'phpunit.xml': '<phpunit />',
+      'tests/Pest.php': '<?php',
+      'phpstan.neon': 'level: 8',
+      'ty.toml': '[tool.ty]',
+      'pyrightconfig.json': '{}',
+      'biome.json': '{}',
+      '.php-cs-fixer.php': '<?php',
+      'src.test.ts': ['import { test } from "node:', 'test"'].join(''),
+    });
+
+    expect(detectEcosystems(ctx)).toEqual(['node', 'python', 'go', 'rust', 'java', 'ruby', 'php', 'dotnet']);
+    for (const id of ['SNS-01', 'SNS-02', 'SNS-03', 'SNS-04']) {
+      expect((await check(id)).run(ctx).passed).toBe(true);
+    }
+  });
+
   test('SNS-01 ignores npm default placeholder test script', async () => {
     const ctx = fakeContext({
       'package.json': JSON.stringify({ scripts: { test: 'echo "Error: no test specified" && exit 1' } }),
@@ -575,6 +1486,179 @@ describe('sensor checks', () => {
     const outcome = (await check('SNS-03')).run(ctx);
     expect(outcome.passed).toBe(true);
     expect(outcome.evidence).toContain('go');
+  });
+
+  test('Gradle Kotlin DSL supplies test, lint, and formatter evidence at the root', async () => {
+    const ctx = fakeContext({
+      'build.gradle.kts': [
+        'plugins {',
+        '  kotlin("jvm") version "2.2.0"',
+        '  checkstyle',
+        '  id("com.diffplug.spotless") version "8.0.0"',
+        '}',
+        'tasks.test { useJUnitPlatform() }',
+      ].join('\n'),
+    });
+    for (const [id, tool] of [
+      ['SNS-01', 'Gradle test configuration'],
+      ['SNS-02', 'Checkstyle'],
+      ['SNS-04', 'Spotless'],
+    ] as const) {
+      const result = (await check(id)).run(ctx);
+      expect(result).toMatchObject({ passed: true, evidence: expect.stringContaining(tool) });
+      expect(result.evidence).toContain('build.gradle.kts');
+    }
+  });
+
+  test('Gradle Kotlin DSL credits a statically included subproject and names its build file', async () => {
+    const path = 'apps/service/build.gradle.kts';
+    const ctx = fakeContext({
+      'settings.gradle.kts': 'rootProject.name = "sample"\ninclude(\n  ":apps:service",\n  "utils",\n)',
+      [path]: [
+        'plugins {',
+        '  id("org.jetbrains.kotlin.jvm")',
+        '  id("org.jlleitschuh.gradle.ktlint")',
+        '  id("com.diffplug.spotless")',
+        '}',
+        'dependencies { testImplementation(kotlin("test")) }',
+      ].join('\n'),
+    });
+    for (const id of ['SNS-01', 'SNS-02', 'SNS-03', 'SNS-04']) {
+      expect((await check(id)).run(ctx)).toMatchObject({
+        passed: true,
+        evidence: expect.stringContaining(path),
+      });
+    }
+  });
+
+  test('Gradle settings, commented-out declarations and unapplied plugins do not earn sensor credit', async () => {
+    const ctx = fakeContext({
+      'settings.gradle.kts': '// include("demo")\ninclude("app")',
+      'app/build.gradle.kts': [
+        'plugins {',
+        '  kotlin("jvm") version "2.2.0" apply false',
+        '  id("org.jlleitschuh.gradle.ktlint") version "13.0.0" apply false',
+        '  id("com.diffplug.spotless") version "8.0.0" apply false',
+        '}',
+        '// useJUnitPlatform()',
+        '/* Nested comment /* explanation */',
+        'testImplementation("junit:junit:4.13.2")',
+        '*/',
+        'val sample = """',
+        'useJUnitPlatform()',
+        '"""',
+      ].join('\n'),
+      'demo/build.gradle.kts':
+        'plugins { kotlin("jvm"); checkstyle; id("com.diffplug.spotless") }\n' +
+        'dependencies { testImplementation("junit:junit:4.13.2") }',
+    });
+    for (const id of ['SNS-01', 'SNS-02', 'SNS-03', 'SNS-04']) {
+      expect((await check(id)).run(ctx).passed).toBe(false);
+    }
+  });
+
+  test('Gradle Kotlin DSL resolves applied plugin aliases from the default version catalog', async () => {
+    const path = 'app/build.gradle.kts';
+    const ctx = fakeContext({
+      'settings.gradle.kts': 'include("app")',
+      'gradle/libs.versions.toml': [
+        '[versions]',
+        'kotlin = "2.2.0"',
+        'detekt = "2.0.0-alpha.7"',
+        'spotless = "8.0.0"',
+        '[plugins]',
+        'kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }',
+        'code_quality = { version.ref = "detekt", id = "dev.detekt" } # lint',
+        'formatting = { id = "com.diffplug.spotless", version.ref = "spotless" }',
+      ].join('\n'),
+      [path]: [
+        'plugins {',
+        '  alias(libs.plugins.kotlin.jvm)',
+        '  alias(libs.plugins.code.quality)',
+        '  alias(libs.plugins.formatting)',
+        '}',
+        'testing { suites { val test = named<JvmTestSuite>("test") { useJUnitJupiter() } } }',
+      ].join('\n'),
+    });
+    for (const [id, tool] of [
+      ['SNS-01', 'Gradle test configuration'],
+      ['SNS-02', 'detekt'],
+      ['SNS-03', 'Gradle JVM or Android plugin'],
+      ['SNS-04', 'Spotless'],
+    ] as const) {
+      const result = (await check(id)).run(ctx);
+      expect(result).toMatchObject({ passed: true, evidence: expect.stringContaining(tool) });
+      expect(result.evidence).toContain(path);
+    }
+  });
+
+  test('Gradle Kotlin DSL follows a literal projectDir and skips dynamic project directories', async () => {
+    const path = 'modules/actual/build.gradle.kts';
+    const ctx = fakeContext({
+      'settings.gradle.kts': [
+        'include(":app", "dynamic")',
+        'project(":app").projectDir = file("modules/actual")',
+        'project(":dynamic").projectDir = resolveLocation()',
+      ].join('\n'),
+      [path]: 'plugins { id("com.diffplug.spotless") }',
+      'app/build.gradle.kts': 'plugins { checkstyle }',
+      'dynamic/build.gradle.kts': 'plugins { kotlin("jvm") }',
+    });
+    expect((await check('SNS-02')).run(ctx).passed).toBe(false);
+    expect((await check('SNS-03')).run(ctx).passed).toBe(false);
+    expect((await check('SNS-04')).run(ctx)).toMatchObject({
+      passed: true,
+      evidence: expect.stringContaining(path),
+    });
+  });
+
+  test.each([
+    'test-junit = "junit:junit:4.13.2"',
+    'test-junit = { module = "org.junit.jupiter:junit-jupiter", version = "5.11.0" }',
+    'test-junit = { group = "org.jetbrains.kotlin", name = "kotlin-test-junit5", version = "2.2.0" }',
+  ])('Gradle Kotlin DSL recognizes test library declared as %s', async (declaration) => {
+    const ctx = fakeContext({
+      'build.gradle.kts': 'dependencies { testImplementation(libs.test.junit) }',
+      'gradle/libs.versions.toml': `[libraries]\n${declaration}`,
+    });
+    expect((await check('SNS-01')).run(ctx)).toMatchObject({
+      passed: true,
+      evidence: expect.stringContaining('build.gradle.kts'),
+    });
+  });
+
+  test('Gradle Kotlin DSL does not count JUnit aliases unused by the test configuration', async () => {
+    const ctx = fakeContext({
+      'build.gradle.kts': 'dependencies { implementation(libs.junit); testImplementation(libs.util) }',
+      'gradle/libs.versions.toml': '[libraries]\njunit = "junit:junit:4.13.2"\nutil = "org.example:util:1.0"',
+    });
+    expect((await check('SNS-01')).run(ctx).passed).toBe(false);
+  });
+
+  test('Gradle Kotlin DSL ignores unapplied, unknown, and out-of-block plugin references', async () => {
+    const ctx = fakeContext({
+      'settings.gradle.kts': 'include("app")',
+      'gradle/libs.versions.toml': [
+        '[plugins]',
+        'unused = { id = "org.jetbrains.kotlin.jvm", version = "2.2.0" }',
+        'spotless = { id = "com.diffplug.spotless", version = "8.0.0" }',
+        '[libraries]',
+        'ktlint = { id = "org.jlleitschuh.gradle.ktlint", version = "13.0.0" }',
+      ].join('\n'),
+      'app/build.gradle.kts': [
+        'plugins {',
+        '  alias(libs.plugins.spotless) apply false',
+        '  alias(libs.plugins.ktlint)',
+        '}',
+        'buildscript {',
+        '  plugins { id("dev.detekt") }',
+        '}',
+        'val checkstyle = false',
+      ].join('\n'),
+    });
+    for (const id of ['SNS-02', 'SNS-03', 'SNS-04']) {
+      expect((await check(id)).run(ctx).passed).toBe(false);
+    }
   });
 
   test('SNS-02 fails with no linter configuration', async () => {
@@ -597,6 +1681,36 @@ describe('sensor checks', () => {
     expect((await check('SNS-04')).run(ctx).passed).toBe(true);
   });
 
+  test.each([
+    '.prettierrc.json5',
+    '.prettierrc.mjs',
+    '.prettierrc.ts',
+    '.prettierrc.mts',
+    '.prettierrc.cts',
+    'prettier.config.ts',
+    'prettier.config.mts',
+    'prettier.config.cts',
+    'packages/web/prettier.config.mjs',
+  ])('SNS-04 recognizes the prettier config %s', async (file) => {
+    const result = (await check('SNS-04')).run(fakeContext({ [file]: 'export default {};' }));
+    expect(result).toMatchObject({
+      passed: true,
+      evidence: expect.stringContaining('prettier configuration'),
+    });
+  });
+
+  test('SNS-04 passes with an oxfmt config file or oxfmt in devDependencies', async () => {
+    for (const file of ['.oxfmtrc.json', '.oxfmtrc.jsonc', 'oxfmt.config.ts', 'oxfmt.config.mts']) {
+      const result = (await check('SNS-04')).run(fakeContext({ [file]: '{}' }));
+      expect(result.passed).toBe(true);
+      expect(result.evidence).toContain('oxfmt configuration');
+    }
+    const withDep = fakeContext({
+      'package.json': JSON.stringify({ devDependencies: { oxfmt: '0.73.0' } }),
+    });
+    expect((await check('SNS-04')).run(withDep).passed).toBe(true);
+  });
+
   test('SNS-05 fails with no test files', async () => {
     const ctx = fakeContext({});
     expect((await check('SNS-05')).run(ctx).passed).toBe(false);
@@ -605,6 +1719,144 @@ describe('sensor checks', () => {
   test('SNS-05 passes with at least one test file', async () => {
     const ctx = fakeContext({ 'src/foo.test.ts': 'test stuff' });
     expect((await check('SNS-05')).run(ctx).passed).toBe(true);
+  });
+
+  test('SNS-01 passes with phpunit.xml (issue #72 Laravel case)', async () => {
+    const ctx = fakeContext({
+      'phpunit.xml': '<phpunit></phpunit>',
+      'tests/FooTest.php': '<?php',
+      'composer.json': '{}',
+    });
+    expect((await check('SNS-01')).run(ctx).passed).toBe(true);
+    expect((await check('SNS-05')).run(ctx).passed).toBe(true);
+  });
+
+  test('SNS-01 fails with composer.json alone and no PHP test config', async () => {
+    const ctx = fakeContext({ 'composer.json': '{}' });
+    const outcome = (await check('SNS-01')).run(ctx);
+    expect(outcome.passed).toBe(false);
+    expect(outcome.evidence).toBe('No test runner configuration or test script detected.');
+  });
+
+  test('SNS-01 passes when a test file loads node:test and there is no package.json', async () => {
+    const ctx = fakeContext({
+      'scripts/test/a.test.js': nodeTestSource(
+        "const { test } = require('__NODE_TEST__');\ntest('ok', () => {});\n",
+      ),
+    });
+    const outcome = (await check('SNS-01')).run(ctx);
+    expect(outcome.passed).toBe(true);
+    expect(outcome.evidence).toContain('node --test');
+    expect(outcome.evidence).toContain('scripts/test/a.test.js');
+  });
+
+  test('SNS-01 passes on an ESM node:test import', async () => {
+    const ctx = fakeContext({
+      'a.test.mjs': nodeTestSource("import { test } from '__NODE_TEST__';\ntest('ok', () => {});\n"),
+    });
+    expect((await check('SNS-01')).run(ctx).passed).toBe(true);
+  });
+
+  test('SNS-01 passes on a dynamic node:test import', async () => {
+    const ctx = fakeContext({
+      'a.test.js': nodeTestSource("const { test } = await import('__NODE_TEST__');\n"),
+    });
+    expect((await check('SNS-01')).run(ctx).passed).toBe(true);
+  });
+
+  test('SNS-01 passes when a file under test/ loads a node:test subpath', async () => {
+    const ctx = fakeContext({
+      'test/helper.js': nodeTestSource("const reporters = require('__NODE_TEST__/reporters');\n"),
+    });
+    expect((await check('SNS-01')).run(ctx).passed).toBe(true);
+  });
+
+  test('SNS-01 does not treat a bare test file or a CI node --test line as a runner', async () => {
+    const ctx = fakeContext({
+      'a.test.js': "test('ok', () => {});\n",
+      '.github/workflows/ci.yml': 'run: node --test a.test.js\n',
+      'README.md': nodeTestSource('Run node --test or require("__NODE_TEST__").\n'),
+    });
+    const outcome = (await check('SNS-01')).run(ctx);
+    expect(outcome.passed).toBe(false);
+    expect(outcome.evidence).toBe(
+      'Found 1 test file(s), e.g. a.test.js, but no test runner or standard entry point detected.',
+    );
+  });
+
+  test('SNS-01 does not treat node:assert as the built-in test runner', async () => {
+    const ctx = fakeContext({
+      'a.test.js': "const assert = require('node:assert');\n",
+    });
+    const outcome = (await check('SNS-01')).run(ctx);
+    expect(outcome.passed).toBe(false);
+    expect(outcome.evidence).toContain('a.test.js');
+    expect(outcome.evidence).toContain('no test runner or standard entry point');
+  });
+
+  test('SNS-01 still passes a package.json script that runs node --test', async () => {
+    const ctx = fakeContext({
+      'package.json': JSON.stringify({ scripts: { test: 'node --test' } }),
+    });
+    const outcome = (await check('SNS-01')).run(ctx);
+    expect(outcome.passed).toBe(true);
+    expect(outcome.evidence).toContain('package.json test script');
+  });
+
+  test('SNS-03 recognizes Astral ty.toml and [tool.ty] tables, including nested projects', async () => {
+    const rootToml = fakeContext({ 'ty.toml': '[rules]\n' });
+    expect((await check('SNS-03')).run(rootToml).evidence).toContain('ty configuration');
+
+    const nestedToml = fakeContext({ 'packages/api/ty.toml': '[rules]\n' });
+    expect((await check('SNS-03')).run(nestedToml).passed).toBe(true);
+
+    const rootTable = fakeContext({
+      'pyproject.toml': '[tool.ty.rules]\nindex-out-of-bounds = "ignore"\n',
+    });
+    expect((await check('SNS-03')).run(rootTable).passed).toBe(true);
+
+    const nestedTable = fakeContext({
+      'packages/api/pyproject.toml': '[tool.ty.src]\ninclude = ["src"]\n',
+    });
+    expect((await check('SNS-03')).run(nestedTable).passed).toBe(true);
+
+    const overrides = fakeContext({
+      'pyproject.toml': '[[tool.ty.overrides]]\ninclude = ["tests"]\n',
+    });
+    expect((await check('SNS-03')).run(overrides).passed).toBe(true);
+  });
+
+  test('SNS-03 does not treat [tool.types] as Astral ty', async () => {
+    const ctx = fakeContext({ 'pyproject.toml': '[tool.types]\npython-version = "3.12"\n' });
+    const outcome = (await check('SNS-03')).run(ctx);
+    expect(outcome.passed).toBe(false);
+    expect(outcome.evidence).not.toContain('ty configuration');
+  });
+
+  test('SNS-03 passes with phpstan.neon.dist and reports level', async () => {
+    const ctx = fakeContext({
+      'composer.json': '{}',
+      'phpstan.neon.dist': 'parameters:\n    level: 8\n',
+    });
+    const outcome = (await check('SNS-03')).run(ctx);
+    expect(outcome.passed).toBe(true);
+    expect(outcome.evidence).toContain('level: 8');
+    expect((await check('SNS-02')).run(ctx).passed).toBe(false);
+  });
+
+  test('SNS-04 passes with pint.json or laravel/pint in composer require-dev', async () => {
+    const withConfig = fakeContext({ 'pint.json': '{}' });
+    expect((await check('SNS-04')).run(withConfig).passed).toBe(true);
+
+    const withPackage = fakeContext({
+      'composer.json': JSON.stringify({ 'require-dev': { 'laravel/pint': '^1.0' } }),
+    });
+    expect((await check('SNS-04')).run(withPackage).passed).toBe(true);
+  });
+
+  test('SNS-02 passes with phpcs.xml or rector.php', async () => {
+    expect((await check('SNS-02')).run(fakeContext({ 'phpcs.xml': '<ruleset/>' })).passed).toBe(true);
+    expect((await check('SNS-02')).run(fakeContext({ 'rector.php': '<?php' })).passed).toBe(true);
   });
 });
 
@@ -649,6 +1901,78 @@ describe('multi-harness equivalence regressions (field-tested)', () => {
   test('nested rules: root context files do NOT count as rules', async () => {
     const ctx = fakeContext({ 'AGENTS.md': '# Root only' });
     expect((await check('CTX-03')).run(ctx).passed).toBe(false);
+  });
+
+  test('CTX-01/03: .claude/CLAUDE.md is project guide, not scoped rules', async () => {
+    const guide = `# Project\n\n## Overview\n${'line\n'.repeat(25)}## Conventions\nmore\n`;
+    const ctx = fakeContext({ '.claude/CLAUDE.md': guide });
+    expect((await check('CTX-01')).run(ctx).passed).toBe(true);
+    expect((await check('CTX-02')).run(ctx).passed).toBe(true);
+    expect((await check('CTX-03')).run(ctx).passed).toBe(false);
+  });
+
+  test('CTX-01/03: .claude/AGENTS.md is project guide, not scoped rules', async () => {
+    const guide = `# Project\n\n## Overview\n${'line\n'.repeat(25)}## Conventions\nmore\n`;
+    const ctx = fakeContext({ '.claude/AGENTS.md': guide });
+    expect((await check('CTX-01')).run(ctx).passed).toBe(true);
+    expect((await check('CTX-03')).run(ctx).passed).toBe(false);
+  });
+
+  test('CTX-03/04/05: .claude/rules with paths frontmatter (string)', async () => {
+    const ctx = fakeContext({
+      'AGENTS.md': '# Root',
+      '.claude/rules/api.md': '---\npaths: src/**/*.ts\n---\n# API rules\n',
+    });
+    expect((await check('CTX-03')).run(ctx).passed).toBe(true);
+    expect((await check('CTX-04')).run(ctx).passed).toBe(true);
+    expect((await check('CTX-05')).run(ctx).passed).toBe(true);
+  });
+
+  test('CTX-03/04/05: .claude/rules with paths frontmatter (YAML list)', async () => {
+    const ctx = fakeContext({
+      'AGENTS.md': '# Root',
+      '.claude/rules/api.md': '---\npaths:\n  - "src/**/*.ts"\n---\n# API rules\n',
+    });
+    expect((await check('CTX-03')).run(ctx).passed).toBe(true);
+    expect((await check('CTX-04')).run(ctx).passed).toBe(true);
+    expect((await check('CTX-05')).run(ctx).passed).toBe(true);
+  });
+
+  test('CTX-03/04/05: single always-on .claude/rules file still passes CTX-05', async () => {
+    const ctx = fakeContext({
+      'AGENTS.md': '# Root',
+      '.claude/rules/global.md': '# Always-on team standards\n',
+    });
+    expect((await check('CTX-03')).run(ctx).passed).toBe(true);
+    expect((await check('CTX-04')).run(ctx).passed).toBe(true);
+    expect((await check('CTX-05')).run(ctx).passed).toBe(true);
+  });
+
+  test('CTX-05: two always-on .claude/rules files fail scope check', async () => {
+    const ctx = fakeContext({
+      'AGENTS.md': '# Root',
+      '.claude/rules/a.md': '# Rule A\n',
+      '.claude/rules/b.md': '# Rule B\n',
+    });
+    expect((await check('CTX-05')).run(ctx).passed).toBe(false);
+  });
+
+  test('CTX-03/04/05: nested packages/api/AGENTS.md and CLAUDE.md still count as rules', async () => {
+    const ctxAgents = fakeContext({
+      'AGENTS.md': '# Root',
+      'packages/api/AGENTS.md': '# API guidance\n',
+    });
+    expect((await check('CTX-03')).run(ctxAgents).passed).toBe(true);
+    expect((await check('CTX-04')).run(ctxAgents).passed).toBe(true);
+    expect((await check('CTX-05')).run(ctxAgents).passed).toBe(true);
+
+    const ctxClaude = fakeContext({
+      'CLAUDE.md': '# Root context',
+      'packages/api/CLAUDE.md': '# API guidance - Fastify plugins only.',
+    });
+    expect((await check('CTX-03')).run(ctxClaude).passed).toBe(true);
+    expect((await check('CTX-04')).run(ctxClaude).passed).toBe(true);
+    expect((await check('CTX-05')).run(ctxClaude).passed).toBe(true);
   });
 });
 

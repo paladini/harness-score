@@ -4,9 +4,9 @@
 
 ## Harness 工程
 
-- **[Harness engineering for coding agent users](https://martinfowler.com/articles/harness-engineering.html)** — martinfowler.com，2026 年 4 月。
+- **[Harness engineering for coding agent users](https://martinfowler.com/articles/harness-engineering.html)** — Birgitta Böckeler，martinfowler.com，2026 年 4 月。
   为*使用*智能体的团队框定这一学科的文章：指南 vs 传感器、计算型 vs 推理型检查、三个调节维度（可维护性、架构 fitness、行为）、「质量左移」，以及 harnessability 作为代码库属性。
-- **[Harness Engineering — first thoughts](https://martinfowler.com/articles/exploring-gen-ai/harness-engineering-memo.html)** — *Exploring Gen AI* 系列中术语逐渐成型的较早 memo。
+- **[Harness Engineering — first thoughts](https://martinfowler.com/articles/exploring-gen-ai/harness-engineering-memo.html)** — Birgitta Böckeler 在 *Exploring Gen AI* 系列中术语逐渐成型的较早 memo。
 - **[Improving Deep Agents with harness engineering](https://www.langchain.com/blog/improving-deep-agents-with-harness-engineering)** — LangChain，2026。
   实证案例：未更换模型，Terminal Bench 2.0 上从 52.8% 提升到 66.5%。自验证循环、上下文组装中间件、循环检测，以及推理三明治。
 - **[deepagents](https://github.com/langchain-ai/deepagents)** — LangChain 开源的「开箱即用 agent harness」；可作为具体 harness 实现来阅读。
@@ -22,9 +22,12 @@
 - **[Cursor Marketplace](https://cursor.com/marketplace)** 与
   **[插件 spec 仓库](https://github.com/cursor/plugins)** — 插件如何打包、审查与分发。
 
-### Claude Code、Windsurf 及其他
+### Claude Code、Devin、Windsurf 及其他
 
-见 [多 harness 支持](./multi-harness)，了解 Harness Score 如何识别 Claude Code（`.claude/agents/`、hooks）、Windsurf（`.windsurf/rules/`）、Cline（`.clinerules/`）、Continue、Codex 等工具的等价 artifact。
+见 [多 harness 支持](./multi-harness)，了解 Harness Score 如何识别 Claude Code（`.claude/agents/`、hooks）、Devin（`.devin/skills/` 以及 `.devin/hooks.v1.json` 或 `.devin/config.json` 中的 hooks）、Windsurf（`.windsurf/rules/`）、Cline（`.clinerules/`）、Continue、Codex 等工具的等价 artifact。
+
+- **[Devin CLI 扩展能力](https://docs.devin.ai/cli/extensibility)** — skills、hooks 与
+  `.devin/config.json` 布局（event 映射与 handler 结构的官方参考）。
 
 ## 相关工作
 

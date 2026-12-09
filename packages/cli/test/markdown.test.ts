@@ -27,6 +27,7 @@ function makeCheck(overrides: Partial<CheckResult> = {}): CheckResult {
     remediation: 'Create an AGENTS.md.',
     docsUrl: 'https://paladini.github.io/harness-score/guide/measure-and-improve#ctx-01',
     severity: 'error',
+    applicable: true,
     ...overrides,
   };
 }
@@ -89,9 +90,64 @@ describe('renderMarkdown', () => {
     expect(out).toContain('❌');
   });
 
+  test('renders explicit incomplete verdicts as provisional and hides the level', () => {
+    const out = renderMarkdown(
+      makeReport({
+        truncated: true,
+        verdicts: {
+          maturity: {
+            status: 'incomplete',
+            reasons: [{ code: 'unreadable-directory', path: 'private' }],
+          },
+          effective: {
+            status: 'incomplete',
+            reasons: [{ code: 'unreadable-directory', path: 'private' }],
+          },
+        },
+      }),
+    );
+    expect(out).toContain('**Maturity:** unavailable - incomplete scan');
+    expect(out).toContain('**Provisional maturity score:**');
+    expect(out).toContain('## Provisional dimensions');
+    expect(out).toContain('## Provisional checks');
+    expect(out).toContain('unreadable-directory at private');
+    expect(out).not.toContain('**Maturity level:** L1');
+  });
+
+  test('uses truncated as the fail-closed fallback for old reports', () => {
+    const out = renderMarkdown(makeReport({ truncated: true }));
+    expect(out).toContain('**Maturity:** unavailable - incomplete scan');
+    expect(out).toContain('file-count-limit');
+  });
+
+  test('keeps maturity authoritative and scopes the warning when only effective is incomplete', () => {
+    const out = renderMarkdown(
+      makeReport({
+        truncated: true,
+        scopes: { maturity: ['repo'], effective: ['repo', 'team'] },
+        verdicts: {
+          maturity: { status: 'complete', reasons: [] },
+          effective: {
+            status: 'incomplete',
+            reasons: [{ code: 'depth-limit', path: 'team:deep', limit: 8 }],
+          },
+        },
+      }),
+    );
+    expect(out).toContain('**Maturity level:** L1 · Documented');
+    expect(out).toContain('**Effective:** unavailable - incomplete scan');
+    expect(out).toContain(
+      '> ⚠ Effective scan is incomplete. Provisional effective results are not authoritative.',
+    );
+    expect(out).not.toContain('Maturity scan is incomplete');
+    expect(out).toContain('- **effective:** depth-limit at team:deep (limit 8)');
+    expect(out).toContain('## Dimensions');
+    expect(out).not.toContain('## Provisional dimensions');
+  });
+
   test('shows detected harnesses with display names, only when non-empty', () => {
-    const detected = renderMarkdown(makeReport({ detectedHarnesses: ['cursor', 'claude-code'] }));
-    expect(detected).toContain('**Detected harnesses:** Cursor, Claude Code');
+    const detected = renderMarkdown(makeReport({ detectedHarnesses: ['cursor', 'claude-code', 'devin'] }));
+    expect(detected).toContain('**Detected harnesses:** Cursor, Claude Code, Devin');
 
     expect(renderMarkdown(makeReport({ detectedHarnesses: [] }))).not.toContain('Detected harnesses');
   });
@@ -100,6 +156,28 @@ describe('renderMarkdown', () => {
     const out = renderMarkdown(makeReport({ checks: [makeCheck({ evidence: 'found a | in the value' })] }));
     expect(out).toContain('found a \\| in the value');
     expect(out).not.toContain('found a | in the value');
+  });
+
+  test('renders additive check warnings with code and source', () => {
+    const out = renderMarkdown(
+      makeReport({
+        checks: [
+          makeCheck({
+            passed: true,
+            warnings: [
+              {
+                code: 'unknown-hook-event',
+                message: 'FutureEvent is not cataloged.',
+                source: '.claude/settings.json',
+              },
+            ],
+          }),
+        ],
+      }),
+    );
+    expect(out).toContain('## Warnings');
+    expect(out).toContain('unknown-hook-event');
+    expect(out).toContain('`.claude/settings.json`');
   });
 
   test('shows the recommended-improvements section only when a check fails', () => {
@@ -162,6 +240,13 @@ describe('renderMarkdown', () => {
     expect(renderMarkdown(makeReport())).not.toContain('**Preset:**');
   });
 
+  test('shows configured scan paths and warns when the baseline used another list', () => {
+    const report = makeReport({ scan: { includePaths: ['build/ci'] } });
+    expect(renderMarkdown(report)).toContain('**Scan include paths:** build/ci');
+    const out = renderMarkdown(report, makeDiff({ scanIncludePathsChanged: true }));
+    expect(out).toContain('Baseline used different scan.includePaths');
+  });
+
   test('an off-severity check gets a distinct status glyph, not ✅/❌', () => {
     const out = renderMarkdown(
       makeReport({ checks: [makeCheck({ id: 'HKS-01', passed: false, severity: 'off' })] }),
@@ -194,6 +279,24 @@ describe('renderMarkdown', () => {
     for (const d of DIMENSIONS.slice(1)) {
       expect(out).not.toContain(`| ${d.title} | 0% | 0% |`);
     }
+  });
+
+  test('not-applicable checks are omitted from recommended improvements', () => {
+    const out = renderMarkdown(
+      makeReport({
+        checks: [
+          makeCheck({
+            id: 'HYG-08',
+            applicable: false,
+            evidence: 'No MCP config is in use; HYG-08 does not apply.',
+          }),
+        ],
+      }),
+    );
+    expect(out).toContain('| N/A |');
+    expect(out).toContain('## Not applicable');
+    expect(out).toContain('HYG-08 does not apply');
+    expect(out).not.toContain('## Recommended improvements');
   });
 
   test('diff falls back to "No change since baseline." when nothing changed', () => {

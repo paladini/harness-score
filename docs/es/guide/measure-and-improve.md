@@ -447,36 +447,43 @@ estables; la CLI enlaza cada fallo a su entrada aquí.
 ### Context & Guides (20 pt)
 
 #### CTX-01 · Agent context file present — 4 pts {#ctx-01}
-An `AGENTS.md` (or `CLAUDE.md` / `GEMINI.md`) exists at the repository root.
+A project guide exists: root `AGENTS.md`, `AGENT.md`, `AGENTS.local.md`, `CLAUDE.md`, or `GEMINI.md`, or Claude
+Code instructions at `.claude/CLAUDE.md` or `.claude/AGENTS.md` (session-start
+memory — not scoped rules).
 **Corrección:** create `AGENTS.md` answering: what is this project, how do I build
 and test it, what conventions hold, what must I never touch. Recipe in
 [capítulo 3](./guides-feedforward#writing-an-agents-md-that-works).
 
 #### CTX-02 · Context file is substantive — 3 pts {#ctx-02}
 ≥20 meaningful lines and ≥2 headings — a stub scores nothing.
+Only real Markdown headings count: `#` headings and setext headings (a line
+underlined with `===` or `---`). A `#` line inside a code block, an HTML
+comment or frontmatter does not.
 **Corrección:** cover layout, build & test commands, conventions, and no-go zones.
 Commands over descriptions; point to rules instead of pasting them.
 
 #### CTX-03 · Scoped rules in use — 4 pts {#ctx-03}
 At least one scoped rule file for any supported tool (e.g. `.cursor/rules/*.mdc`,
-`.windsurf/rules/*.md`, `.clinerules/*.md`, `.continue/rules/*.md`,
-`.github/instructions/*.instructions.md`, `.agents/rules/*`). Nested context
-files in subdirectories (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md` anywhere below
-the root) also count — they are directory-scoped rules in tools like Claude
-Code and Codex.
+`.windsurf/rules/*.md`, `.clinerules/*.md`, `.cline/rules/*.md`, `.devin/rules/*.md`, `.continue/rules/*.md`,
+`.github/copilot-instructions.md`, `.github/instructions/*.instructions.md`, `.rules`, `.agents/rules/*`, `.claude/rules/**/*.md`).
+Nested context files in code subdirectories (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`
+below the root, but not `.claude/CLAUDE.md` or `.claude/AGENTS.md`) also count —
+they are directory-scoped rules in tools like Claude Code and Codex.
 **Corrección:** start with one short always-on rule holding your non-negotiables,
 then add path-scoped rules per area (or nested context files per subtree).
 
 #### CTX-04 · Rules have valid frontmatter — 3 pts {#ctx-04}
 Every rule declares activation metadata (`description`, `globs`/`trigger`/`paths`/`applyTo`, or `alwaysApply`).
-Rules a tool auto-loads without metadata — `.continue/rules/*` and nested
-context files — pass by construction.
+Rules a tool auto-loads without metadata — `.continue/rules/*`, `.cline/rules/*`, `.clinerules/*`, `.rules`, `.github/copilot-instructions.md`, `.claude/rules/*`
+(optional `paths` only), and nested context files — pass by construction.
 **Corrección:** add the frontmatter block; without it the agent can't decide when the
 rule applies.
 
 #### CTX-05 · Rules are scoped — 2 pts {#ctx-05}
 Not every rule is blanket always-on. Nested context files count as scoped —
-they apply only to their subtree.
+they apply only to their subtree. Claude Code `.claude/rules/*.md` without
+`paths` frontmatter is always-on; omit `paths` on only one rule, or scope
+with `paths:`.
 **Corrección:** scope rules to paths (`globs:`, `trigger:` glob, `paths:`, `applyTo:`)
 so they load only when relevant — every always-on rule taxes every request's context.
 
@@ -495,7 +502,7 @@ The deprecated single-file format is absent (or modern scoped rules also exist).
 ### Skills & Commands (17 pts)
 
 #### SKL-01 · At least one skill — 4 pts {#skl-01}
-A `SKILL.md` under `.cursor/skills/<name>/`, `.claude/skills/<name>/`, or `.agents/skills/<name>/`.
+A `SKILL.md` under `.cursor/skills/<name>/`, `.claude/skills/<name>/`, `.agents/skills/<name>/`, `.cline/skills/<name>/`, `.clinerules/skills/<name>/`, `.github/skills/<name>/`, `.opencode/skills/<name>/`, or — when the scan root is a Claude Code or Cursor plugin repository — under default plugin `skills/<name>/` (manifest at `.claude-plugin/plugin.json` or `.cursor-plugin/plugin.json` at the scan root).
 **Corrección:** package your most repeated procedure (deploy, release, migration)
 as a skill — [capítulo 3](./guides-feedforward#skills-the-procedural-layer).
 
@@ -506,7 +513,7 @@ alone; without them the skill is invisible.
 
 #### SKL-03 · Explicit workflows/commands defined — 3 pts {#skl-03}
 Command or workflow files (`.cursor/commands/`, `.windsurf/workflows/`,
-`.claude/commands/`, `.continue/prompts/`, `.zed/commands/`, `.agents/workflows/`).
+`.claude/commands/`, `.continue/prompts/`, `.zed/commands/`, `.agents/workflows/`, `.github/prompts/`, `.opencode/commands/`, `.devin/workflows/`, or plugin `commands/` at the scan root).
 **Corrección:** encode workflows you trigger deliberately (`/review`, `/release`)
 as command/workflow files.
 
@@ -516,7 +523,7 @@ Descriptions ≥40 characters.
 to deploy or release; covers tagging, pipeline, rollback, smoke tests."
 
 #### AGT-01 · Custom subagent defined — 3 pts {#agt-01}
-A subagent file under `.cursor/agents/`, `.claude/agents/`, or `.opencode/agents/`.
+A delegable subagent file under `.cursor/agents/`, `.claude/agents/`, `.opencode/agents/`, `.devin/agents/`, or plugin `agents/` at the scan root. Copilot custom agents identify the tool but are not counted as subagents.
 **Corrección:** package a purpose-built subagent for a job the primary agent should
 delegate (planning, review, release) — see
 [Subagents](./cursor-harness-surface#subagents-purpose-built-delegates)
@@ -529,53 +536,88 @@ alone; without them the subagent is never invoked.
 
 ### Hooks & Guardrails (14 pts)
 
-#### HKS-01 · Hooks configuration present and valid — 4 pts {#hks-01}
-`.cursor/hooks.json` or `.claude/settings.json` (`hooks` key) exists and parses as JSON.
-**Corrección:** create hooks config and grow from the
-recetas en el [capítulo 5](./guardrails-and-safety#gate-hooks).
+Los artefactos del harness se reconocen tanto desde la raíz del repositorio por su ruta canónica
+como cuando el propio directorio de la herramienta es la raíz del scan. Por ejemplo, al escanear
+`.claude`, las rutas físicas `settings.json`, `hooks/`, `skills/` y `agents/` se reconocen como
+sus equivalentes `.claude/...`; al escanear `.devin`, también se reconocen `hooks.v1.json`,
+`config.json` (clave `hooks`), `hooks/` y `skills/`. Escanear la raíz de un repositorio plugin
+(`.claude-plugin/plugin.json` o `.cursor-plugin/plugin.json` en la raíz del scan) reconoce
+`skills/`, `commands/`, `agents/` y `hooks/hooks.json` default como equivalentes canónicos de la
+herramienta. Los manifiestos plugin anidados en otras rutas no activan este alias. Las raíces genéricas con otro nombre no reciben este tratamiento.
+La evidencia siempre usa la ruta física que se leyó.
 
-#### HKS-02 · Known events, version declared — 2 pts {#hks-02}
-Version/metadata present; every registered event is documented for your tool
-(Cursor lifecycle events, or Claude Code `PreToolUse`/`PostToolUse`).
-**Corrección:** typo'd event names fail silently — check against the event list in
-[capítulo 2](./cursor-harness-surface#hooks-observe-and-control-the-agent-loop).
+#### HKS-01 · Hooks configuration present and valid JSON — 4 pts {#hks-01}
+`.cursor/hooks.json`, `.claude/settings.json` (clave `hooks`), `.github/hooks/*.json`, `.codex/hooks.json` o `[[hooks.*]]` inline en `.codex/config.toml`, plugin `hooks/hooks.json` en la raíz del
+scan, `.devin/hooks.v1.json` (mapa
+standalone de eventos) o `.devin/config.json` (clave `hooks`) existe y se parsea como JSON. Cuando existen varias configuraciones,
+gana una válida y no vacía; la profundidad de la raíz nativa, la cantidad de eventos y la ruta léxica son los desempates
+deterministas. `.devin/config.local.json` (gitignored) no se escanea.
+**Corrección:** crea la configuración de hooks y amplíala con las recetas del
+[capítulo 5](./guardrails-and-safety#gate-hooks).
+
+#### HKS-02 · Hook events and handlers are structurally valid — 2 pts {#hks-02}
+El mapa de eventos no está vacío, cada evento contiene handlers válidos y están presentes los
+metadatos obligatorios del proveedor, como `version` en Cursor. Los handlers de Claude Code pueden
+usar `command`, `http`, `mcp_tool`, `prompt` o `agent`; cada tipo debe incluir sus campos
+obligatorios. El catálogo incluye los 31 eventos documentados de Claude Code: `SessionStart`,
+`Setup`, `InstructionsLoaded`, `UserPromptSubmit`, `UserPromptExpansion`, `MessageDisplay`,
+`PreToolUse`, `PermissionRequest`, `PostToolUse`, `PostToolUseFailure`, `PostToolBatch`,
+`PermissionDenied`, `Notification`, `SubagentStart`, `SubagentStop`, `TaskCreated`,
+`TaskCompleted`, `Stop`, `StopFailure`, `TeammateIdle`, `ConfigChange`, `CwdChanged`,
+`DirectoryAdded`, `FileChanged`, `WorktreeCreate`, `WorktreeRemove`, `PreCompact`, `PostCompact`,
+`SessionEnd`, `Elicitation` y `ElicitationResult`. El mapa standalone de Devin documenta
+`PreToolUse`, `PostToolUse`, `PermissionRequest`, `UserPromptSubmit`, `Stop`, `PostCompaction`,
+`SessionStart` y `SessionEnd` (no requiere campo `version`).
+**Compatibilidad futura:** un evento desconocido pero estructuralmente válido conserva los puntos
+y emite el warning `unknown-hook-event`. Los eventos vacíos o mal formados siguen reprobando.
 
 #### HKS-03 · Gate hook guards risky operations — 4 pts {#hks-03}
 A gate hook registered (Cursor: `beforeShellExecution`, `beforeMCPExecution`,
-`preToolUse`, or `beforeReadFile`; Claude Code: `PreToolUse`).
+`preToolUse`, or `beforeReadFile`; Claude Code, Codex o Devin: `PreToolUse` o `PermissionRequest`; Copilot: `preToolUse` o `permissionRequest`).
 **Corrección:** gate de deny de comandos destructivos del capítulo 5 — rules en prosa son
 pedidos; gates son hechos.
 
 #### HKS-04 · Feedback hook observes output — 2 pts {#hks-04}
 A feedback hook registered (Cursor: `afterFileEdit`, `postToolUse`, …;
-Claude Code: `PostToolUse`).
+Claude Code/Codex: `PostToolUse`; Devin: `PostToolUse` o `Stop`; Copilot: `postToolUse`, `postToolUseFailure` o `agentStop`).
 **Corrección:** format-and-lint on edit gives the agent instant feedback inside the
 session.
 
 #### HKS-05 · Hook scripts committed — 2 pts {#hks-05}
-Scripts referenced by the hooks config exist in the repository.
-**Corrección:** commit them; a hook pointing at a missing script fails open on
-every machine but the author's.
+Cada ruta local del repositorio encontrada en el ejecutable, el comando de shell o una entrada de
+`args` resuelve a un archivo confirmado en el repositorio. Las rutas canónicas con prefijo del
+proyecto, como `${CLAUDE_PROJECT_DIR}/.claude/hooks/check.js` y `${DEVIN_PROJECT_DIR}/.devin/hooks/check.py`,
+también resuelven a rutas físicas de hooks bajo raíces nativas de scan. Los comandos Devin con la forma
+`os.path.join(os.environ['DEVIN_PROJECT_DIR'], …)` se resuelven sin ejecutar Python. Los handlers válidos que no ejecutan
+comandos pasan sin scripts locales aplicables.
+**Corrección:** confirma cada script local referenciado; una sola ruta ausente reprueba HKS-05.
 
 ### Sensors & Feedback (20 pts)
 
 #### SNS-01 · Test runner configured — 6 pts {#sns-01}
-A real test script/config (vitest, jest, pytest, go test, cargo test…).
+A real test script/config (vitest, jest, pytest, go test, cargo test,
+`node --test` when a file loads `node:test`, phpunit.xml, pest.php, …) or a declared Composer test package
+(`phpunit/phpunit`, `pestphp/pest`, …).
+En Gradle Kotlin DSL, el escáner reconoce declaraciones explícitas de JUnit o Kotlin Test en `build.gradle.kts`.
 **Corrección:** wire up the runner with one obvious entry point and document it in
 AGENTS.md — tests are how the agent verifies its own work.
 
 #### SNS-02 · Linter configured — 5 pts {#sns-02}
-eslint/biome, ruff, golangci-lint, rubocop, or equivalent.
+eslint/biome, ruff, golangci-lint, rubocop, phpcs/rector, or equivalent.
+También cuenta un plugin Checkstyle, ktlint o detekt aplicado en `build.gradle.kts`.
 **Corrección:** every convention expressible as a lint rule stops needing prose.
 
 #### SNS-03 · Type checking in place — 4 pts {#sns-03}
-tsconfig (ideally `strict: true`), mypy/pyright, or a statically typed
-language.
+tsconfig (ideally `strict: true`), mypy/pyright/ty, phpstan/psalm, or a
+statically typed language.
+Un plugin aplicado de JVM o Android en un subproyecto de Gradle Kotlin también cuenta cuando `settings.gradle.kts` en la raíz incluye ese subproyecto mediante un `include(...)` literal.
 **Corrección:** the type checker is the only sensor that reviews every agent edit
 for free — [capítulo 4](./sensors-feedback#type-checking-the-free-sensor).
 
 #### SNS-04 · Formatter configured — 3 pts {#sns-04}
-prettier/biome, black/ruff-format, gofmt/rustfmt.
+prettier/biome/oxfmt, black/ruff-format, gofmt/rustfmt, pint, or php-cs-fixer
+(including `laravel/pint` in `composer.json` when no config file exists).
+También cuenta el plugin Spotless aplicado en `build.gradle.kts`. Las comprobaciones de Gradle leen el proyecto raíz y los subproyectos declarados mediante `include(...)` literales, incluidos los directorios asignados mediante `projectDir = file("...")`. Las comprobaciones resuelven los alias `libs.plugins` y los alias de JUnit o Kotlin Test usados en `testImplementation(...)` a partir de `gradle/libs.versions.toml`.
 **Corrección:** formatting noise in diffs hides real mistakes from review.
 
 #### SNS-05 · Test files exist — 2 pts {#sns-05}
@@ -585,7 +627,13 @@ At least one actual test file in the tree.
 ### CI Feedback (14 pts)
 
 #### CI-01 · CI pipeline configured — 4 pts {#ci-01}
-GitHub Actions workflow (or GitLab/CircleCI/Jenkins equivalent).
+También se detectan pipelines YAML de Buildkite a cualquier profundidad: `buildkite.yml`, `.buildkite/pipeline.yml` o `buildkite/pipeline.yml` (incluidas las variantes `.yaml`).
+Flujo de trabajo de GitHub Actions (o equivalente de GitLab/CircleCI/Jenkins),
+incluida una configuración de Google Cloud Build en `cloudbuild/`.
+La detección se basa en el filesystem y funciona a cualquier profundidad por
+debajo de la raíz del scan. Por lo tanto, también cuentan los archivos de CI en
+proyectos anidados de un workspace. No verifica si el proveedor realmente
+ejecuta el archivo.
 **Corrección:** add `.github/workflows/ci.yml` running your sensors on every push.
 
 #### CI-02 · CI runs the tests — 4 pts {#ci-02}
@@ -597,7 +645,7 @@ firing.
 left.
 
 #### CI-04 · Pre-commit checks installed — 3 pts {#ci-04}
-husky/lint-staged, `pre-commit`, or lefthook.
+husky/lint-staged, `pre-commit`, `.githooks/pre-commit` o lefthook. También se detectan archivos de configuración de pre-commit en las rutas descubiertas.
 **Corrección:** the earliest feedback a commit can get; catches what on-edit hooks
 missed before it enters history.
 
@@ -613,18 +661,26 @@ A `.env` pattern in .gitignore.
 guardrail in existence.
 
 #### HYG-03 · No unprotected .env files — 4 pts {#hyg-03}
-No real env files in the tree unless gitignored (templates are fine).
-**Corrección:** move secrets out; keep `.env.example` documenting required
-variables.
+No real env files in the tree unless gitignored and not tracked by git
+(templates are fine). A committed env file fails even when `.gitignore`
+matches it, because ignore rules don't untrack files, and so does any env
+file when the git index can't be read.
+**Corrección:** move secrets out (`git rm --cached` committed env files); keep
+`.env.example` documenting required variables.
 
 #### HYG-04 · MCP config free of credentials — 4 pts {#hyg-04}
-No credential signatures in MCP config (`.cursor/mcp.json`, `.mcp.json`,
-`.agents/mcp_config.json`).
+No credential signatures in MCP config (`.cursor/mcp.json`, `.mcp.json`, `.agents/mcp_config.json`, `.continue/mcpServers/`, `.vscode/mcp.json`, `opencode.json[c]`, `.codex/config.toml` o config MCP de Devin).
 **Corrección:** use `${ENV_VAR}` interpolation — an inlined key in MCP config is a
 secret published to every clone.
 
 #### HYG-05 · License present — 2 pts {#hyg-05}
-**Corrección:** add a LICENSE; required for open-source use and plugin marketplaces.
+Archivo `LICENSE`, `LICENSE.md`, `LICENSE.txt` o `COPYING` en la raíz.
+**No aplica** cuando ese archivo no existe y el `license` del `composer.json`
+o `package.json` de la raíz es `proprietary` o `UNLICENSED` (declaración de
+código cerrado). El check sale del numerador y del denominador.
+`"private": true` y `publish = false` en Cargo no hacen esto. Un archivo
+ausente junto a un SPDX como `MIT` sigue fallando.
+**Corrección:** añade un LICENSE; requerido para uso open-source y marketplaces de plugins.
 
 #### HYG-06 · No secrets in harness files — 2 pts {#hyg-06}
 AGENTS.md, rules, and hooks config are clean of token signatures.
@@ -632,17 +688,25 @@ AGENTS.md, rules, and hooks config are clean of token signatures.
 there is exfiltrated by design.
 
 #### HYG-07 · Lockfile committed — 3 pts {#hyg-07}
-package-lock.json, uv.lock, Cargo.lock, go.sum, or equivalent.
+package-lock.json, uv.lock, Cargo.lock, go.sum, pdm.lock, pylock.toml, or
+equivalent. npm-shrinkwrap.json also counts, but npm v12 no longer reads it,
+so it only locks installs on npm 11 and earlier.
 **Corrección:** reproducible installs mean your sensors test the same dependency
 tree everywhere.
 
 #### HYG-08 · MCP config uses env interpolation for credentials — 3 pts {#hyg-08}
-An MCP config file is valid, and any credential-shaped field (token, key,
-secret, password…) uses `${ENV_VAR}` interpolation rather than a literal.
-The positive complement to HYG-04 — a repo with no MCP setup earns nothing
-here, same as any other bonus check.
-**Corrección:** reference secrets as `"${VAR_NAME}"` and document required
-variables in `.env.example`.
+Cuando existe config MCP (`.cursor/mcp.json`, `.mcp.json`, `.agents/mcp_config.json`, Continue YAML, OpenCode JSONC o Codex TOML), es válida, y cualquier campo con forma de
+credencial (token, key, secret, password…) referencia una variable de entorno
+o un secreto en lugar de un literal. Vale la sintaxis documentada de cada
+cliente: `${VAR}`, `${VAR:-}`, `${env:VAR}`, `${input:id}`, `{env:VAR}`, <code v-pre>${{ secrets.NAME }}</code>, y las claves
+`*_env_var` de Codex, que nombran una variable. El complemento positivo de HYG-04.
+Un fallback no vacío como `${VAR:-valor}` falla, porque el fallback es un
+literal commiteado en el repositorio.
+**No aplica** cuando el repositorio no tiene config MCP. No usar MCP no es
+una interpolación faltante, así que el check sale del numerador y del
+denominador. Añadir una config después vuelve a hacer aplicable el check.
+**Corrección:** referencia secretos como `"${VAR_NAME}"` y documenta las
+variables requeridas en `.env.example`.
 
 ## Plan de mejora práctico
 

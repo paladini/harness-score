@@ -9,25 +9,33 @@
   ],
   "scripts": {
     "build": "npm run build -w harness-score",
-    "test": "npm run test -w harness-score",
+    "test": "npm run test -w harness-score && npm run test:release",
+    "test:release": "node --test scripts/release.test.mjs",
     "test:coverage": "npm run test:coverage -w harness-score",
     "scan": "node packages/cli/dist/cli.js .",
+    "devin:verify": "node scripts/devin-harness-verify.mjs",
     "plugins:sync": "node plugins/shared/generate-tools.mjs",
     "plugins:generate": "node plugins/shared/generate.mjs",
     "plugins:sync-check": "npm run build && node plugins/shared/generate-tools.mjs --check && node plugins/shared/generate.mjs --check",
     "docs:dev": "vitepress dev docs",
     "docs:build": "vitepress build docs",
     "docs:preview": "vitepress preview docs",
+    "docs:i18n:check": "node scripts/docs-locale-parity.mjs",
+    "bench": "npm run bench -w harness-score",
     "lint": "biome check .",
     "format": "biome check --write .",
     "changeset": "changeset",
     "version-packages": "changeset version && node scripts/sync-version.mjs",
+    "release:notes": "node scripts/release-notes.mjs",
+    "release:prepare": "npm run version-packages && npm test && npm run lint && npm run scan && npm run docs:build && npm run release:notes --",
     "prepare": "husky"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.5.3",
-    "@changesets/cli": "^2.31.0",
+    "@changesets/cli": "^3.0.3",
+    "esbuild": "^0.28.2",
     "husky": "^9.1.7",
+    "tsup": "^8.5.1",
     "vitepress": "^1.6.0"
   },
   "engines": {
@@ -37,5 +45,13 @@
   "repository": {
     "type": "git",
     "url": "https://github.com/paladini/harness-score.git"
+  },
+  "overrides": {
+    "vitepress": {
+      "vite": "6.4.4"
+    },
+    "tsup": {
+      "esbuild": "0.28.2"
+    }
   }
 }

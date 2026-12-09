@@ -3,6 +3,7 @@ import type { ResolvedScanConfig, ResolvedSeverity } from './config.js';
 import { resolveSeverities } from './config.js';
 import { buildOverlays } from './harness/global-paths.js';
 import { detectHarnesses } from './harness/index.js';
+import { buildReferenceReport } from './references/report.js';
 import { createScanContext } from './scan.js';
 import type {
   CheckOutcome,
@@ -12,14 +13,24 @@ import type {
   LevelInfo,
   Report,
   ScanContext,
+  ScanIncompleteReason,
+  ScanVerdict,
   ScoreSnapshot,
 } from './types.js';
 import { DIMENSIONS } from './types.js';
 
+/** Base URL for check documentation links in reports. */
 export const DOCS_BASE_URL = 'https://paladini.github.io/harness-score/guide/measure-and-improve';
-export const TOOL_VERSION = '1.5.1';
+/** Version embedded in generated reports. */
+export const TOOL_VERSION = '1.12.5';
 
+/** Maturity level names indexed from L0 through L4. */
 export const LEVEL_NAMES = ['Unharnessed', 'Documented', 'Guided', 'Sensing', 'Self-correcting'] as const;
+
+/** Severity 'off' and detected not-applicable checks are excluded from both numerator and denominator. */
+export function checkIsScored(check: { severity: string; applicable?: boolean }): boolean {
+  return check.severity !== 'off' && check.applicable !== false;
+}
 
 function runChecks(ctx: ScanContext, severities: Map<string, ResolvedSeverity>): CheckResult[] {
   return ALL_CHECKS.map((check) => {
@@ -29,26 +40,29 @@ function runChecks(ctx: ScanContext, severities: Map<string, ResolvedSeverity>):
     } catch (error) {
       outcome = { passed: false, evidence: `Check failed to execute: ${String(error)}` };
     }
+    const applicable = outcome.applicable !== false;
     return {
       id: check.id,
       dimension: check.dimension,
       title: check.title,
       points: check.points,
-      earned: outcome.passed ? check.points : 0,
+      earned: applicable && outcome.passed ? check.points : 0,
       passed: outcome.passed,
       evidence: outcome.evidence,
       remediation: check.remediation,
       docsUrl: `${DOCS_BASE_URL}#${check.id.toLowerCase()}`,
       severity: severities.get(check.id)?.severity ?? 'error',
+      applicable,
+      ...(outcome.warnings ? { warnings: outcome.warnings } : {}),
     };
   });
 }
 
-/** Checks with severity 'off' are excluded from both the numerator and denominator — structurally removed, never scored as failing. */
+/** Checks with severity 'off' or applicable false are excluded from both the numerator and denominator — structurally removed, never scored as failing. */
 function scoreDimensions(checks: CheckResult[]): DimensionScore[] {
   return DIMENSIONS.map((dim) => {
     const own = checks.filter((c) => c.dimension === dim.id);
-    const scored = own.filter((c) => c.severity !== 'off');
+    const scored = own.filter((c) => checkIsScored(c));
     const earned = scored.reduce((sum, c) => sum + c.earned, 0);
     const max = scored.reduce((sum, c) => sum + c.points, 0);
     return {
@@ -57,7 +71,7 @@ function scoreDimensions(checks: CheckResult[]): DimensionScore[] {
       earned,
       max,
       percent: max === 0 ? 0 : Math.round((earned / max) * 100),
-      /** False only when every check originally in this dimension resolved to 'off'. */
+      /** False when every check in this dimension is 'off' and/or not applicable. */
       applicable: scored.length > 0,
     };
   });
@@ -135,7 +149,7 @@ function computeLevel(dimensions: DimensionScore[], totalPercent: number): Level
 function buildSnapshot(ctx: ScanContext, severities: Map<string, ResolvedSeverity>): ScoreSnapshot {
   const checks = runChecks(ctx, severities);
   const dimensions = scoreDimensions(checks);
-  const scored = checks.filter((c) => c.severity !== 'off');
+  const scored = checks.filter((c) => checkIsScored(c));
   const earned = scored.reduce((sum, c) => sum + c.earned, 0);
   const max = scored.reduce((sum, c) => sum + c.points, 0);
   const percent = max === 0 ? 0 : Math.round((earned / max) * 100);
@@ -153,15 +167,34 @@ function snapshotsEqual(a: ScoreSnapshot, b: ScoreSnapshot): boolean {
   if (a.checks.length !== b.checks.length) return false;
   for (let i = 0; i < a.checks.length; i += 1) {
     if (a.checks[i]!.passed !== b.checks[i]!.passed) return false;
+    if (a.checks[i]!.applicable !== b.checks[i]!.applicable) return false;
   }
   return true;
 }
 
+function contextReasons(ctx: ScanContext): ScanIncompleteReason[] {
+  if (ctx.incompleteReasons && ctx.incompleteReasons.length > 0) return [...ctx.incompleteReasons];
+  return ctx.truncated ? [{ code: 'file-count-limit' }] : [];
+}
+
+function contextVerdict(ctx: ScanContext): ScanVerdict {
+  const reasons = contextReasons(ctx);
+  return { status: reasons.length > 0 ? 'incomplete' : 'complete', reasons };
+}
+
+/** Optional report sections; every one is off unless asked for. */
+export interface ReportOptions {
+  /** Also check the references in operational documents (informational, not scored). */
+  references?: boolean;
+}
+
+/** Build a report from prepared repository and effective scan contexts. */
 export function buildReportFromContext(
   maturityCtx: ScanContext,
   effectiveCtx: ScanContext,
   config: ResolvedScanConfig,
   resolvedRoots: Report['resolvedRoots'],
+  options: ReportOptions = {},
 ): Report {
   const severities = resolveSeverities(config);
   const maturity = buildSnapshot(maturityCtx, severities);
@@ -172,15 +205,18 @@ export function buildReportFromContext(
       effective = effSnapshot;
     }
   }
+  const maturityVerdict = contextVerdict(maturityCtx);
+  const effectiveVerdict = contextVerdict(effectiveCtx);
 
   const resolvedEntries = [...severities.entries()]
     .filter(([, v]) => v.source !== 'default')
     .map(([id, v]) => ({ id, severity: v.severity, source: v.source }));
 
-  return {
+  const report: Report = {
     tool: { name: 'harness-score', version: TOOL_VERSION },
     root: maturityCtx.root,
-    truncated: maturityCtx.truncated || effectiveCtx.truncated,
+    truncated: maturityVerdict.status === 'incomplete' || effectiveVerdict.status === 'incomplete',
+    verdicts: { maturity: maturityVerdict, effective: effectiveVerdict },
     scopes: { maturity: ['repo'], effective: config.effectiveScopes },
     gate: config.gate,
     resolvedRoots: resolvedRoots && resolvedRoots.length > 0 ? resolvedRoots : undefined,
@@ -191,11 +227,19 @@ export function buildReportFromContext(
     checks: maturity.checks,
     effective,
     preset: { extends: config.extends, rules: config.rules, resolved: resolvedEntries },
+    scan: { includePaths: config.scan?.includePaths ?? [] },
   };
+  // Informational and opt-in: it is the last key and never feeds the score above.
+  if (options.references) report.references = buildReferenceReport(maturityCtx);
+  return report;
 }
 
 /** Build a full report for a repository root with optional scope configuration. */
-export function buildReport(rootInput: string, config?: ResolvedScanConfig): Report {
+export function buildReport(
+  rootInput: string,
+  config?: ResolvedScanConfig,
+  options: ReportOptions = {},
+): Report {
   const root = rootInput;
   const resolved = config ?? {
     scopes: { user: false, system: false },
@@ -204,21 +248,26 @@ export function buildReport(rootInput: string, config?: ResolvedScanConfig): Rep
     effectiveScopes: ['repo'] as const,
     extends: [],
     rules: {},
+    scan: { includePaths: [] },
   };
 
-  const maturityCtx = createScanContext(root);
+  const includePaths = resolved.scan?.includePaths ?? [];
+  const maturityCtx = createScanContext(root, { includePaths });
   const hasExtraScopes = resolved.scopes.user || resolved.scopes.system || resolved.extraRoots.length > 0;
 
   if (!hasExtraScopes) {
-    return buildReportFromContext(maturityCtx, maturityCtx, resolved, undefined);
+    return buildReportFromContext(maturityCtx, maturityCtx, resolved, undefined, options);
   }
 
   const { overlays, resolvedRoots } = buildOverlays(root, resolved.scopes, resolved.extraRoots);
-  const effectiveCtx = createScanContext(root, { overlays });
-  return buildReportFromContext(maturityCtx, effectiveCtx, resolved, resolvedRoots);
+  const effectiveCtx = createScanContext(root, { overlays, includePaths });
+  return buildReportFromContext(maturityCtx, effectiveCtx, resolved, resolvedRoots, options);
 }
 
-/** @deprecated Prefer buildReport(root, config). Kept for internal use with a pre-built context. */
+/**
+ * Build a report from a single pre-built scan context with default configuration.
+ * @deprecated Prefer `buildReport(root, config)`.
+ */
 export function buildReportFromScanContext(ctx: ScanContext): Report {
   const defaultConfig: ResolvedScanConfig = {
     scopes: { user: false, system: false },
@@ -227,6 +276,7 @@ export function buildReportFromScanContext(ctx: ScanContext): Report {
     effectiveScopes: ['repo'],
     extends: [],
     rules: {},
+    scan: { includePaths: [] },
   };
   return buildReportFromContext(ctx, ctx, defaultConfig, undefined);
 }

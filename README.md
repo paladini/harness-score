@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="brand/harness-score-logo-dark.svg">
-    <img alt="Harness Score" src="brand/harness-score-logo.svg" width="440">
+    <img alt="Harness Score" src="brand/harness-score-logo-dark.svg" width="440">
   </picture>
 </p>
 
@@ -28,8 +28,9 @@ wildly different results, because one has a harness that catches mistakes
 before they ship and the other has none.
 
 **Harness Score measures that harness — across any tool.** Point it at any
-repository using Cursor, Claude Code, Windsurf, Cline, Continue, or any other
-AI coding tool, and get a maturity level (L0–L4), a 108-point breakdown across
+repository using Cursor, Claude Code, Devin Local, Windsurf/Cascade, Cline,
+Continue, GitHub Copilot, Codex, OpenCode, Antigravity, Zed, or another AI
+coding tool, and get a maturity level (L0–L4), a 108-point breakdown across
 six dimensions, and the precise, ranked list of what to fix next — with zero
 LLM calls, zero network access, and the same result every time you run it.
 
@@ -125,6 +126,21 @@ A high score means the *infrastructure* for reliable agent work exists. It's
 necessary, not sufficient — and that's the honest ceiling of what any
 deterministic scanner can claim.
 
+The repository scan walks the complete relevant filesystem tree, including
+tracked, untracked, and ignored files. It skips known dependency and generated
+directories, keeps followed symlink targets inside the scan root, and never
+reads file bodies larger than 512 KiB. An emergency fuse stops pathological
+trees above 1,000,000 files; hitting that fuse, finding an out-of-root symlink,
+or encountering an unreadable relevant path marks the affected snapshot as
+incomplete instead of publishing its score as authoritative.
+
+Repositories using [Devbox](https://www.jetify.com/docs/devbox) are supported:
+the scanner skips Devbox's generated `.devbox/` directory, including its
+`.devbox/bin/devbox` symlink and generated virtual-environment state. Project
+configuration such as `devbox.json`, `devbox.lock`, and `devbox.d/` remains
+visible to the scan. Devbox is an environment manager, not a detected AI
+harness, so it does not add maturity points or appear in `detectedHarnesses`.
+
 ## Stability & versioning
 
 As of **v1.0.0**, Harness Score follows [semantic versioning](https://semver.org/)
@@ -135,7 +151,7 @@ with a concrete definition of what counts as public API:
 - **The `Report` JSON shape** — everything `--json` emits and the typed
   programmatic API exports — only gains fields in **minor** versions;
   removing or renaming a field is **major**.
-- **CLI flags and exit codes** (`0` pass, `1` gate failure, `2` usage error)
+- **CLI flags and exit codes** (`0` pass, `1` gate failure, `2` usage error or incomplete scan)
   are stable; removals are **major**.
 - **Maturity model evolution** (new checks, point totals, level thresholds)
   ships in **minor** versions — it changes what a repository *scores*, not
@@ -149,8 +165,8 @@ with a concrete definition of what counts as public API:
 
 | Piece | What | Where |
 |---|---|---|
-| 📖 **The Guide** | Harness engineering for AI coding agents: guides (feedforward), sensors (feedback), guardrails, and the 5-level maturity model. Consolidates Martin Fowler's harness engineering articles, LangChain's harness lessons, and Cursor's own docs. | [paladini.github.io/harness-score](https://paladini.github.io/harness-score/) |
-| 🔍 **The CLI** | `npx harness-score` — 36 checks across 6 dimensions, maturity level L0–L4, JSON/markdown/badge output, `--diff` mode, `--min-level` CI gate. Scores harnesses for Cursor, Claude Code, Windsurf, Cline, Continue, Codex, and other tools via OR semantics. Zero runtime dependencies, fully-typed programmatic API. | [packages/cli](packages/cli) |
+| 📖 **The Guide** | Harness engineering for AI coding agents: guides (feedforward), sensors (feedback), guardrails, and the 5-level maturity model. Consolidates Birgitta Böckeler's harness engineering articles (on martinfowler.com), LangChain's harness lessons, and Cursor's own docs. | [paladini.github.io/harness-score](https://paladini.github.io/harness-score/) |
+| 🔍 **The CLI** | `npx harness-score` — 36 checks across 6 dimensions, maturity level L0–L4, JSON/markdown/badge output, `--diff` mode, `--min-level` CI gate. Recognizes configuration from Cursor, Claude Code, Devin Local, Windsurf/Cascade, Cline, Continue, GitHub Copilot, Codex, OpenCode, Antigravity, Zed, and shared harness files via OR semantics. Zero runtime dependencies, fully-typed programmatic API. | [packages/cli](packages/cli) |
 | 🧩 **Editor/agent plugins** | `/harness-audit` command + `harness-engineering` skill: audit the open workspace and let the agent fix the gaps following the guide's recipes. Cursor is the flagship; Claude Code and Windsurf support in progress (see [PLUGINS-ROADMAP.md](PLUGINS-ROADMAP.md) for the rest). | [plugins](plugins) |
 | ⚙️ **The GitHub Action** | Run the scan on every push, gate on a minimum level, emit the badge. Multi-harness aware. | [action](action) |
 
@@ -326,14 +342,6 @@ repository scores. See [CONTRIBUTING.md](CONTRIBUTING.md) for the full
 workflow and [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) for how we expect
 people to treat each other. Security issues: see [SECURITY.md](SECURITY.md)
 instead of filing a public issue.
-
-## Roadmap
-
-What's next lives in [ROADMAP.md](ROADMAP.md): a `harness-score init`
-scaffold command that turns the diagnostic into a fixer, SARIF output for
-GitHub code-scanning integration, larger real-world corpus analyses to keep
-calibrating the maturity model, and first-class plugins for more tools
-beyond Cursor and Claude Code ([PLUGINS-ROADMAP.md](PLUGINS-ROADMAP.md)).
 
 ## License
 

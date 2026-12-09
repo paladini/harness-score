@@ -1,5 +1,7 @@
 import type { DimensionId, Report } from './types.js';
+import { reportScopeIsComplete } from './verdict.js';
 
+/** Change in a dimension's percentage between two reports. */
 export interface DimensionDelta {
   id: DimensionId;
   title: string;
@@ -8,13 +10,15 @@ export interface DimensionDelta {
   delta: number;
 }
 
+/** Change in a check's outcome or applicability between reports. */
 export interface CheckDelta {
   id: string;
   title: string;
   points: number;
-  change: 'newly-passing' | 'newly-failing';
+  change: 'newly-passing' | 'newly-failing' | 'became-applicable' | 'became-not-applicable';
 }
 
+/** Comparison of two complete maturity reports. */
 export interface ReportDiff {
   level: { before: number; beforeName: string; after: number; afterName: string; delta: number };
   score: {
@@ -27,9 +31,10 @@ export interface ReportDiff {
   dimensions: DimensionDelta[];
   checksChanged: CheckDelta[];
   /**
-   * True when baseline and current come from different tool versions (or
-   * the maturity model's point total changed) — dimension/score deltas may then
-   * reflect a maturity model change rather than an actual change in the repository.
+   * True when baseline and current come from different tool versions or the
+   * check catalog (ids or point values) differs. A scan `score.max` that moved
+   * only because a check became applicable or not applicable is a repository
+   * change, not a maturity-model change.
    */
   maturityModelChanged: boolean;
   /**
@@ -38,10 +43,24 @@ export interface ReportDiff {
    * a config change rather than an actual change in the repository.
    */
   presetChanged: boolean;
+  /** True when the explicit include paths differ; absent paths in old reports mean []. */
+  scanIncludePathsChanged?: boolean;
 }
 
 /** Baselines saved by pre-v1.5 tool versions have no `preset` field at all. */
 const EMPTY_PRESET: Report['preset'] = { extends: [], rules: {}, resolved: [] };
+
+/** Missing `applicable` on pre-v1.8 reports means the check was scored. */
+function isApplicable(check: { applicable?: boolean }): boolean {
+  return check.applicable !== false;
+}
+
+function catalogShape(checks: Array<{ id: string; points: number }>): string {
+  return [...checks]
+    .sort((a, b) => a.id.localeCompare(b.id))
+    .map((check) => `${check.id}:${check.points}`)
+    .join('|');
+}
 
 /**
  * Compares two reports from the same maturity model version. Checks present in
@@ -50,11 +69,26 @@ const EMPTY_PRESET: Report['preset'] = { extends: [], rules: {}, resolved: [] };
  * regression or improvement in the scanned repository.
  */
 export function computeDiff(baseline: Report, current: Report): ReportDiff {
+  if (!reportScopeIsComplete(baseline, 'maturity') || !reportScopeIsComplete(current, 'maturity')) {
+    throw new Error('Cannot compare incomplete maturity reports.');
+  }
   const baselineChecks = new Map(baseline.checks.map((c) => [c.id, c]));
   const checksChanged: CheckDelta[] = [];
   for (const check of current.checks) {
     const before = baselineChecks.get(check.id);
-    if (!before || before.passed === check.passed) continue;
+    if (!before) continue;
+    const beforeApplicable = isApplicable(before);
+    const afterApplicable = isApplicable(check);
+    if (beforeApplicable !== afterApplicable) {
+      checksChanged.push({
+        id: check.id,
+        title: check.title,
+        points: check.points,
+        change: afterApplicable ? 'became-applicable' : 'became-not-applicable',
+      });
+      continue;
+    }
+    if (!afterApplicable || before.passed === check.passed) continue;
     checksChanged.push({
       id: check.id,
       title: check.title,
@@ -92,8 +126,11 @@ export function computeDiff(baseline: Report, current: Report): ReportDiff {
     dimensions,
     checksChanged,
     maturityModelChanged:
-      baseline.tool.version !== current.tool.version || baseline.score.max !== current.score.max,
+      baseline.tool.version !== current.tool.version ||
+      catalogShape(baseline.checks) !== catalogShape(current.checks),
     presetChanged:
       JSON.stringify(baseline.preset ?? EMPTY_PRESET) !== JSON.stringify(current.preset ?? EMPTY_PRESET),
+    scanIncludePathsChanged:
+      JSON.stringify(baseline.scan?.includePaths ?? []) !== JSON.stringify(current.scan?.includePaths ?? []),
   };
 }

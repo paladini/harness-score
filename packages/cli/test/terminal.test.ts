@@ -30,6 +30,7 @@ function makeCheck(overrides: Partial<CheckResult> = {}): CheckResult {
     remediation: 'Create an AGENTS.md.',
     docsUrl: 'https://paladini.github.io/harness-score/guide/measure-and-improve#ctx-01',
     severity: 'error',
+    applicable: true,
     ...overrides,
   };
 }
@@ -82,9 +83,35 @@ function makeDiff(overrides: Partial<ReportDiff> = {}): ReportDiff {
 }
 
 describe('renderTerminal', () => {
-  test('shows the truncated-scan banner only when report.truncated is true', () => {
-    expect(renderTerminal(makeReport({ truncated: true }))).toContain('Scan stopped early');
-    expect(renderTerminal(makeReport({ truncated: false }))).not.toContain('Scan stopped early');
+  test('renders legacy truncated reports as incomplete without an authoritative level', () => {
+    const incomplete = renderTerminal(makeReport({ truncated: true }));
+    expect(incomplete).toContain('Maturity: unavailable - incomplete scan');
+    expect(incomplete).toContain('maturity: file-count-limit');
+    expect(incomplete).toContain('Provisional dimensions:');
+    expect(incomplete).not.toContain('Maturity: L1');
+    expect(renderTerminal(makeReport({ truncated: false }))).not.toContain('Incomplete scan');
+  });
+
+  test('keeps maturity authoritative when only the requested effective scope is incomplete', () => {
+    const out = renderTerminal(
+      makeReport({
+        truncated: true,
+        scopes: { maturity: ['repo'], effective: ['repo', 'team'] },
+        verdicts: {
+          maturity: { status: 'complete', reasons: [] },
+          effective: {
+            status: 'incomplete',
+            reasons: [{ code: 'depth-limit', path: 'team:deep', limit: 8 }],
+          },
+        },
+      }),
+    );
+    expect(out).toContain('Maturity: L1');
+    expect(out).toContain('Effective: unavailable - incomplete scan');
+    expect(out).toContain('Effective scan incomplete · provisional effective results are not authoritative.');
+    expect(out).toContain('effective: depth-limit at team:deep (limit 8)');
+    expect(out).not.toContain('Maturity scan incomplete');
+    expect(out).not.toContain('Provisional dimensions:');
   });
 
   test('shows "fully harnessed" when every check passed', () => {
@@ -103,9 +130,30 @@ describe('renderTerminal', () => {
     expect(out).toContain('measure-and-improve#ctx-01');
   });
 
+  test('renders additive check warnings with code and source', () => {
+    const report = makeReport({
+      checks: [
+        makeCheck({
+          passed: true,
+          warnings: [
+            {
+              code: 'unknown-hook-event',
+              message: 'FutureEvent is not cataloged.',
+              source: '.claude/settings.json',
+            },
+          ],
+        }),
+      ],
+    });
+    const out = renderTerminal(report);
+    expect(out).toContain('Warnings (1):');
+    expect(out).toContain('unknown-hook-event');
+    expect(out).toContain('.claude/settings.json');
+  });
+
   test('shows detected harnesses with display names, only when non-empty', () => {
-    const detected = makeReport({ detectedHarnesses: ['cursor', 'claude-code'] });
-    expect(renderTerminal(detected)).toContain('Detected: Cursor, Claude Code');
+    const detected = makeReport({ detectedHarnesses: ['cursor', 'claude-code', 'devin'] });
+    expect(renderTerminal(detected)).toContain('Detected: Cursor, Claude Code, Devin');
 
     expect(renderTerminal(makeReport({ detectedHarnesses: [] }))).not.toContain('Detected:');
   });
@@ -186,6 +234,13 @@ describe('renderTerminal', () => {
     expect(out).toContain('Baseline used a different extends/rules config');
   });
 
+  test('shows configured scan paths and warns when the baseline used another list', () => {
+    const report = makeReport({ scan: { includePaths: ['build/ci'] } });
+    expect(renderTerminal(report)).toContain('Scan include paths: build/ci');
+    const out = renderTerminal(report, makeDiff({ scanIncludePathsChanged: true }));
+    expect(out).toContain('Baseline used different scan.includePaths');
+  });
+
   test('diff section renders only non-zero dimension deltas', () => {
     const diff = makeDiff({
       dimensions: DIMENSIONS.map((d, i) => ({
@@ -219,6 +274,27 @@ describe('renderTerminal', () => {
     const out = renderTerminal(makeReport(), diff);
     expect(out).toContain('Newly failing:');
     expect(out).not.toContain('Newly passing:');
+  });
+
+  test('not-applicable checks are listed apart from improvements', () => {
+    const out = renderTerminal(
+      makeReport({
+        checks: [
+          makeCheck({ id: 'HYG-01', passed: false }),
+          makeCheck({
+            id: 'HYG-08',
+            points: 3,
+            applicable: false,
+            evidence: 'No MCP config is in use; HYG-08 does not apply.',
+          }),
+        ],
+      }),
+    );
+    expect(out).toContain('Improvements (1)');
+    expect(out).toContain('HYG-01');
+    expect(out).toContain('Not applicable (1)');
+    expect(out).toContain('HYG-08 does not apply');
+    expect(out).not.toContain('(+3 pts)');
   });
 
   test('diff section shows "No change." when nothing changed at all', () => {
