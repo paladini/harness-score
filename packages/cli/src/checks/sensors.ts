@@ -85,6 +85,18 @@ function nodeBuiltinTestEvidence(ctx: ScanContext): string | null {
   return null;
 }
 
+/** `#[test]` or `#[cfg(test)]`: Rust unit tests that usually live next to the code in src/. */
+const RUST_TEST_ATTR_RE = /#\[\s*(?:test|cfg\(\s*test\s*\))\s*\]/;
+
+function rustUnitTestEvidence(ctx: ScanContext): string | null {
+  for (const path of ctx.matching(/\.rs$/)) {
+    if (RUST_TEST_ATTR_RE.test(ctx.read(path) ?? '')) {
+      return `Rust unit tests (cargo test built-in), e.g. ${path}`;
+    }
+  }
+  return null;
+}
+
 export const sensorChecks: Check[] = [
   {
     id: 'SNS-01',
@@ -109,8 +121,13 @@ export const sensorChecks: Check[] = [
         evidence.push('pytest configuration');
       }
       if (ctx.matching(/_test\.go$/).length > 0) evidence.push('Go *_test.go files (go test built-in)');
-      if (ctx.has('Cargo.toml') && ctx.matching(/(^|\/)tests\/[^/]+\.rs$/).length > 0) {
-        evidence.push('Rust tests/ directory (cargo test built-in)');
+      if (ctx.has('Cargo.toml')) {
+        if (ctx.matching(/(^|\/)tests\/[^/]+\.rs$/).length > 0) {
+          evidence.push('Rust tests/ directory (cargo test built-in)');
+        } else {
+          const unitTests = rustUnitTestEvidence(ctx);
+          if (unitTests) evidence.push(unitTests);
+        }
       }
       if (ctx.has('pom.xml')) evidence.push('Maven test lifecycle');
       const gradleTest = gradleKotlinEvidence(ctx, 'test');

@@ -1732,6 +1732,26 @@ describe('sensor checks', () => {
     expect(outcome.evidence).toBe('No test runner configuration or test script detected.');
   });
 
+  test('SNS-01 passes on Rust unit tests inside src/ with no tests/ directory', async () => {
+    const ctx = fakeContext({
+      'Cargo.toml': '[package]\nname = "app"',
+      'src/lib.rs':
+        'pub fn add(a: i32, b: i32) -> i32 { a + b }\n\n#[cfg(test)]\nmod tests {\n    #[test]\n    fn adds() {}\n}\n',
+    });
+    const outcome = (await check('SNS-01')).run(ctx);
+    expect(outcome.passed).toBe(true);
+    expect(outcome.evidence).toContain('cargo test');
+    expect(outcome.evidence).toContain('src/lib.rs');
+  });
+
+  test('SNS-01 fails on a Rust crate with no tests', async () => {
+    const ctx = fakeContext({
+      'Cargo.toml': '[package]\nname = "app"',
+      'src/main.rs': 'fn main() {}\n',
+    });
+    expect((await check('SNS-01')).run(ctx).passed).toBe(false);
+  });
+
   test('SNS-01 passes when a test file loads node:test and there is no package.json', async () => {
     const ctx = fakeContext({
       'scripts/test/a.test.js': nodeTestSource(
