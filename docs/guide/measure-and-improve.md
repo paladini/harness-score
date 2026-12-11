@@ -591,7 +591,9 @@ Claude Code/Codex: `PostToolUse`; Devin: `PostToolUse` or `Stop`; Copilot:
 session.
 
 #### HKS-05 · Hook scripts present — 2 pts {#hks-05}
-The scanner checks discovered repository-local paths in command executables, shell commands, and `args` entries. It does not verify Git tracking; untracked files can pass. Paths under `node_modules/.bin` are exempt from existence checks. Project-prefixed canonical paths such as
+The scanner checks discovered repository-local paths in command executables, shell commands, and
+`args` entries. It does not verify Git tracking; untracked files can pass. Paths under
+`node_modules/.bin` are exempt from existence checks. Project-prefixed canonical paths such as
 `${CLAUDE_PROJECT_DIR}/.claude/hooks/check.js` and `${DEVIN_PROJECT_DIR}/.devin/hooks/check.py`
 also resolve to physical hook paths under native scan roots. Devin commands using the narrow
 `os.path.join(os.environ['DEVIN_PROJECT_DIR'], …)` form are resolved without executing Python.

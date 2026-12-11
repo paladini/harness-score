@@ -547,7 +547,8 @@ Claude Code/Codex: `PostToolUse`; Devin: `PostToolUse` या `Stop`; Copilot: `
 **सुधार:** edit पर format-and-lint एजेंट को session के अंदर instant feedback देता है।
 
 #### HKS-05 · Hook scripts present — 2 pts {#hks-05}
-Scanner command executable, shell command और `args` entries में मिले repository-local paths जाँचता है। यह Git tracking नहीं जाँचता; untracked files भी pass हो सकती हैं। `node_modules/.bin` के paths पर existence check लागू नहीं होता। Project-prefixed canonical paths जैसे
+Scanner command executable, shell command और `args` entries में मिले repository-local paths जाँचता है।
+यह Git tracking नहीं जाँचता; untracked files भी pass हो सकती हैं। `node_modules/.bin` के paths पर existence check लागू नहीं होता।
 `${CLAUDE_PROJECT_DIR}/.claude/hooks/check.js` और
 `${DEVIN_PROJECT_DIR}/.devin/hooks/check.py` जैसे project-prefixed canonical paths native scan roots
 के तहत physical hook paths पर भी resolve होते हैं। Devin commands जो
