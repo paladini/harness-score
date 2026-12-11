@@ -181,7 +181,7 @@ Claude Code अलग config file और event names उपयोग करत�
 
 Harness Score "Hooks & Guardrails" dimension में किसी एक को reward करता है — gate
 events (`beforeShellExecution`, `PreToolUse`) gate-hook checks satisfy करते हैं,
-और referenced script repo में actually मौजूद होना चाहिए (committed hook scripts checks validate करने का हिस्सा)। एक script, दो configs, दोनों tools protected।
+और referenced script scan में मौजूद होना चाहिए। Check यह verify नहीं करता कि Git उसे track करता है। एक script, दो configs, दोनों tools protected।
 
 ## स्कोरिंग logic
 

@@ -221,8 +221,8 @@ Claude Code uses a different config file and event names, but the same script:
 
 Harness Score rewards either one in the "Hooks & Guardrails" dimension — gate
 events (`beforeShellExecution`, `PreToolUse`) satisfy the gate-hook checks,
-and the referenced script must actually exist in the repository (committed
-hook scripts are part of what the checks validate). One script, two configs,
+and the referenced script must actually exist in the scanned files. The check
+does not verify whether Git tracks it. One script, two configs,
 both tools protected.
 
 ## Scoring logic

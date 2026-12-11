@@ -546,9 +546,9 @@ feedback hook registered (Cursor: `afterFileEdit`, `postToolUse`, …;
 Claude Code/Codex: `PostToolUse`; Devin: `PostToolUse` या `Stop`; Copilot: `postToolUse`, `postToolUseFailure`, या `agentStop`)।
 **सुधार:** edit पर format-and-lint एजेंट को session के अंदर instant feedback देता है।
 
-#### HKS-05 · Hook scripts committed — 2 pts {#hks-05}
-Command executable, shell command, या `args` entry में मिलने वाला हर repository-local path committed
-file पर resolve होता है। `${CLAUDE_PROJECT_DIR}/.claude/hooks/check.js` और
+#### HKS-05 · Hook scripts present — 2 pts {#hks-05}
+Scanner command executable, shell command और `args` entries में मिले repository-local paths जाँचता है। यह Git tracking नहीं जाँचता; untracked files भी pass हो सकती हैं। `node_modules/.bin` के paths पर existence check लागू नहीं होता। Project-prefixed canonical paths जैसे
+`${CLAUDE_PROJECT_DIR}/.claude/hooks/check.js` और
 `${DEVIN_PROJECT_DIR}/.devin/hooks/check.py` जैसे project-prefixed canonical paths native scan roots
 के तहत physical hook paths पर भी resolve होते हैं। Devin commands जो
 `os.path.join(os.environ['DEVIN_PROJECT_DIR'], …)` form उपयोग करते हैं, Python execute किए बिना resolve होते हैं। Valid non-command handlers के लिए कोई applicable local

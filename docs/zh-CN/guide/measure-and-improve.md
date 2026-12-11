@@ -533,8 +533,8 @@ event 映射）或 `.devin/config.json`（`hooks` 键）存在且可解析为 JS
 Claude Code/Codex：`PostToolUse`；Devin：`PostToolUse` 或 `Stop`；Copilot：`postToolUse`、`postToolUseFailure` 或 `agentStop`）。
 **修复：** 编辑时 format-and-lint，让智能体在会话内获得即时反馈。
 
-#### HKS-05 · Hook scripts committed — 2 pts {#hks-05}
-命令可执行文件、shell 命令或 `args` 条目中出现的每个仓库本地路径都必须解析到已提交文件。
+#### HKS-05 · Hook scripts present — 2 pts {#hks-05}
+扫描器检查命令可执行文件、shell 命令和 `args` 条目中发现的仓库本地路径。它不检查 Git 跟踪状态；未跟踪的文件也可能通过。`node_modules/.bin` 下的路径不检查是否存在。带项目目录前缀的规范路径，例如
 `${CLAUDE_PROJECT_DIR}/.claude/hooks/check.js` 与 `${DEVIN_PROJECT_DIR}/.devin/hooks/check.py`
 等项目前缀规范路径也会解析到原生根目录下的物理 hook 路径。Devin 使用
 `os.path.join(os.environ['DEVIN_PROJECT_DIR'], …)` 形式的命令会在不执行 Python 的情况下解析。
