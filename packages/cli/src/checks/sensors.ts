@@ -86,12 +86,61 @@ function nodeBuiltinTestEvidence(ctx: ScanContext): string | null {
 }
 
 /** `#[test]` or `#[cfg(test)]`: Rust unit tests that usually live next to the code in src/. */
-const RUST_TEST_ATTR_RE = /#\[\s*(?:test|cfg\(\s*test\s*\))\s*\]/;
+const RUST_TEST_ATTR_RE = /#\[\s*(?:test|cfg\s*\(\s*test\s*\))\s*\]/;
+
+/** Mask comments and string literals before interpreting Rust attributes. */
+function rustCodeOnly(source: string): string {
+  let code = '';
+  for (let i = 0; i < source.length; ) {
+    if (source.startsWith('//', i)) {
+      const end = source.indexOf('\n', i + 2);
+      i = end < 0 ? source.length : end;
+      code += ' ';
+    } else if (source.startsWith('/*', i)) {
+      let depth = 1;
+      i += 2;
+      while (i < source.length && depth > 0) {
+        if (source.startsWith('/*', i)) {
+          depth += 1;
+          i += 2;
+        } else if (source.startsWith('*/', i)) {
+          depth -= 1;
+          i += 2;
+        } else i += 1;
+      }
+      code += ' ';
+    } else {
+      const raw = source[i] === 'r' || source[i] === 'b' ? /^(?:br|r)(#*)"/.exec(source.slice(i)) : null;
+      const character =
+        source[i] === "'"
+          ? /^'(?:\\(?:u\{[0-9a-fA-F_]+\}|x[0-9a-fA-F]{2}|.)|[^'\\\r\n])'/.exec(source.slice(i))
+          : null;
+      if (raw) {
+        const end = source.indexOf(`"${raw[1]}`, i + raw[0].length);
+        i = end < 0 ? source.length : end + 1 + raw[1]!.length;
+        code += ' ';
+      } else if (character) {
+        i += character[0].length;
+        code += ' ';
+      } else if (source[i] === '"') {
+        i += 1;
+        while (i < source.length) {
+          if (source[i] === '\\') i += 2;
+          else if (source[i++] === '"') break;
+        }
+        code += ' ';
+      } else {
+        code += source[i++];
+      }
+    }
+  }
+  return code;
+}
 
 function rustUnitTestEvidence(ctx: ScanContext): string | null {
-  for (const path of ctx.matching(/\.rs$/)) {
-    if (RUST_TEST_ATTR_RE.test(ctx.read(path) ?? '')) {
-      return `Rust unit tests (cargo test built-in), e.g. ${path}`;
+  for (const path of ctx.matching(/^src\/.*\.rs$/)) {
+    if (RUST_TEST_ATTR_RE.test(rustCodeOnly(ctx.read(path) ?? ''))) {
+      return `Rust unit-test attribute (cargo test built-in), e.g. ${path}`;
     }
   }
   return null;

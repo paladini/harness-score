@@ -1,7 +1,7 @@
 ---
-'harness-score': patch
+'harness-score': minor
 ---
 
-SNS-01 now recognizes Rust unit tests. A Cargo project only passed when it had a `tests/` directory, so a crate whose tests live in `#[cfg(test)]` modules next to the code, the usual layout, was told it had no test runner even though `cargo test` runs them. A `.rs` file with a `#[test]` or `#[cfg(test)]` attribute now counts as `cargo test` evidence.
+SNS-01 now recognizes Rust unit-test attributes in Cargo projects' `src/` files. Crates whose tests live next to their code no longer require a `tests/` directory to receive credit. Attributes inside comments and string literals do not count. This is static evidence, not a guarantee that Cargo discovers or runs a test.
 
 Thanks to [@JYunth](https://github.com/JYunth) for contributing this change.

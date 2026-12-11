@@ -1752,6 +1752,34 @@ describe('sensor checks', () => {
     expect((await check('SNS-01')).run(ctx).passed).toBe(false);
   });
 
+  test.each([
+    '// #[test]\nfn main() {}',
+    '/* outer /* #[test] */ still a comment */\nfn main() {}',
+    'const EXAMPLE: &str = "#[test]";',
+    'const EXAMPLE: &str = r#"#[test]"#;',
+    '#[cfg(test)]\nfn helper() {}',
+  ])('SNS-01 handles Rust test markers without treating non-code as code: %s', async (source) => {
+    const ctx = fakeContext({ 'Cargo.toml': '[package]\nname = "app"', 'src/lib.rs': source });
+    const expected = source.startsWith('#[cfg(test)]');
+    expect((await check('SNS-01')).run(ctx).passed).toBe(expected);
+  });
+
+  test('SNS-01 does not treat an example target as a default Rust unit test', async () => {
+    const ctx = fakeContext({
+      'Cargo.toml': '[package]\nname = "app"',
+      'examples/example.rs': '#[test]\nfn example() {}',
+    });
+    expect((await check('SNS-01')).run(ctx).passed).toBe(false);
+  });
+
+  test('SNS-01 finds Rust test attributes after character literals and lifetimes', async () => {
+    const ctx = fakeContext({
+      'Cargo.toml': '[package]\nname = "app"',
+      'src/lib.rs': `fn quote<'a>(s: &'a str) -> char { '"' }\n#[test]\nfn check() {}`,
+    });
+    expect((await check('SNS-01')).run(ctx).passed).toBe(true);
+  });
+
   test('SNS-01 passes when a test file loads node:test and there is no package.json', async () => {
     const ctx = fakeContext({
       'scripts/test/a.test.js': nodeTestSource(
