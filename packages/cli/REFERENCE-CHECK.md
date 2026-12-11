@@ -9,6 +9,11 @@ result as the `references` field of the JSON report and as a separate section
 of the terminal and Markdown reports. It never changes the score, the level,
 the checks or the exit code.
 
+The human-readable reports show up to five ambiguous references with their
+locations and evidence, prioritizing missing paths whose purpose is unknown.
+These are prompts to review, not confirmed defects; the JSON report contains
+the full list of occurrences.
+
 ## 1. Documents
 
 A file is an operational document when its repository-relative path matches,

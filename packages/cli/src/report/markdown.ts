@@ -97,6 +97,15 @@ function renderReferencesSection(references: ReferenceReport): string[] {
     lines.push('', '### Other outcomes', '');
     for (const item of overview.other) lines.push(`- ${label(item.state)} / ${item.reason}: ${item.count}`);
   }
+  if (overview.ambiguous.length > 0) {
+    lines.push('', '### Ambiguous', '', 'Review these references; they may be examples.', '');
+    for (const item of overview.ambiguous) {
+      lines.push(`- \`${item.location}\` \`${item.text}\` — ${item.evidence}`);
+    }
+    if (overview.ambiguousHidden > 0) {
+      lines.push(`- … and ${overview.ambiguousHidden} more (see the JSON report).`);
+    }
+  }
   const [heading, ...details] = overview.specifications;
   lines.push('', '### Specifications', '', `- ${heading}`);
   for (const detail of details) lines.push(`- ${detail}`);
