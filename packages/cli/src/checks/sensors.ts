@@ -85,6 +85,67 @@ function nodeBuiltinTestEvidence(ctx: ScanContext): string | null {
   return null;
 }
 
+/** `#[test]` or `#[cfg(test)]`: Rust unit tests that usually live next to the code in src/. */
+const RUST_TEST_ATTR_RE = /#\[\s*(?:test|cfg\s*\(\s*test\s*\))\s*\]/;
+
+/** Mask comments and string literals before interpreting Rust attributes. */
+function rustCodeOnly(source: string): string {
+  let code = '';
+  for (let i = 0; i < source.length; ) {
+    if (source.startsWith('//', i)) {
+      const end = source.indexOf('\n', i + 2);
+      i = end < 0 ? source.length : end;
+      code += ' ';
+    } else if (source.startsWith('/*', i)) {
+      let depth = 1;
+      i += 2;
+      while (i < source.length && depth > 0) {
+        if (source.startsWith('/*', i)) {
+          depth += 1;
+          i += 2;
+        } else if (source.startsWith('*/', i)) {
+          depth -= 1;
+          i += 2;
+        } else i += 1;
+      }
+      code += ' ';
+    } else {
+      const raw = source[i] === 'r' || source[i] === 'b' ? /^(?:br|r)(#*)"/.exec(source.slice(i)) : null;
+      const character =
+        source[i] === "'"
+          ? /^'(?:\\(?:u\{[0-9a-fA-F_]+\}|x[0-9a-fA-F]{2}|.)|[^'\\\r\n])'/.exec(source.slice(i))
+          : null;
+      if (raw) {
+        const end = source.indexOf(`"${raw[1]}`, i + raw[0].length);
+        i = end < 0 ? source.length : end + 1 + raw[1]!.length;
+        code += ' ';
+      } else if (character) {
+        i += character[0].length;
+        code += ' ';
+      } else if (source[i] === '"') {
+        i += 1;
+        while (i < source.length) {
+          if (source[i] === '\\') i += 2;
+          else if (source[i++] === '"') break;
+        }
+        code += ' ';
+      } else {
+        code += source[i++];
+      }
+    }
+  }
+  return code;
+}
+
+function rustUnitTestEvidence(ctx: ScanContext): string | null {
+  for (const path of ctx.matching(/^src\/.*\.rs$/)) {
+    if (RUST_TEST_ATTR_RE.test(rustCodeOnly(ctx.read(path) ?? ''))) {
+      return `Rust unit-test attribute (cargo test built-in), e.g. ${path}`;
+    }
+  }
+  return null;
+}
+
 export const sensorChecks: Check[] = [
   {
     id: 'SNS-01',
@@ -109,8 +170,13 @@ export const sensorChecks: Check[] = [
         evidence.push('pytest configuration');
       }
       if (ctx.matching(/_test\.go$/).length > 0) evidence.push('Go *_test.go files (go test built-in)');
-      if (ctx.has('Cargo.toml') && ctx.matching(/(^|\/)tests\/[^/]+\.rs$/).length > 0) {
-        evidence.push('Rust tests/ directory (cargo test built-in)');
+      if (ctx.has('Cargo.toml')) {
+        if (ctx.matching(/(^|\/)tests\/[^/]+\.rs$/).length > 0) {
+          evidence.push('Rust tests/ directory (cargo test built-in)');
+        } else {
+          const unitTests = rustUnitTestEvidence(ctx);
+          if (unitTests) evidence.push(unitTests);
+        }
       }
       if (ctx.has('pom.xml')) evidence.push('Maven test lifecycle');
       const gradleTest = gradleKotlinEvidence(ctx, 'test');
