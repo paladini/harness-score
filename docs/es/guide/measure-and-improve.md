@@ -601,6 +601,10 @@ Los prefijos de shell `NOMBRE=valor` y las opciones de salida reconocidas, como
 A real test script/config (vitest, jest, pytest, go test, cargo test,
 `node --test` when a file loads `node:test`, phpunit.xml, pest.php, …) or a declared Composer test package
 (`phpunit/phpunit`, `pestphp/pest`, …).
+En proyectos Cargo con un `Cargo.toml` en la raíz, los atributos Rust `#[test]`
+o `#[cfg(test)]` en `src/**/*.rs` cuentan como evidencia estática de pruebas; los
+atributos en comentarios o cadenas de texto no cuentan. Esto no garantiza que
+Cargo descubra o ejecute una prueba.
 En Gradle Kotlin DSL, el escáner reconoce declaraciones explícitas de JUnit o Kotlin Test en `build.gradle.kts`.
 **Corrección:** wire up the runner with one obvious entry point and document it in
 AGENTS.md — tests are how the agent verifies its own work.
