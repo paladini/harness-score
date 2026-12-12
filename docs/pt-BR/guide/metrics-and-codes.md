@@ -95,7 +95,7 @@ IDs estáveis — vinculados à remediação em [Medir e melhorar](./measure-and
 | HKS-02 | 2 | Eventos e handlers tipados são estruturalmente válidos; evento válido desconhecido gera warning | [hks-02](./measure-and-improve#hks-02) |
 | HKS-03 | 4 | Hook classe gate registrado (shell/MCP/read/tool gate) | [hks-03](./measure-and-improve#hks-03) |
 | HKS-04 | 2 | Hook classe feedback registrado (post-edit/tool) | [hks-04](./measure-and-improve#hks-04) |
-| HKS-05 | 2 | Todo caminho local em executáveis e args existe; handlers sem comando não se aplicam | [hks-05](./measure-and-improve#hks-05) |
+| HKS-05 | 2 | Scripts e caminhos de entrada em executáveis e args existem; prefixos de ambiente e opções de saída reconhecidas são excluídos | [hks-05](./measure-and-improve#hks-05) |
 
 ### Sensors & Feedback
 

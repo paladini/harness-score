@@ -540,6 +540,7 @@ Claude Code/Codex：`PostToolUse`；Devin：`PostToolUse` 或 `Stop`；Copilot�
 等项目前缀规范路径也会解析到原生根目录下的物理 hook 路径。Devin 使用
 `os.path.join(os.environ['DEVIN_PROJECT_DIR'], …)` 形式的命令会在不执行 Python 的情况下解析。
 不执行命令的有效 handler 没有适用的本地脚本，因此可以通过。
+开头的 shell `NAME=value` 赋值和已识别的输出选项（如 `--output`）不会被视为输入脚本。
 **修复：** 提交所有引用的本地脚本；任何一个缺失路径都会使 HKS-05 失败。
 
 ### Sensors & Feedback (20 pts)

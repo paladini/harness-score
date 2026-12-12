@@ -95,7 +95,7 @@ Stable IDs — remediation से linked [मापन और सुधार](.
 | HKS-02 | 2 | Events और typed handlers structurally valid हैं; unknown valid event warning देता है | [hks-02](./measure-and-improve#hks-02) |
 | HKS-03 | 4 | Gate-class hook registered (shell/MCP/read/tool gate) | [hks-03](./measure-and-improve#hks-03) |
 | HKS-04 | 2 | Feedback-class hook registered (post-edit/tool) | [hks-04](./measure-and-improve#hks-04) |
-| HKS-05 | 2 | Executables और args का हर local path exists; non-command handlers N/A हैं | [hks-05](./measure-and-improve#hks-05) |
+| HKS-05 | 2 | Executables और args के script/input paths मौजूद हैं; leading environment assignments और recognized output options excluded हैं | [hks-05](./measure-and-improve#hks-05) |
 
 ### Sensors & Feedback
 

@@ -90,7 +90,7 @@
 | HKS-02 | 2 | Event 与 typed handler 结构有效；未知但有效的 event 产生 warning | [hks-02](./measure-and-improve#hks-02) |
 | HKS-03 | 4 | 注册了 gate 类 hook（shell/MCP/read/tool gate） | [hks-03](./measure-and-improve#hks-03) |
 | HKS-04 | 2 | 注册了 feedback 类 hook（post-edit/tool） | [hks-04](./measure-and-improve#hks-04) |
-| HKS-05 | 2 | Executable 与 args 中的每个本地路径都存在；非 command handler 不适用 | [hks-05](./measure-and-improve#hks-05) |
+| HKS-05 | 2 | Executable 与 args 中的脚本和输入路径都存在；开头的环境变量赋值和已识别的输出选项除外 | [hks-05](./measure-and-improve#hks-05) |
 
 ### Sensors & Feedback
 
