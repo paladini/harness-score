@@ -13,7 +13,8 @@ O Harness Score torna isso explícito: você mede uma vez, qualquer ferramenta s
 O scanner usa **semântica OR** para artefatos específicos de ferramenta. Cada check pergunta "alguma ferramenta reconhecida fornece isso?" — não "o Cursor fornece?". Por exemplo:
 
 - `.cursor/rules/*.mdc`, `.cline/rules/*.md`, `.devin/rules/*.md`, `.github/copilot-instructions.md`, `.github/instructions/*.instructions.md` ou `AGENTS.md` / `CLAUDE.md` aninhados → conta para **rules**
-- `.cursor/hooks.json`, `.github/hooks/*.json`, `.codex/hooks.json`, `.claude/settings.json` ou hooks do Devin → conta para **hooks**
+- `.cursor/hooks.json`, `.github/hooks/*.json`, `.codex/hooks.json`, `.claude/settings.json`, `.commandcode/settings.json` ou hooks do Devin → conta para **hooks**
+- `.commandcode/commands/**/*.md` → conta para **comandos/workflows**; comandos podem estar em subdiretórios.
 - `.cursor/skills/<name>/SKILL.md`, `.cline/skills/<name>/SKILL.md`, `.github/skills/<name>/SKILL.md` ou `.agents/skills/<name>/SKILL.md` compartilhado → conta para **skills**
 - `.cursor/agents/*.md`, `.claude/agents/*.md`, `.opencode/agents/*.md` ou `.devin/agents/*.md` → conta para **subagents**
 - `AGENTS.md`, `AGENT.md`, `AGENTS.local.md`, `CLAUDE.md` ou `GEMINI.md` na raiz, ou `.claude/CLAUDE.md` / `.claude/AGENTS.md` → conta para **guias de contexto**
@@ -35,6 +36,7 @@ O Harness Score reconhece estes artefatos (padrões exatos no registry do scanne
 | **Continue** | `.continue/rules/*.md` | — | `.continue/prompts/*` | — | — | `.continue/mcpServers/*.{json,yaml,yml}` |
 | **GitHub Copilot** | `.github/copilot-instructions.md`, `.github/instructions/*.instructions.md` | `.github/skills/*/SKILL.md` | `.github/prompts/*.prompt.md` | Agentes personalizados em `.github/agents/*.md` são detectados, mas não contam como subagents delegáveis | `.github/hooks/*.json` | `.vscode/mcp.json` |
 | **Codex** | `AGENTS.md` aninhados | `.agents/skills/*/SKILL.md` | — | — | `.codex/hooks.json`, `[[hooks.*]]` em `.codex/config.toml` | `[mcp_servers.*]` em `.codex/config.toml` |
+| **Command Code** | `.commandcode/AGENTS.md` aninhado | `.commandcode/skills/**/SKILL.md` | `.commandcode/commands/**/*.md` | `.commandcode/agents/*.md` | `.commandcode/settings.json` (chave `hooks`) | — (`.mcp.json` é compartilhado e não identifica a ferramenta) |
 | **Gemini / Antigravity** | `.agents/rules/`, `.agent/rules/`, `.gemini/rules/`, `GEMINI.md` aninhados | `.agents/skills/*/SKILL.md` | `.agents/workflows/`, `.agent/workflows/` | — | — | `.agents/mcp_config.json`, `.agent/mcp_config.json` |
 | **OpenCode** | instruções compartilhadas `AGENTS.md` | `.opencode/skills/*/SKILL.md` e `*.md` na raiz | `.opencode/commands/**/*.md` | `.opencode/agents/*.md` | — | `opencode.json[c]` |
 | **Zed** | `.rules` (legado); `AGENTS.md` compartilhado | `.agents/skills/*/SKILL.md` | `.zed/commands/*.md` (formato existente) | — | — | — |
@@ -125,6 +127,7 @@ repo-relative do registry, para checks se comportarem como arquivos do repo.
 | **Cline** | `~/Documents/Cline/Rules/*.md`, `~/.cline/rules/`, `~/.cline/skills/` | Fallback das regras: `~/Cline/Rules` |
 | **Continue** | `~/.continue/{rules,prompts,mcpServers}/` | Regras inline em `config.yaml` não parseadas (v1) |
 | **Codex / Antigravity** | `~/.agents/{skills,rules,workflows}/`, `~/.agent/…`, `~/.gemini/rules/`, `~/.codex/{skills,hooks.json,config.toml}`, `~/.agents/AGENTS.md` | |
+| **Command Code** | — | Arquivos globais do Command Code não entram na varredura de user scope atualmente. |
 | **OpenCode** | `$XDG_CONFIG_HOME/opencode/{agents,commands,skills}/`, `opencode.json[c]` | |
 | **Zed** | `~/.agents/skills/`, `~/.config/zed/AGENTS.md` ou `%APPDATA%\Zed\AGENTS.md`, `~/.zed/commands/` | Instruções pessoais mapeadas para o guia de contexto compartilhado |
 | **GitHub Copilot** | `~/.copilot/{skills,agents,hooks}/` | Hooks pessoais reconhecidos; instruções globais continuam gerenciadas pela UI/config |

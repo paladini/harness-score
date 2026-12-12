@@ -416,7 +416,7 @@ image:{BADGE_URL}[Harness Score L4,link={LINK},height=20]
 
 #### CTX-01 · Agent context file present — 4 pts {#ctx-01}
 存在项目 guide：根目录 `AGENTS.md`、`AGENT.md`、`AGENTS.local.md`、`CLAUDE.md` 或 `GEMINI.md`，或 Claude Code
-在 `.claude/CLAUDE.md` / `.claude/AGENTS.md` 的 session-start 说明（非 scoped rules）。
+在 `.claude/CLAUDE.md` / `.claude/AGENTS.md` 或 `.commandcode/AGENTS.md` 的 session-start 项目说明（非 scoped rules）。
 **修复：** 创建 `AGENTS.md`，回答：项目是什么、如何构建与测试、有哪些约定、哪些地方绝对不能动。方案见
 [第 3 章](./guides-feedforward#writing-an-agents-md-that-works)。
 
@@ -430,7 +430,7 @@ image:{BADGE_URL}[Harness Score L4,link={LINK},height=20]
 任意受支持工具至少有一条 scoped rule 文件（如 `.cursor/rules/*.mdc`、
 `.windsurf/rules/*.md`、`.clinerules/*.md`、`.cline/rules/*.md`、`.devin/rules/*.md`、`.continue/rules/*.md`、
 `.github/copilot-instructions.md`、`.github/instructions/*.instructions.md`、`.rules`、`.agents/rules/*`、`.claude/rules/**/*.md`）。代码子目录中的嵌套 context
-文件（根目录以下、且非 `.claude/CLAUDE.md` 或 `.claude/AGENTS.md` 的 `AGENTS.md`、`CLAUDE.md`、`GEMINI.md`）同样计入 — 在 Claude
+文件（根目录以下的 `AGENTS.md`、`CLAUDE.md`、`GEMINI.md` 或嵌套 `.commandcode/AGENTS.md`，排除根项目 guide）同样计入 — 在 Claude
 Code、Codex 等工具中，它们相当于目录级 rules。
 **修复：** 先写一条简短的 always-on rule 承载不可妥协的底线，
 再按区域添加 path-scoped rules（或按子树添加嵌套 context 文件）。
@@ -461,7 +461,7 @@ context 文件 — 按设计即通过。
 ### Skills & Commands (17 pts)
 
 #### SKL-01 · At least one skill — 4 pts {#skl-01}
-`.cursor/skills/<name>/`、`.claude/skills/<name>/`、`.agents/skills/<name>/`、`.cline/skills/<name>/`、`.clinerules/skills/<name>/`、`.github/skills/<name>/` 或 `.opencode/skills/<name>/` 下存在 `SKILL.md`；或当扫描根为 Claude Code / Cursor plugin 仓库时，在默认 plugin `skills/<name>/` 下（扫描根存在 `.claude-plugin/plugin.json` 或 `.cursor-plugin/plugin.json`）。
+`.cursor/skills/<name>/`、`.claude/skills/<name>/`、`.commandcode/skills/**/`、`.agents/skills/<name>/`、`.cline/skills/<name>/`、`.clinerules/skills/<name>/`、`.github/skills/<name>/` 或 `.opencode/skills/<name>/` 下存在 `SKILL.md`；或当扫描根为 Claude Code / Cursor plugin 仓库时，在默认 plugin `skills/<name>/` 下（扫描根存在 `.claude-plugin/plugin.json` 或 `.cursor-plugin/plugin.json`）。
 **修复：** 将最常重复的流程（部署、发布、迁移）
 封装为 skill — [第 3 章](./guides-feedforward#skills-the-procedural-layer)。
 
@@ -472,7 +472,7 @@ context 文件 — 按设计即通过。
 
 #### SKL-03 · Explicit workflows/commands defined — 3 pts {#skl-03}
 存在 command 或 workflow 文件（`.cursor/commands/`、`.windsurf/workflows/`、
-`.claude/commands/`、`.continue/prompts/`、`.zed/commands/`、`.agents/workflows/`、`.github/prompts/`、`.opencode/commands/`、`.devin/workflows/`，或扫描根下的 plugin `commands/`）。
+`.claude/commands/`、`.commandcode/commands/**/*.md`、`.continue/prompts/`、`.zed/commands/`、`.agents/workflows/`、`.github/prompts/`、`.opencode/commands/`、`.devin/workflows/`，或扫描根下的 plugin `commands/`）。
 **修复：** 将你有意触发的 workflow（`/review`、`/release`）
 编码为 command/workflow 文件。
 
@@ -502,7 +502,7 @@ Harness 工件既可从仓库根目录按规范路径识别，也可在工具目
 实际读取的物理路径。
 
 #### HKS-01 · Hooks configuration present and valid JSON — 4 pts {#hks-01}
-`.cursor/hooks.json`、`.claude/settings.json`（`hooks` 键）、`.github/hooks/*.json`、`.codex/hooks.json` 或 `.codex/config.toml` 中的 `[[hooks.*]]`、扫描根下的 plugin `hooks/hooks.json`、`.devin/hooks.v1.json`（独立
+`.cursor/hooks.json`、`.claude/settings.json` 和 `.commandcode/settings.json`（`hooks` 键）、`.github/hooks/*.json`、`.codex/hooks.json` 或 `.codex/config.toml` 中的 `[[hooks.*]]`、扫描根下的 plugin `hooks/hooks.json`、`.devin/hooks.v1.json`（独立
 event 映射）或 `.devin/config.json`（`hooks` 键）存在且可解析为 JSON。当存在多个配置时，优先选择有效且非空的配置；再依次按原生根目录深度、事件数量
 和路径字典序进行确定性选择。gitignore 的 `.devin/config.local.json` 不会被扫描。
 **修复：** 创建 hooks 配置，并按
@@ -525,12 +525,12 @@ event 映射）或 `.devin/config.json`（`hooks` 键）存在且可解析为 JS
 
 #### HKS-03 · Gate hook guards risky operations — 4 pts {#hks-03}
 已注册 gate hook（Cursor：`beforeShellExecution`、`beforeMCPExecution`、
-`preToolUse` 或 `beforeReadFile`；Claude Code、Codex 或 Devin：`PreToolUse` 或 `PermissionRequest`；Copilot：`preToolUse` 或 `permissionRequest`）。
+`preToolUse` 或 `beforeReadFile`；Claude Code、Command Code、Codex 或 Devin：`PreToolUse` 或 `PermissionRequest`；Copilot：`preToolUse` 或 `permissionRequest`）。
 **修复：** 添加第 5 章的 destructive-command deny gate — 文字 rules 是请求；gate 是事实。
 
 #### HKS-04 · Feedback hook observes output — 2 pts {#hks-04}
 已注册 feedback hook（Cursor：`afterFileEdit`、`postToolUse` 等；
-Claude Code/Codex：`PostToolUse`；Devin：`PostToolUse` 或 `Stop`；Copilot：`postToolUse`、`postToolUseFailure` 或 `agentStop`）。
+Claude Code/Codex：`PostToolUse`；Command Code：`PostToolUse` 或 `Stop`；Devin：`PostToolUse` 或 `Stop`；Copilot：`postToolUse`、`postToolUseFailure` 或 `agentStop`）。
 **修复：** 编辑时 format-and-lint，让智能体在会话内获得即时反馈。
 
 #### HKS-05 · Hook scripts present — 2 pts {#hks-05}

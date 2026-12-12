@@ -48,8 +48,11 @@ const canonicalExamples = [
   '.agent/rules/example',
   '.gemini/rules/example',
   '.claude/rules/example.md',
+  '.commandcode/AGENTS.md',
+  'packages/api/.commandcode/AGENTS.md',
   '.cursor/skills/example/SKILL.md',
   '.claude/skills/example/SKILL.md',
+  '.commandcode/skills/group/example/SKILL.md',
   '.devin/skills/example/SKILL.md',
   '.github/skills/example/SKILL.md',
   '.cline/skills/example/SKILL.md',
@@ -59,6 +62,7 @@ const canonicalExamples = [
   '.agents/skills/example/SKILL.md',
   '.cursor/commands/example.md',
   '.claude/commands/example.md',
+  '.commandcode/commands/group/example.md',
   '.windsurf/workflows/example.md',
   '.continue/prompts/example',
   '.github/prompts/example.prompt.md',
@@ -69,10 +73,12 @@ const canonicalExamples = [
   '.agent/workflows/example',
   '.cursor/agents/example.md',
   '.claude/agents/example.md',
+  '.commandcode/agents/example.md',
   '.opencode/agents/example.md',
   '.devin/agents/example.md',
   '.cursor/hooks.json',
   '.claude/settings.json',
+  '.commandcode/settings.json',
   '.devin/hooks.v1.json',
   '.devin/config.json',
   '.github/hooks/example.json',
@@ -317,6 +323,83 @@ describe('tool-native scan roots', () => {
       true,
     ]);
     expect(detectHarnesses(ctx)).toEqual(['devin']);
+  });
+
+  test('recognizes Command Code project artifacts without misclassifying its memory as Codex rules', async () => {
+    const ctx = fakeContext({
+      '.commandcode/AGENTS.md': `# Project memory\n\n## Guidance\n\n${'Project guidance.\n'.repeat(20)}`,
+      '.commandcode/skills/group/release/SKILL.md':
+        '---\nname: release\ndescription: Use when preparing a verified project release.\n---\n# Release',
+      '.commandcode/commands/release/prepare.md': 'Prepare the release.',
+      '.commandcode/agents/reviewer.md':
+        '---\nname: reviewer\ndescription: Review changes for correctness and security.\n---\nReview the diff.',
+      '.commandcode/settings.json': JSON.stringify({
+        hooks: {
+          PreToolUse: [
+            {
+              matcher: 'shell|write|edit',
+              hooks: [{ type: 'command', command: '${COMMANDCODE_PROJECT_DIR}/.commandcode/hooks/guard.sh' }],
+            },
+          ],
+          PostToolUse: [{ hooks: [{ type: 'command', command: 'node .commandcode/hooks/audit.js' }] }],
+          Stop: [
+            { hooks: [{ type: 'command', command: '$COMMANDCODE_CWD/.commandcode/hooks/final-check.js' }] },
+          ],
+          SessionStart: [{ hooks: [{ type: 'command', command: 'node .commandcode/hooks/context.js' }] }],
+        },
+      }),
+      '.commandcode/settings.local.json': JSON.stringify({ hooks: { PreToolUse: [] } }),
+      '.commandcode/hooks/guard.sh': '# committed guard',
+      '.commandcode/hooks/audit.js': '// audit',
+      '.commandcode/hooks/final-check.js': '// final check',
+      '.commandcode/hooks/context.js': '// context',
+      'packages/api/.commandcode/AGENTS.md': '# Scoped API memory',
+    });
+
+    expect(collectRules(ctx).map((artifact) => [artifact.path, artifact.toolId])).toEqual([
+      ['packages/api/.commandcode/AGENTS.md', 'commandcode'],
+    ]);
+    expect(collectSkills(ctx).map((artifact) => artifact.path)).toEqual([
+      '.commandcode/skills/group/release/SKILL.md',
+    ]);
+    expect(collectCommands(ctx).map((artifact) => artifact.path)).toEqual([
+      '.commandcode/commands/release/prepare.md',
+    ]);
+    expect(collectSubagents(ctx).map((artifact) => artifact.path)).toEqual([
+      '.commandcode/agents/reviewer.md',
+    ]);
+    expect(collectHookConfigs(ctx).map((artifact) => artifact.path)).toEqual(['.commandcode/settings.json']);
+    expect(detectHarnesses(ctx)).toEqual(['commandcode']);
+    expect(
+      await checkOutcomes(ctx, [
+        'CTX-01',
+        'CTX-02',
+        'CTX-03',
+        'SKL-01',
+        'SKL-02',
+        'SKL-03',
+        'AGT-01',
+        'AGT-02',
+        'HKS-01',
+        'HKS-02',
+        'HKS-03',
+        'HKS-04',
+        'HKS-05',
+      ]),
+    ).toEqual([true, true, true, true, true, true, true, true, true, true, true, true, true]);
+    expect(readNormalizedHooks(ctx)).toMatchObject({
+      toolId: 'commandcode',
+      versionRequirement: 'not-required',
+      gateEvents: ['PreToolUse'],
+      feedbackEvents: ['PostToolUse', 'Stop'],
+    });
+
+    const stopOnly = fakeContext({
+      '.commandcode/settings.json': JSON.stringify({
+        hooks: { Stop: [{ hooks: [{ type: 'command', command: 'node .commandcode/hooks/quality.js' }] }] },
+      }),
+    });
+    expect(readNormalizedHooks(stopOnly)).toMatchObject({ gateEvents: [], feedbackEvents: ['Stop'] });
   });
 
   test('keeps skill, agent, hook, and harness detection outcomes invariant', async () => {

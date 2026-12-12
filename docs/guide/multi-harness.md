@@ -13,10 +13,11 @@ Harness Score makes this explicit: you measure once, any tool benefits. You don'
 The scanner uses **OR semantics** for tool-specific artifacts. Each check asks "does *any* recognized tool provide this?" — not "does Cursor provide this?". For example:
 
 - `.cursor/rules/*.mdc`, `.cline/rules/*.md`, `.devin/rules/*.md`, `.github/instructions/*.instructions.md`, or a nested `AGENTS.md` / `CLAUDE.md` → counts toward **rules**
-- `.cursor/hooks.json`, `.github/hooks/*.json`, `.codex/hooks.json`, `.claude/settings.json`, or Devin hook files → counts toward **hooks**
-- `.cursor/skills/<name>/SKILL.md`, `.cline/skills/<name>/SKILL.md`, `.github/skills/<name>/SKILL.md`, or shared `.agents/skills/<name>/SKILL.md` → counts toward **skills**
-- `.cursor/agents/*.md`, `.claude/agents/*.md`, `.opencode/agents/*.md`, or `.devin/agents/*.md` → counts toward **subagents**
-- A root `AGENTS.md`, `AGENT.md`, `AGENTS.local.md`, `CLAUDE.md`, or `GEMINI.md`, or `.claude/CLAUDE.md` / `.claude/AGENTS.md` → counts toward **context guides**
+- `.cursor/hooks.json`, `.github/hooks/*.json`, `.codex/hooks.json`, `.claude/settings.json`, `.commandcode/settings.json`, or Devin hook files → counts toward **hooks**
+- `.commandcode/commands/**/*.md` → counts toward **commands/workflows**; command folders may be nested.
+- `.cursor/skills/<name>/SKILL.md`, `.cline/skills/<name>/SKILL.md`, `.commandcode/skills/**/SKILL.md`, `.github/skills/<name>/SKILL.md`, or shared `.agents/skills/<name>/SKILL.md` → counts toward **skills**
+- `.cursor/agents/*.md`, `.claude/agents/*.md`, `.commandcode/agents/*.md`, `.opencode/agents/*.md`, or `.devin/agents/*.md` → counts toward **subagents**
+- A root `AGENTS.md`, `AGENT.md`, `AGENTS.local.md`, `CLAUDE.md`, or `GEMINI.md`, or `.claude/CLAUDE.md` / `.claude/AGENTS.md` / `.commandcode/AGENTS.md` → counts toward **context guides**
 
 You don't need to configure all of them — one is enough. And since v0.5.0, adding a second tool can never *lower* your score: when several hooks configs exist, the one with the most registered events wins.
 
@@ -35,16 +36,25 @@ harness registry — [`registry.ts`](https://github.com/paladini/harness-score/b
 | **Continue** | `.continue/rules/*.md` | — | `.continue/prompts/*` | — | — | `.continue/mcpServers/*.{json,yaml,yml}` |
 | **GitHub Copilot** | `.github/copilot-instructions.md`, `.github/instructions/*.instructions.md` | `.github/skills/*/SKILL.md` | `.github/prompts/*.prompt.md` | Custom agents in `.github/agents/*.md` are detected but not counted as delegable subagents | `.github/hooks/*.json` | `.vscode/mcp.json` |
 | **Codex** | nested `AGENTS.md` files | `.agents/skills/*/SKILL.md` | — | — | `.codex/hooks.json`, inline `[[hooks.*]]` in `.codex/config.toml` | `[mcp_servers.*]` in `.codex/config.toml` |
+| **Command Code** | nested `.commandcode/AGENTS.md` | `.commandcode/skills/**/SKILL.md` | `.commandcode/commands/**/*.md` | `.commandcode/agents/*.md` | `.commandcode/settings.json` (`hooks` key) | — |
 | **Gemini / Antigravity** | `.agents/rules/`, `.agent/rules/`, `.gemini/rules/`, nested `GEMINI.md` | `.agents/skills/*/SKILL.md` | `.agents/workflows/`, `.agent/workflows/` | — | — | `.agents/mcp_config.json`, `.agent/mcp_config.json` |
 | **OpenCode** | shared `AGENTS.md` instructions | `.opencode/skills/*/SKILL.md` and root `*.md` | `.opencode/commands/**/*.md` | `.opencode/agents/*.md` | — | `opencode.json[c]` |
 | **Zed** | `.rules` (legacy); shared `AGENTS.md` | `.agents/skills/*/SKILL.md` | `.zed/commands/*.md` (existing format) | — | — | — |
 
-The supported paths reflect current vendor documentation as of November 2026.
+Command Code also uses the project-level `.mcp.json` file, which is shared with
+Claude Code and does not identify Command Code on its own. The scanner keeps
+that shared file under its existing MCP path handling.
+
+The supported paths reflect current vendor documentation as of December 2026.
 See the official references for [Copilot customizations and hooks](https://docs.github.com/en/copilot/reference/customization-cheat-sheet),
 [OpenCode commands and skills](https://opencode.ai/docs/commands),
 [Cline rules and skills](https://docs.cline.bot/customization/cline-rules),
 [Zed instructions and skills](https://zed.dev/docs/ai/instructions), and
 [Devin Local customizations](https://docs.devin.ai/desktop/devin-local/customizations).
+Command Code project paths and hook semantics follow its official
+[memory](https://commandcode.ai/docs/memory), [skills](https://commandcode.ai/docs/skills),
+[commands](https://commandcode.ai/docs/reference/slash-commands),
+[agents](https://commandcode.ai/docs/agents), and [hooks](https://commandcode.ai/docs/hooks) guides.
 Codex hook files and inline TOML are described in the official
 [hooks guide](https://learn.chatgpt.com/docs/hooks) and
 [configuration reference](https://learn.chatgpt.com/docs/config-file/config-advanced).
@@ -133,6 +143,7 @@ full list.
 | **Cline** | `~/Documents/Cline/Rules/*.md`, `~/.cline/rules/`, `~/.cline/skills/` | Fallback rules: `~/Cline/Rules` |
 | **Continue** | `~/.continue/{rules,prompts,mcpServers}/` | Inline rules in `config.yaml` not parsed (v1) |
 | **Codex / Antigravity** | `~/.agents/{skills,rules,workflows}/`, `~/.agent/…`, `~/.gemini/rules/`, `~/.codex/{skills,hooks.json,config.toml}`, `~/.agents/AGENTS.md` | |
+| **Command Code** | — | User-level Command Code files are not included in the current user-scope scan. |
 | **OpenCode** | `$XDG_CONFIG_HOME/opencode/{agents,commands,skills}/`, `opencode.json[c]` | |
 | **Zed** | `~/.agents/skills/`, `~/.config/zed/AGENTS.md` or `%APPDATA%\Zed\AGENTS.md`, `~/.zed/commands/` | Personal instructions are mapped to the shared context guide |
 | **GitHub Copilot** | `~/.copilot/{skills,agents,hooks}/` | Personal hooks are recognized; global instructions remain UI/config-managed |
