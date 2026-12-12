@@ -602,6 +602,10 @@ não são tratados como scripts de entrada.
 A real test script/config (vitest, jest, pytest, go test, cargo test,
 `node --test` when a file loads `node:test`, phpunit.xml, pest.php, …) or a declared Composer test package
 (`phpunit/phpunit`, `pestphp/pest`, …).
+Em projetos Cargo com um `Cargo.toml` na raiz, os atributos Rust `#[test]` ou
+`#[cfg(test)]` em `src/**/*.rs` contam como evidência estática de testes; atributos
+em comentários ou literais de string não contam. Isso não garante que o Cargo
+descubra ou execute um teste.
 No Gradle Kotlin DSL, o scanner reconhece declarações explícitas de JUnit ou Kotlin Test em `build.gradle.kts`.
 **Correção:** wire up the runner with one obvious entry point and document it in
 AGENTS.md — tests are how the agent verifies its own work.

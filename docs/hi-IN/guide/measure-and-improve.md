@@ -564,6 +564,10 @@ Leading shell `NAME=value` assignments और recognized output options जै�
 वास्तविक test script/config (vitest, jest, pytest, go test, cargo test,
 `node:test` load होने पर `node --test`, phpunit.xml, pest.php, …) या Composer में declared test package
 (`phpunit/phpunit`, `pestphp/pest`, …)।
+Root `Cargo.toml` वाले Cargo projects में `src/**/*.rs` के Rust `#[test]` या
+`#[cfg(test)]` attributes को tests का static evidence माना जाता है; comments या
+string literals में मौजूद attributes नहीं गिने जाते। इससे यह साबित नहीं होता कि
+Cargo test को खोजेगा या चलाएगा।
 Gradle Kotlin DSL में स्कैनर `build.gradle.kts` में स्पष्ट रूप से घोषित JUnit या Kotlin Test कॉन्फ़िगरेशन पहचानता है।
 **सुधार:** runner wire करें एक obvious entry point के साथ और AGENTS.md में document करें —
 tests वह तरीका हैं जिससे एजेंट अपना काम verify करता है।

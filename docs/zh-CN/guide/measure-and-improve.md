@@ -549,6 +549,9 @@ Claude Code/Codex：`PostToolUse`；Devin：`PostToolUse` 或 `Stop`；Copilot�
 存在真实的测试脚本/配置（vitest、jest、pytest、go test、cargo test、
 文件加载 `node:test` 时的 `node --test`、phpunit.xml、pest.php 等），或在 Composer 中声明的测试包
 （`phpunit/phpunit`、`pestphp/pest` 等）。
+对于根目录包含 `Cargo.toml` 的 Cargo 项目，`src/**/*.rs` 中的 Rust `#[test]`
+或 `#[cfg(test)]` 属性会被视为静态测试证据；注释或字符串字面量中的属性
+不计入。这并不能证明 Cargo 会发现或运行测试。
 对于 Gradle Kotlin DSL，扫描器识别 `build.gradle.kts` 中显式声明的 JUnit 或 Kotlin Test。
 **修复：** 配置 runner 并提供一个明确的入口，在 AGENTS.md 中记录 —
 测试是智能体验证自身工作的方式。
