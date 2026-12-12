@@ -23,6 +23,11 @@ npm's built-in `env` command are not evaluable. Nested instructions are not
 included. No commands are executed. This array is separate from the five
 path-reference states and does not affect their summary or the maturity score.
 
+The human-readable reports show up to five ambiguous references with their
+locations and evidence, prioritizing missing paths whose purpose is unknown.
+These are prompts to review, not confirmed defects; the JSON report contains
+the full list of occurrences.
+
 ## 1. Documents
 
 A file is an operational document when its repository-relative path matches,

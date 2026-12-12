@@ -161,6 +161,15 @@ function renderReferencesSection(references: ReferenceReport): string[] {
       lines.push(dim(`   ${MIDDOT} and ${npmScripts.length - 10} more (use --json for the full list)`));
     }
   }
+  if (overview.ambiguous.length > 0) {
+    lines.push(bold('  Ambiguous (review; these may be examples):'));
+    for (const item of overview.ambiguous) {
+      lines.push(`   ${dim(MIDDOT)} ${bold(item.location)} ${item.text} ${dim(`${ARROW} ${item.evidence}`)}`);
+    }
+    if (overview.ambiguousHidden > 0) {
+      lines.push(dim(`   ${MIDDOT} and ${overview.ambiguousHidden} more (use --json for the full list)`));
+    }
+  }
   const [heading, ...details] = overview.specifications;
   lines.push(`  ${bold(heading!)}`);
   for (const detail of details) lines.push(`   ${dim(MIDDOT)} ${detail}`);
