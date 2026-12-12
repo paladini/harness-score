@@ -1,31 +1,37 @@
 # harness-score
 
-## 1.13.0
+## 1.13.1
 
 ### Minor Changes
 
-- f8ab221: Compare literal npm script mentions in root instructions with the root package manifest in informational reference reports, without executing commands or treating examples as broken.
+- Compare literal npm script mentions in root instructions with the root package manifest in informational reference reports, without executing commands or treating examples as broken.
 
   Thanks to [@gabriee7](https://github.com/gabriee7) for contributing this change.
-- 789c107: SNS-01 now recognizes Rust unit-test attributes in Cargo projects' `src/` files. Crates whose tests live next to their code no longer require a `tests/` directory to receive credit. Attributes inside comments and string literals do not count. This is static evidence, not a guarantee that Cargo discovers or runs a test.
+- SNS-01 now recognizes Rust unit-test attributes in Cargo projects' `src/` files. Crates whose tests live next to their code no longer require a `tests/` directory to receive credit. Attributes inside comments and string literals do not count. This is static evidence, not a guarantee that Cargo discovers or runs a test.
 
   Thanks to [@JYunth](https://github.com/JYunth) for contributing this change.
 
 ### Patch Changes
 
-- 8f28c89: Make CI-04 remediation reuse a detected Node.js test script and package manager while preserving the general fallback for other repositories.
-- 2a380f7: Show locations and evidence for a bounded set of ambiguous references in terminal and Markdown reports, so readers can review them without treating examples as broken.
+- Make CI-04 remediation reuse a detected Node.js test script and package manager while preserving the general fallback for other repositories.
+- Show locations and evidence for a bounded set of ambiguous references in terminal and Markdown reports, so readers can review them without treating examples as broken.
 
   Thanks to [@gabriee7](https://github.com/gabriee7) for contributing this change.
-- b13cb40: Clarify that detected harness names reflect recognized artifact paths, including shared paths, and do not establish active tool usage. The detected tools and score are unchanged.
+- Clarify that detected harness names reflect recognized artifact paths, including shared paths, and do not establish active tool usage. The detected tools and score are unchanged.
 
   Thanks to [@diegomfloripa](https://github.com/diegomfloripa) for raising the original question about shared skill paths.
-- 63494cf: Run sticky pull-request comments on GitHub's Node.js 24 action runtime in both GitHub Action entrypoints. Self-hosted runners need GitHub Actions Runner v2.327.1 or later for this step.
+- Run sticky pull-request comments on GitHub's Node.js 24 action runtime in both GitHub Action entrypoints. Self-hosted runners need GitHub Actions Runner v2.327.1 or later for this step.
 
   Thanks to [@dependabot](https://github.com/apps/dependabot) for proposing the update.
-- 0c3d8ce: Avoid false HKS-05 failures for leading shell environment assignments and recognized output paths.
-- 94df2e9: Correct HKS-05 evidence and guide text to distinguish filesystem presence from Git-tracked hook scripts.
-- b17df30: Add a documented local example for summarizing recurring findings across complete, comparable JSON reports.
+- Avoid false HKS-05 failures for leading shell environment assignments and recognized output paths.
+- Correct HKS-05 evidence and guide text to distinguish filesystem presence from Git-tracked hook scripts.
+- Add a documented local example for summarizing recurring findings across complete, comparable JSON reports.
+- Add filesystem-level regression cases for reported PHP, Buildkite, and Gradle Kotlin DSL detection gaps, with positive and negative scan outcomes.
+
+  Thanks to [@andersonRogani](https://github.com/andersonRogani) for reporting a PHP detection gap.
+  Thanks to [@diegomfloripa](https://github.com/diegomfloripa) for reporting a Buildkite detection gap.
+  Thanks to [@romulofreires1](https://github.com/romulofreires1) for reporting a Gradle Kotlin DSL detection gap.
+- 7ddd0bd: Clarify the Rust test evidence recognized by SNS-01 across all guide locales.
 
 ## 1.12.5
 
