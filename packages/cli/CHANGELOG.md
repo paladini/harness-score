@@ -1,6 +1,6 @@
 # harness-score
 
-## 1.13.1
+## 1.13.2
 
 ### Minor Changes
 
@@ -13,6 +13,9 @@
 
 ### Patch Changes
 
+- 2bce1e2: Require a Rust `#[test]` function for SNS-01; `#[cfg(test)]` alone no longer earns test evidence.
+
+  Thanks to [@paladini](https://github.com/paladini) for identifying this scoring false positive.
 - Make CI-04 remediation reuse a detected Node.js test script and package manager while preserving the general fallback for other repositories.
 - Show locations and evidence for a bounded set of ambiguous references in terminal and Markdown reports, so readers can review them without treating examples as broken.
 
