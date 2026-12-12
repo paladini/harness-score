@@ -887,6 +887,28 @@ describe('ci checks', () => {
     expect((await check('CI-02')).run(ctx).passed).toBe(false);
   });
 
+  test('CI-02 does not treat the shell test builtin as a test run', async () => {
+    for (const run of [
+      'run: test -f dist/index.js',
+      'run: |\n  make build\n  if test -n "$CI"; then echo ok; fi',
+      'run: go build ./... && test -z "$(gofmt -l .)"',
+      'run: "! test -d node_modules"',
+    ]) {
+      const ctx = fakeContext({ '.github/workflows/ci.yml': run });
+      expect((await check('CI-02')).run(ctx).passed, run).toBe(false);
+    }
+  });
+
+  test('CI-02 still matches test commands next to the shell test builtin', async () => {
+    const npm = fakeContext({ '.github/workflows/ci.yml': 'run: test -f package.json && npm test' });
+    expect((await check('CI-02')).run(npm).evidence).toBe('CI invokes tests ("npm test").');
+
+    for (const run of ['run: make test', 'run: ./scripts/test.sh', 'run: just test']) {
+      const ctx = fakeContext({ '.github/workflows/ci.yml': run });
+      expect((await check('CI-02')).run(ctx).passed, run).toBe(true);
+    }
+  });
+
   test('CI-03 fails when CI does not run lint/typecheck', async () => {
     const ctx = fakeContext({ '.github/workflows/ci.yml': 'run: npm test' });
     expect((await check('CI-03')).run(ctx).passed).toBe(false);
