@@ -7,7 +7,7 @@
 - Compare literal npm script mentions in root instructions with the root package manifest in informational reference reports, without executing commands or treating examples as broken.
 
   Thanks to [@gabriee7](https://github.com/gabriee7) for contributing this change.
-- SNS-01 now recognizes Rust unit-test attributes in Cargo projects' `src/` files. Crates whose tests live next to their code no longer require a `tests/` directory to receive credit. Attributes inside comments and string literals do not count. This is static evidence, not a guarantee that Cargo discovers or runs a test.
+- SNS-01 recognizes Rust functions marked with `#[test]` in Cargo projects' `src/` files. `#[cfg(test)]` alone does not count. Crates whose tests live next to their code no longer require a `tests/` directory to receive credit. Attributes inside comments and string literals do not count. This is static evidence, not a guarantee that Cargo discovers or runs a test.
 
   Thanks to [@JYunth](https://github.com/JYunth) for contributing this change.
 

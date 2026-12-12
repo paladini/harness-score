@@ -608,9 +608,10 @@ Leading shell `NAME=value` assignments and recognized output options such as
 A real test script/config (vitest, jest, pytest, go test, cargo test,
 `node --test` when a file loads `node:test`, phpunit.xml, pest.php, …) or a declared Composer test package
 (`phpunit/phpunit`, `pestphp/pest`, …).
-For Cargo projects with a root `Cargo.toml`, Rust `#[test]` or `#[cfg(test)]`
-attributes in `src/**/*.rs` count as static test evidence; attributes in comments or
-string literals do not count. This does not prove Cargo discovers or runs a test.
+For Cargo projects with a root `Cargo.toml`, Rust functions marked with `#[test]` in
+`src/**/*.rs` count as static test evidence. They may be inside a `#[cfg(test)]`
+module, but `#[cfg(test)]` alone is not sufficient; attributes in comments or string
+literals do not count. This does not prove Cargo discovers or runs a test.
 For Gradle Kotlin DSL, the scanner recognizes explicit JUnit or Kotlin test declarations in `build.gradle.kts`.
 **Fix:** wire up the runner with one obvious entry point and document it in
 AGENTS.md — tests are how the agent verifies its own work.

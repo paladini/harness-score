@@ -1807,9 +1807,9 @@ describe('sensor checks', () => {
     'const EXAMPLE: &str = "#[test]";',
     'const EXAMPLE: &str = r#"#[test]"#;',
     '#[cfg(test)]\nfn helper() {}',
-  ])('SNS-01 handles Rust test markers without treating non-code as code: %s', async (source) => {
+  ])('SNS-01 ignores Rust test markers in comments, strings, and cfg-only helpers: %s', async (source) => {
     const ctx = fakeContext({ 'Cargo.toml': '[package]\nname = "app"', 'src/lib.rs': source });
-    const expected = source.startsWith('#[cfg(test)]');
+    const expected = false;
     expect((await check('SNS-01')).run(ctx).passed).toBe(expected);
   });
 

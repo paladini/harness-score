@@ -129,3 +129,14 @@ test('prepares a reviewed draft instead of publishing directly', () => {
   assert.match(workflow, /--draft/);
   assert.doesNotMatch(workflow, /npm publish/);
 });
+
+test('formats versioned JSON through the repository-local Biome CLI without a shell', () => {
+  const syncScript = readFileSync(path.join(ROOT, 'scripts', 'sync-version.mjs'), 'utf8');
+
+  assert.match(
+    syncScript,
+    /spawnSync\(process\.execPath, \[biomeCliPath, 'format', '--write', jsrPath, lockPath\]/,
+  );
+  assert.match(syncScript, /path\.join\(ROOT, 'node_modules', '@biomejs', 'biome', 'bin', 'biome'\)/);
+  assert.doesNotMatch(syncScript, /shell:\s*process\.platform\s*===\s*'win32'/);
+});
