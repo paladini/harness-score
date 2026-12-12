@@ -93,6 +93,8 @@ export interface CheckOutcome {
   applicable?: boolean;
   /** Forward-compatible or secondary findings that do not change points. */
   warnings?: ScanDiagnostic[];
+  /** Optional repository-specific guidance; scoring and applicability remain unchanged. */
+  remediation?: string;
 }
 
 /** Definition of a synchronous, deterministic maturity check. */

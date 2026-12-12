@@ -657,6 +657,9 @@ left.
 husky/lint-staged, `pre-commit`, `.githooks/pre-commit`, or lefthook. Pre-commit configuration files are also detected within discovered paths.
 **Fix:** the earliest feedback a commit can get; catches what on-edit hooks
 missed before it enters history.
+For a root Node.js package with a `test` script, the report recommends wiring
+that script into the hook when it is fast enough and names the package manager
+when it can identify one. Other stacks keep the general recommendation.
 
 ### Hygiene & Safety (23 pts)
 

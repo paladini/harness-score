@@ -592,6 +592,7 @@ GitHub Actions workflow（或 GitLab/CircleCI/Jenkins 等价物），也包括
 #### CI-04 · Pre-commit checks installed — 3 pts {#ci-04}
 husky/lint-staged、`pre-commit`、`.githooks/pre-commit` 或 lefthook。扫描到的路径中也会识别 pre-commit 配置文件。
 **修复：** 提交能获得的最早反馈；在变更进入历史前捕获编辑时 hooks 漏掉的问题。
+如果根目录的 Node.js 包含有 `test` 脚本，且运行足够快，报告会建议将其接入 hook，并在能识别时注明包管理器。其他技术栈仍使用通用建议。
 
 ### Hygiene & Safety (23 pts)
 
