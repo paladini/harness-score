@@ -230,12 +230,17 @@ A: tool का config format के साथ issue खोलें, support ज
 
 A: हाँ — `npx harness-score --json` में `detectedHarnesses` array। typical CI flow:
 
+ये नाम पहचाने गए artifact paths दिखाते हैं; ये सक्रिय उपयोग या पूरी configuration
+का प्रमाण नहीं हैं। साझा path कई compatible tools पहचान सकता है: उदाहरण के लिए,
+`.claude/skills/` से Claude Code, Cline, Copilot और OpenCode पहचानते हैं;
+`.claude/agents/` जैसा path केवल Claude Code का है।
+
 ```yaml
 - name: Audit harness maturity
   run: npx harness-score --min-level 3
 
-- name: Fail if no tool is configured
+- name: Fail if no tool-compatible artifact is detected
   run: npx harness-score --json | jq -e '.detectedHarnesses | length > 0'
 ```
 
-यह ensure करता है maturity gate pass हो *और* कम से कम एक tool का harness recognized हो (`jq -e` non-zero exit जब expression `false` हो)।
+यह सुनिश्चित करता है कि maturity gate pass हो *और* कम से कम एक compatible artifact path पहचाना जाए (`jq -e` non-zero exit जब expression `false` हो)।

@@ -227,12 +227,16 @@ Harness Score 在「Hooks & Guardrails」维度对任一配置均给分 — 门�
 
 答：可以 — `npx harness-score --json` 包含 `detectedHarnesses` 数组。典型 CI 流程：
 
+这些名称表示识别到了工件路径，并不证明工具正在使用或配置完整。共享路径可能
+对应多个兼容工具：例如 `.claude/skills/` 对应 Claude Code、Cline、Copilot 和
+OpenCode；而 `.claude/agents/` 等路径则是 Claude Code 专用的。
+
 ```yaml
 - name: Audit harness maturity
   run: npx harness-score --min-level 3
 
-- name: Fail if no tool is configured
+- name: Fail if no tool-compatible artifact is detected
   run: npx harness-score --json | jq -e '.detectedHarnesses | length > 0'
 ```
 
-这可确保成熟度门禁通过*且*至少识别到一个工具的 harness（表达式为 `false` 时 `jq -e` 以非零状态退出）。
+这可确保成熟度门禁通过*且*至少识别到一个兼容工件路径（表达式为 `false` 时 `jq -e` 以非零状态退出）。
