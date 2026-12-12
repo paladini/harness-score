@@ -675,6 +675,35 @@ function shellTokens(value: string): string[] {
   return value.match(/"[^"]*"|'[^']*'|\S+/g) ?? [];
 }
 
+function stripLeadingEnvironmentAssignments(tokens: string[]): string[] {
+  let firstCommandToken = 0;
+  while (/^[A-Za-z_][A-Za-z0-9_]*=/.test(tokens[firstCommandToken] ?? '')) firstCommandToken += 1;
+  return tokens.slice(firstCommandToken);
+}
+
+const OUTPUT_PATH_OPTIONS = [
+  '--output',
+  '--output-file',
+  '--output-dir',
+  '--log-file',
+  '--report-file',
+  '--report-output',
+];
+
+function omitKnownOutputPaths(tokens: string[]): string[] {
+  const filtered: string[] = [];
+  for (let index = 0; index < tokens.length; index += 1) {
+    const token = tokens[index] ?? '';
+    if (OUTPUT_PATH_OPTIONS.some((option) => token === option)) {
+      index += 1;
+      continue;
+    }
+    if (OUTPUT_PATH_OPTIONS.some((option) => token.startsWith(`${option}=`))) continue;
+    filtered.push(token);
+  }
+  return filtered;
+}
+
 function extractCanonicalDevinJoins(value: string): { paths: string[]; remainder: string } {
   const pattern =
     /(^|[^\w.])os\.path\.join\(\s*os\.environ\[\s*(['"])DEVIN_PROJECT_DIR\2\s*\]((?:\s*,\s*(?:"[^"]*"|'[^']*'))+)\s*\)(?=$|[^\w.])/g;
@@ -693,11 +722,12 @@ function invocationPathValues(invocation: HookCommandInvocation): string[] {
   const command = extractCanonicalDevinJoins(invocation.command);
   const args = invocation.args.map(extractCanonicalDevinJoins);
   const literals = [...command.paths, ...args.flatMap((value) => value.paths)];
-  const tokens =
-    invocation.args.length === 0
-      ? shellTokens(command.remainder)
-      : [command.remainder, ...args.flatMap((value) => shellTokens(value.remainder))];
-  return [...literals, ...tokens.filter((token) => token.trim().length > 0)];
+  const commandTokens = shellTokens(command.remainder);
+  const tokens = [
+    ...stripLeadingEnvironmentAssignments(commandTokens),
+    ...args.flatMap((value) => shellTokens(value.remainder)),
+  ];
+  return [...literals, ...omitKnownOutputPaths(tokens).filter((token) => token.trim().length > 0)];
 }
 
 function pathValue(token: string): string {

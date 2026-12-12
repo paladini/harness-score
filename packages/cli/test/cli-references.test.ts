@@ -169,6 +169,8 @@ describe('--references: terminal and Markdown', () => {
     expect(stdout).toContain('document docs/missing.md does not exist');
     expect(stdout).toContain('not evaluable / external-resource: 1');
     expect(stdout).toContain('ambiguous / operational-purpose-unknown: 1');
+    expect(stdout).toContain('Ambiguous (review; these may be examples):');
+    expect(stdout).toContain('AGENTS.md:3:26 src/gone.ts');
   });
 
   test('the section comes after the usual report', () => {
@@ -185,6 +187,8 @@ describe('--references: terminal and Markdown', () => {
     expect(stdout).toContain('## References');
     expect(stdout).toContain('### Inconsistent');
     expect(stdout).toContain('`AGENTS.md:2:39` `docs/missing.md#x`');
+    expect(stdout).toContain('### Ambiguous');
+    expect(stdout).toContain('`AGENTS.md:3:26` `src/gone.ts`');
   });
 
   test('a repository without operational documents reports zeros', () => {

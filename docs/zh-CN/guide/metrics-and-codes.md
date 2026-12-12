@@ -90,7 +90,7 @@
 | HKS-02 | 2 | Event 与 typed handler 结构有效；未知但有效的 event 产生 warning | [hks-02](./measure-and-improve#hks-02) |
 | HKS-03 | 4 | 注册了 gate 类 hook（shell/MCP/read/tool gate） | [hks-03](./measure-and-improve#hks-03) |
 | HKS-04 | 2 | 注册了 feedback 类 hook（post-edit/tool） | [hks-04](./measure-and-improve#hks-04) |
-| HKS-05 | 2 | Executable 与 args 中的每个本地路径都存在；非 command handler 不适用 | [hks-05](./measure-and-improve#hks-05) |
+| HKS-05 | 2 | Executable 与 args 中的脚本和输入路径都存在；开头的环境变量赋值和已识别的输出选项除外 | [hks-05](./measure-and-improve#hks-05) |
 
 ### Sensors & Feedback
 
@@ -236,6 +236,8 @@ Action 仅在 maturity 完整时发布 maturity outputs、badge 和报告，仅�
 | `verdicts.maturity`、`verdicts.effective` | 每个 snapshot 的完整性状态与确定性原因：`complete` 或 `incomplete` |
 | `verdicts.*.reasons[]` | `file-count-limit`、`depth-limit`、`unreadable-directory`、`unreadable-path` 或 `outside-root-symlink`，可带 `path` 与 `limit` |
 | `truncated` | 兼容别名；maturity 或 effective snapshot 因任何原因不完整时为 `true` |
+
+`references.npmScripts` 将根目录指令代码中对 `npm run <script>` 的字面引用与根目录的 `package.json` 比较。明确标记为示例的引用不可评估；未明确标记的示例不一定能识别。没有明确运行指令的代码块命令，以及带动态目标、选项、参数或 shell 运算符的命令也会标记为不可评估。报告不判断命令是否能运行或应使用哪个目录。详情参见引用检查规范。
 
 `level`、`score`、dimensions 与 checks 仍会保留用于诊断，但对应 verdict 为 `incomplete` 时仅是 provisional。Terminal 与 Markdown 会明确指出不可用的 snapshot。Badge 始终表示 maturity；当 maturity 不完整时值为 `incomplete`，绝不显示 L0-L4。旧报告缺少 `verdicts` 时，`truncated: false` 视为完整，`truncated: true` 视为不完整。
 

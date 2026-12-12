@@ -89,6 +89,22 @@ describe('referenceOverview', () => {
     ]);
   });
 
+  test('ambiguous references have locations and are capped separately from inconsistencies', () => {
+    const entries = Array.from({ length: 7 }, (_, i) => `\`src/missing${i}.ts\``).join('\n');
+    const overview = referenceOverview(buildReferenceReport(context({ 'AGENTS.md': entries })));
+    expect(overview.ambiguous).toHaveLength(5);
+    expect(overview.ambiguous[0]).toMatchObject({ location: 'AGENTS.md:1:2', text: 'src/missing0.ts' });
+    expect(overview.ambiguousHidden).toBe(2);
+    expect(overview.inconsistent).toHaveLength(0);
+  });
+
+  test('missing paths are shown before potentially incidental bare names', () => {
+    const overview = referenceOverview(
+      buildReferenceReport(context({ 'AGENTS.md': '`Next.js` then `src/missing.ts`' })),
+    );
+    expect(overview.ambiguous.map((item) => item.text)).toEqual(['src/missing.ts', 'Next.js']);
+  });
+
   test('long listings are cut at 50', () => {
     const links = Array.from({ length: 60 }, (_, i) => `[a](missing/n${i}.md)`).join('\n');
     const overview = referenceOverview(buildReferenceReport(context({ 'AGENTS.md': links })));
@@ -152,6 +168,8 @@ describe('terminal and Markdown sections', () => {
     expect(output).toContain('Inconsistent:');
     expect(output).toContain('AGENTS.md:2:23 docs/missing.md');
     expect(output).toContain('Other outcomes:');
+    expect(output).toContain('Ambiguous (review; these may be examples):');
+    expect(output).toContain('AGENTS.md:2:68 Next.js');
     expect(output).toContain('not evaluable / external-resource: 1');
     expect(output).toContain('Specifications: no OpenSpec structure found');
     expect(output.indexOf('References (informational')).toBeGreaterThan(output.indexOf('harness-score v'));
@@ -164,6 +182,8 @@ describe('terminal and Markdown sections', () => {
     expect(output).toContain('### Inconsistent');
     expect(output).toContain('`AGENTS.md:2:23` `docs/missing.md` — no file at docs/missing.md');
     expect(output).toContain('### Other outcomes');
+    expect(output).toContain('### Ambiguous');
+    expect(output).toContain('Review these references; they may be examples.');
     expect(output).toContain('### Specifications');
   });
 

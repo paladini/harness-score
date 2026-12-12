@@ -583,13 +583,16 @@ Claude Code/Codex: `PostToolUse`; Devin: `PostToolUse` o `Stop`; Copilot: `postT
 **Corrección:** format-and-lint on edit gives the agent instant feedback inside the
 session.
 
-#### HKS-05 · Hook scripts committed — 2 pts {#hks-05}
-Cada ruta local del repositorio encontrada en el ejecutable, el comando de shell o una entrada de
-`args` resuelve a un archivo confirmado en el repositorio. Las rutas canónicas con prefijo del
-proyecto, como `${CLAUDE_PROJECT_DIR}/.claude/hooks/check.js` y `${DEVIN_PROJECT_DIR}/.devin/hooks/check.py`,
+#### HKS-05 · Hook scripts present — 2 pts {#hks-05}
+El scanner comprueba las rutas locales del repositorio encontradas en ejecutables, comandos de shell y entradas de `args`.
+No verifica si Git rastrea los archivos; los archivos no rastreados pueden pasar. Las rutas bajo
+`node_modules/.bin` están exentas de la comprobación de existencia. Las rutas canónicas con prefijo del proyecto, como
+`${CLAUDE_PROJECT_DIR}/.claude/hooks/check.js` y `${DEVIN_PROJECT_DIR}/.devin/hooks/check.py`,
 también resuelven a rutas físicas de hooks bajo raíces nativas de scan. Los comandos Devin con la forma
 `os.path.join(os.environ['DEVIN_PROJECT_DIR'], …)` se resuelven sin ejecutar Python. Los handlers válidos que no ejecutan
 comandos pasan sin scripts locales aplicables.
+Los prefijos de shell `NOMBRE=valor` y las opciones de salida reconocidas, como
+`--output`, no se tratan como scripts de entrada.
 **Corrección:** confirma cada script local referenciado; una sola ruta ausente reprueba HKS-05.
 
 ### Sensors & Feedback (20 pts)

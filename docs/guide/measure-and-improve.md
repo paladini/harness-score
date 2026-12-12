@@ -590,13 +590,16 @@ Claude Code/Codex: `PostToolUse`; Devin: `PostToolUse` or `Stop`; Copilot:
 **Fix:** format-and-lint on edit gives the agent instant feedback inside the
 session.
 
-#### HKS-05 · Hook scripts committed — 2 pts {#hks-05}
-Every repository-local path in a command executable, shell command, or `args` entry resolves to a
-committed file. Project-prefixed canonical paths such as
+#### HKS-05 · Hook scripts present — 2 pts {#hks-05}
+The scanner checks discovered repository-local paths in command executables, shell commands, and
+`args` entries. It does not verify Git tracking; untracked files can pass. Paths under
+`node_modules/.bin` are exempt from existence checks. Project-prefixed canonical paths such as
 `${CLAUDE_PROJECT_DIR}/.claude/hooks/check.js` and `${DEVIN_PROJECT_DIR}/.devin/hooks/check.py`
 also resolve to physical hook paths under native scan roots. Devin commands using the narrow
 `os.path.join(os.environ['DEVIN_PROJECT_DIR'], …)` form are resolved without executing Python.
 Valid non-command handlers pass with no applicable local scripts.
+Leading shell `NAME=value` assignments and recognized output options such as
+`--output` are not treated as input scripts.
 **Fix:** commit every referenced local script; one missing path fails HKS-05.
 
 ### Sensors & Feedback (20 pts)
