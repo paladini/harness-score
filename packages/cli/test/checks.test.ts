@@ -5,6 +5,7 @@ import type { HarnessArtifact } from '../src/harness/collectors.js';
 import { countRuleScopes, ruleHasValidFrontmatter, ruleIsScoped } from '../src/harness/frontmatter.js';
 import { readNormalizedHooks } from '../src/harness/hooks.js';
 import type { ToolId } from '../src/harness/registry.js';
+import { buildReportFromScanContext } from '../src/score.js';
 import { check, fakeContext } from './helpers.js';
 
 const ruleFrontmatter = (body: string) => `---\n${body}\n---\n`;
@@ -948,6 +949,54 @@ describe('ci checks', () => {
   test('CI-04 fails with no pre-commit tooling', async () => {
     const ctx = fakeContext({ 'package.json': JSON.stringify({}) });
     expect((await check('CI-04')).run(ctx).passed).toBe(false);
+  });
+
+  test('CI-04 recommends the existing Node test script and declared package manager', async () => {
+    const ctx = fakeContext({
+      'package.json': JSON.stringify({
+        packageManager: 'pnpm@9.0.0',
+        scripts: { test: 'vitest run' },
+      }),
+    });
+    const outcome = (await check('CI-04')).run(ctx);
+    expect(outcome).toMatchObject({
+      passed: false,
+      remediation: expect.stringContaining('pnpm run test'),
+    });
+  });
+
+  test('CI-04 infers a Node package manager only from one unambiguous lockfile', async () => {
+    const scripts = JSON.stringify({ scripts: { test: 'vitest run' } });
+    const npm = (await check('CI-04')).run(
+      fakeContext({ 'package.json': scripts, 'package-lock.json': '{}' }),
+    );
+    expect(npm.remediation).toContain('npm run test');
+
+    const ambiguous = (await check('CI-04')).run(
+      fakeContext({ 'package.json': scripts, 'package-lock.json': '{}', 'pnpm-lock.yaml': '' }),
+    );
+    expect(ambiguous.remediation).toContain('package manager your team uses');
+    expect(ambiguous.remediation).not.toContain('npm run test');
+  });
+
+  test('CI-04 keeps the general guidance for unknown stacks and leaves scoring unchanged', async () => {
+    const unknownStack = fakeContext({ 'pyproject.toml': '[tool.pytest.ini_options]' });
+    const outcome = (await check('CI-04')).run(unknownStack);
+    expect(outcome.remediation).toBeUndefined();
+    expect((await check('CI-04')).remediation).toContain('Add pre-commit tooling');
+
+    const genericReport = buildReportFromScanContext(unknownStack);
+    const nodeReport = buildReportFromScanContext(
+      fakeContext({
+        'package.json': JSON.stringify({
+          packageManager: 'pnpm@9.0.0',
+          scripts: { test: 'vitest run' },
+        }),
+      }),
+    );
+    expect(nodeReport.score).toEqual(genericReport.score);
+    expect(nodeReport.level).toEqual(genericReport.level);
+    expect(nodeReport.checks.find((item) => item.id === 'CI-04')?.remediation).toContain('pnpm run test');
   });
 
   test('CI-04 passes with a .husky/ directory', async () => {

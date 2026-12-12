@@ -49,7 +49,7 @@ function runChecks(ctx: ScanContext, severities: Map<string, ResolvedSeverity>):
       earned: applicable && outcome.passed ? check.points : 0,
       passed: outcome.passed,
       evidence: outcome.evidence,
-      remediation: check.remediation,
+      remediation: outcome.remediation ?? check.remediation,
       docsUrl: `${DOCS_BASE_URL}#${check.id.toLowerCase()}`,
       severity: severities.get(check.id)?.severity ?? 'error',
       applicable,

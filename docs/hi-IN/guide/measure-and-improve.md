@@ -610,6 +610,9 @@ fire किए।
 husky/lint-staged, `pre-commit`, `.githooks/pre-commit`, या lefthook। खोजे गए paths में pre-commit configuration files भी पहचानी जाती हैं।
 **सुधार:** commit को मिलने वाला earliest feedback; on-edit hooks
 द्वारा miss हुआ कुछ history में जाने से पहले पकड़ता है।
+अगर root Node.js package में `test` script है, तो report उसे पर्याप्त तेज़ होने पर
+hook से जोड़ने की सिफ़ारिश करता है और package manager पहचानने पर उसका नाम बताता है। दूसरी stacks
+के लिए सामान्य सिफ़ारिश बनी रहती है।
 
 ### Hygiene & Safety (23 pts)
 

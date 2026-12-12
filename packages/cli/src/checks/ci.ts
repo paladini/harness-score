@@ -32,6 +32,41 @@ function ciFiles(ctx: ScanContext): string[] {
   return [...new Set([WORKFLOW_RE, ...OTHER_CI_RES].flatMap((re) => ctx.matching(re)))];
 }
 
+function jsonObject(value: unknown): Record<string, unknown> | undefined {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : undefined;
+}
+
+function nodeTestRemediation(ctx: ScanContext): string | undefined {
+  const packageContent = ctx.read('package.json');
+  if (!packageContent) return undefined;
+
+  const manifest = jsonObject(safeJsonParse(packageContent));
+  const scripts = jsonObject(manifest?.scripts);
+  if (typeof scripts?.test !== 'string' || scripts.test.trim() === '') return undefined;
+
+  const declaredManager =
+    typeof manifest?.packageManager === 'string'
+      ? /^(npm|pnpm|yarn|bun)(?:@|$)/.exec(manifest.packageManager)?.[1]
+      : undefined;
+  const lockfiles = [
+    ['npm', 'package-lock.json'],
+    ['npm', 'npm-shrinkwrap.json'],
+    ['pnpm', 'pnpm-lock.yaml'],
+    ['yarn', 'yarn.lock'],
+    ['bun', 'bun.lock'],
+    ['bun', 'bun.lockb'],
+  ] as const;
+  const lockfileManagers = [...new Set(lockfiles.filter(([, file]) => ctx.has(file)).map(([name]) => name))];
+  const manager = declaredManager ?? (lockfileManagers.length === 1 ? lockfileManagers[0] : undefined);
+  const command = manager ? `${manager} run test` : undefined;
+
+  return command
+    ? `For this Node.js repo, configure a pre-commit hook to run the existing test script (${command}) when it is fast enough; use lint-staged for quick checks scoped to staged files.`
+    : 'For this Node.js repo, configure a pre-commit hook to run its existing test script with the package manager your team uses when it is fast enough; use lint-staged for quick checks scoped to staged files.';
+}
+
 const CI_COMMAND_KEYS = {
   workflow: ['run'],
   gitlab: ['script', 'before_script', 'after_script'],
@@ -198,9 +233,14 @@ export const ciChecks: Check[] = [
           evidence.push(`${key} in package.json`);
         }
       }
+      const remediation = evidence.length === 0 ? nodeTestRemediation(ctx) : undefined;
       return evidence.length > 0
         ? { passed: true, evidence: `Found: ${[...new Set(evidence)].join(', ')}.` }
-        : { passed: false, evidence: 'No pre-commit hook tooling detected.' };
+        : {
+            passed: false,
+            evidence: 'No pre-commit hook tooling detected.',
+            ...(remediation ? { remediation } : {}),
+          };
     },
   },
 ];
