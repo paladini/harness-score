@@ -272,12 +272,17 @@ A: Open an issue with the tool's config format, and we'll add support. The most 
 
 A: Yes — `npx harness-score --json` includes a `detectedHarnesses` array. A typical CI flow:
 
+Names reflect recognized artifact paths, not verified active use or a complete tool
+configuration. Shared paths can identify multiple compatible tools; for example,
+`.claude/skills/` identifies Claude Code, Cline, Copilot, and OpenCode. A path such
+as `.claude/agents/` is specific to Claude Code.
+
 ```yaml
 - name: Audit harness maturity
   run: npx harness-score --min-level 3
 
-- name: Fail if no tool is configured
+- name: Fail if no tool-compatible artifact is detected
   run: npx harness-score --json | jq -e '.detectedHarnesses | length > 0'
 ```
 
-This ensures the maturity gate passes *and* at least one tool's harness was recognized (`jq -e` exits non-zero when the expression is `false`).
+This ensures the maturity gate passes *and* at least one compatible artifact path was recognized (`jq -e` exits non-zero when the expression is `false`).

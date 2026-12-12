@@ -148,6 +148,7 @@ describe('renderMarkdown', () => {
   test('shows detected harnesses with display names, only when non-empty', () => {
     const detected = renderMarkdown(makeReport({ detectedHarnesses: ['cursor', 'claude-code', 'devin'] }));
     expect(detected).toContain('**Detected harnesses:** Cursor, Claude Code, Devin');
+    expect(detected).toContain('shared paths can match multiple tools. Active use is not verified.');
 
     expect(renderMarkdown(makeReport({ detectedHarnesses: [] }))).not.toContain('Detected harnesses');
   });

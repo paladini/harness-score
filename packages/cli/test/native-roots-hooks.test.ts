@@ -117,6 +117,16 @@ describe('tool-native scan roots', () => {
     ]);
   });
 
+  test('distinguishes shared skill detection from a tool-specific agent path', () => {
+    expect(detectHarnesses(fakeContext({ '.claude/skills/review/SKILL.md': '# Review' }))).toEqual([
+      'claude-code',
+      'cline',
+      'copilot',
+      'opencode',
+    ]);
+    expect(detectHarnesses(fakeContext({ '.claude/agents/review.md': '# Review' }))).toEqual(['claude-code']);
+  });
+
   test('recognizes current vendor paths and keeps lookalike MCP files out', () => {
     const ctx = fakeContext({
       '.github/copilot-instructions.md': '# Instructions',
