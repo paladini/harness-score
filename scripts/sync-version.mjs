@@ -70,10 +70,10 @@ fs.writeFileSync(actionReadmePath, actionReadme.replace(actionReadmeVersionRe, `
 
 // JSON.stringify expands short arrays onto multiple lines; Biome restores the
 // repository's canonical JSON formatting.
-const format = spawnSync('npx', ['biome', 'format', '--write', jsrPath, lockPath], {
+const biomeCliPath = path.join(ROOT, 'node_modules', '@biomejs', 'biome', 'bin', 'biome');
+const format = spawnSync(process.execPath, [biomeCliPath, 'format', '--write', jsrPath, lockPath], {
   cwd: ROOT,
   stdio: 'inherit',
-  shell: process.platform === 'win32',
 });
 if (format.status !== 0) {
   console.error('Failed to format versioned JSON files after version sync.');

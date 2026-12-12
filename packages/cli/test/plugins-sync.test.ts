@@ -104,20 +104,12 @@ describe('plugins/shared path config sync', () => {
       '| `version` | `1.5.3` | harness-score npm version or package spec |\n',
     );
 
-    const bin = path.join(root, 'bin');
-    fs.mkdirSync(bin);
-    if (process.platform === 'win32') {
-      writeFixture(root, 'bin/npx.cmd', '@exit /b 0\r\n');
-    } else {
-      writeFixture(root, 'bin/npx', '#!/bin/sh\nexit 0\n');
-      fs.chmodSync(path.join(bin, 'npx'), 0o755);
-    }
+    writeFixture(root, 'node_modules/@biomejs/biome/bin/biome', 'process.exit(0);\n');
 
     try {
       const result = spawnSync(process.execPath, [path.join(root, 'scripts/sync-version.mjs')], {
         cwd: root,
         encoding: 'utf8',
-        env: { ...process.env, PATH: `${bin}${path.delimiter}${process.env.PATH ?? ''}` },
       });
       expect(result.status, result.stderr).toBe(0);
       expect(fs.readFileSync(path.join(root, 'action/README.md'), 'utf8')).toContain(

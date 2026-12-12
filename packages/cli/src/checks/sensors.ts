@@ -85,8 +85,8 @@ function nodeBuiltinTestEvidence(ctx: ScanContext): string | null {
   return null;
 }
 
-/** `#[test]` or `#[cfg(test)]`: Rust unit tests that usually live next to the code in src/. */
-const RUST_TEST_ATTR_RE = /#\[\s*(?:test|cfg\s*\(\s*test\s*\))\s*\]/;
+/** `#[test]` marks a Rust unit-test function; `#[cfg(test)]` alone is not a test. */
+const RUST_TEST_ATTR_RE = /#\[\s*test\s*\]/;
 
 /** Mask comments and string literals before interpreting Rust attributes. */
 function rustCodeOnly(source: string): string {
