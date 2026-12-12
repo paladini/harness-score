@@ -154,6 +154,13 @@ function ciInspectableContent(ctx: ScanContext): string {
 
 const TEST_CMD_RE =
   /((npm|pnpm|yarn|bun)\s+(run\s+)?test)|vitest|\bjest\b|pytest|go\s+test|cargo\s+test|mvn\s+(test|verify)|gradle\w*\s+(test|check)|rake\s+test|phpunit|\bpest\b|paratest|codeception|behat|dotnet\s+test|\btest\b/i;
+/**
+ * The POSIX `test` builtin at command position (`test -f dist/index.js`,
+ * `if test -n "$CI"`) checks a condition and runs no suite. It is removed
+ * before `TEST_CMD_RE`, whose bare `\btest\b` exists for `make test`,
+ * `turbo run test` and similar task-runner arguments.
+ */
+const SHELL_TEST_BUILTIN_RE = /(^|[;&|(!]|\b(?:if|elif|then|else|do|while|until)\b)(\s*)test(?=[ \t]+\S)/gim;
 const LINT_CMD_RE =
   /\blint\b|eslint|biome|ruff|flake8|pylint|clippy|golangci|tsc\b|typecheck|type-check|mypy|pyright|(?:uv\s+run\s+|uvx\s+)?\bty(?:@\S+)?\s+check\b|rubocop|phpstan|psalm|\bphpcs\b|\bpint\b|php-cs-fixer|rector|\becs\b|checkstyle/i;
 
@@ -186,7 +193,7 @@ export const ciChecks: Check[] = [
       if (ciFiles(ctx).length === 0) {
         return { passed: false, evidence: 'No CI configuration to inspect.' };
       }
-      const match = ciInspectableContent(ctx).match(TEST_CMD_RE);
+      const match = ciInspectableContent(ctx).replace(SHELL_TEST_BUILTIN_RE, '$1$2').match(TEST_CMD_RE);
       return match
         ? { passed: true, evidence: `CI invokes tests ("${match[0]}").` }
         : { passed: false, evidence: 'CI configuration does not appear to run tests.' };
