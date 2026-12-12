@@ -584,9 +584,10 @@ Claude Code/Codex: `PostToolUse`; Devin: `PostToolUse` ou `Stop`; Copilot: `post
 **Correção:** format-and-lint on edit gives the agent instant feedback inside the
 session.
 
-#### HKS-05 · Hook scripts committed — 2 pts {#hks-05}
-Todo caminho local do repositório encontrado no executável, no comando de shell ou em uma entrada
-de `args` resolve para um arquivo commitado. Caminhos canônicos prefixados pelo projeto, como
+#### HKS-05 · Hook scripts present — 2 pts {#hks-05}
+O scanner verifica caminhos locais do repositório encontrados em executáveis, comandos de shell e entradas de `args`.
+Ele não verifica se o Git rastreia os arquivos; arquivos não rastreados podem passar. Caminhos em
+`node_modules/.bin` são isentos da verificação de existência. Caminhos canônicos prefixados pelo projeto, como
 `${CLAUDE_PROJECT_DIR}/.claude/hooks/check.js` e `${DEVIN_PROJECT_DIR}/.devin/hooks/check.py`
 também resolvem para caminhos físicos de hooks sob raízes nativas de scan. Comandos Devin na forma
 `os.path.join(os.environ['DEVIN_PROJECT_DIR'], …)` são resolvidos sem executar Python. Handlers válidos que não executam comandos

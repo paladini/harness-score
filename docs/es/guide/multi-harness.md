@@ -216,8 +216,8 @@ Claude Code usa archivo y nombres de evento distintos, pero el mismo script:
 
 Harness Score recompensa cualquiera en la dimensión Hooks & Guardrails — eventos
 gate (`beforeShellExecution`, `PreToolUse`) satisfacen checks de gate hook,
-y el script referenciado debe existir en el repo (scripts commiteados forman
-parte de lo que validan los checks). Un script, dos configs, ambas herramientas
+y el script referenciado debe existir en los archivos examinados. El check no
+verifica si Git lo rastrea. Un script, dos configs, ambas herramientas
 protegidas.
 
 ## Lógica de puntuación
