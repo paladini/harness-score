@@ -9,6 +9,20 @@ result as the `references` field of the JSON report and as a separate section
 of the terminal and Markdown reports. It never changes the score, the level,
 the checks or the exit code.
 
+The separate `npmScripts` array compares literal `npm run <script>` mentions
+in code spans and code blocks of root context instructions with the root
+`package.json`. Each entry has a source position, script name, evidence, and
+one of `declared`, `not-declared`, or `not-evaluable`. These are facts about the
+root manifest, not verdicts about whether a command will work: working
+directory and npm configuration are not determined. Mentions explicitly
+marked as examples are `not-evaluable`, not missing scripts. Commands in code
+blocks are not evaluated unless nearby instructions explicitly say to run
+them. Dynamic targets, flags, arguments and shell operators are also
+`not-evaluable`. An unavailable or invalid manifest, invalid script value, and
+npm's built-in `env` command are not evaluable. Nested instructions are not
+included. No commands are executed. This array is separate from the five
+path-reference states and does not affect their summary or the maturity score.
+
 The human-readable reports show up to five ambiguous references with their
 locations and evidence, prioritizing missing paths whose purpose is unknown.
 These are prompts to review, not confirmed defects; the JSON report contains

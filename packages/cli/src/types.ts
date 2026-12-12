@@ -230,8 +230,19 @@ export interface ReferenceReport {
   occurrences: ResolvedReference[];
   skipped: Array<{ path: string; kind: SourceArtifactKind; scope: 'illustrative' | 'archived' }>;
   unreadable: string[];
+  /** Literal npm commands compared with root package.json; not a command execution check. */
+  npmScripts?: NpmScriptReference[];
   /** Structural recognition of versioned specifications (OpenSpec). */
   specifications: SpecificationReport;
+}
+
+/** One literal npm script mention, compared only with the root manifest. */
+export interface NpmScriptReference {
+  sourceArtifact: string;
+  position: { line: number; column: number };
+  script: string;
+  state: 'declared' | 'not-declared' | 'not-evaluable';
+  evidence: string;
 }
 
 /** Whether a specification document has the minimum content of a proposal, requirement, spec or task. */
