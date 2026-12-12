@@ -148,6 +148,19 @@ function renderReferencesSection(references: ReferenceReport): string[] {
       lines.push(`   ${dim(MIDDOT)} ${label(item.state)} / ${item.reason}: ${item.count}`);
     }
   }
+  const npmScripts = references.npmScripts ?? [];
+  if (npmScripts.length > 0) {
+    lines.push(bold('  npm script mentions (root package.json only; working directory not checked):'));
+    for (const item of npmScripts.slice(0, 10)) {
+      const location = `${item.sourceArtifact}:${item.position.line}:${item.position.column}`;
+      lines.push(
+        `   ${dim(MIDDOT)} ${bold(location)} npm run ${item.script} ${dim(`${ARROW} ${item.evidence}`)}`,
+      );
+    }
+    if (npmScripts.length > 10) {
+      lines.push(dim(`   ${MIDDOT} and ${npmScripts.length - 10} more (use --json for the full list)`));
+    }
+  }
   if (overview.ambiguous.length > 0) {
     lines.push(bold('  Ambiguous (review; these may be examples):'));
     for (const item of overview.ambiguous) {

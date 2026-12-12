@@ -243,6 +243,8 @@ Action maturity complete होने पर ही maturity outputs, badge, औ
 | `checks[].warnings` | Optional non-fatal diagnostics `{ code, message, source? }`; terminal और Markdown इन्हें points बदले बिना दिखाते हैं |
 | `references` | Optional; सिर्फ `--references` के साथ, आखिरी key के रूप में। `references.occurrences[]` के हर item की पाँच states में से एक होती है (`consistent`, `inconsistent`, `not-evaluable`, `not-supported`, `ambiguous`), rule और evidence के साथ। `level`, `score` या `checks` को कभी affect नहीं करता |
 
+`references.npmScripts` root निर्देशों के code में लिखे literal `npm run <script>` को root `package.json` से अलग से मिलाता है। स्पष्ट रूप से example चिह्नित उल्लेख और बिना सीधे चलाने के निर्देश वाले code blocks evaluable नहीं होते। Dynamic targets, विकल्प, arguments और shell operators भी evaluable नहीं होते। Report यह तय नहीं करता कि command चलेगा या कौन सा directory लागू है। विवरण के लिए reference specification देखें।
+
 `level`, `score`, dimensions, और checks diagnosis के लिए मौजूद रहते हैं, लेकिन संबंधित verdict `incomplete` होने पर provisional हैं। Terminal और Markdown unavailable snapshot को पहचानते हैं। Badge हमेशा maturity को दिखाता है और maturity incomplete होने पर `incomplete` value इस्तेमाल करता है, कभी L0-L4 नहीं। `verdicts` के बिना पुराने reports में `truncated: false` complete और `truncated: true` incomplete माना जाता है।
 
 `--diff` default में **maturity** fields compare करता है (top-level `level` / `score` / `checks`) और incomplete maturity baseline या current result को reject करता है। Incomplete effective snapshot maturity diff को block नहीं करता। Check का applicable और not applicable के बीच बदलना अपना delta है (`became-applicable` / `became-not-applicable`), newly passing या newly failing से अलग।
