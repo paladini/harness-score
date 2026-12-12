@@ -554,6 +554,8 @@ Scanner command executable, shell command और `args` entries में मि
 के तहत physical hook paths पर भी resolve होते हैं। Devin commands जो
 `os.path.join(os.environ['DEVIN_PROJECT_DIR'], …)` form उपयोग करते हैं, Python execute किए बिना resolve होते हैं। Valid non-command handlers के लिए कोई applicable local
 script नहीं होता, इसलिए वे pass होते हैं।
+Leading shell `NAME=value` assignments और recognized output options जैसे `--output`
+को input scripts नहीं माना जाता।
 **सुधार:** हर referenced local script commit करें; एक missing path भी HKS-05 को fail करता है।
 
 ### Sensors & Feedback (20 pts)

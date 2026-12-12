@@ -95,7 +95,7 @@ Stable IDs — remediation से linked [मापन और सुधार](.
 | HKS-02 | 2 | Events और typed handlers structurally valid हैं; unknown valid event warning देता है | [hks-02](./measure-and-improve#hks-02) |
 | HKS-03 | 4 | Gate-class hook registered (shell/MCP/read/tool gate) | [hks-03](./measure-and-improve#hks-03) |
 | HKS-04 | 2 | Feedback-class hook registered (post-edit/tool) | [hks-04](./measure-and-improve#hks-04) |
-| HKS-05 | 2 | Executables और args का हर local path exists; non-command handlers N/A हैं | [hks-05](./measure-and-improve#hks-05) |
+| HKS-05 | 2 | Executables और args के script/input paths मौजूद हैं; leading environment assignments और recognized output options excluded हैं | [hks-05](./measure-and-improve#hks-05) |
 
 ### Sensors & Feedback
 
@@ -242,6 +242,8 @@ Action maturity complete होने पर ही maturity outputs, badge, औ
 | `checks[].severity` | `"off"` \| `"warn"` \| `"error"` — इस scan ने उस check के लिए जो resolved severity use की |
 | `checks[].warnings` | Optional non-fatal diagnostics `{ code, message, source? }`; terminal और Markdown इन्हें points बदले बिना दिखाते हैं |
 | `references` | Optional; सिर्फ `--references` के साथ, आखिरी key के रूप में। `references.occurrences[]` के हर item की पाँच states में से एक होती है (`consistent`, `inconsistent`, `not-evaluable`, `not-supported`, `ambiguous`), rule और evidence के साथ। `level`, `score` या `checks` को कभी affect नहीं करता |
+
+`references.npmScripts` root निर्देशों के code में लिखे literal `npm run <script>` को root `package.json` से अलग से मिलाता है। स्पष्ट रूप से example चिह्नित उल्लेख और बिना सीधे चलाने के निर्देश वाले code blocks evaluable नहीं होते। Dynamic targets, विकल्प, arguments और shell operators भी evaluable नहीं होते। Report यह तय नहीं करता कि command चलेगा या कौन सा directory लागू है। विवरण के लिए reference specification देखें।
 
 `level`, `score`, dimensions, और checks diagnosis के लिए मौजूद रहते हैं, लेकिन संबंधित verdict `incomplete` होने पर provisional हैं। Terminal और Markdown unavailable snapshot को पहचानते हैं। Badge हमेशा maturity को दिखाता है और maturity incomplete होने पर `incomplete` value इस्तेमाल करता है, कभी L0-L4 नहीं। `verdicts` के बिना पुराने reports में `truncated: false` complete और `truncated: true` incomplete माना जाता है।
 

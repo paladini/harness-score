@@ -8,6 +8,8 @@ import type { ReferenceState } from './types.js';
 
 /** How many inconsistent references a human-readable report lists before pointing to JSON. */
 export const INCONSISTENT_LIST_LIMIT = 50;
+/** Keep ambiguous examples concise while making their locations discoverable. */
+export const AMBIGUOUS_LIST_LIMIT = 5;
 
 export interface ReferenceOverview {
   documents: string;
@@ -17,6 +19,8 @@ export interface ReferenceOverview {
   inconsistent: Array<{ location: string; text: string; evidence: string }>;
   /** Inconsistent references beyond the listing limit. */
   hidden: number;
+  ambiguous: Array<{ location: string; text: string; evidence: string }>;
+  ambiguousHidden: number;
   /** Outcomes other than consistent and inconsistent, per state and reason. */
   other: Array<{ state: ReferenceState; reason: string; count: number }>;
   /** The three specification properties, one line each (or a single line when there is no structure). */
@@ -56,6 +60,16 @@ export function referenceOverview(references: ReferenceReport): ReferenceOvervie
   const { summary } = references;
   const unreadable = summary.unreadableDocuments > 0 ? ` · ${summary.unreadableDocuments} unreadable` : '';
   const inconsistent = references.occurrences.filter((occurrence) => occurrence.state === 'inconsistent');
+  const ambiguous = references.occurrences.filter((occurrence) => occurrence.state === 'ambiguous');
+  // A missing path in an instruction is usually more actionable than a bare name
+  // that may simply mention a language or technology. Preserve order within each group.
+  const reviewFirst = ambiguous.filter(
+    (occurrence) => occurrence.reasonCode === 'operational-purpose-unknown',
+  );
+  const otherAmbiguous = ambiguous.filter(
+    (occurrence) => occurrence.reasonCode !== 'operational-purpose-unknown',
+  );
+  const prioritizedAmbiguous = [...reviewFirst, ...otherAmbiguous];
 
   const counts = new Map<string, number>();
   for (const occurrence of references.occurrences) {
@@ -86,6 +100,12 @@ export function referenceOverview(references: ReferenceReport): ReferenceOvervie
       evidence: occurrence.evidence,
     })),
     hidden: Math.max(0, inconsistent.length - INCONSISTENT_LIST_LIMIT),
+    ambiguous: prioritizedAmbiguous.slice(0, AMBIGUOUS_LIST_LIMIT).map((occurrence) => ({
+      location: `${occurrence.sourceArtifact}:${occurrence.position.line}:${occurrence.position.column}`,
+      text: occurrence.rawText,
+      evidence: occurrence.evidence,
+    })),
+    ambiguousHidden: Math.max(0, ambiguous.length - AMBIGUOUS_LIST_LIMIT),
     other,
     specifications: specificationLines(references),
   };

@@ -598,6 +598,8 @@ The scanner checks discovered repository-local paths in command executables, she
 also resolve to physical hook paths under native scan roots. Devin commands using the narrow
 `os.path.join(os.environ['DEVIN_PROJECT_DIR'], …)` form are resolved without executing Python.
 Valid non-command handlers pass with no applicable local scripts.
+Leading shell `NAME=value` assignments and recognized output options such as
+`--output` are not treated as input scripts.
 **Fix:** commit every referenced local script; one missing path fails HKS-05.
 
 ### Sensors & Feedback (20 pts)

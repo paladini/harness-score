@@ -95,7 +95,7 @@ IDs estáveis — vinculados à remediação em [Medir e melhorar](./measure-and
 | HKS-02 | 2 | Eventos e handlers tipados são estruturalmente válidos; evento válido desconhecido gera warning | [hks-02](./measure-and-improve#hks-02) |
 | HKS-03 | 4 | Hook classe gate registrado (shell/MCP/read/tool gate) | [hks-03](./measure-and-improve#hks-03) |
 | HKS-04 | 2 | Hook classe feedback registrado (post-edit/tool) | [hks-04](./measure-and-improve#hks-04) |
-| HKS-05 | 2 | Todo caminho local em executáveis e args existe; handlers sem comando não se aplicam | [hks-05](./measure-and-improve#hks-05) |
+| HKS-05 | 2 | Scripts e caminhos de entrada em executáveis e args existem; prefixos de ambiente e opções de saída reconhecidas são excluídos | [hks-05](./measure-and-improve#hks-05) |
 
 ### Sensors & Feedback
 
@@ -243,6 +243,8 @@ A Action publica outputs, badge e relatório de maturity somente quando maturity
 | `checks[].severity` | `"off"` \| `"warn"` \| `"error"` — a severidade resolvida usada por este scan para aquele check |
 | `checks[].warnings` | Diagnósticos opcionais e não fatais `{ code, message, source? }`; terminal e Markdown os exibem sem alterar pontos |
 | `references` | Opcional; aparece só com `--references`, como última chave. Cada item de `references.occurrences[]` tem um de cinco estados (`consistent`, `inconsistent`, `not-evaluable`, `not-supported`, `ambiguous`), com a regra e a evidência. Nunca afeta `level`, `score` nem `checks` |
+
+`references.npmScripts` compara menções literais a `npm run <script>` em código de instruções da raiz com o `package.json` da raiz. Exemplos claramente marcados e comandos em blocos de código sem instrução direta para executá-los não são avaliáveis. Destinos dinâmicos, opções, argumentos e operadores de shell também são informados como não avaliáveis. O relatório não determina se o comando funciona nem qual diretório se aplica. Consulte a especificação de referências para detalhes.
 
 `level`, `score`, dimensões e checks continuam presentes para diagnóstico, mas são provisórios quando o veredito correspondente é `incomplete`. Terminal e Markdown identificam o snapshot indisponível. O badge sempre representa maturity e usa `incomplete`, nunca L0-L4, quando maturity está incompleto. Relatórios antigos sem `verdicts` são completos quando `truncated` é `false` e incompletos quando é `true`.
 

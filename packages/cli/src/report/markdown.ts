@@ -97,6 +97,32 @@ function renderReferencesSection(references: ReferenceReport): string[] {
     lines.push('', '### Other outcomes', '');
     for (const item of overview.other) lines.push(`- ${label(item.state)} / ${item.reason}: ${item.count}`);
   }
+  const npmScripts = references.npmScripts ?? [];
+  if (npmScripts.length > 0) {
+    lines.push(
+      '',
+      '### npm script mentions',
+      '',
+      'Compared with root package.json; working directory not checked.',
+      '',
+    );
+    for (const item of npmScripts.slice(0, 10)) {
+      const location = `${item.sourceArtifact}:${item.position.line}:${item.position.column}`;
+      lines.push(`- \`${location}\` \`npm run ${item.script}\` — ${item.evidence}`);
+    }
+    if (npmScripts.length > 10) {
+      lines.push(`- … and ${npmScripts.length - 10} more (see the JSON report).`);
+    }
+  }
+  if (overview.ambiguous.length > 0) {
+    lines.push('', '### Ambiguous', '', 'Review these references; they may be examples.', '');
+    for (const item of overview.ambiguous) {
+      lines.push(`- \`${item.location}\` \`${item.text}\` — ${item.evidence}`);
+    }
+    if (overview.ambiguousHidden > 0) {
+      lines.push(`- … and ${overview.ambiguousHidden} more (see the JSON report).`);
+    }
+  }
   const [heading, ...details] = overview.specifications;
   lines.push('', '### Specifications', '', `- ${heading}`);
   for (const detail of details) lines.push(`- ${detail}`);

@@ -5,6 +5,7 @@
 
 import type { ReferenceReport, ScanContext } from '../types.js';
 import { analyzeRepository, countByState } from './analyze.js';
+import { findNpmScriptReferences } from './npm-scripts.js';
 import { assessSpecifications } from './specs.js';
 
 export function buildReferenceReport(ctx: ScanContext): ReferenceReport {
@@ -36,6 +37,7 @@ export function buildReferenceReport(ctx: ScanContext): ReferenceReport {
       scope: document.scope as 'illustrative' | 'archived',
     })),
     unreadable: analysis.unreadable,
+    npmScripts: findNpmScriptReferences(ctx),
     specifications: assessSpecifications(ctx, analysis),
   };
 }
