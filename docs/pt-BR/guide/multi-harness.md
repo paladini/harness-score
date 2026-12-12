@@ -266,12 +266,17 @@ R: Abra issue com o formato de config da ferramenta e adicionaremos suporte. O c
 
 R: Sim — `npx harness-score --json` inclui array `detectedHarnesses`. Fluxo CI típico:
 
+Os nomes refletem caminhos de artefatos reconhecidos, não o uso ativo verificado nem
+uma configuração completa. Caminhos compartilhados podem identificar várias ferramentas:
+por exemplo, `.claude/skills/` identifica Claude Code, Cline, Copilot e OpenCode;
+um caminho como `.claude/agents/` é específico do Claude Code.
+
 ```yaml
 - name: Audit harness maturity
   run: npx harness-score --min-level 3
 
-- name: Fail if no tool is configured
+- name: Fail if no tool-compatible artifact is detected
   run: npx harness-score --json | jq -e '.detectedHarnesses | length > 0'
 ```
 
-Isso garante que o gate de maturidade passa *e* que o harness de pelo menos uma ferramenta foi reconhecido (`jq -e` sai non-zero quando a expressão é `false`).
+Isso garante que o gate de maturidade passa *e* que pelo menos um caminho de artefato compatível foi reconhecido (`jq -e` sai non-zero quando a expressão é `false`).

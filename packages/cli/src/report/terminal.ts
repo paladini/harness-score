@@ -240,6 +240,11 @@ export function renderTerminal(report: Report, diff?: ReportDiff | null): string
   const detected = report.detectedHarnesses ?? [];
   if (detected.length > 0) {
     lines.push(dim(`  Detected: ${detected.map(toolDisplayName).join(', ')}`));
+    lines.push(
+      dim(
+        '  Based on recognized artifact paths; shared paths can match multiple tools. Active use is not verified.',
+      ),
+    );
   }
   if (report.preset.resolved.length > 0) {
     const extendsLabel = report.preset.extends.length > 0 ? report.preset.extends.join(', ') : 'local rules';
