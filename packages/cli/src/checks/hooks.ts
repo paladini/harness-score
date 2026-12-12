@@ -135,7 +135,7 @@ export const hookChecks: Check[] = [
       return missing.length === 0
         ? {
             passed: true,
-            evidence: `All ${validated} repository path reference(s) resolve to committed files.`,
+            evidence: `All ${validated} repository path reference(s) were found or exempted (node_modules/.bin). Git tracking is not checked.`,
           }
         : { passed: false, evidence: `Hook command path(s) reference missing files: ${missing.join(' | ')}` };
     },

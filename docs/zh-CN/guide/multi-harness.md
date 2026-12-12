@@ -178,7 +178,7 @@ Claude Code 使用不同的配置文件与事件名，但可共用同一脚本�
 }
 ```
 
-Harness Score 在「Hooks & Guardrails」维度对任一配置均给分 — 门禁事件（`beforeShellExecution`、`PreToolUse`）满足 gate-hook checks，且引用的脚本必须实际存在于仓库中（已提交的 hook 脚本也是 checks 验证的一部分）。一个脚本、两份配置，两种工具均受保护。
+Harness Score 在「Hooks & Guardrails」维度对任一配置均给分 — 门禁事件（`beforeShellExecution`、`PreToolUse`）满足 gate-hook checks，且引用的脚本必须存在于扫描到的文件中。该 check 不验证 Git 是否跟踪该文件。一个脚本、两份配置，两种工具均受保护。
 
 ## 评分逻辑
 

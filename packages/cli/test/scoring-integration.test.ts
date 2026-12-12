@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
@@ -11,6 +12,32 @@ import { buildReport, buildReportFromScanContext } from '../src/score.js';
 import { fakeContext } from './helpers.js';
 
 const FIXTURES = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'fixtures');
+
+test('HKS-05 reports filesystem presence without claiming a hook script is tracked', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'harness-score-untracked-hook-'));
+  try {
+    execFileSync('git', ['init', '-q', root]);
+    fs.mkdirSync(path.join(root, '.cursor', 'hooks'), { recursive: true });
+    fs.writeFileSync(
+      path.join(root, '.cursor', 'hooks.json'),
+      JSON.stringify({
+        version: 1,
+        hooks: { beforeShellExecution: [{ command: './.cursor/hooks/guard.sh' }] },
+      }),
+    );
+    fs.writeFileSync(path.join(root, '.cursor', 'hooks', 'guard.sh'), '#!/bin/sh\n');
+    expect(execFileSync('git', ['ls-files', '.cursor/hooks/guard.sh'], { cwd: root, encoding: 'utf8' })).toBe(
+      '',
+    );
+
+    const result = buildReport(root).checks.find((item) => item.id === 'HKS-05')!;
+    expect(result.passed).toBe(true);
+    expect(result.evidence).not.toContain('committed');
+    expect(result.evidence).toContain('found or exempted');
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
 
 describe('not-applicable hygiene checks leave the denominator', () => {
   test('a proprietary repo with no MCP config drops HYG-05 and HYG-08 from the score', () => {
