@@ -39,6 +39,23 @@ test('HKS-05 reports filesystem presence without claiming a hook script is track
   }
 });
 
+test.each([
+  ['leading environment assignments', 'HOOK_CONF=./.cursor/hooks/guard.js node .cursor/hooks/guard.js'],
+  ['a recognized output path', 'node .cursor/hooks/guard.js --output ./reports/result.json'],
+])('HKS-05 awards its points when it ignores %s', (_description, command) => {
+  const ctx = fakeContext({
+    '.cursor/hooks.json': JSON.stringify({
+      version: 1,
+      hooks: { beforeShellExecution: [{ command }] },
+    }),
+    '.cursor/hooks/guard.js': '// present',
+  });
+  const hks05 = buildReportFromScanContext(ctx).checks.find((item) => item.id === 'HKS-05')!;
+
+  expect(hks05.passed).toBe(true);
+  expect(hks05.earned).toBe(2);
+});
+
 describe('not-applicable hygiene checks leave the denominator', () => {
   test('a proprietary repo with no MCP config drops HYG-05 and HYG-08 from the score', () => {
     const ctx = fakeContext({
