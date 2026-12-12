@@ -592,6 +592,8 @@ Ele não verifica se o Git rastreia os arquivos; arquivos não rastreados podem 
 também resolvem para caminhos físicos de hooks sob raízes nativas de scan. Comandos Devin na forma
 `os.path.join(os.environ['DEVIN_PROJECT_DIR'], …)` são resolvidos sem executar Python. Handlers válidos que não executam comandos
 passam sem scripts locais aplicáveis.
+Prefixos de shell `NOME=valor` e opções de saída reconhecidas, como `--output`,
+não são tratados como scripts de entrada.
 **Correção:** commite todo script local referenciado; um único caminho ausente reprova o HKS-05.
 
 ### Sensors & Feedback (20 pts)

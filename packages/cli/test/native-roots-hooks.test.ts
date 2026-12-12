@@ -691,6 +691,79 @@ describe('modern hook contract', () => {
     expect(outcome.evidence).toContain('.claude/hooks/missing.json');
   });
 
+  test.each([
+    [
+      'one leading environment assignment',
+      'HOOK_CONF=./.cursor/hooks/guard.js node .cursor/hooks/guard.js',
+      true,
+    ],
+    [
+      'multiple leading environment assignments',
+      'HOOK_CONF=./.cursor/hooks/guard.js DEBUG=1 node .cursor/hooks/guard.js',
+      true,
+    ],
+    [
+      'a missing script after environment assignments',
+      'HOOK_CONF=./.cursor/hooks/guard.js node .cursor/hooks/missing.js',
+      false,
+    ],
+  ])('HKS-05 ignores %s while checking the actual command', async (_label, command, expected) => {
+    const ctx = fakeContext({
+      '.cursor/hooks.json': JSON.stringify({
+        version: 1,
+        hooks: { beforeShellExecution: [{ command }] },
+      }),
+      '.cursor/hooks/guard.js': '// present',
+    });
+
+    expect((await check('HKS-05')).run(ctx).passed).toBe(expected);
+  });
+
+  test('HKS-05 does not treat a declared output file as a missing input script', async () => {
+    const ctx = fakeContext({
+      '.claude/settings.json': JSON.stringify({
+        hooks: {
+          PreToolUse: [
+            {
+              hooks: [
+                {
+                  type: 'command',
+                  command: 'node',
+                  args: ['.cursor/hooks/guard.js', '--output', './reports/result.json'],
+                },
+              ],
+            },
+          ],
+        },
+      }),
+      '.cursor/hooks/guard.js': '// present',
+    });
+
+    expect((await check('HKS-05')).run(ctx).passed).toBe(true);
+  });
+
+  test('HKS-05 still validates a missing script with a separate output option', async () => {
+    const ctx = fakeContext({
+      '.claude/settings.json': JSON.stringify({
+        hooks: {
+          PreToolUse: [
+            {
+              hooks: [
+                {
+                  type: 'command',
+                  command: 'node',
+                  args: ['.cursor/hooks/missing.js', '--output', './reports/result.json'],
+                },
+              ],
+            },
+          ],
+        },
+      }),
+    });
+
+    expect((await check('HKS-05')).run(ctx).passed).toBe(false);
+  });
+
   test('resolves project-prefixed paths to physical files under a native root', async () => {
     const ctx = fakeContext(
       {
