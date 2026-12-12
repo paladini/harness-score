@@ -65,6 +65,9 @@ harness-score --min-level 3       # exit 1 if below L3 — the CI gate
 harness-score --references        # also check the references written in AGENTS.md, rules, skills and specs
 ```
 
+For a local example that summarizes recurring findings across comparable JSON
+reports, see [aggregate reports](../../examples/README.md).
+
 ### Reference check (`--references`)
 
 `--references` adds an informational section that checks whether the files,
