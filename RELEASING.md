@@ -134,5 +134,5 @@ before publishing an alpha, beta, or release candidate.
   push to `main`. Verify the public site separately; a green package workflow
   does not prove that Pages is current.
 
-See also the [`release` skill](.cursor/skills/release/SKILL.md) and the
+See also the [`release` skill](.agents/skills/release/SKILL.md) and the
 [`pr-release-audit` skill](.agents/skills/pr-release-audit/SKILL.md).

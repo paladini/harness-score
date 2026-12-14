@@ -4,53 +4,19 @@ globs: docs/**/guide/**/*.md,docs/i18n/glossary.md,docs/.vitepress/config.mts
 alwaysApply: false
 ---
 
-# Guide i18n parity (mandatory)
+The guide ships in five locales: `docs/guide/` (English, the source of truth
+for structure), `docs/pt-BR/guide/`, `docs/es/guide/`, `docs/zh-CN/guide/`,
+`docs/hi-IN/guide/`.
 
-This site ships **five locales** with the same ten guide chapters:
+When a chapter or section changes in one locale, change all five in the same
+PR: same file names, same anchor slugs, same facts. Sidebar changes go in all
+five blocks of `docs/.vitepress/config.mts`; new stable terms go in
+`docs/i18n/glossary.md`. `docs.test.ts` and `npm run docs:i18n:check` catch
+file and anchor drift, not missing content.
 
-| Locale | Path |
-|---|---|
-| English (root) | `docs/guide/` |
-| pt-BR | `docs/pt-BR/guide/` |
-| es | `docs/es/guide/` |
-| zh-CN | `docs/zh-CN/guide/` |
-| hi-IN | `docs/hi-IN/guide/` |
+Editorial rules:
 
-## Non-negotiable
-
-When you **add, remove, rename, or substantively change** any guide chapter or section in **one** locale, you **must** update **all other locales** in the same PR:
-
-1. **Same file set** — every locale has the same `*.md` filenames under `guide/`.
-2. **Same anchor slugs** — `{#scan-configuration}`, `{#ctx-01}`, etc. stay identical across locales (English slugs; never translate). CI enforces anchor parity for `measure-and-improve.md`; treat all chapters the same way.
-3. **Same factual content** — new features (CLI flags, scores, scopes, check behavior) must appear in every locale. Wording is translated per `docs/i18n/glossary.md`; IDs, paths, JSON keys, and CLI stay English.
-4. **Sidebar** — add/reorder entries in **all five** sidebar blocks in `docs/.vitepress/config.mts`.
-5. **Glossary** — new stable terms go in `docs/i18n/glossary.md`.
-
-## Workflow
-
-```
-Edit docs/guide/foo.md (English source of truth for structure)
-  → mirror docs/pt-BR/guide/foo.md
-  → mirror docs/es/guide/foo.md
-  → mirror docs/zh-CN/guide/foo.md
-  → mirror docs/hi-IN/guide/foo.md
-  → update sidebars if chapter list changed
-  → npm run docs:build && npm test
-```
-
-If a locale is temporarily behind, **do not merge** until parity is restored.
-
-## Editorial rules (from glossary)
-
-- Use **relative links within the locale** (`./metrics-and-codes#scopes`), not `/guide/...` (escapes to English).
-- Do not translate check IDs, anchor slugs, file paths, or CLI examples.
-- pt-BR: Brazilian Portuguese; es: Latin American; zh-CN: Simplified Chinese; hi-IN: Hindi (Devanagari), formal **आप**.
-
-## CI enforcement
-
-`packages/cli/test/docs.test.ts` verifies:
-
-- Every locale has the same guide filenames as English.
-- `measure-and-improve.md` anchor sets match English in all locales.
-
-Run `npm test` before committing doc changes.
+- Link within the locale (`./metrics-and-codes#scopes`), not `/guide/...`.
+- Never translate check IDs, anchor slugs, file paths, JSON keys or CLI.
+- pt-BR is Brazilian Portuguese, es is Latin American, zh-CN is Simplified
+  Chinese, hi-IN is Hindi (Devanagari) with formal आप.

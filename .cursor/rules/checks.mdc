@@ -3,28 +3,21 @@ description: How to add or modify a scanner check
 globs: packages/cli/src/checks/**
 ---
 
-Adding a check:
+Adding or changing a check:
 
-1. Pick the dimension file (`context.ts`, `skills.ts`, `hooks.ts`,
-   `sensors.ts`, `ci.ts`, `hygiene.ts`) and the next free ID in that
-   family's sequence (e.g. `SNS-06`).
-2. A check reads ONLY through `ScanContext` (`has` / `read` / `matching`) —
-   never `fs` directly, so tests can fake it.
-3. `evidence` must state what was found and where, in one sentence, for both
-   pass and fail. `remediation` is one actionable sentence.
-4. Keep dimension totals in mind: a new/changed check shifts its
-   dimension's max, which shifts the overall total (currently 108, derived
-   from `ALL_CHECKS` — not a number to hardcode, but a real one every
-   maturity model change must account for).
-5. Update the check catalog in `docs/guide/measure-and-improve.md` with a
-   `#### <ID> · <title> — <n> pts {#<id-lowercase>}` entry, and the
-   dimension-points table + level thresholds in
-   `docs/guide/maturity-model.md` if they're affected —
-   `packages/cli/test/docs.test.ts` and
-   `packages/cli/test/maturity-sync.test.ts` fail otherwise.
-6. Add a unit test in `packages/cli/test/checks.test.ts` (use
-   `fakeContext`), and adjust fixtures if the check changes any fixture's
-   expected level.
-7. Consider opening the change as a **Check change** issue first (see
-   `.github/ISSUE_TEMPLATE/check_change.yml`) if it's not already agreed —
-   this is the highest-stakes contribution surface in the repo.
+1. Use the dimension's file (`context.ts`, `skills.ts`, `hooks.ts`,
+   `sensors.ts`, `ci.ts`, `hygiene.ts`) and the next free ID in its family.
+2. Read only through `ScanContext` (`has` / `read` / `matching`), never `fs`,
+   so tests can fake it.
+3. `evidence` says what was found and where, in one sentence, for pass and
+   fail. `remediation` is one actionable sentence.
+4. Points change the dimension max and the overall total (summed from
+   `ALL_CHECKS`). Update the catalog entry in
+   `docs/guide/measure-and-improve.md` and, if affected, the point table and
+   thresholds in `docs/guide/maturity-model.md`, in all locales.
+5. Add a unit test in `packages/cli/test/checks.test.ts` (`fakeContext`).
+6. Check that each `fixtures/level-*` still lands on its level. Never move a
+   threshold just to make a fixture pass; if a threshold must change, explain
+   why in the PR.
+7. Run `npm test` and `npm run scan`. For a check that is not already agreed,
+   suggest a **Check change** issue first.
