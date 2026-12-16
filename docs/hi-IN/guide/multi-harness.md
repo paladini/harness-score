@@ -1,6 +1,10 @@
 # Multi-Harness Support
 
-**v0.4.0** से Harness Score आपके AI coding harness की परिपक्वता **किसी भी tool** पर मापता है — केवल Cursor पर नहीं। Cursor, Claude Code, Devin Local, Windsurf/Cascade, Cline, Continue, GitHub Copilot, Codex, OpenCode, Antigravity, Zed या कोई अन्य AI coding IDE/agent उपयोग करें, वही 108-point scoring model लागू होता है।
+**v0.4.0** से Harness Score आपके AI coding harness की परिपक्वता कई tools पर मापता है, केवल Cursor पर नहीं। यह **10 tools** का native config पढ़ता है: Claude Code, Cursor / Grok Build, GitHub Copilot, Codex, Devin Local (legacy Windsurf files सहित), Cline, Continue, OpenCode, Antigravity और Zed। `AGENTS.md` जैसी shared files पढ़ने वाला कोई भी दूसरा tool tool-agnostic checks का लाभ उठाता है। वही 108-point scoring model सब पर लागू होता है, लेकिन coverage हर tool में अलग है: नीचे दी गई support matrix दिखाती है कि हर tool को क्या मिलता है।
+
+::: info 2026-12-16 तक tool के नाम
+Cursor का नाम 2026-11-30 को **Grok Build** हो गया, और इसका desktop app अब भी `.cursor/` पढ़ता है। Windsurf 2026-06-02 को **Devin Desktop** बन गया (legacy Cascade 2026-07-01 तक चला), इसलिए `.windsurf/` files Devin Local के साथ legacy के रूप में दिखाई गई हैं।
+:::
 
 ## Multi-harness support क्यों मायने रखता है
 
