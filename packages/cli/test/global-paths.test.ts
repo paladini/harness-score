@@ -184,6 +184,33 @@ describe('buildUserOverlay', () => {
     });
   });
 
+  test('maps Antigravity, Cline, and OpenCode global hook locations (#178)', () => {
+    withTempHome((home) => {
+      const xdg = path.join(home, 'xdg-config');
+      const prevXdg = process.env.XDG_CONFIG_HOME;
+      process.env.XDG_CONFIG_HOME = xdg;
+      try {
+        for (const [file, content] of [
+          [path.join(home, '.gemini', 'config', 'hooks.json'), '{}'],
+          [path.join(home, '.cline', 'hooks', 'PreToolUse'), '#!/bin/sh\n'],
+          [path.join(home, 'Documents', 'Cline', 'Hooks', 'PostToolUse.ps1'), 'exit 0\n'],
+          [path.join(xdg, 'opencode', 'plugins', 'guard.ts'), 'export {}\n'],
+        ] as const) {
+          fs.mkdirSync(path.dirname(file), { recursive: true });
+          fs.writeFileSync(file, content, 'utf8');
+        }
+        const overlay = buildUserOverlay();
+        expect(overlay?.files.has('.agents/hooks.json')).toBe(true);
+        expect(overlay?.files.has('.cline/hooks/PreToolUse')).toBe(true);
+        expect(overlay?.files.has('.cline/hooks/PostToolUse.ps1')).toBe(true);
+        expect(overlay?.files.has('.opencode/plugins/guard.ts')).toBe(true);
+      } finally {
+        if (prevXdg === undefined) delete process.env.XDG_CONFIG_HOME;
+        else process.env.XDG_CONFIG_HOME = prevXdg;
+      }
+    });
+  });
+
   test('maps Cline global rules from Documents/Cline/Rules to .clinerules/', () => {
     withTempHome((home) => {
       const rulesDir = path.join(home, 'Documents', 'Cline', 'Rules');

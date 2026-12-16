@@ -568,6 +568,15 @@ sus equivalentes `.claude/...`; al escanear `.devin`, también se reconocen `hoo
 herramienta. Los manifiestos plugin anidados en otras rutas no activan este alias. Las raíces genéricas con otro nombre no reciben este tratamiento.
 La evidencia siempre usa la ruta física que se leyó.
 
+**Antigravity, Cline y OpenCode.** El `.agents/hooks.json` de Antigravity es un mapa de hooks
+con nombre; se suman los eventos de cada hook habilitado, `PreToolUse` cuenta como gate (HKS-03) y
+`PostToolUse` o `Stop` como feedback (HKS-04). Los hooks con `"enabled": false` no registran nada.
+Los hooks de Cline son un script por evento en `.cline/hooks/` o `.clinerules/hooks/`, con el nombre
+del evento (`PreToolUse`, o `PreToolUse.ps1` en Windows); `PreToolUse` es gate, `PostToolUse` o
+`TaskComplete` es feedback, y los demás archivos de la carpeta se ignoran. No se verifica el bit de
+ejecución. Los plugins de OpenCode en `.opencode/plugins/*.{ts,js}` son código: identifican OpenCode,
+pero no cuentan para esta dimensión.
+
 #### HKS-01 · Hooks configuration present and valid JSON — 4 pts {#hks-01}
 `.cursor/hooks.json`, `.claude/settings.json` (clave `hooks`), `.github/hooks/*.json`, `.codex/hooks.json` o `[[hooks.*]]` inline en `.codex/config.toml`, plugin `hooks/hooks.json` en la raíz del
 scan, `.devin/hooks.v1.json` (mapa

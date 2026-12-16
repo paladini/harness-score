@@ -2,6 +2,7 @@ import * as path from 'node:path';
 import type { ScanContext, ScanDiagnostic } from '../types.js';
 import { compareLexically, safeJsonParse } from '../util.js';
 import { collectHookConfigs, type HarnessArtifact } from './collectors.js';
+import { CLINE_HOOK_EVENTS } from './registry.js';
 
 /** Events documented at cursor.com/docs - kept permissive on purpose. */
 const CURSOR_KNOWN_EVENTS = new Set([
@@ -144,6 +145,23 @@ const CODEX_FEEDBACK_EVENTS = new Set([
   'TurnComplete',
   'AfterAgent',
 ]);
+
+/** Antigravity hook events documented at antigravity.google/docs/hooks on 2026-12-16. */
+const ANTIGRAVITY_KNOWN_EVENTS = new Set([
+  'SessionStart',
+  'PreToolUse',
+  'PostToolUse',
+  'PreInvocation',
+  'PostInvocation',
+  'Stop',
+]);
+/** Tool events take matcher groups; every other event takes a handler list directly. */
+const ANTIGRAVITY_MATCHER_EVENTS = new Set(['PreToolUse', 'PostToolUse']);
+const ANTIGRAVITY_GATE_EVENTS = new Set(['PreToolUse']);
+const ANTIGRAVITY_FEEDBACK_EVENTS = new Set(['PostToolUse', 'Stop']);
+
+const CLINE_GATE_EVENTS = new Set(['PreToolUse']);
+const CLINE_FEEDBACK_EVENTS = new Set(['PostToolUse', 'TaskComplete']);
 
 type HookToolId = HarnessArtifact['toolId'];
 type VersionRequirement = 'present' | 'not-required' | 'missing';
@@ -574,6 +592,114 @@ function normalizeDevinConfig(artifact: HarnessArtifact, content: string): Norma
   return normalizeDevinEventMap(artifact, hooks as Record<string, unknown>, true);
 }
 
+function validateAntigravityHandler(
+  event: string,
+  value: Record<string, unknown>,
+  normalized: NormalizedHooks,
+): void {
+  if (value.type !== undefined && value.type !== 'command') {
+    normalized.structuralErrors.push(`${event} contains a handler with an unsupported type.`);
+    return;
+  }
+  if (typeof value.command !== 'string' || value.command.trim().length === 0) {
+    normalized.structuralErrors.push(`${event} contains an invalid command handler.`);
+    return;
+  }
+  normalized.commands.push({ command: value.command, args: [] });
+  normalized.handlerCount += 1;
+}
+
+/**
+ * Antigravity `.agents/hooks.json`: a map of named hooks, each with an optional
+ * `enabled` flag and event keys. Disabled hooks register no events.
+ */
+function normalizeAntigravity(artifact: HarnessArtifact, content: string): NormalizedHooks | null {
+  const parsed = safeJsonParse(content);
+  if (parsed === undefined) return null;
+  const hasEventMap = parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed);
+  const normalized: NormalizedHooks = {
+    ...baseNormalized(artifact, 'antigravity'),
+    hasEventMap,
+    versionRequirement: 'not-required',
+    events: [],
+    gateEvents: [],
+    feedbackEvents: [],
+  };
+  if (!hasEventMap) {
+    normalized.structuralErrors.push('The root value must be an object of named hooks.');
+    return normalized;
+  }
+  const events = new Set<string>();
+  for (const [name, hook] of Object.entries(parsed as Record<string, unknown>)) {
+    if (!hook || typeof hook !== 'object' || Array.isArray(hook)) {
+      normalized.structuralErrors.push(`Hook ${name || '<empty>'} must be an object.`);
+      continue;
+    }
+    const { enabled, ...eventMap } = hook as Record<string, unknown>;
+    if (enabled !== undefined && typeof enabled !== 'boolean') {
+      normalized.structuralErrors.push(`Hook ${name || '<empty>'} has a non-boolean enabled flag.`);
+      continue;
+    }
+    if (enabled === false) continue;
+    for (const [event, entries] of Object.entries(eventMap)) {
+      if (event.length === 0) normalized.structuralErrors.push('Hook event names must not be empty.');
+      events.add(event);
+      if (ANTIGRAVITY_MATCHER_EVENTS.has(event)) {
+        validateMatcherGroups(event, entries, normalized, validateAntigravityHandler);
+        continue;
+      }
+      if (!Array.isArray(entries) || entries.length === 0) {
+        normalized.structuralErrors.push(`${event || '<empty>'} handlers must be a non-empty array.`);
+        continue;
+      }
+      for (const handler of entries) {
+        if (!handler || typeof handler !== 'object' || Array.isArray(handler)) {
+          normalized.structuralErrors.push(`${event || '<empty>'} contains a non-object handler.`);
+          continue;
+        }
+        validateAntigravityHandler(event || '<empty>', handler as Record<string, unknown>, normalized);
+      }
+    }
+  }
+  normalized.events = [...events];
+  normalized.gateEvents = normalized.events.filter((event) => ANTIGRAVITY_GATE_EVENTS.has(event));
+  normalized.feedbackEvents = normalized.events.filter((event) => ANTIGRAVITY_FEEDBACK_EVENTS.has(event));
+  normalized.eventWarnings = unknownEventWarnings(artifact.path, normalized.events, ANTIGRAVITY_KNOWN_EVENTS);
+  return normalized;
+}
+
+/**
+ * Cline hooks are executable files named after their event, so one hooks
+ * directory is one configuration. The file itself is the handler, and HKS-05
+ * resolves it like any other referenced script. The executable bit is not checked.
+ */
+function normalizeClineDirectories(artifacts: HarnessArtifact[]): NormalizedHooks[] {
+  const byDirectory = new Map<string, HarnessArtifact[]>();
+  for (const artifact of artifacts) {
+    const directory = path.posix.dirname(artifact.path);
+    byDirectory.set(directory, [...(byDirectory.get(directory) ?? []), artifact]);
+  }
+  const known = new Set<string>(CLINE_HOOK_EVENTS);
+  return [...byDirectory.entries()].map(([directory, files]) => {
+    const first = files[0]!;
+    const events = [
+      ...new Set(files.map((file) => path.posix.basename(file.path).replace(/\.ps1$/, ''))),
+    ].filter((event) => known.has(event));
+    return {
+      ...baseNormalized(first, 'cline'),
+      source: `${directory}/`,
+      canonicalSource: `${path.posix.dirname(first.canonicalPath)}/`,
+      hasEventMap: true,
+      versionRequirement: 'not-required',
+      events,
+      gateEvents: events.filter((event) => CLINE_GATE_EVENTS.has(event)),
+      feedbackEvents: events.filter((event) => CLINE_FEEDBACK_EVENTS.has(event)),
+      commands: files.map((file) => ({ command: `./${file.path}`, args: [] })),
+      handlerCount: files.length,
+    };
+  });
+}
+
 function isDevinConfigJson(artifact: HarnessArtifact): boolean {
   return (
     artifact.canonicalPath.endsWith('/.devin/config.json') || artifact.canonicalPath === '.devin/config.json'
@@ -589,6 +715,7 @@ function normalizeArtifact(artifact: HarnessArtifact, content: string): Normaliz
       : normalizeClaude(artifact, content, 'codex');
   }
   if (artifact.toolId === 'copilot') return normalizeCopilot(artifact, content);
+  if (artifact.toolId === 'antigravity') return normalizeAntigravity(artifact, content);
   if (artifact.toolId === 'devin') {
     return isDevinConfigJson(artifact)
       ? normalizeDevinConfig(artifact, content)
@@ -602,7 +729,9 @@ function unusableArtifact(artifact: HarnessArtifact, problem: string): Normalize
     ...baseNormalized(artifact, artifact.toolId),
     hasEventMap: false,
     versionRequirement:
-      artifact.toolId === 'claude-code' || artifact.toolId === 'devin' ? 'not-required' : 'missing',
+      artifact.toolId === 'claude-code' || artifact.toolId === 'devin' || artifact.toolId === 'antigravity'
+        ? 'not-required'
+        : 'missing',
     events: [],
     gateEvents: [],
     feedbackEvents: [],
@@ -623,7 +752,10 @@ function isValidCandidate(candidate: NormalizedHooks): boolean {
 export function readNormalizedHooks(ctx: ScanContext): NormalizedHooks | null {
   const candidates: NormalizedHooks[] = [];
   const selectionWarnings: ScanDiagnostic[] = [];
-  for (const artifact of collectHookConfigs(ctx)) {
+  const artifacts = collectHookConfigs(ctx);
+  candidates.push(...normalizeClineDirectories(artifacts.filter((artifact) => artifact.toolId === 'cline')));
+  for (const artifact of artifacts) {
+    if (artifact.toolId === 'cline') continue;
     const content = ctx.read(artifact.path);
     if (content === null) {
       candidates.push(unusableArtifact(artifact, 'Hook configuration could not be read.'));

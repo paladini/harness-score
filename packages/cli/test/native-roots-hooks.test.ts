@@ -57,6 +57,7 @@ const canonicalExamples = [
   '.opencode/skills/example/SKILL.md',
   '.opencode/skills/example.md',
   '.agents/skills/example/SKILL.md',
+  '.windsurf/skills/example/SKILL.md',
   '.cursor/commands/example.md',
   '.claude/commands/example.md',
   '.windsurf/workflows/example.md',
@@ -65,6 +66,8 @@ const canonicalExamples = [
   '.opencode/commands/example.md',
   '.devin/workflows/example.md',
   '.zed/commands/example.md',
+  '.cline/workflows/example.md',
+  '.clinerules/workflows/example.md',
   '.agents/workflows/example',
   '.agent/workflows/example',
   '.cursor/agents/example.md',
@@ -78,6 +81,9 @@ const canonicalExamples = [
   '.devin/config.json',
   '.github/hooks/example.json',
   '.codex/hooks.json',
+  '.agents/hooks.json',
+  '.cline/hooks/PreToolUse',
+  '.clinerules/hooks/PostToolUse.ps1',
   '.cursor/mcp.json',
   '.agents/mcp_config.json',
   '.agent/mcp_config.json',
@@ -821,5 +827,62 @@ describe('modern hook contract', () => {
     const outcome = (await check('HKS-05')).run(ctx);
     expect(outcome.passed).toBe(true);
     expect(outcome.evidence).toContain('nothing to resolve');
+  });
+});
+
+describe('vendor path coverage (#179)', () => {
+  test('nested Cursor rule folders count as rules', () => {
+    const ctx = fakeContext({
+      '.cursor/rules/root.mdc': '---\ndescription: root\n---\n',
+      '.cursor/rules/frontend/components.mdc': '---\ndescription: ui\n---\n',
+      '.cursor/rules/frontend/notes.md': 'not a rule',
+    });
+    expect(collectRules(ctx).map((a) => [a.path, a.toolId])).toEqual([
+      ['.cursor/rules/frontend/components.mdc', 'cursor'],
+      ['.cursor/rules/root.mdc', 'cursor'],
+    ]);
+  });
+
+  test('nested OpenCode agents count as subagents', () => {
+    const ctx = fakeContext({ '.opencode/agents/team/reviewer.md': '# Reviewer' });
+    expect(collectSubagents(ctx).map((a) => [a.path, a.toolId])).toEqual([
+      ['.opencode/agents/team/reviewer.md', 'opencode'],
+    ]);
+  });
+
+  test('Cline workflows count as commands, not rules', () => {
+    const ctx = fakeContext({
+      '.cline/workflows/release.md': '# Release',
+      '.clinerules/workflows/deploy.md': '# Deploy',
+      '.clinerules/style.md': '# Style',
+    });
+    expect(collectCommands(ctx).map((a) => [a.path, a.toolId])).toEqual([
+      ['.cline/workflows/release.md', 'cline'],
+      ['.clinerules/workflows/deploy.md', 'cline'],
+    ]);
+    expect(collectRules(ctx).map((a) => a.path)).toEqual(['.clinerules/style.md']);
+  });
+
+  test('shared .agents/skills is attributed to Cline too', () => {
+    const tools = detectHarnesses(fakeContext({ '.agents/skills/review/SKILL.md': '# Review' }));
+    expect(tools).toContain('cline');
+  });
+
+  test('legacy .windsurf/skills counts as a Devin Local skill', () => {
+    const ctx = fakeContext({ '.windsurf/skills/review/SKILL.md': '# Review' });
+    expect(collectSkills(ctx).map((a) => [a.path, a.toolId])).toEqual([
+      ['.windsurf/skills/review/SKILL.md', 'devin'],
+    ]);
+    expect(detectHarnesses(ctx)).toEqual(['devin']);
+  });
+
+  test('Continue PR checks identify Continue without counting as artifacts', () => {
+    for (const file of ['.continue/checks/security.md', '.agents/checks/security.md']) {
+      const ctx = fakeContext({ [file]: '---\nname: Security\ndescription: x\n---\n' });
+      expect(detectHarnesses(ctx)).toEqual(['continue']);
+      expect(collectCommands(ctx)).toEqual([]);
+      expect(collectRules(ctx)).toEqual([]);
+    }
+    expect(detectHarnesses(fakeContext({ '.continue/checks/nested/x.md': '' }))).toEqual([]);
   });
 });

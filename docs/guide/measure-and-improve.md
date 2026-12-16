@@ -573,6 +573,14 @@ and `hooks/hooks.json` as their tool-canonical equivalents. Nested plugin manife
 tree do not enable this aliasing. Generic roots named something else do not receive this treatment.
 Evidence always uses the physical path that was read.
 
+**Antigravity, Cline and OpenCode.** Antigravity's `.agents/hooks.json` is a map of named hooks;
+each enabled hook's events are merged, `PreToolUse` counts as a gate (HKS-03), and `PostToolUse` or
+`Stop` as feedback (HKS-04). Hooks with `"enabled": false` register nothing. Cline hooks are one
+script per event in `.cline/hooks/` or `.clinerules/hooks/`, named after the event (`PreToolUse`,
+or `PreToolUse.ps1` on Windows); `PreToolUse` is a gate, `PostToolUse` or `TaskComplete` feedback,
+and other files in the folder are ignored. The executable bit is not checked. OpenCode plugins in
+`.opencode/plugins/*.{ts,js}` are code, so they identify OpenCode but do not count toward this dimension.
+
 #### HKS-01 · Hooks configuration present and valid JSON — 4 pts {#hks-01}
 `.cursor/hooks.json`, `.claude/settings.json` (`hooks` key), `.github/hooks/*.json`,
 `.codex/hooks.json` or inline `[[hooks.*]]` in `.codex/config.toml`, plugin `hooks/hooks.json` at the scan root, `.devin/hooks.v1.json` (standalone
