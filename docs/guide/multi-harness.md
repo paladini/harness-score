@@ -20,9 +20,9 @@ The scanner uses **OR semantics** for tool-specific artifacts. Each check asks "
 - `.cursor/hooks.json`, `.gemini/settings.json` (`hooks`), `.kiro/hooks/*.json`, `.windsurf/hooks.json`, `.github/hooks/*.json`, `.codex/hooks.json`, `.agents/hooks.json` (Antigravity), `.claude/settings.json`, Cline `hooks/` scripts, or Devin hook files → counts toward **hooks**
 - `.cursor/skills/<name>/SKILL.md`, `.gemini/skills/<name>/SKILL.md`, `.junie/skills/<name>/SKILL.md`, `.kilo/skills/<name>/SKILL.md`, `.kiro/skills/<name>/SKILL.md`, `.cline/skills/<name>/SKILL.md`, `.github/skills/<name>/SKILL.md`, or shared `.agents/skills/<name>/SKILL.md` → counts toward **skills**
 - `.cursor/agents/*.md`, `.claude/agents/*.md`, `.gemini/agents/*.md`, `.junie/agents/*.md`, `.kilo/agents/*.md`, `.kiro/agents/*.md`, `.opencode/agents/*.md`, `.devin/agents/*.md`, or `.codex/agents/*.toml` → counts toward **subagents**
-- A root `AGENTS.md`, `AGENT.md`, `AGENTS.local.md`, `CLAUDE.md`, or `GEMINI.md`, or `.claude/CLAUDE.md` / `.claude/AGENTS.md`, or Junie's `.junie/AGENTS.md` / `.junie/guidelines.md` → counts toward **context guides**
+- A root `AGENTS.md`, `AGENT.md`, `AGENTS.local.md`, `CLAUDE.md`, or `GEMINI.md`, or `.claude/CLAUDE.md` / `.claude/AGENTS.md`, or Junie's legacy `.junie/guidelines.md` → counts toward **context guides**
 
-You don't need to configure all of them — one is enough. And since v0.5.0, adding a second tool can never *lower* your score: when several hooks configs exist, the closest one that covers both a gate and a feedback hook wins, then the one with the most registered events.
+You don't need to configure all of them — one is enough. And since v0.5.0, adding a second tool can never *lower* your score: when several hooks configs exist, the closest one that covers both a gate and a feedback hook wins (a gate alone beats feedback alone), then the one whose hook scripts all exist, then the one with the most registered events.
 
 ## Supported tools
 

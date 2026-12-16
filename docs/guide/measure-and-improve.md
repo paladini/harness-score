@@ -474,7 +474,8 @@ stable; the CLI links each failure to its entry here.
 #### CTX-01 · Agent context file present — 4 pts {#ctx-01}
 A project guide exists: root `AGENTS.md`, `AGENT.md`, `AGENTS.local.md`, `CLAUDE.md`, or `GEMINI.md`, or Claude
 Code instructions at `.claude/CLAUDE.md` or `.claude/AGENTS.md` (session-start
-memory — not scoped rules), or JetBrains Junie's `.junie/AGENTS.md` or legacy `.junie/guidelines.md`.
+memory — not scoped rules), or JetBrains Junie's legacy `.junie/guidelines.md`. Junie's `.junie/AGENTS.md` counts as a nested
+`AGENTS.md` rule (CTX-03..06), as it did before Junie was a supported tool.
 **Fix:** create `AGENTS.md` answering: what is this project, how do I build
 and test it, what conventions hold, what must I never touch. Recipe in
 [chapter 3](/guide/guides-feedforward#writing-an-agents-md-that-works).
@@ -585,8 +586,8 @@ and other files in the folder are ignored. The executable bit is not checked. Op
 `.cursor/hooks.json`, `.claude/settings.json` (`hooks` key), `.github/hooks/*.json`, `.gemini/settings.json` (`hooks` key), `.agents/hooks.json` (Antigravity), `.kiro/hooks/*.json`, `.windsurf/hooks.json`, `.cline/hooks/<Event>` / `.clinerules/hooks/<Event>`,
 `.codex/hooks.json` or inline `[[hooks.*]]` in `.codex/config.toml`, plugin `hooks/hooks.json` at the scan root, `.devin/hooks.v1.json` (standalone
 event map), or `.devin/config.json` (`hooks` key) exists and parses as JSON. When several configs
-exist, a valid non-empty config wins; native-root depth, event count, and lexical path provide
-deterministic tie-breakers. Gitignored `.devin/config.local.json` is not scanned.
+exist, a valid non-empty config wins; native-root depth, gate and feedback coverage (a gate counts more than feedback), hook scripts
+that exist, event count, and lexical path provide deterministic tie-breakers. Gitignored `.devin/config.local.json` is not scanned.
 **Fix:** create hooks config and grow from the recipes in
 [chapter 5](/guide/guardrails-and-safety#gate-hooks).
 

@@ -21,7 +21,7 @@ export const contextChecks: Check[] = [
         : {
             passed: false,
             evidence:
-              'No AGENTS.md, AGENT.md, AGENTS.local.md, CLAUDE.md, or GEMINI.md at repository root, and no .claude/CLAUDE.md, .claude/AGENTS.md, .junie/AGENTS.md or .junie/guidelines.md project instructions.',
+              'No AGENTS.md, AGENT.md, AGENTS.local.md, CLAUDE.md, or GEMINI.md at repository root, and no .claude/CLAUDE.md, .claude/AGENTS.md or .junie/guidelines.md project instructions.',
           };
     },
   },

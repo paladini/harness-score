@@ -20,9 +20,9 @@ Scanner tool-specific artifacts के लिए **OR semantics** उपयो�
 - `.cursor/hooks.json` **या** `.gemini/settings.json` (`hooks`) **या** `.kiro/hooks/*.json` **या** `.windsurf/hooks.json` **या** `.github/hooks/*.json` **या** `.codex/hooks.json` **या** `hooks` section वाला `.claude/settings.json` **या** `.devin/hooks.v1.json` **या** `hooks` section वाला `.devin/config.json` **या** `.agents/hooks.json` (Antigravity) **या** Cline की `hooks/` scripts → **hooks** में गिनता है
 - `.cursor/skills/<name>/SKILL.md` **या** `.gemini/skills/<name>/SKILL.md` **या** `.junie/skills/<name>/SKILL.md` **या** `.kilo/skills/<name>/SKILL.md` **या** `.kiro/skills/<name>/SKILL.md` **या** `.github/skills/<name>/SKILL.md` **या** `.agents/skills/<name>/SKILL.md` **या** `.claude/skills/<name>/SKILL.md` **या** `.devin/skills/<name>/SKILL.md` → **skills** में गिनता है
 - `.cursor/agents/*.md` **या** `.gemini/agents/*.md` **या** `.junie/agents/*.md` **या** `.kilo/agents/*.md` **या** `.kiro/agents/*.md` **या** `.claude/agents/*.md` **या** `.opencode/agents/*.md` **या** `.codex/agents/*.toml` → **subagents** में गिनता है
-- root `AGENTS.md` **या** `CLAUDE.md` **या** `GEMINI.md` **या** `.claude/CLAUDE.md` **या** `.claude/AGENTS.md` **या** `.junie/AGENTS.md` **या** `.junie/guidelines.md` → **context guides** में गिनता है
+- root `AGENTS.md` **या** `CLAUDE.md` **या** `GEMINI.md` **या** `.claude/CLAUDE.md` **या** `.claude/AGENTS.md` **या** `.junie/guidelines.md` → **context guides** में गिनता है
 
-सब configure करना ज़रूरी नहीं — एक काफी है। v0.5.0 से दूसरा tool जोड़ने से score कभी *कम* नहीं होता: कई hooks config होने पर gate और feedback hook दोनों cover करने वाला सबसे नज़दीकी config जीतता है, फिर सबसे अधिक registered events वाला।
+सब configure करना ज़रूरी नहीं — एक काफी है। v0.5.0 से दूसरा tool जोड़ने से score कभी *कम* नहीं होता: कई hooks config होने पर gate और feedback hook दोनों cover करने वाला सबसे नज़दीकी config जीतता है (सिर्फ़ gate, सिर्फ़ feedback से ऊपर), फिर वह जिसकी सभी hook scripts मौजूद हैं, फिर सबसे अधिक registered events वाला।
 
 ## समर्थित tools
 

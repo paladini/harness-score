@@ -1039,11 +1039,16 @@ export function readNormalizedHooks(ctx: ScanContext): NormalizedHooks | null {
   // At equal depth, prefer the config that covers more of HKS-03 (gate) and
   // HKS-04 (feedback). Without this, adding a second tool's hooks next to a
   // config that already gates (e.g. Gemini CLI or Kiro beside Claude Code)
-  // could replace it and drop the score. The covered set can only grow.
+  // could replace it and drop the score. Coverage is weighted by points
+  // (gate 2, feedback 1), so the selected config's HKS-03/04 points only grow.
+  // Next, prefer the config whose command paths all resolve (HKS-05), so a
+  // second config with more events but a missing script cannot win either.
+  const missingPaths = new Map(pool.map((c) => [c, hookCommandPathsResolve(c.commands, ctx).missing.length]));
   pool.sort(
     (a, b) =>
       a.nativeDepth - b.nativeDepth ||
       hookCoverage(b) - hookCoverage(a) ||
+      Number(missingPaths.get(a)! > 0) - Number(missingPaths.get(b)! > 0) ||
       b.events.length - a.events.length ||
       compareLexically(a.canonicalSource, b.canonicalSource),
   );

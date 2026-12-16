@@ -20,9 +20,9 @@ El escáner usa **semántica OR** para artefactos específicos de herramienta. C
 - `.cursor/hooks.json` **o** `.gemini/settings.json` (`hooks`) **o** `.kiro/hooks/*.json` **o** `.windsurf/hooks.json` **o** `.github/hooks/*.json` **o** `.codex/hooks.json` **o** `.claude/settings.json` con sección `hooks` **o** `.devin/hooks.v1.json` **o** `.devin/config.json` con sección `hooks` **o** `.agents/hooks.json` (Antigravity) **o** scripts en `hooks/` de Cline → cuenta para **hooks**
 - `.cursor/skills/<name>/SKILL.md` **o** `.gemini/skills/<name>/SKILL.md` **o** `.junie/skills/<name>/SKILL.md` **o** `.kilo/skills/<name>/SKILL.md` **o** `.kiro/skills/<name>/SKILL.md` **o** `.github/skills/<name>/SKILL.md` **o** `.agents/skills/<name>/SKILL.md` **o** `.claude/skills/<name>/SKILL.md` **o** `.devin/skills/<name>/SKILL.md` → cuenta para **skills**
 - `.cursor/agents/*.md` **o** `.gemini/agents/*.md` **o** `.junie/agents/*.md` **o** `.kilo/agents/*.md` **o** `.kiro/agents/*.md` **o** `.claude/agents/*.md` **o** `.opencode/agents/*.md` **o** `.codex/agents/*.toml` → cuenta para **subagents**
-- `AGENTS.md` en raíz **o** `CLAUDE.md` **o** `GEMINI.md` **o** `.claude/CLAUDE.md` **o** `.claude/AGENTS.md` **o** `.junie/AGENTS.md` **o** `.junie/guidelines.md` → cuenta para **guías de contexto**
+- `AGENTS.md` en raíz **o** `CLAUDE.md` **o** `GEMINI.md` **o** `.claude/CLAUDE.md` **o** `.claude/AGENTS.md` **o** `.junie/guidelines.md` → cuenta para **guías de contexto**
 
-No necesitas configurar todos — uno basta. Desde v0.5.0, agregar segunda herramienta nunca *baja* tu puntuación: cuando existen varias configs de hooks, gana la más cercana que cubre un gate y un hook de feedback, y después la que tiene más eventos registrados.
+No necesitas configurar todos — uno basta. Desde v0.5.0, agregar segunda herramienta nunca *baja* tu puntuación: cuando existen varias configs de hooks, gana la más cercana que cubre un gate y un hook de feedback (un gate solo gana a feedback solo), después la que tiene todos sus scripts de hooks presentes, y después la que tiene más eventos registrados.
 
 ## Herramientas soportadas
 
