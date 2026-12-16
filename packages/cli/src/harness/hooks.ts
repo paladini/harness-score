@@ -888,6 +888,43 @@ function isValidCandidate(candidate: NormalizedHooks): boolean {
   );
 }
 
+function hookCoverage(candidate: NormalizedHooks): number {
+  return (candidate.gateEvents.length > 0 ? 1 : 0) + (candidate.feedbackEvents.length > 0 ? 1 : 0);
+}
+
+/**
+ * Kiro keeps one hook per file in `.kiro/hooks/` as its normal layout, so the
+ * valid files of one folder form one configuration. Merged in place, in
+ * lexical file order, so the result does not depend on read order.
+ */
+function mergeKiroDirectories(candidates: NormalizedHooks[]): void {
+  const groups = new Map<string, NormalizedHooks[]>();
+  for (const candidate of candidates) {
+    if (candidate.toolId !== 'kiro' || !isValidCandidate(candidate)) continue;
+    const directory = path.posix.dirname(candidate.source);
+    groups.set(directory, [...(groups.get(directory) ?? []), candidate]);
+  }
+  for (const [directory, files] of groups) {
+    if (files.length < 2) continue;
+    files.sort((a, b) => compareLexically(a.source, b.source));
+    const union = (pick: (c: NormalizedHooks) => string[]) => [...new Set(files.flatMap(pick))];
+    const first = files[0]!;
+    const merged: NormalizedHooks = {
+      ...first,
+      source: `${directory}/`,
+      canonicalSource: `${path.posix.dirname(first.canonicalSource)}/`,
+      events: union((c) => c.events),
+      gateEvents: union((c) => c.gateEvents),
+      feedbackEvents: union((c) => c.feedbackEvents),
+      commands: files.flatMap((c) => c.commands),
+      handlerCount: files.reduce((sum, c) => sum + c.handlerCount, 0),
+      eventWarnings: files.flatMap((c) => c.eventWarnings),
+    };
+    for (const file of files) candidates.splice(candidates.indexOf(file), 1);
+    candidates.push(merged);
+  }
+}
+
 /** Select the closest non-empty valid hook configuration with deterministic tie-breakers. */
 export function readNormalizedHooks(ctx: ScanContext): NormalizedHooks | null {
   const candidates: NormalizedHooks[] = [];
@@ -909,13 +946,19 @@ export function readNormalizedHooks(ctx: ScanContext): NormalizedHooks | null {
     candidates.push(normalized);
   }
   if (candidates.length === 0) return null;
+  mergeKiroDirectories(candidates);
 
   const validWithEvents = candidates.filter(isValidCandidate);
   const withEvents = candidates.filter((candidate) => candidate.events.length > 0);
   const pool = validWithEvents.length > 0 ? validWithEvents : withEvents.length > 0 ? withEvents : candidates;
+  // At equal depth, prefer the config that covers more of HKS-03 (gate) and
+  // HKS-04 (feedback). Without this, adding a second tool's hooks next to a
+  // config that already gates (e.g. Gemini CLI or Kiro beside Claude Code)
+  // could replace it and drop the score. The covered set can only grow.
   pool.sort(
     (a, b) =>
       a.nativeDepth - b.nativeDepth ||
+      hookCoverage(b) - hookCoverage(a) ||
       b.events.length - a.events.length ||
       compareLexically(a.canonicalSource, b.canonicalSource),
   );
