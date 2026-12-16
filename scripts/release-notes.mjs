@@ -16,7 +16,6 @@ const CREDIT_PATTERN =
   /Thanks(?:\s+also)?\s+to\s+\[@([^\]]+)\]\((https:\/\/github\.com\/[^)\s]+)\)([^\n]*?)\.(?=\s|$)/gi;
 const LINK_PATTERN =
   /\[[^\]]+\]\(https:\/\/github\.com\/[^)\s]+\/(?:issues|pull|discussions)\/\d+[^)\s]*\)|https:\/\/github\.com\/[^\s)]+\/(?:issues|pull|discussions)\/\d+/g;
-const SUMMARY_LIMIT = 90;
 const SEMVER_PATTERN = /^\d+\.\d+\.\d+$/;
 
 export function extractReleaseSection(changelog, version) {
@@ -58,16 +57,20 @@ function splitEntries(section) {
   return entries.map((lines) => lines.join('\n'));
 }
 
+/**
+ * A short, complete label for the change a credit belongs to: the entry's bold
+ * lead (`**Title.**`) when it has one, else its whole first sentence. Never cut
+ * mid-sentence, so the contributor list reads as finished text.
+ */
 function summarizeChange(entry) {
   const text = entry
     .replace(new RegExp(CREDIT_PATTERN.source, CREDIT_PATTERN.flags), '')
     .replace(/^[0-9a-f]{7,40}:\s+/i, '')
     .replace(/\s+/g, ' ')
     .trim();
-  const sentence = text.match(/^.*?[.!?](?=\s|$)/)?.[0] ?? text;
-  if (sentence.length <= SUMMARY_LIMIT) return sentence;
-  const cut = sentence.slice(0, SUMMARY_LIMIT);
-  return `${cut.slice(0, cut.lastIndexOf(' ')).replace(/[,;:]$/, '')}…`;
+  const lead = text.match(/^\*\*(.+?)\*\*/)?.[1];
+  if (lead) return /[.!?]$/.test(lead) ? lead : `${lead.replace(/:$/, '')}.`;
+  return text.match(/^.*?[.!?](?=\s|$)/)?.[0] ?? text;
 }
 
 /**
@@ -96,7 +99,9 @@ export function extractContributions(section) {
 }
 
 function formatContribution({ reason, change }) {
-  return change ? `${reason}: ${change}` : reason;
+  // "reporting this in #12: X" reads better as "reporting #12: X" once the change is named.
+  const short = change ? reason.replace(/^(\w+) this in (?=\[#)/, '$1 ') : reason;
+  return change ? `${short}: ${change}` : short;
 }
 
 function formatContributorSection(contributions) {
