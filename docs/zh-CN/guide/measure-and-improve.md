@@ -528,7 +528,7 @@ Harness 工件既可从仓库根目录按规范路径识别，也可在工具目
 
 #### HKS-01 · Hooks configuration present and valid JSON — 4 pts {#hks-01}
 `.cursor/hooks.json`、`.claude/settings.json`（`hooks` 键）、`.github/hooks/*.json`、`.gemini/settings.json`（`hooks` 键）、`.agents/hooks.json`（Antigravity）、`.kiro/hooks/*.json`、`.windsurf/hooks.json`、`.cline/hooks/<Event>` / `.clinerules/hooks/<Event>`、`.codex/hooks.json` 或 `.codex/config.toml` 中的 `[[hooks.*]]`、扫描根下的 plugin `hooks/hooks.json`、`.devin/hooks.v1.json`（独立
-event 映射）或 `.devin/config.json`（`hooks` 键）存在且可解析为 JSON。当存在多个配置时，优先选择有效且非空的配置；再依次按原生根目录深度、事件数量
+event 映射）或 `.devin/config.json`（`hooks` 键）存在且可解析为 JSON。当存在多个配置时，优先选择有效且非空的配置；再依次按原生根目录深度、gate 与 feedback 覆盖、hook 脚本是否存在、事件数量
 和路径字典序进行确定性选择。gitignore 的 `.devin/config.local.json` 不会被扫描。
 **修复：** 创建 hooks 配置，并按
 [第 5 章](./guardrails-and-safety#gate-hooks) 的方案逐步扩展。

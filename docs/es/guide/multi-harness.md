@@ -22,7 +22,7 @@ El escáner usa **semántica OR** para artefactos específicos de herramienta. C
 - `.cursor/agents/*.md` **o** `.gemini/agents/*.md` **o** `.junie/agents/*.md` **o** `.kilo/agents/*.md` **o** `.kiro/agents/*.md` **o** `.claude/agents/*.md` **o** `.opencode/agents/*.md` **o** `.codex/agents/*.toml` → cuenta para **subagents**
 - `AGENTS.md` en raíz **o** `CLAUDE.md` **o** `GEMINI.md` **o** `.claude/CLAUDE.md` **o** `.claude/AGENTS.md` **o** `.junie/AGENTS.md` **o** `.junie/guidelines.md` → cuenta para **guías de contexto**
 
-No necesitas configurar todos — uno basta. Desde v0.5.0, agregar segunda herramienta nunca *baja* tu puntuación: cuando existen varias configs de hooks, gana la más cercana que cubre un gate y un hook de feedback, y después la que tiene más eventos registrados.
+No necesitas configurar todos — uno basta. Desde v0.5.0, agregar segunda herramienta nunca *baja* tu puntuación: cuando existen varias configs de hooks, gana la más cercana que cubre un gate y un hook de feedback, después la que tiene todos sus scripts de hooks presentes, y después la que tiene más eventos registrados.
 
 ## Herramientas soportadas
 
