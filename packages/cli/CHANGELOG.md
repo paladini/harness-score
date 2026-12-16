@@ -6,34 +6,34 @@
 
 - Compare literal npm script mentions in root instructions with the root package manifest in informational reference reports, without executing commands or treating examples as broken.
 
-  Thanks to [@gabriee7](https://github.com/gabriee7) for contributing this change.
+  Thanks to [@gabriee7](https://github.com/gabriee7) for contributing this change in [#153](https://github.com/paladini/harness-score/pull/153), built on their reference checker from [#115](https://github.com/paladini/harness-score/pull/115).
 - SNS-01 recognizes Rust functions marked with `#[test]` in Cargo projects' `src/` files. `#[cfg(test)]` alone does not count. Crates whose tests live next to their code no longer require a `tests/` directory to receive credit. Attributes inside comments and string literals do not count. This is static evidence, not a guarantee that Cargo discovers or runs a test.
 
-  Thanks to [@JYunth](https://github.com/JYunth) for contributing this change.
+  Thanks to [@JYunth](https://github.com/JYunth) for contributing this change in [#138](https://github.com/paladini/harness-score/pull/138).
 
 ### Patch Changes
 
 - 2bce1e2: Require a Rust `#[test]` function for SNS-01; `#[cfg(test)]` alone no longer earns test evidence.
 
-  Thanks to [@paladini](https://github.com/paladini) for identifying this scoring false positive.
+  Thanks to [@paladini](https://github.com/paladini) for identifying this scoring false positive in [#163](https://github.com/paladini/harness-score/pull/163).
 - Make CI-04 remediation reuse a detected Node.js test script and package manager while preserving the general fallback for other repositories.
 - Show locations and evidence for a bounded set of ambiguous references in terminal and Markdown reports, so readers can review them without treating examples as broken.
 
-  Thanks to [@gabriee7](https://github.com/gabriee7) for contributing this change.
+  Thanks to [@gabriee7](https://github.com/gabriee7) for contributing this change in [#150](https://github.com/paladini/harness-score/pull/150), built on their reference checker from [#115](https://github.com/paladini/harness-score/pull/115).
 - Clarify that detected harness names reflect recognized artifact paths, including shared paths, and do not establish active tool usage. The detected tools and score are unchanged.
 
-  Thanks to [@diegomfloripa](https://github.com/diegomfloripa) for raising the original question about shared skill paths.
+  Thanks to [@diegomfloripa](https://github.com/diegomfloripa) for raising the original question about shared skill paths, which led to [#116](https://github.com/paladini/harness-score/issues/116) and [#155](https://github.com/paladini/harness-score/pull/155).
 - Run sticky pull-request comments on GitHub's Node.js 24 action runtime in both GitHub Action entrypoints. Self-hosted runners need GitHub Actions Runner v2.327.1 or later for this step.
 
-  Thanks to [@dependabot](https://github.com/apps/dependabot) for proposing the update.
+  Thanks to [@dependabot](https://github.com/apps/dependabot) for proposing the update in [#42](https://github.com/paladini/harness-score/pull/42).
 - Avoid false HKS-05 failures for leading shell environment assignments and recognized output paths.
 - Correct HKS-05 evidence and guide text to distinguish filesystem presence from Git-tracked hook scripts.
 - Add a documented local example for summarizing recurring findings across complete, comparable JSON reports.
 - Add filesystem-level regression cases for reported PHP, Buildkite, and Gradle Kotlin DSL detection gaps, with positive and negative scan outcomes.
 
-  Thanks to [@andersonRogani](https://github.com/andersonRogani) for reporting a PHP detection gap.
-  Thanks to [@diegomfloripa](https://github.com/diegomfloripa) for reporting a Buildkite detection gap.
-  Thanks to [@romulofreires1](https://github.com/romulofreires1) for reporting a Gradle Kotlin DSL detection gap.
+  Thanks to [@andersonRogani](https://github.com/andersonRogani) for reporting a PHP detection gap in [#72](https://github.com/paladini/harness-score/issues/72).
+  Thanks to [@diegomfloripa](https://github.com/diegomfloripa) for reporting a Buildkite detection gap in [#113](https://github.com/paladini/harness-score/issues/113).
+  Thanks to [@romulofreires1](https://github.com/romulofreires1) for reporting a Gradle Kotlin DSL detection gap in [#132](https://github.com/paladini/harness-score/issues/132).
 - 7ddd0bd: Clarify the Rust test evidence recognized by SNS-01 across all guide locales.
 
 ## 1.12.5
