@@ -19,7 +19,9 @@ describe('JetBrains Junie', () => {
 
   it('counts the legacy .junie/guidelines.md as a context guide', async () => {
     const ctx = fakeContext({ '.junie/guidelines.md': '# Guidelines\n' });
-    expect((await (await check('CTX-01')).run(ctx)).passed).toBe(true);
+    const result = await (await check('CTX-01')).run(ctx);
+    expect(result.passed).toBe(true);
+    expect(result.evidence).toBe('Found .junie/guidelines.md.');
     expect(detectHarnesses(ctx)).toContain('junie');
   });
 
