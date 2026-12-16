@@ -97,6 +97,15 @@ const canonicalExamples = [
   '.gemini/commands/git/example.toml',
   '.gemini/agents/example.md',
   '.gemini/settings.json',
+  '.kiro/steering/example.md',
+  '.kiro/skills/example/SKILL.md',
+  '.kiro/workflows/example.json',
+  '.kiro/agents/example.md',
+  '.kiro/hooks/example.json',
+  '.kiro/settings/mcp.json',
+  '.grok/rules/example.md',
+  '.grok/skills/example/SKILL.md',
+  '.grok/config.toml',
 ];
 
 function checkOutcomes(ctx: ScanContext, ids: string[]): Promise<boolean[]> {
@@ -124,6 +133,7 @@ describe('tool-native scan roots', () => {
       'codex',
       'copilot',
       'devin',
+      'kiro',
       'opencode',
       'zed',
     ]);

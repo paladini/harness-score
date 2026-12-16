@@ -182,6 +182,23 @@ const GEMINI_GATE_EVENTS = new Set(['BeforeTool']);
 // AfterAgent can reject a response and force a retry, like Claude Code's Stop.
 const GEMINI_FEEDBACK_EVENTS = new Set(['AfterTool', 'AfterAgent']);
 
+/** Kiro hook triggers spelled out at kiro.dev/docs/hooks on 2026-12-16. */
+const KIRO_KNOWN_EVENTS = new Set([
+  'SessionStart',
+  'AgentSpawn',
+  'SessionEnd',
+  'PreCompact',
+  'PostCompact',
+  'PreToolUse',
+  'PermissionRequest',
+  'PostToolUse',
+  'PostFileSave',
+  'Stop',
+  'SubagentStop',
+]);
+const KIRO_GATE_EVENTS = new Set(['PreToolUse', 'PermissionRequest']);
+const KIRO_FEEDBACK_EVENTS = new Set(['PostToolUse', 'PostFileSave', 'Stop', 'SubagentStop']);
+
 type HookToolId = HarnessArtifact['toolId'];
 type VersionRequirement = 'present' | 'not-required' | 'missing';
 
@@ -769,6 +786,61 @@ function isDevinConfigJson(artifact: HarnessArtifact): boolean {
   );
 }
 
+/**
+ * Kiro: `.kiro/hooks/<id>.json` with `version: "v1"` and a `hooks` array whose
+ * entries carry `trigger` and an `action` of type `command` or `agent`. A file
+ * holding one hook object at the top level is accepted too.
+ */
+function normalizeKiro(artifact: HarnessArtifact, content: string): NormalizedHooks | null {
+  const parsed = safeJsonParse(content);
+  if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
+  const config = parsed as Record<string, unknown>;
+  const entries = Array.isArray(config.hooks) ? config.hooks : config.trigger !== undefined ? [config] : null;
+  const events = [
+    ...new Set(
+      (entries ?? [])
+        .map((entry) =>
+          entry && typeof entry === 'object' ? (entry as Record<string, unknown>).trigger : null,
+        )
+        .filter((trigger): trigger is string => typeof trigger === 'string' && trigger.length > 0),
+    ),
+  ];
+  const normalized: NormalizedHooks = {
+    ...baseNormalized(artifact, 'kiro'),
+    hasEventMap: entries !== null,
+    versionRequirement: typeof config.version === 'string' ? 'present' : 'missing',
+    events,
+    gateEvents: events.filter((event) => KIRO_GATE_EVENTS.has(event)),
+    feedbackEvents: events.filter((event) => KIRO_FEEDBACK_EVENTS.has(event)),
+    eventWarnings: unknownEventWarnings(artifact.path, events, KIRO_KNOWN_EVENTS),
+  };
+  if (entries === null) {
+    normalized.structuralErrors.push('hooks must be an array.');
+    return normalized;
+  }
+  for (const entry of entries) {
+    const hook =
+      entry && typeof entry === 'object' && !Array.isArray(entry) ? (entry as Record<string, unknown>) : null;
+    const trigger = typeof hook?.trigger === 'string' && hook.trigger.length > 0 ? hook.trigger : null;
+    const action = hook?.action;
+    if (!hook || !trigger || !action || typeof action !== 'object' || Array.isArray(action)) {
+      normalized.structuralErrors.push('Each hook needs a trigger and an action object.');
+      continue;
+    }
+    const value = action as Record<string, unknown>;
+    if (value.type === 'command' && typeof value.command === 'string' && value.command.trim().length > 0) {
+      normalized.commands.push({ command: value.command, args: [] });
+    } else if (
+      !(value.type === 'agent' && typeof value.prompt === 'string' && value.prompt.trim().length > 0)
+    ) {
+      normalized.structuralErrors.push(`${trigger} contains an invalid action.`);
+      continue;
+    }
+    normalized.handlerCount += 1;
+  }
+  return normalized;
+}
+
 function normalizeArtifact(artifact: HarnessArtifact, content: string): NormalizedHooks | null {
   if (artifact.toolId === 'cursor') return normalizeCursor(artifact, content);
   if (artifact.toolId === 'claude-code') return normalizeClaude(artifact, content);
@@ -780,6 +852,7 @@ function normalizeArtifact(artifact: HarnessArtifact, content: string): Normaliz
   if (artifact.toolId === 'copilot') return normalizeCopilot(artifact, content);
   if (artifact.toolId === 'antigravity') return normalizeAntigravity(artifact, content);
   if (artifact.toolId === 'gemini-cli') return normalizeGemini(artifact, content);
+  if (artifact.toolId === 'kiro') return normalizeKiro(artifact, content);
   if (artifact.toolId === 'devin') {
     return isDevinConfigJson(artifact)
       ? normalizeDevinConfig(artifact, content)
@@ -819,6 +892,39 @@ function hookCoverage(candidate: NormalizedHooks): number {
   return (candidate.gateEvents.length > 0 ? 1 : 0) + (candidate.feedbackEvents.length > 0 ? 1 : 0);
 }
 
+/**
+ * Kiro keeps one hook per file in `.kiro/hooks/` as its normal layout, so the
+ * valid files of one folder form one configuration. Merged in place, in
+ * lexical file order, so the result does not depend on read order.
+ */
+function mergeKiroDirectories(candidates: NormalizedHooks[]): void {
+  const groups = new Map<string, NormalizedHooks[]>();
+  for (const candidate of candidates) {
+    if (candidate.toolId !== 'kiro' || !isValidCandidate(candidate)) continue;
+    const directory = path.posix.dirname(candidate.source);
+    groups.set(directory, [...(groups.get(directory) ?? []), candidate]);
+  }
+  for (const [directory, files] of groups) {
+    if (files.length < 2) continue;
+    files.sort((a, b) => compareLexically(a.source, b.source));
+    const union = (pick: (c: NormalizedHooks) => string[]) => [...new Set(files.flatMap(pick))];
+    const first = files[0]!;
+    const merged: NormalizedHooks = {
+      ...first,
+      source: `${directory}/`,
+      canonicalSource: `${path.posix.dirname(first.canonicalSource)}/`,
+      events: union((c) => c.events),
+      gateEvents: union((c) => c.gateEvents),
+      feedbackEvents: union((c) => c.feedbackEvents),
+      commands: files.flatMap((c) => c.commands),
+      handlerCount: files.reduce((sum, c) => sum + c.handlerCount, 0),
+      eventWarnings: files.flatMap((c) => c.eventWarnings),
+    };
+    for (const file of files) candidates.splice(candidates.indexOf(file), 1);
+    candidates.push(merged);
+  }
+}
+
 /** Select the closest non-empty valid hook configuration with deterministic tie-breakers. */
 export function readNormalizedHooks(ctx: ScanContext): NormalizedHooks | null {
   const candidates: NormalizedHooks[] = [];
@@ -840,14 +946,15 @@ export function readNormalizedHooks(ctx: ScanContext): NormalizedHooks | null {
     candidates.push(normalized);
   }
   if (candidates.length === 0) return null;
+  mergeKiroDirectories(candidates);
 
   const validWithEvents = candidates.filter(isValidCandidate);
   const withEvents = candidates.filter((candidate) => candidate.events.length > 0);
   const pool = validWithEvents.length > 0 ? validWithEvents : withEvents.length > 0 ? withEvents : candidates;
   // At equal depth, prefer the config that covers more of HKS-03 (gate) and
   // HKS-04 (feedback). Without this, adding a second tool's hooks next to a
-  // config that already gates (e.g. Gemini CLI beside Claude Code) could
-  // replace it and drop the score. The covered set can only grow.
+  // config that already gates (e.g. Gemini CLI or Kiro beside Claude Code)
+  // could replace it and drop the score. The covered set can only grow.
   pool.sort(
     (a, b) =>
       a.nativeDepth - b.nativeDepth ||

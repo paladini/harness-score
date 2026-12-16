@@ -16,24 +16,28 @@ export type ToolId =
   | 'opencode'
   | 'antigravity'
   | 'gemini-cli'
-  | 'zed';
+  | 'zed'
+  | 'kiro'
+  | 'grok-build';
 
 export type HarnessKind = 'rules' | 'skills' | 'commands' | 'subagents' | 'hooks' | 'mcp';
 
 /** Human-readable tool names for report renderers. */
 export const TOOL_DISPLAY_NAMES: Record<ToolId, string> = {
-  cursor: 'Cursor',
-  windsurf: 'Windsurf',
+  cursor: 'Cursor / Grok Build',
+  windsurf: 'Windsurf (legacy)',
   cline: 'Cline',
   continue: 'Continue',
   copilot: 'GitHub Copilot',
   'claude-code': 'Claude Code',
-  devin: 'Devin',
+  devin: 'Devin Local',
   codex: 'Codex',
   opencode: 'OpenCode',
   antigravity: 'Antigravity',
   'gemini-cli': 'Gemini CLI',
   zed: 'Zed',
+  kiro: 'Kiro',
+  'grok-build': 'Grok Build (.grok/)',
 };
 
 /** Display name for a detected tool id; unknown ids pass through as-is. */
@@ -131,21 +135,6 @@ export const CONTEXT_ROOT_FILES = [
 /** Claude Code session-start instructions — never CTX-03..06 rule artifacts. */
 export const CLAUDE_PROJECT_GUIDE_PATHS = new Set<string>(['.claude/CLAUDE.md', '.claude/AGENTS.md']);
 
-/** Cline hook events documented at docs.cline.bot (hooks) on 2026-12-16. */
-export const CLINE_HOOK_EVENTS = [
-  'TaskStart',
-  'TaskResume',
-  'TaskCancel',
-  'TaskComplete',
-  'PreToolUse',
-  'PostToolUse',
-  'UserPromptSubmit',
-  'PreCompact',
-] as const;
-
-function clineHookFile(root: RegExp): RegExp {
-  return new RegExp(`(^|/)${root.source}/hooks/(?:${CLINE_HOOK_EVENTS.join('|')})(?:\\.ps1)?$`);
-}
 /** Date of the last vendor-docs audit (see the tool-support audit, Dec 2026). */
 const VERIFIED = '2026-12-16';
 
@@ -180,6 +169,15 @@ const DOCS = {
   cursorSkills: 'https://cursor.com/docs/skills',
   cursorSubagents: 'https://cursor.com/docs/subagents',
   devin: 'https://docs.devin.ai/desktop/devin-local/customizations',
+  grokRules: 'https://docs.grok.com/build/features/project-rules',
+  grokSettings: 'https://docs.grok.com/build/settings/reference',
+  grokSkills: 'https://docs.grok.com/build/features/skills-plugins-marketplaces',
+  kiroAgents: 'https://kiro.dev/docs/custom-agents/',
+  kiroConfig: 'https://kiro.dev/docs/configuration/',
+  kiroHooks: 'https://kiro.dev/docs/hooks/',
+  kiroSkills: 'https://kiro.dev/docs/skills/',
+  kiroSteering: 'https://kiro.dev/docs/steering/',
+  kiroWorkflows: 'https://kiro.dev/docs/workflows/',
   opencodeAgents: 'https://opencode.ai/docs/agents/',
   opencodeCommands: 'https://opencode.ai/docs/commands',
   opencodeMcp: 'https://opencode.ai/docs/mcp-servers',
@@ -187,6 +185,21 @@ const DOCS = {
   windsurfWorkflows: 'https://docs.windsurf.com/windsurf/cascade/workflows',
   zed: 'https://zed.dev/docs/ai/instructions',
 } as const;
+/** Cline hook events documented at docs.cline.bot (hooks) on 2026-12-16. */
+export const CLINE_HOOK_EVENTS = [
+  'TaskStart',
+  'TaskResume',
+  'TaskCancel',
+  'TaskComplete',
+  'PreToolUse',
+  'PostToolUse',
+  'UserPromptSubmit',
+  'PreCompact',
+] as const;
+
+function clineHookFile(root: RegExp): RegExp {
+  return new RegExp(`(^|/)${root.source}/hooks/(?:${CLINE_HOOK_EVENTS.join('|')})(?:\\.ps1)?$`);
+}
 
 export const PATH_SPECS: PathSpec[] = [
   // Rules
@@ -365,6 +378,30 @@ export const PATH_SPECS: PathSpec[] = [
       verifiedOn: VERIFIED,
     },
   },
+  {
+    toolId: 'kiro',
+    kind: 'rules',
+    pathRegex: /(^|\/)\.kiro\/steering\/[^/]+\.md$/,
+    nativeRoot: '.kiro',
+    doc: {
+      label: '`.kiro/steering/*.md`',
+      example: '.kiro/steering/style.md',
+      source: DOCS.kiroSteering,
+      verifiedOn: VERIFIED,
+    },
+  },
+  {
+    toolId: 'grok-build',
+    kind: 'rules',
+    pathRegex: /(^|\/)\.grok\/rules\/[^/]+\.md$/,
+    nativeRoot: '.grok',
+    doc: {
+      label: '`.grok/rules/*.md`',
+      example: '.grok/rules/style.md',
+      source: DOCS.grokRules,
+      verifiedOn: VERIFIED,
+    },
+  },
   // Nested context files (root ones are CTX-01's job) — directory-scoped
   // guidance loaded automatically by Codex/Cursor (AGENTS.md), Claude Code
   // (CLAUDE.md), and Gemini CLI (GEMINI.md).
@@ -537,6 +574,30 @@ export const PATH_SPECS: PathSpec[] = [
       label: '`.clinerules/skills/**/SKILL.md`',
       example: '.clinerules/skills/deploy/SKILL.md',
       source: DOCS.clineOverview,
+      verifiedOn: VERIFIED,
+    },
+  },
+  {
+    toolId: 'kiro',
+    kind: 'skills',
+    pathRegex: /(^|\/)\.kiro\/skills\/[^/]+\/SKILL\.md$/,
+    nativeRoot: '.kiro',
+    doc: {
+      label: '`.kiro/skills/*/SKILL.md`',
+      example: '.kiro/skills/deploy/SKILL.md',
+      source: DOCS.kiroSkills,
+      verifiedOn: VERIFIED,
+    },
+  },
+  {
+    toolId: 'grok-build',
+    kind: 'skills',
+    pathRegex: /(^|\/)\.grok\/skills\/[^/]+\/SKILL\.md$/,
+    nativeRoot: '.grok',
+    doc: {
+      label: '`.grok/skills/*/SKILL.md`',
+      example: '.grok/skills/deploy/SKILL.md',
+      source: DOCS.grokSkills,
       verifiedOn: VERIFIED,
     },
   },
@@ -725,6 +786,18 @@ export const PATH_SPECS: PathSpec[] = [
       verifiedOn: VERIFIED,
     },
   },
+  {
+    toolId: 'kiro',
+    kind: 'commands',
+    pathRegex: /(^|\/)\.kiro\/workflows\/[^/]+\.(?:json|ya?ml)$/,
+    nativeRoot: '.kiro',
+    doc: {
+      label: '`.kiro/workflows/*.{json,yaml}`',
+      example: '.kiro/workflows/release.json',
+      source: DOCS.kiroWorkflows,
+      verifiedOn: VERIFIED,
+    },
+  },
 
   // Subagents
   {
@@ -797,6 +870,18 @@ export const PATH_SPECS: PathSpec[] = [
       label: '`.gemini/agents/*.md`',
       example: '.gemini/agents/reviewer.md',
       source: DOCS.geminiSubagents,
+      verifiedOn: VERIFIED,
+    },
+  },
+  {
+    toolId: 'kiro',
+    kind: 'subagents',
+    pathRegex: /(^|\/)\.kiro\/agents\/.+\.(?:md|json)$/,
+    nativeRoot: '.kiro',
+    doc: {
+      label: '`.kiro/agents/**/*.{md,json}`',
+      example: '.kiro/agents/reviewer.md',
+      source: DOCS.kiroAgents,
       verifiedOn: VERIFIED,
     },
   },
@@ -939,6 +1024,18 @@ export const PATH_SPECS: PathSpec[] = [
       verifiedOn: VERIFIED,
     },
   },
+  {
+    toolId: 'kiro',
+    kind: 'hooks',
+    pathRegex: /(^|\/)\.kiro\/hooks\/[^/]+\.json$/,
+    nativeRoot: '.kiro',
+    doc: {
+      label: '`.kiro/hooks/*.json`',
+      example: '.kiro/hooks/guard.json',
+      source: DOCS.kiroHooks,
+      verifiedOn: VERIFIED,
+    },
+  },
 
   // MCP
   {
@@ -1054,6 +1151,30 @@ export const PATH_SPECS: PathSpec[] = [
       verifiedOn: VERIFIED,
     },
   },
+  {
+    toolId: 'kiro',
+    kind: 'mcp',
+    pathRegex: /(^|\/)\.kiro\/settings\/mcp\.json$/,
+    nativeRoot: '.kiro',
+    doc: {
+      label: '`.kiro/settings/mcp.json`',
+      example: '.kiro/settings/mcp.json',
+      source: DOCS.kiroConfig,
+      verifiedOn: VERIFIED,
+    },
+  },
+  {
+    toolId: 'grok-build',
+    kind: 'mcp',
+    pathRegex: /(^|\/)\.grok\/config\.toml$/,
+    nativeRoot: '.grok',
+    doc: {
+      label: '`.grok/config.toml` (`[mcp_servers]`)',
+      example: '.grok/config.toml',
+      source: DOCS.grokSettings,
+      verifiedOn: VERIFIED,
+    },
+  },
 ];
 
 /** OpenCode plugin entry files (opencode.ai/docs/plugins): direct `.ts`/`.js` files only. */
@@ -1080,6 +1201,17 @@ export const TOOL_DETECTION_PATHS: Partial<Record<ToolId, RegExp[]>> = {
     OPENCODE_PLUGIN_FILE,
   ],
   zed: [/\.agents\/skills\/.+\/SKILL\.md$/],
+  // Kiro: spec-driven development folders, the command sandbox, and the shared
+  // .agents/skills layout (Kiro CLI 3.7.1+). Not scored on their own.
+  kiro: [/\.kiro\/specs\/.+\.md$/, /\.kiro\/settings\/sandbox\.json$/, /\.agents\/skills\/.+\/SKILL\.md$/],
+  // Grok Build terminal UI: project config, sandbox profiles, hooks and plugins.
+  // The hooks file format is not documented yet, so it is detection-only.
+  'grok-build': [
+    /\.grok\/config\.toml$/,
+    /\.grok\/sandbox\.toml$/,
+    /\.grok\/hooks\/[^/]+$/,
+    /\.grok\/plugins\/.+$/,
+  ],
 };
 
 /** Detection-only shared paths allowed in user/global overlays by vendor documentation. */
@@ -1094,6 +1226,7 @@ export const TOOL_GLOBAL_DETECTION_PATHS: Partial<Record<ToolId, RegExp[]>> = {
     OPENCODE_PLUGIN_FILE,
   ],
   zed: [/\.agents\/skills\/.+\/SKILL\.md$/],
+  kiro: [/\.agents\/skills\/.+\/SKILL\.md$/],
 };
 
 /** Plugin-facing path hints — kept in sync with PATH_SPECS via plugins:sync-check. */

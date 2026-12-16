@@ -219,6 +219,11 @@ function userHarnessDirs(home: string, xdg: string): Array<[string, string]> {
     [path.join(home, '.continue', 'mcpServers'), '.continue/mcpServers'],
     // Zed
     [path.join(home, '.zed', 'commands'), '.zed/commands'],
+    // Kiro
+    [path.join(home, '.kiro', 'steering'), '.kiro/steering'],
+    [path.join(home, '.kiro', 'skills'), '.kiro/skills'],
+    [path.join(home, '.kiro', 'agents'), '.kiro/agents'],
+    [path.join(home, '.kiro', 'workflows'), '.kiro/workflows'],
     // OpenCode
     [path.join(xdg, 'opencode', 'agents'), '.opencode/agents'],
     [path.join(xdg, 'opencode', 'commands'), '.opencode/commands'],
@@ -244,6 +249,7 @@ function userHarnessFileAliases(home: string, xdg: string): Array<[string, strin
     [path.join(home, '.gemini', 'config', 'hooks.json'), '.agents/hooks.json'],
     [path.join(home, '.gemini', 'GEMINI.md'), 'GEMINI.md'],
     [path.join(home, '.gemini', 'settings.json'), '.gemini/settings.json'],
+    [path.join(home, '.kiro', 'settings', 'mcp.json'), '.kiro/settings/mcp.json'],
     [path.join(xdg, 'devin', 'AGENTS.md'), 'AGENTS.md'],
     [path.join(xdg, 'devin', 'hooks.v1.json'), '.devin/hooks.v1.json'],
     [path.join(xdg, 'devin', 'mcp_config.json'), '.devin/mcp_config.json'],

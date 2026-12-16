@@ -153,7 +153,7 @@ describe('renderTerminal', () => {
 
   test('shows detected harnesses with display names, only when non-empty', () => {
     const detected = makeReport({ detectedHarnesses: ['cursor', 'claude-code', 'devin'] });
-    expect(renderTerminal(detected)).toContain('Detected: Cursor, Claude Code, Devin');
+    expect(renderTerminal(detected)).toContain('Detected: Cursor / Grok Build, Claude Code, Devin Local');
     expect(renderTerminal(detected)).toContain(
       'shared paths can match multiple tools. Active use is not verified.',
     );

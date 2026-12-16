@@ -39,13 +39,16 @@ export const PENDING = [];
 
 /**
  * Detection-only paths that have no column in the matrix (they identify a tool
- * but are not a rules/skills/commands/subagents/hooks/MCP artifact), as
- * { toolId, example, why }. Listed so the drift test knows they are left out
- * on purpose.
+ * but are not a rules/skills/commands/subagents/hooks/MCP artifact). Listed so
+ * the drift test knows they are intentionally absent from the table.
  */
 export const UNLISTED_DETECTION = [
   { toolId: 'continue', example: '.continue/checks/security.md', why: 'PR checks' },
   { toolId: 'continue', example: '.agents/checks/security.md', why: 'PR checks' },
+  { toolId: 'kiro', example: '.kiro/specs/auth/design.md', why: 'specs' },
+  { toolId: 'kiro', example: '.kiro/settings/sandbox.json', why: 'sandbox settings' },
+  { toolId: 'grok-build', example: '.grok/sandbox.toml', why: 'sandbox settings' },
+  { toolId: 'grok-build', example: '.grok/plugins/acme/plugin.json', why: 'plugins' },
 ];
 
 /**
@@ -108,6 +111,20 @@ export const DETECTED = [
     kind: 'skills',
     label: '`.claude/skills/**/SKILL.md`, `.agents/skills/**/SKILL.md`',
     example: '.claude/skills/deploy/SKILL.md',
+    note: 'shared',
+  },
+  {
+    toolId: 'grok-build',
+    kind: 'hooks',
+    label: '`.grok/hooks/*`',
+    example: '.grok/hooks/pre-tool',
+    note: 'detectedOnly',
+  },
+  {
+    toolId: 'kiro',
+    kind: 'skills',
+    label: '`.agents/skills/**/SKILL.md`',
+    example: '.agents/skills/deploy/SKILL.md',
     note: 'shared',
   },
   {
