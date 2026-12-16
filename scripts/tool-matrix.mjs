@@ -25,9 +25,18 @@ const KINDS = ['rules', 'skills', 'commands', 'subagents', 'hooks', 'mcp'];
  * in the same PR that adds its path spec to the registry.
  */
 export const PENDING = [
-  { toolId: 'cline', kind: 'commands', label: '`.cline/workflows/*.md`', issue: 179 },
   { toolId: 'cline', kind: 'hooks', label: '`.cline/hooks/`', issue: 178 },
   { toolId: 'antigravity', kind: 'hooks', label: '`.agents/hooks.json`', issue: 178 },
+];
+
+/**
+ * Detection-only paths that have no column in the matrix (they identify a tool
+ * but are not a rules/skills/commands/subagents/hooks/MCP artifact). Listed so
+ * the drift test knows they are intentionally absent from the table.
+ */
+export const UNLISTED_DETECTION = [
+  { toolId: 'continue', example: '.continue/checks/security.md', why: 'PR checks' },
+  { toolId: 'continue', example: '.agents/checks/security.md', why: 'PR checks' },
 ];
 
 /**
@@ -41,6 +50,13 @@ export const DETECTED = [
     kind: 'skills',
     label: '`.claude/skills/**/SKILL.md`',
     example: '.claude/skills/deploy/SKILL.md',
+    note: 'shared',
+  },
+  {
+    toolId: 'cline',
+    kind: 'skills',
+    label: '`.agents/skills/**/SKILL.md`',
+    example: '.agents/skills/deploy/SKILL.md',
     note: 'shared',
   },
   {

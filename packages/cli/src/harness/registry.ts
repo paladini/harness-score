@@ -167,10 +167,10 @@ export const PATH_SPECS: PathSpec[] = [
   {
     toolId: 'cursor',
     kind: 'rules',
-    pathRegex: /(^|\/)\.cursor\/rules\/[^/]+\.mdc$/,
+    pathRegex: /(^|\/)\.cursor\/rules\/.+\.mdc$/,
     nativeRoot: '.cursor',
     doc: {
-      label: '`.cursor/rules/*.mdc`',
+      label: '`.cursor/rules/**/*.mdc`',
       example: '.cursor/rules/style.mdc',
       source: DOCS.cursorRules,
       verifiedOn: VERIFIED,
@@ -453,6 +453,20 @@ export const PATH_SPECS: PathSpec[] = [
     },
   },
   {
+    // Devin Local still reads the legacy Windsurf skills location.
+    toolId: 'devin',
+    kind: 'skills',
+    pathRegex: /(^|\/)\.windsurf\/skills\/.+\/SKILL\.md$/,
+    nativeRoot: '.windsurf',
+    doc: {
+      label: '`.windsurf/skills/**/SKILL.md`',
+      example: '.windsurf/skills/deploy/SKILL.md',
+      source: DOCS.devin,
+      verifiedOn: VERIFIED,
+      note: 'legacy',
+    },
+  },
+  {
     toolId: 'copilot',
     kind: 'skills',
     pathRegex: /(^|\/)\.github\/skills\/.+\/SKILL\.md$/,
@@ -599,6 +613,31 @@ export const PATH_SPECS: PathSpec[] = [
     },
   },
   {
+    toolId: 'cline',
+    kind: 'commands',
+    pathRegex: /(^|\/)\.cline\/workflows\/[^/]+\.md$/,
+    nativeRoot: '.cline',
+    doc: {
+      label: '`.cline/workflows/*.md`',
+      example: '.cline/workflows/release.md',
+      source: DOCS.clineOverview,
+      verifiedOn: VERIFIED,
+    },
+  },
+  {
+    toolId: 'cline',
+    kind: 'commands',
+    pathRegex: /(^|\/)\.clinerules\/workflows\/[^/]+\.md$/,
+    nativeRoot: '.clinerules',
+    doc: {
+      label: '`.clinerules/workflows/*.md`',
+      example: '.clinerules/workflows/release.md',
+      source: DOCS.clineOverview,
+      verifiedOn: VERIFIED,
+      note: 'legacy',
+    },
+  },
+  {
     toolId: 'zed',
     kind: 'commands',
     pathRegex: /(^|\/)\.zed\/commands\/[^/]+\.md$/,
@@ -665,10 +704,10 @@ export const PATH_SPECS: PathSpec[] = [
   {
     toolId: 'opencode',
     kind: 'subagents',
-    pathRegex: /(^|\/)\.opencode\/agents\/[^/]+\.md$/,
+    pathRegex: /(^|\/)\.opencode\/agents\/.+\.md$/,
     nativeRoot: '.opencode',
     doc: {
-      label: '`.opencode/agents/*.md`',
+      label: '`.opencode/agents/**/*.md`',
       example: '.opencode/agents/reviewer.md',
       source: DOCS.opencodeAgents,
       verifiedOn: VERIFIED,
@@ -885,7 +924,9 @@ export const TOOL_DETECTION_PATHS: Partial<Record<ToolId, RegExp[]>> = {
     /\.claude\/skills\/.+\/SKILL\.md$/,
     /\.agents\/skills\/.+\/SKILL\.md$/,
   ],
-  cline: [/\.claude\/skills\/.+\/SKILL\.md$/],
+  cline: [/\.claude\/skills\/.+\/SKILL\.md$/, /\.agents\/skills\/.+\/SKILL\.md$/],
+  // Continue PR checks: detection only until declarative PR sensors are scored.
+  continue: [/(^|\/)\.continue\/checks\/[^/]+\.md$/, /(^|\/)\.agents\/checks\/[^/]+\.md$/],
   devin: [/\.agents\/skills\/.+\/SKILL\.md$/, /^AGENT\.md$/],
   opencode: [/\.claude\/skills\/.+\/SKILL\.md$/, /\.agents\/skills\/.+\/SKILL\.md$/],
   zed: [/\.agents\/skills\/.+\/SKILL\.md$/],

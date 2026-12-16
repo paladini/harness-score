@@ -75,6 +75,10 @@ describe('detection-only paths in the matrix', () => {
         if ([...rootGuides].some((file) => re.test(file))) continue; // root context guides, CTX-01
         const scored = PATH_SPECS.some((spec) => spec.toolId === toolId && re.test(spec.doc.example));
         if (scored) continue; // already shown through the tool's own path spec
+        const unlisted = (matrix.UNLISTED_DETECTION as { toolId: string; example: string }[]).some(
+          (e) => e.toolId === toolId && re.test(e.example),
+        );
+        if (unlisted) continue; // identifies the tool but has no matrix column
         expect(
           detected.some((e) => e.toolId === toolId && re.test(e.example)),
           `${toolId}: ${re}`,
