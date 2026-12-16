@@ -27,10 +27,11 @@ jobs:
         with:
           sparse-checkout: .github/vendor-docs-review.md
           sparse-checkout-cone-mode: false
+          persist-credentials: false
       - name: Skip if last month's review is still open
         id: open
         run: |
-          gh label create "$LABEL" --color 0E8A16 --description "Monthly check of vendor docs against the scanner" --force
+          gh label create "$LABEL" --color 0E8A16 --description "Monthly check of vendor docs against the scanner" 2>/dev/null || true
           count=$(gh issue list --label "$LABEL" --state open --json number --jq length)
           echo "count=$count" >> "$GITHUB_OUTPUT"
           if [ "$count" != "0" ]; then
