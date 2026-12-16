@@ -398,6 +398,23 @@ describe('tool-native scan roots', () => {
 });
 
 describe('deterministic hook normalization', () => {
+  test('prefers a gate-only config over a feedback-only one with more events', () => {
+    const ctx = fakeContext({
+      '.claude/settings.json': JSON.stringify({
+        hooks: { PreToolUse: [{ matcher: 'Bash', hooks: [{ type: 'command', command: 'echo gate' }] }] },
+      }),
+      '.windsurf/hooks.json': JSON.stringify({
+        hooks: {
+          post_write_code: [{ command: 'echo fmt' }],
+          post_run_command: [{ command: 'echo log' }],
+        },
+      }),
+    });
+    const normalized = readNormalizedHooks(ctx);
+    expect(normalized?.source).toBe('.claude/settings.json');
+    expect(normalized?.gateEvents.length).toBeGreaterThan(0);
+  });
+
   test('prefers a root configuration over a richer nested scratch configuration', () => {
     const ctx = fakeContext({
       '.claude/settings.json': JSON.stringify({

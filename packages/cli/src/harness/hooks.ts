@@ -969,8 +969,12 @@ function isValidCandidate(candidate: NormalizedHooks): boolean {
   );
 }
 
+/**
+ * Weighted like the checks it feeds: a gate (HKS-03, 4 pts) outranks feedback
+ * (HKS-04, 2 pts), so a gate-only config is never replaced by a feedback-only one.
+ */
 function hookCoverage(candidate: NormalizedHooks): number {
-  return (candidate.gateEvents.length > 0 ? 1 : 0) + (candidate.feedbackEvents.length > 0 ? 1 : 0);
+  return (candidate.gateEvents.length > 0 ? 2 : 0) + (candidate.feedbackEvents.length > 0 ? 1 : 0);
 }
 
 /**
