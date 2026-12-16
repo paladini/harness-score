@@ -538,3 +538,34 @@
     margin: 0;
   }
 }
+
+/* Proof: numbers from the public corpus */
+.hs-landing__stat-grid {
+  display: grid;
+  gap: 1rem;
+  margin: 1.25rem 0 0.5rem;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+}
+
+.hs-landing__stat {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 1rem 1.15rem;
+  border: 1px solid var(--hs-line);
+  border-radius: 10px;
+  background: var(--hs-panel);
+}
+
+.hs-landing__stat strong {
+  font-size: 1.9rem;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  color: var(--hs-emer);
+}
+
+.hs-landing__stat span {
+  font-size: 0.9rem;
+  line-height: 1.4;
+  color: var(--hs-muted);
+}

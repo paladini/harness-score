@@ -20,6 +20,6 @@ hero:
       text: पढ़ना शुरू करें
       link: /hi-IN/guide/what-is-harness-engineering
     - theme: alt
-      text: प्लगइन देखें
-      link: https://github.com/paladini/harness-score/tree/main/plugins
+      text: "⭐ GitHub पर स्टार दें"
+      link: https://github.com/paladini/harness-score
 ---

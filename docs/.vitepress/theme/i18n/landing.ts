@@ -18,6 +18,14 @@ export interface LandingCopy {
     items: { who: string; title: string; body: string }[];
   };
   team: { eyebrow: string; title: string; lede: string; cta: string; ariaLabel: string };
+  proof: {
+    eyebrow: string;
+    title: string;
+    lede: string;
+    stats: { value: string; label: string }[];
+    showcase: string;
+    analysis: string;
+  };
   steps: {
     eyebrow: string;
     items: { title: string; body: string }[];
@@ -96,18 +104,10 @@ export const LANDING: Record<LocaleId, LandingCopy> = {
         primary: false,
       },
       {
-        title: 'Cursor plugin',
-        cmd: '/harness-audit',
-        note: 'In repo — Marketplace listing not live yet',
-        href: 'https://github.com/paladini/harness-score/tree/main/plugins/cursor',
-        external: true,
-        primary: false,
-      },
-      {
         title: 'GitHub Action',
-        cmd: 'paladini/harness-score/action',
-        note: 'CI gate + README badge',
-        href: 'https://github.com/paladini/harness-score/tree/main/action',
+        cmd: 'uses: paladini/harness-score@v1',
+        note: 'CI gate, PR comment and README badge',
+        href: 'https://github.com/marketplace/actions/harness-score',
         external: true,
         primary: false,
       },
@@ -154,6 +154,19 @@ export const LANDING: Record<LocaleId, LandingCopy> = {
       ariaLabel: 'Example team mode output',
     },
     teamPath: '/guide/measure-and-improve#team-mode',
+    proof: {
+      eyebrow: 'Tested in the open',
+      title: 'Tested on thousands of real repositories',
+      lede: 'Every release is run on a public corpus of open-source projects pinned to exact commits, and a sample was checked against a blind human review. All reports are public, so you can see how projects like yours score.',
+      stats: [
+        { value: '5,900+', label: 'public repositories scored' },
+        { value: '11', label: 'AI coding tools recognized' },
+        { value: '36', label: 'checks across 6 dimensions' },
+        { value: '0', label: 'LLM calls, network requests or sign-ups' },
+      ],
+      showcase: 'Browse the showcase →',
+      analysis: 'Read the analysis →',
+    },
     steps: {
       eyebrow: 'How it works',
       items: [
@@ -167,7 +180,7 @@ export const LANDING: Record<LocaleId, LandingCopy> = {
         },
         {
           title: 'Fix',
-          body: "Every failed check links to a remediation recipe in the guide — or let an editor plugin's /harness-audit command apply the fixes.",
+          body: 'Every failed check links to a remediation recipe in the guide.',
         },
       ],
     },
@@ -204,7 +217,7 @@ export const LANDING: Record<LocaleId, LandingCopy> = {
       items: [
         {
           title: 'Guide',
-          body: '8 chapters on harness engineering for AI coding agents — feedforward, sensors, guardrails.',
+          body: '10 chapters on harness engineering for AI coding agents — feedforward, sensors, guardrails.',
           href: '/guide/what-is-harness-engineering',
         },
         {
@@ -213,15 +226,14 @@ export const LANDING: Record<LocaleId, LandingCopy> = {
           href: '/guide/measure-and-improve',
         },
         {
-          title: 'Cursor plugin',
-          body: '/harness-audit command + skill to fix every gap the scan finds.',
-          href: 'https://github.com/paladini/harness-score/tree/main/plugins/cursor',
-          external: true,
+          title: 'Team mode',
+          body: 'Scan every repository in a folder and get one report: levels, average and the fixes that help the most repos.',
+          href: '/guide/measure-and-improve#team-mode',
         },
         {
           title: 'GitHub Action',
           body: 'Scan on every push, emit the badge, fail below --min-level.',
-          href: 'https://github.com/paladini/harness-score/tree/main/action',
+          href: 'https://github.com/marketplace/actions/harness-score',
           external: true,
         },
       ],
@@ -261,18 +273,10 @@ export const LANDING: Record<LocaleId, LandingCopy> = {
         primary: false,
       },
       {
-        title: 'Plugin Cursor',
-        cmd: '/harness-audit',
-        note: 'No repositório — Marketplace ainda não publicado',
-        href: 'https://github.com/paladini/harness-score/tree/main/plugins/cursor',
-        external: true,
-        primary: false,
-      },
-      {
         title: 'GitHub Action',
-        cmd: 'paladini/harness-score/action',
-        note: 'Gate de CI + badge no README',
-        href: 'https://github.com/paladini/harness-score/tree/main/action',
+        cmd: 'uses: paladini/harness-score@v1',
+        note: 'Gate de CI, comentário no PR e badge no README',
+        href: 'https://github.com/marketplace/actions/harness-score',
         external: true,
         primary: false,
       },
@@ -319,6 +323,19 @@ export const LANDING: Record<LocaleId, LandingCopy> = {
       ariaLabel: 'Exemplo de saída do modo time',
     },
     teamPath: '/pt-BR/guide/measure-and-improve#team-mode',
+    proof: {
+      eyebrow: 'Testado em público',
+      title: 'Validado em milhares de repositórios reais',
+      lede: 'Cada versão roda num corpus público de projetos open-source fixados em commits exatos, e uma amostra foi conferida por uma revisão humana às cegas. Todos os relatórios são públicos: veja como projetos parecidos com o seu pontuam.',
+      stats: [
+        { value: '5.900+', label: 'repositórios públicos avaliados' },
+        { value: '11', label: 'ferramentas de IA reconhecidas' },
+        { value: '36', label: 'verificações em 6 dimensões' },
+        { value: '0', label: 'chamadas a LLM, requisições de rede ou cadastros' },
+      ],
+      showcase: 'Ver o showcase →',
+      analysis: 'Ler a análise →',
+    },
     steps: {
       eyebrow: 'Como funciona',
       items: [
@@ -332,7 +349,7 @@ export const LANDING: Record<LocaleId, LandingCopy> = {
         },
         {
           title: 'Corrigir',
-          body: 'Cada check que falha aponta para uma receita de remediação no guia — ou use o comando /harness-audit do plugin para aplicar as correções.',
+          body: 'Cada check que falha aponta para uma receita de remediação no guia.',
         },
       ],
     },
@@ -369,7 +386,7 @@ export const LANDING: Record<LocaleId, LandingCopy> = {
       items: [
         {
           title: 'Guia',
-          body: '8 capítulos sobre engenharia de harness para agentes de código — feedforward, sensores, guardrails.',
+          body: '10 capítulos sobre engenharia de harness para agentes de código — feedforward, sensores, guardrails.',
           href: '/pt-BR/guide/what-is-harness-engineering',
         },
         {
@@ -378,15 +395,14 @@ export const LANDING: Record<LocaleId, LandingCopy> = {
           href: '/pt-BR/guide/measure-and-improve',
         },
         {
-          title: 'Plugin Cursor',
-          body: 'Comando /harness-audit + skill para corrigir cada gap encontrado.',
-          href: 'https://github.com/paladini/harness-score/tree/main/plugins/cursor',
-          external: true,
+          title: 'Modo time',
+          body: 'Escaneie todos os repositórios de uma pasta e receba um relatório só: níveis, média e as correções que ajudam mais repositórios.',
+          href: '/pt-BR/guide/measure-and-improve#team-mode',
         },
         {
           title: 'GitHub Action',
           body: 'Escaneia a cada push, emite o badge, falha abaixo de --min-level.',
-          href: 'https://github.com/paladini/harness-score/tree/main/action',
+          href: 'https://github.com/marketplace/actions/harness-score',
           external: true,
         },
       ],
@@ -426,18 +442,10 @@ export const LANDING: Record<LocaleId, LandingCopy> = {
         primary: false,
       },
       {
-        title: 'Plugin Cursor',
-        cmd: '/harness-audit',
-        note: 'En el repo — Marketplace aún no publicado',
-        href: 'https://github.com/paladini/harness-score/tree/main/plugins/cursor',
-        external: true,
-        primary: false,
-      },
-      {
         title: 'GitHub Action',
-        cmd: 'paladini/harness-score/action',
-        note: 'Gate de CI + badge en README',
-        href: 'https://github.com/paladini/harness-score/tree/main/action',
+        cmd: 'uses: paladini/harness-score@v1',
+        note: 'Gate de CI, comentario en el PR y badge en el README',
+        href: 'https://github.com/marketplace/actions/harness-score',
         external: true,
         primary: false,
       },
@@ -484,6 +492,19 @@ export const LANDING: Record<LocaleId, LandingCopy> = {
       ariaLabel: 'Ejemplo de salida del modo equipo',
     },
     teamPath: '/es/guide/measure-and-improve#team-mode',
+    proof: {
+      eyebrow: 'Probado en abierto',
+      title: 'Validado en miles de repositorios reales',
+      lede: 'Cada versión se ejecuta sobre un corpus público de proyectos open source fijados en commits exactos, y una muestra se contrastó con una revisión humana a ciegas. Todos los informes son públicos: mira cómo puntúan proyectos como el tuyo.',
+      stats: [
+        { value: '5.900+', label: 'repositorios públicos evaluados' },
+        { value: '11', label: 'herramientas de IA reconocidas' },
+        { value: '36', label: 'checks en 6 dimensiones' },
+        { value: '0', label: 'llamadas a LLM, peticiones de red o registros' },
+      ],
+      showcase: 'Ver el showcase →',
+      analysis: 'Leer el análisis →',
+    },
     steps: {
       eyebrow: 'Cómo funciona',
       items: [
@@ -497,7 +518,7 @@ export const LANDING: Record<LocaleId, LandingCopy> = {
         },
         {
           title: 'Corregir',
-          body: 'Cada check fallido enlaza a una receta de remediación en la guía — o usa el comando /harness-audit del plugin para aplicar las correcciones.',
+          body: 'Cada check fallido enlaza a una receta de remediación en la guía.',
         },
       ],
     },
@@ -534,7 +555,7 @@ export const LANDING: Record<LocaleId, LandingCopy> = {
       items: [
         {
           title: 'Guía',
-          body: '8 capítulos sobre ingeniería de harness para agentes de código — feedforward, sensores, guardrails.',
+          body: '10 capítulos sobre ingeniería de harness para agentes de código — feedforward, sensores, guardrails.',
           href: '/es/guide/what-is-harness-engineering',
         },
         {
@@ -543,15 +564,14 @@ export const LANDING: Record<LocaleId, LandingCopy> = {
           href: '/es/guide/measure-and-improve',
         },
         {
-          title: 'Plugin Cursor',
-          body: 'Comando /harness-audit + skill para corregir cada gap encontrado.',
-          href: 'https://github.com/paladini/harness-score/tree/main/plugins/cursor',
-          external: true,
+          title: 'Modo equipo',
+          body: 'Escanea todos los repositorios de una carpeta y obtén un solo informe: niveles, promedio y las correcciones que ayudan a más repos.',
+          href: '/es/guide/measure-and-improve#team-mode',
         },
         {
           title: 'GitHub Action',
           body: 'Escanea en cada push, emite el badge, falla bajo --min-level.',
-          href: 'https://github.com/paladini/harness-score/tree/main/action',
+          href: 'https://github.com/marketplace/actions/harness-score',
           external: true,
         },
       ],
@@ -591,18 +611,10 @@ export const LANDING: Record<LocaleId, LandingCopy> = {
         primary: false,
       },
       {
-        title: 'Cursor 插件',
-        cmd: '/harness-audit',
-        note: '在仓库中 — Marketplace 尚未上线',
-        href: 'https://github.com/paladini/harness-score/tree/main/plugins/cursor',
-        external: true,
-        primary: false,
-      },
-      {
         title: 'GitHub Action',
-        cmd: 'paladini/harness-score/action',
-        note: 'CI 门禁 + README 徽章',
-        href: 'https://github.com/paladini/harness-score/tree/main/action',
+        cmd: 'uses: paladini/harness-score@v1',
+        note: 'CI 门禁、PR 评论与 README 徽章',
+        href: 'https://github.com/marketplace/actions/harness-score',
         external: true,
         primary: false,
       },
@@ -649,6 +661,19 @@ export const LANDING: Record<LocaleId, LandingCopy> = {
       ariaLabel: '团队模式输出示例',
     },
     teamPath: '/zh-CN/guide/measure-and-improve#team-mode',
+    proof: {
+      eyebrow: '公开验证',
+      title: '在数千个真实仓库上检验',
+      lede: '每个版本都会在固定到具体 commit 的公开开源项目语料上运行，并抽样与盲评人工审查进行了对照。所有报告公开可查，你可以看到与你相似的项目得分如何。',
+      stats: [
+        { value: '5,900+', label: '个公开仓库已评分' },
+        { value: '11', label: '种 AI 编码工具可识别' },
+        { value: '36', label: '项检查，覆盖 6 个维度' },
+        { value: '0', label: '次 LLM 调用、网络请求或注册' },
+      ],
+      showcase: '浏览展示页 →',
+      analysis: '阅读分析 →',
+    },
     steps: {
       eyebrow: '工作原理',
       items: [
@@ -662,7 +687,7 @@ export const LANDING: Record<LocaleId, LandingCopy> = {
         },
         {
           title: '修复',
-          body: '每项失败的 check 都链接到指南中的修复方案 — 或使用编辑器插件的 /harness-audit 命令应用修复。',
+          body: '每项失败的 check 都链接到指南中的修复方案。',
         },
       ],
     },
@@ -699,7 +724,7 @@ export const LANDING: Record<LocaleId, LandingCopy> = {
       items: [
         {
           title: '指南',
-          body: '8 章 AI 编码智能体 harness 工程 — feedforward、传感器、guardrails。',
+          body: '10 章 AI 编码智能体 harness 工程 — feedforward、传感器、guardrails。',
           href: '/zh-CN/guide/what-is-harness-engineering',
         },
         {
@@ -708,15 +733,14 @@ export const LANDING: Record<LocaleId, LandingCopy> = {
           href: '/zh-CN/guide/measure-and-improve',
         },
         {
-          title: 'Cursor 插件',
-          body: '/harness-audit 命令 + skill，修复扫描发现的每个差距。',
-          href: 'https://github.com/paladini/harness-score/tree/main/plugins/cursor',
-          external: true,
+          title: '团队模式',
+          body: '扫描文件夹中的所有仓库，得到一份报告：级别、平均分，以及惠及最多仓库的修复。',
+          href: '/zh-CN/guide/measure-and-improve#team-mode',
         },
         {
           title: 'GitHub Action',
           body: '每次 push 扫描，生成徽章，低于 --min-level 则失败。',
-          href: 'https://github.com/paladini/harness-score/tree/main/action',
+          href: 'https://github.com/marketplace/actions/harness-score',
           external: true,
         },
       ],
@@ -756,18 +780,10 @@ export const LANDING: Record<LocaleId, LandingCopy> = {
         primary: false,
       },
       {
-        title: 'Cursor प्लगइन',
-        cmd: '/harness-audit',
-        note: 'रिपॉज़िटरी में — Marketplace जल्द',
-        href: 'https://github.com/paladini/harness-score/tree/main/plugins/cursor',
-        external: true,
-        primary: false,
-      },
-      {
         title: 'GitHub Action',
-        cmd: 'paladini/harness-score/action',
-        note: 'CI gate + README बैज',
-        href: 'https://github.com/paladini/harness-score/tree/main/action',
+        cmd: 'uses: paladini/harness-score@v1',
+        note: 'CI gate, PR कमेंट और README बैज',
+        href: 'https://github.com/marketplace/actions/harness-score',
         external: true,
         primary: false,
       },
@@ -814,6 +830,19 @@ export const LANDING: Record<LocaleId, LandingCopy> = {
       ariaLabel: 'टीम मोड आउटपुट का उदाहरण',
     },
     teamPath: '/hi-IN/guide/measure-and-improve#team-mode',
+    proof: {
+      eyebrow: 'खुले में परखा गया',
+      title: 'हज़ारों असली रिपॉज़िटरी पर जाँचा गया',
+      lede: 'हर रिलीज़ खास commits पर पिन किए गए ओपन-सोर्स प्रोजेक्ट्स के एक सार्वजनिक कॉर्पस पर चलती है, और एक नमूने को ब्लाइंड मानवीय समीक्षा से मिलाया गया। सभी रिपोर्ट सार्वजनिक हैं: देखें कि आप जैसे प्रोजेक्ट कैसा स्कोर करते हैं।',
+      stats: [
+        { value: '5,900+', label: 'सार्वजनिक रिपॉज़िटरी स्कोर की गईं' },
+        { value: '11', label: 'AI कोडिंग टूल पहचाने जाते हैं' },
+        { value: '36', label: 'चेक, 6 आयामों में' },
+        { value: '0', label: 'LLM कॉल, नेटवर्क रिक्वेस्ट या साइन-अप' },
+      ],
+      showcase: 'शोकेस देखें →',
+      analysis: 'विश्लेषण पढ़ें →',
+    },
     steps: {
       eyebrow: 'कैसे काम करता है',
       items: [
@@ -827,7 +856,7 @@ export const LANDING: Record<LocaleId, LandingCopy> = {
         },
         {
           title: 'सुधार',
-          body: 'हर fail हुआ check गाइड में remediation recipe से जुड़ा है — या प्लगइन का /harness-audit command चलाकर सुधार लागू करें।',
+          body: 'हर fail हुआ check गाइड में remediation recipe से जुड़ा है।',
         },
       ],
     },
@@ -864,7 +893,7 @@ export const LANDING: Record<LocaleId, LandingCopy> = {
       items: [
         {
           title: 'गाइड',
-          body: '8 chapters — AI coding agents के लिए harness engineering: feedforward, sensors, guardrails.',
+          body: '10 chapters — AI coding agents के लिए harness engineering: feedforward, sensors, guardrails.',
           href: '/hi-IN/guide/what-is-harness-engineering',
         },
         {
@@ -873,15 +902,14 @@ export const LANDING: Record<LocaleId, LandingCopy> = {
           href: '/hi-IN/guide/measure-and-improve',
         },
         {
-          title: 'Cursor प्लगइन',
-          body: '/harness-audit command + skill — scan में मिली हर कमी को सुधारें।',
-          href: 'https://github.com/paladini/harness-score/tree/main/plugins/cursor',
-          external: true,
+          title: 'टीम मोड',
+          body: 'किसी फ़ोल्डर की हर रिपॉज़िटरी स्कैन करें और एक रिपोर्ट पाएँ: लेवल, औसत, और सबसे ज़्यादा रिपॉज़िटरी की मदद करने वाले सुधार।',
+          href: '/hi-IN/guide/measure-and-improve#team-mode',
         },
         {
           title: 'GitHub Action',
           body: 'हर push पर scan, badge emit, --min-level से नीचे fail।',
-          href: 'https://github.com/paladini/harness-score/tree/main/action',
+          href: 'https://github.com/marketplace/actions/harness-score',
           external: true,
         },
       ],
@@ -896,7 +924,19 @@ export const LANDING: Record<LocaleId, LandingCopy> = {
   },
 };
 
-export const SUPPORTED_TOOLS = ['Cursor', 'Claude Code', 'Windsurf', 'Cline', 'Continue', 'Codex'] as const;
+export const SUPPORTED_TOOLS = [
+  'Claude Code',
+  'Cursor',
+  'GitHub Copilot',
+  'Codex',
+  'Windsurf',
+  'Cline',
+  'Continue',
+  'OpenCode',
+  'Devin',
+  'Antigravity',
+  'Zed',
+] as const;
 
 const teamSample = `  $ npx harness-score --repos ~/work
 

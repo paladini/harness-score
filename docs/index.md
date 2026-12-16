@@ -20,6 +20,6 @@ hero:
       text: Get started
       link: /guide/what-is-harness-engineering
     - theme: alt
-      text: View plugins
-      link: https://github.com/paladini/harness-score/tree/main/plugins
+      text: "⭐ Star on GitHub"
+      link: https://github.com/paladini/harness-score
 ---

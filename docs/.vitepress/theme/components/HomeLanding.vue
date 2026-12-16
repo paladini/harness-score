@@ -10,9 +10,9 @@ const locale = computed(() => localeFromRelativePath(page.value.relativePath));
 const copy = computed(() => LANDING[locale.value]);
 
 const supportedTools = computed(() =>
-  SUPPORTED_TOOLS.map((name, index) => ({
+  SUPPORTED_TOOLS.map((name) => ({
     name,
-    status: index === 0 ? copy.value.toolStatus.flagship : copy.value.toolStatus.supported,
+    status: copy.value.toolStatus.supported,
   })),
 );
 </script>
@@ -66,6 +66,23 @@ const supportedTools = computed(() =>
         <p class="hs-landing__lede">{{ copy.team.lede }}</p>
         <a class="hs-landing__cta hs-landing__cta--team" :href="withBase(copy.teamPath)">{{ copy.team.cta }}</a>
       </div>
+    </section>
+
+    <section class="hs-landing__proof">
+      <p class="hs-landing__eyebrow">{{ copy.proof.eyebrow }}</p>
+      <h2 class="hs-landing__title">{{ copy.proof.title }}</h2>
+      <p class="hs-landing__lede">{{ copy.proof.lede }}</p>
+      <div class="hs-landing__stat-grid">
+        <div v-for="stat in copy.proof.stats" :key="stat.label" class="hs-landing__stat">
+          <strong>{{ stat.value }}</strong>
+          <span>{{ stat.label }}</span>
+        </div>
+      </div>
+      <p class="hs-landing__links">
+        <a href="https://paladini.io/harness-maturity-showcase/">{{ copy.proof.showcase }}</a>
+        <span aria-hidden="true">·</span>
+        <a href="https://github.com/paladini/harness-maturity-analysis">{{ copy.proof.analysis }}</a>
+      </p>
     </section>
 
     <section class="hs-landing__install">

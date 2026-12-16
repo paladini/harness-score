@@ -20,6 +20,6 @@ hero:
       text: 开始阅读
       link: /zh-CN/guide/what-is-harness-engineering
     - theme: alt
-      text: 查看插件
-      link: https://github.com/paladini/harness-score/tree/main/plugins
+      text: "⭐ 在 GitHub 上加星"
+      link: https://github.com/paladini/harness-score
 ---
