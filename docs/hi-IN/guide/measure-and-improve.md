@@ -543,7 +543,7 @@ feedback, और folder की बाकी files ignore होती हैं�
 में OpenCode plugins code हैं: वे OpenCode को पहचानते हैं, पर इस dimension में नहीं गिने जाते।
 
 #### HKS-01 · Hooks configuration present and valid JSON — 4 pts {#hks-01}
-`.cursor/hooks.json`, `.claude/settings.json` (`hooks` key), `.github/hooks/*.json`, `.gemini/settings.json` (`hooks` key), `.agents/hooks.json` (Antigravity), `.kiro/hooks/*.json`, `.cline/hooks/<Event>` / `.clinerules/hooks/<Event>`, `.codex/hooks.json` या `.codex/config.toml` में inline `[[hooks.*]]`, scan root पर plugin `hooks/hooks.json`, `.devin/hooks.v1.json` (standalone
+`.cursor/hooks.json`, `.claude/settings.json` (`hooks` key), `.github/hooks/*.json`, `.gemini/settings.json` (`hooks` key), `.agents/hooks.json` (Antigravity), `.kiro/hooks/*.json`, `.windsurf/hooks.json`, `.cline/hooks/<Event>` / `.clinerules/hooks/<Event>`, `.codex/hooks.json` या `.codex/config.toml` में inline `[[hooks.*]]`, scan root पर plugin `hooks/hooks.json`, `.devin/hooks.v1.json` (standalone
 event map), या `.devin/config.json` (`hooks` key) मौजूद है और JSON के रूप में parse होता है। कई configs होने पर valid non-empty config जीतता है; native-root depth,
 event count, और lexical path deterministic tie-breakers हैं। Gitignored `.devin/config.local.json` scan नहीं होता।
 **सुधार:** hooks config बनाएँ और
@@ -566,13 +566,13 @@ standalone map `PreToolUse`, `PostToolUse`, `PermissionRequest`, `UserPromptSubm
 
 #### HKS-03 · Gate hook guards risky operations — 4 pts {#hks-03}
 gate hook registered (Cursor: `beforeShellExecution`, `beforeMCPExecution`,
-`preToolUse`, या `beforeReadFile`; Claude Code, Codex या Devin: `PreToolUse` या `PermissionRequest`; Copilot: `preToolUse` या `permissionRequest`; Antigravity, Cline: `PreToolUse`; Gemini CLI: `BeforeTool`; Kiro: `PreToolUse` या `PermissionRequest`)।
+`preToolUse`, या `beforeReadFile`; Claude Code, Codex या Devin: `PreToolUse` या `PermissionRequest`; Copilot: `preToolUse` या `permissionRequest`; Antigravity, Cline: `PreToolUse`; Gemini CLI: `BeforeTool`; Kiro: `PreToolUse` या `PermissionRequest`; Windsurf: `pre_run_command`, `pre_write_code`, `pre_read_code` या `pre_mcp_tool_use`)।
 **सुधार:** अध्याय 5 का destructive-command deny gate जोड़ें — prose rules
 अनुरोध हैं; gates तथ्य हैं।
 
 #### HKS-04 · Feedback hook observes output — 2 pts {#hks-04}
 feedback hook registered (Cursor: `afterFileEdit`, `postToolUse`, …;
-Claude Code/Codex: `PostToolUse`; Devin: `PostToolUse` या `Stop`; Copilot: `postToolUse`, `postToolUseFailure`, या `agentStop`; Antigravity: `PostToolUse` या `Stop`; Cline: `PostToolUse` या `TaskComplete`; Gemini CLI: `AfterTool` या `AfterAgent`; Kiro: `PostToolUse`, `PostFileSave`, `Stop` या `SubagentStop`)।
+Claude Code/Codex: `PostToolUse`; Devin: `PostToolUse` या `Stop`; Copilot: `postToolUse`, `postToolUseFailure`, या `agentStop`; Antigravity: `PostToolUse` या `Stop`; Cline: `PostToolUse` या `TaskComplete`; Gemini CLI: `AfterTool` या `AfterAgent`; Kiro: `PostToolUse`, `PostFileSave`, `Stop` या `SubagentStop`; Windsurf: `post_write_code`, `post_run_command` या `post_cascade_response`)।
 **सुधार:** edit पर format-and-lint एजेंट को session के अंदर instant feedback देता है।
 
 #### HKS-05 · Hook scripts present — 2 pts {#hks-05}

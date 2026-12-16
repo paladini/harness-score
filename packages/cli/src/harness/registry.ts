@@ -199,6 +199,9 @@ const DOCS = {
   opencodeAgents: 'https://opencode.ai/docs/agents/',
   opencodeCommands: 'https://opencode.ai/docs/commands',
   opencodeMcp: 'https://opencode.ai/docs/mcp-servers',
+  // docs.windsurf.com/windsurf/cascade/hooks now redirects to Devin Local; the
+  // legacy Cascade hooks contract is still published in the localized pages.
+  windsurfHooks: 'https://docs.devin.ai/zh/desktop/cascade/hooks',
   windsurfRules: 'https://docs.windsurf.com/windsurf/cascade/memories',
   windsurfWorkflows: 'https://docs.windsurf.com/windsurf/cascade/workflows',
   zed: 'https://zed.dev/docs/ai/instructions',
@@ -1061,6 +1064,19 @@ export const PATH_SPECS: PathSpec[] = [
       label: '`.devin/config.json`',
       example: '.devin/config.json',
       source: DOCS.devin,
+      verifiedOn: VERIFIED,
+      note: 'legacy',
+    },
+  },
+  {
+    toolId: 'windsurf',
+    kind: 'hooks',
+    pathRegex: /(^|\/)\.windsurf\/hooks\.json$/,
+    nativeRoot: '.windsurf',
+    doc: {
+      label: '`.windsurf/hooks.json`',
+      example: '.windsurf/hooks.json',
+      source: DOCS.windsurfHooks,
       verifiedOn: VERIFIED,
       note: 'legacy',
     },

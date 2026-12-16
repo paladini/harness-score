@@ -527,7 +527,7 @@ Harness 工件既可从仓库根目录按规范路径识别，也可在工具目
 `.opencode/plugins/*.{ts,js}` 中的 OpenCode 插件是代码：它们用于识别 OpenCode，但不计入本维度。
 
 #### HKS-01 · Hooks configuration present and valid JSON — 4 pts {#hks-01}
-`.cursor/hooks.json`、`.claude/settings.json`（`hooks` 键）、`.github/hooks/*.json`、`.gemini/settings.json`（`hooks` 键）、`.agents/hooks.json`（Antigravity）、`.kiro/hooks/*.json`、`.cline/hooks/<Event>` / `.clinerules/hooks/<Event>`、`.codex/hooks.json` 或 `.codex/config.toml` 中的 `[[hooks.*]]`、扫描根下的 plugin `hooks/hooks.json`、`.devin/hooks.v1.json`（独立
+`.cursor/hooks.json`、`.claude/settings.json`（`hooks` 键）、`.github/hooks/*.json`、`.gemini/settings.json`（`hooks` 键）、`.agents/hooks.json`（Antigravity）、`.kiro/hooks/*.json`、`.windsurf/hooks.json`、`.cline/hooks/<Event>` / `.clinerules/hooks/<Event>`、`.codex/hooks.json` 或 `.codex/config.toml` 中的 `[[hooks.*]]`、扫描根下的 plugin `hooks/hooks.json`、`.devin/hooks.v1.json`（独立
 event 映射）或 `.devin/config.json`（`hooks` 键）存在且可解析为 JSON。当存在多个配置时，优先选择有效且非空的配置；再依次按原生根目录深度、事件数量
 和路径字典序进行确定性选择。gitignore 的 `.devin/config.local.json` 不会被扫描。
 **修复：** 创建 hooks 配置，并按
@@ -550,12 +550,12 @@ event 映射）或 `.devin/config.json`（`hooks` 键）存在且可解析为 JS
 
 #### HKS-03 · Gate hook guards risky operations — 4 pts {#hks-03}
 已注册 gate hook（Cursor：`beforeShellExecution`、`beforeMCPExecution`、
-`preToolUse` 或 `beforeReadFile`；Claude Code、Codex 或 Devin：`PreToolUse` 或 `PermissionRequest`；Copilot：`preToolUse` 或 `permissionRequest`；Antigravity、Cline：`PreToolUse`；Gemini CLI：`BeforeTool`；Kiro：`PreToolUse` 或 `PermissionRequest`）。
+`preToolUse` 或 `beforeReadFile`；Claude Code、Codex 或 Devin：`PreToolUse` 或 `PermissionRequest`；Copilot：`preToolUse` 或 `permissionRequest`；Antigravity、Cline：`PreToolUse`；Gemini CLI：`BeforeTool`；Kiro：`PreToolUse` 或 `PermissionRequest`；Windsurf：`pre_run_command`、`pre_write_code`、`pre_read_code` 或 `pre_mcp_tool_use`）。
 **修复：** 添加第 5 章的 destructive-command deny gate — 文字 rules 是请求；gate 是事实。
 
 #### HKS-04 · Feedback hook observes output — 2 pts {#hks-04}
 已注册 feedback hook（Cursor：`afterFileEdit`、`postToolUse` 等；
-Claude Code/Codex：`PostToolUse`；Devin：`PostToolUse` 或 `Stop`；Copilot：`postToolUse`、`postToolUseFailure` 或 `agentStop`；Antigravity：`PostToolUse` 或 `Stop`；Cline：`PostToolUse` 或 `TaskComplete`；Gemini CLI：`AfterTool` 或 `AfterAgent`；Kiro：`PostToolUse`、`PostFileSave`、`Stop` 或 `SubagentStop`）。
+Claude Code/Codex：`PostToolUse`；Devin：`PostToolUse` 或 `Stop`；Copilot：`postToolUse`、`postToolUseFailure` 或 `agentStop`；Antigravity：`PostToolUse` 或 `Stop`；Cline：`PostToolUse` 或 `TaskComplete`；Gemini CLI：`AfterTool` 或 `AfterAgent`；Kiro：`PostToolUse`、`PostFileSave`、`Stop` 或 `SubagentStop`；Windsurf：`post_write_code`、`post_run_command` 或 `post_cascade_response`）。
 **修复：** 编辑时 format-and-lint，让智能体在会话内获得即时反馈。
 
 #### HKS-05 · Hook scripts present — 2 pts {#hks-05}

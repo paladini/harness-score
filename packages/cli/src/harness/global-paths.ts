@@ -257,6 +257,7 @@ function userHarnessFileAliases(home: string, xdg: string): Array<[string, strin
     [path.join(home, '.kiro', 'settings', 'mcp.json'), '.kiro/settings/mcp.json'],
     [path.join(xdg, 'devin', 'AGENTS.md'), 'AGENTS.md'],
     [path.join(xdg, 'devin', 'hooks.v1.json'), '.devin/hooks.v1.json'],
+    [path.join(home, '.codeium', 'windsurf', 'hooks.json'), '.windsurf/hooks.json'],
     [path.join(xdg, 'devin', 'mcp_config.json'), '.devin/mcp_config.json'],
     [path.join(xdg, 'opencode', 'opencode.json'), 'opencode.json'],
     [path.join(xdg, 'opencode', 'opencode.jsonc'), 'opencode.jsonc'],

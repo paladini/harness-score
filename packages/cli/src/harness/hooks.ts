@@ -199,6 +199,36 @@ const KIRO_KNOWN_EVENTS = new Set([
 const KIRO_GATE_EVENTS = new Set(['PreToolUse', 'PermissionRequest']);
 const KIRO_FEEDBACK_EVENTS = new Set(['PostToolUse', 'PostFileSave', 'Stop', 'SubagentStop']);
 
+/** Windsurf Cascade hook events (legacy `.windsurf/hooks.json`), verified 2026-12-16. */
+const WINDSURF_KNOWN_EVENTS = new Set([
+  'pre_read_code',
+  'post_read_code',
+  'pre_write_code',
+  'post_write_code',
+  'pre_run_command',
+  'post_run_command',
+  'pre_mcp_tool_use',
+  'post_mcp_tool_use',
+  'pre_user_prompt',
+  'post_cascade_response',
+  'post_cascade_response_with_transcript',
+  'post_setup_worktree',
+]);
+// Pre-hooks block with exit code 2. pre_user_prompt blocks a prompt, not an operation,
+// so it is left out, like Gemini CLI's BeforeAgent.
+const WINDSURF_GATE_EVENTS = new Set([
+  'pre_read_code',
+  'pre_write_code',
+  'pre_run_command',
+  'pre_mcp_tool_use',
+]);
+const WINDSURF_FEEDBACK_EVENTS = new Set([
+  'post_write_code',
+  'post_run_command',
+  'post_cascade_response',
+  'post_cascade_response_with_transcript',
+]);
+
 type HookToolId = HarnessArtifact['toolId'];
 type VersionRequirement = 'present' | 'not-required' | 'missing';
 
@@ -515,6 +545,55 @@ function normalizeCopilot(artifact: HarnessArtifact, content: string): Normalize
         normalized.structuralErrors.push(`${event} contains an unsupported hook type.`);
         continue;
       }
+      normalized.handlerCount += 1;
+    }
+  }
+  return normalized;
+}
+
+/**
+ * Windsurf `.windsurf/hooks.json`: `{ hooks: { event: [{ command | powershell, ... }] } }`.
+ * No version key, no matcher groups.
+ */
+function normalizeWindsurf(artifact: HarnessArtifact, content: string): NormalizedHooks | null {
+  const parsed = safeJsonParse(content);
+  if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
+  const hooks = (parsed as Record<string, unknown>).hooks;
+  const hasEventMap = hooks !== null && typeof hooks === 'object' && !Array.isArray(hooks);
+  const events = hasEventMap ? Object.keys(hooks as Record<string, unknown>) : [];
+  const normalized: NormalizedHooks = {
+    ...baseNormalized(artifact, 'windsurf'),
+    hasEventMap,
+    versionRequirement: 'not-required',
+    events,
+    gateEvents: events.filter((event) => WINDSURF_GATE_EVENTS.has(event)),
+    feedbackEvents: events.filter((event) => WINDSURF_FEEDBACK_EVENTS.has(event)),
+    eventWarnings: unknownEventWarnings(artifact.path, events, WINDSURF_KNOWN_EVENTS),
+  };
+  if (!hasEventMap) {
+    normalized.structuralErrors.push('hooks must be an object.');
+    return normalized;
+  }
+  for (const [event, handlers] of Object.entries(hooks as Record<string, unknown>)) {
+    if (event.length === 0) normalized.structuralErrors.push('Hook event names must not be empty.');
+    if (!Array.isArray(handlers) || handlers.length === 0) {
+      normalized.structuralErrors.push(`${event || '<empty>'} handlers must be a non-empty array.`);
+      continue;
+    }
+    for (const handler of handlers) {
+      if (!handler || typeof handler !== 'object' || Array.isArray(handler)) {
+        normalized.structuralErrors.push(`${event} contains a non-object handler.`);
+        continue;
+      }
+      const value = handler as Record<string, unknown>;
+      const command = [value.command, value.powershell].find(
+        (candidate) => typeof candidate === 'string' && candidate.trim().length > 0,
+      );
+      if (typeof command !== 'string') {
+        normalized.structuralErrors.push(`${event} contains a handler without command or powershell.`);
+        continue;
+      }
+      normalized.commands.push({ command, args: [] });
       normalized.handlerCount += 1;
     }
   }
@@ -853,6 +932,7 @@ function normalizeArtifact(artifact: HarnessArtifact, content: string): Normaliz
   if (artifact.toolId === 'antigravity') return normalizeAntigravity(artifact, content);
   if (artifact.toolId === 'gemini-cli') return normalizeGemini(artifact, content);
   if (artifact.toolId === 'kiro') return normalizeKiro(artifact, content);
+  if (artifact.toolId === 'windsurf') return normalizeWindsurf(artifact, content);
   if (artifact.toolId === 'devin') {
     return isDevinConfigJson(artifact)
       ? normalizeDevinConfig(artifact, content)
@@ -869,7 +949,8 @@ function unusableArtifact(artifact: HarnessArtifact, problem: string): Normalize
       artifact.toolId === 'claude-code' ||
       artifact.toolId === 'devin' ||
       artifact.toolId === 'antigravity' ||
-      artifact.toolId === 'gemini-cli'
+      artifact.toolId === 'gemini-cli' ||
+      artifact.toolId === 'windsurf'
         ? 'not-required'
         : 'missing',
     events: [],
