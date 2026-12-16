@@ -141,14 +141,12 @@ export const CONTEXT_ROOT_FILES = [
 
 /**
  * Project guides kept inside a tool folder (Claude Code session-start
- * instructions, JetBrains Junie's main guideline file) — context guides for
- * CTX-01/02, never CTX-03..06 rule artifacts.
+ * instructions) — context guides for CTX-01/02, never CTX-03..06 rule
+ * artifacts. JetBrains Junie's `.junie/AGENTS.md` is deliberately not listed:
+ * it counted as a nested AGENTS.md rule before Junie was a tool, and dropping
+ * it from the rules would lower existing scores.
  */
-export const CLAUDE_PROJECT_GUIDE_PATHS = new Set<string>([
-  '.claude/CLAUDE.md',
-  '.claude/AGENTS.md',
-  '.junie/AGENTS.md',
-]);
+export const CLAUDE_PROJECT_GUIDE_PATHS = new Set<string>(['.claude/CLAUDE.md', '.claude/AGENTS.md']);
 
 /** Date of the last vendor-docs audit (see the tool-support audit, Dec 2026). */
 const VERIFIED = '2026-12-16';

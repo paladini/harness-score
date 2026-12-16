@@ -10,10 +10,10 @@ import {
 import { check, fakeContext } from './helpers.js';
 
 describe('JetBrains Junie', () => {
-  it('counts .junie/AGENTS.md as a context guide, not a rule', async () => {
+  it('counts .junie/AGENTS.md as a context guide and keeps it as a rule, as in 1.15', async () => {
     const ctx = fakeContext({ '.junie/AGENTS.md': '# Project\n\nBuild with npm test.\n' });
     expect((await (await check('CTX-01')).run(ctx)).passed).toBe(true);
-    expect(collectRules(ctx)).toEqual([]);
+    expect(collectRules(ctx).map((a) => a.path)).toEqual(['.junie/AGENTS.md']);
     expect(detectHarnesses(ctx)).toContain('junie');
   });
 
