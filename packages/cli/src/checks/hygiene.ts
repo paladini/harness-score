@@ -312,7 +312,7 @@ export const hygieneChecks: Check[] = [
     title: 'MCP configuration free of credentials',
     points: 4,
     remediation:
-      'Never inline API keys in MCP config (.cursor/mcp.json, .mcp.json, .agents/mcp_config.json, .continue/mcpServers/, .vscode/mcp.json, opencode.json, .codex/config.toml, .gemini/settings.json, .kiro/settings/mcp.json, .grok/config.toml, or Devin MCP config) — use environment interpolation and document required variables in .env.example.',
+      'Never inline API keys in MCP config (.cursor/mcp.json, .mcp.json, .agents/mcp_config.json, .continue/mcpServers/, .vscode/mcp.json, opencode.json, .codex/config.toml, .gemini/settings.json, .kiro/settings/mcp.json, .grok/config.toml, .junie/mcp/mcp.json, or Devin MCP config) — use environment interpolation and document required variables in .env.example.',
     run(ctx) {
       const mcpFiles = mcpConfigPaths(ctx);
       if (mcpFiles.length === 0) {

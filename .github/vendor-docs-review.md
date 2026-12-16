@@ -38,6 +38,7 @@ The CLI itself stays offline and deterministic: this review is a maintenance pro
 - [ ] Cline (`cline`): [customization overview](https://docs.cline.bot/customization/overview), [rules](https://docs.cline.bot/customization/cline-rules)
 - [ ] Gemini CLI (`gemini-cli`): [hooks](https://geminicli.com/docs/hooks/), [subagents](https://www.geminicli.com/docs/core/subagents), [skills](https://geminicli.com/docs/cli/skills/), [custom commands](https://geminicli.com/docs/cli/custom-commands/), [GEMINI.md](https://geminicli.com/docs/cli/gemini-md)
 - [ ] Kiro (`kiro`): [configuration](https://kiro.dev/docs/configuration/), [steering](https://kiro.dev/docs/steering/), [hooks](https://kiro.dev/docs/hooks/), [custom agents](https://kiro.dev/docs/custom-agents/), [skills](https://kiro.dev/docs/skills/), [workflows](https://kiro.dev/docs/workflows/)
+- [ ] JetBrains Junie (`junie`): [guidelines](https://junie.jetbrains.com/docs/guidelines-and-memory.html), [skills](https://junie.jetbrains.com/docs/agent-skills.html), [slash commands](https://junie.jetbrains.com/docs/custom-slash-commands.html), [subagents](https://junie.jetbrains.com/docs/junie-cli-subagents.html), [MCP](https://junie.jetbrains.com/docs/junie-cli-mcp-configuration.html), [hooks](https://junie.jetbrains.com/docs/junie-cli-hooks.html)
 
 ## Tracked, not yet supported
 

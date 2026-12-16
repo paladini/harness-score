@@ -434,7 +434,7 @@ image:{BADGE_URL}[Harness Score L4,link={LINK},height=20]
 
 #### CTX-01 · Agent context file present — 4 pts {#ctx-01}
 存在项目 guide：根目录 `AGENTS.md`、`AGENT.md`、`AGENTS.local.md`、`CLAUDE.md` 或 `GEMINI.md`，或 Claude Code
-在 `.claude/CLAUDE.md` / `.claude/AGENTS.md` 的 session-start 说明（非 scoped rules）。
+在 `.claude/CLAUDE.md` / `.claude/AGENTS.md` 的 session-start 说明（非 scoped rules），或 JetBrains Junie 的 `.junie/AGENTS.md` 或旧版 `.junie/guidelines.md`。
 **修复：** 创建 `AGENTS.md`，回答：项目是什么、如何构建与测试、有哪些约定、哪些地方绝对不能动。方案见
 [第 3 章](./guides-feedforward#writing-an-agents-md-that-works)。
 
@@ -447,7 +447,7 @@ image:{BADGE_URL}[Harness Score L4,link={LINK},height=20]
 #### CTX-03 · Scoped rules in use — 4 pts {#ctx-03}
 任意受支持工具至少有一条 scoped rule 文件（如 `.cursor/rules/*.mdc`、
 `.windsurf/rules/*.md`、`.clinerules/*.md`、`.cline/rules/*.md`、`.devin/rules/*.md`、`.continue/rules/*.md`、
-`.github/copilot-instructions.md`、`.github/instructions/*.instructions.md`、`.rules`、`.agents/rules/*`、`.claude/rules/**/*.md`、`.kiro/steering/*.md`、`.grok/rules/*.md`）。代码子目录中的嵌套 context
+`.github/copilot-instructions.md`、`.github/instructions/*.instructions.md`、`.rules`、`.agents/rules/*`、`.claude/rules/**/*.md`、`.junie/rules/*.md`、`.kiro/steering/*.md`、`.grok/rules/*.md`）。代码子目录中的嵌套 context
 文件（根目录以下、且非 `.claude/CLAUDE.md` 或 `.claude/AGENTS.md` 的 `AGENTS.md`、`CLAUDE.md`、`GEMINI.md`）同样计入 — 在 Claude
 Code、Codex 等工具中，它们相当于目录级 rules。
 **修复：** 先写一条简短的 always-on rule 承载不可妥协的底线，
@@ -455,7 +455,7 @@ Code、Codex 等工具中，它们相当于目录级 rules。
 
 #### CTX-04 · Rules have valid frontmatter — 3 pts {#ctx-04}
 每条 rule 都声明激活元数据（`description`、`globs`/`trigger`/`paths`/`applyTo`，或 `alwaysApply`）。
-工具无需元数据即自动加载的 rules — `.continue/rules/*`、`.cline/rules/*`、`.clinerules/*`、`.rules`、`.github/copilot-instructions.md`、`.kiro/steering/*`、`.grok/rules/*`、`.claude/rules/*`（仅可选 `paths`）与嵌套
+工具无需元数据即自动加载的 rules — `.continue/rules/*`、`.cline/rules/*`、`.clinerules/*`、`.rules`、`.github/copilot-instructions.md`、`.junie/rules/*`、`.kiro/steering/*`、`.grok/rules/*`、`.claude/rules/*`（仅可选 `paths`）与嵌套
 context 文件 — 按设计即通过。
 **修复：** 添加 frontmatter 块；没有它，智能体无法判断 rule 何时生效。
 
@@ -479,7 +479,7 @@ context 文件 — 按设计即通过。
 ### Skills & Commands (17 pts)
 
 #### SKL-01 · At least one skill — 4 pts {#skl-01}
-`.cursor/skills/<name>/`、`.claude/skills/<name>/`、`.agents/skills/<name>/`、`.cline/skills/<name>/`、`.clinerules/skills/<name>/`、`.devin/skills/<name>/`、`.kiro/skills/<name>/`、`.grok/skills/<name>/`、`.gemini/skills/<name>/`、`.github/skills/<name>/` 或 `.opencode/skills/<name>/` 下存在 `SKILL.md`；或当扫描根为 Claude Code / Cursor plugin 仓库时，在默认 plugin `skills/<name>/` 下（扫描根存在 `.claude-plugin/plugin.json` 或 `.cursor-plugin/plugin.json`）。
+`.cursor/skills/<name>/`、`.claude/skills/<name>/`、`.agents/skills/<name>/`、`.cline/skills/<name>/`、`.clinerules/skills/<name>/`、`.devin/skills/<name>/`、`.junie/skills/<name>/`、`.kiro/skills/<name>/`、`.grok/skills/<name>/`、`.gemini/skills/<name>/`、`.github/skills/<name>/` 或 `.opencode/skills/<name>/` 下存在 `SKILL.md`；或当扫描根为 Claude Code / Cursor plugin 仓库时，在默认 plugin `skills/<name>/` 下（扫描根存在 `.claude-plugin/plugin.json` 或 `.cursor-plugin/plugin.json`）。
 **修复：** 将最常重复的流程（部署、发布、迁移）
 封装为 skill — [第 3 章](./guides-feedforward#skills-the-procedural-layer)。
 
@@ -490,7 +490,7 @@ context 文件 — 按设计即通过。
 
 #### SKL-03 · Explicit workflows/commands defined — 3 pts {#skl-03}
 存在 command 或 workflow 文件（`.cursor/commands/`、`.windsurf/workflows/`、
-`.claude/commands/`、`.continue/prompts/`、`.zed/commands/`、`.agents/workflows/`、`.github/prompts/`、`.opencode/commands/`、`.devin/workflows/`、`.cline/workflows/`、`.clinerules/workflows/`、`.gemini/commands/`、`.kiro/workflows/`，或扫描根下的 plugin `commands/`）。
+`.claude/commands/`、`.continue/prompts/`、`.zed/commands/`、`.agents/workflows/`、`.github/prompts/`、`.opencode/commands/`、`.devin/workflows/`、`.cline/workflows/`、`.clinerules/workflows/`、`.gemini/commands/`、`.junie/commands/`、`.kiro/workflows/`，或扫描根下的 plugin `commands/`）。
 **修复：** 将你有意触发的 workflow（`/review`、`/release`）
 编码为 command/workflow 文件。
 
@@ -499,7 +499,7 @@ description ≥40 字符。
 **修复：** 将 description 写成触发条件 — 「当用户要求部署或发布时使用；涵盖打 tag、流水线、回滚、冒烟测试。」
 
 #### AGT-01 · Custom subagent defined — 3 pts {#agt-01}
-`.cursor/agents/`、`.claude/agents/`、`.opencode/agents/`、`.devin/agents/`、`.codex/agents/*.toml`、`.gemini/agents/`、`.kiro/agents/` 或扫描根下的 plugin `agents/` 下存在可委派 subagent 文件。Copilot custom agents 可用于识别工具，但不计为 subagents。
+`.cursor/agents/`、`.claude/agents/`、`.opencode/agents/`、`.devin/agents/`、`.codex/agents/*.toml`、`.gemini/agents/`、`.junie/agents/`、`.kiro/agents/` 或扫描根下的 plugin `agents/` 下存在可委派 subagent 文件。Copilot custom agents 可用于识别工具，但不计为 subagents。
 **修复：** 为主智能体应委派的任务（规划、审查、发布）封装专用 subagent — 见
 [Subagents](./cursor-harness-surface#subagents-purpose-built-delegates)
 （第 2 章）。
@@ -637,7 +637,7 @@ husky/lint-staged、`pre-commit`、`.githooks/pre-commit` 或 lefthook。扫描�
 **修复：** 移走 secrets（对已提交的 env 文件执行 `git rm --cached`）；保留 `.env.example` 记录所需变量。
 
 #### HYG-04 · MCP config free of credentials — 4 pts {#hyg-04}
-MCP 配置（`.cursor/mcp.json`、`.mcp.json`、`.agents/mcp_config.json`、`.continue/mcpServers/`、`.vscode/mcp.json`、`opencode.json[c]`、`.codex/config.toml`、`.gemini/settings.json`、`.kiro/settings/mcp.json`、`.grok/config.toml` 或 Devin MCP config）中无 credential 特征。
+MCP 配置（`.cursor/mcp.json`、`.mcp.json`、`.agents/mcp_config.json`、`.continue/mcpServers/`、`.vscode/mcp.json`、`opencode.json[c]`、`.codex/config.toml`、`.gemini/settings.json`、`.junie/mcp/mcp.json`、`.kiro/settings/mcp.json`、`.grok/config.toml` 或 Devin MCP config）中无 credential 特征。
 **修复：** 使用 `${ENV_VAR}` 插值 — MCP 配置中的内联 key 等于向每个 clone 公开的 secret。
 
 #### HYG-05 · License present — 2 pts {#hyg-05}

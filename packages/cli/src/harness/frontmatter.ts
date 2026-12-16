@@ -31,6 +31,8 @@ function autoLoadsWithoutFrontmatter(path: string, toolId: ToolId, content: stri
   // strips rule front matter and loads every .grok/rules/*.md file.
   if (toolId === 'kiro' && !parseFrontmatter(content ?? '')) return true;
   if (toolId === 'grok-build') return true;
+  // Junie loads every .junie/rules/*.md and legacy .junie/guidelines/ file; no front matter contract.
+  if (toolId === 'junie') return true;
   return /\/(AGENT|AGENTS|AGENTS\.local|CLAUDE|GEMINI)\.md$/.test(path);
 }
 
@@ -138,6 +140,7 @@ export function ruleIsScoped(
       return fm?.inclusion === 'fileMatch' && fm.fileMatchPattern !== undefined;
     case 'zed':
     case 'grok-build':
+    case 'junie':
       return false;
     default:
       return false;
@@ -156,7 +159,8 @@ export function countRuleScopes(rules: HarnessArtifact[], read: (p: string) => s
       } else if (
         claudeRuleIsAlwaysOn(rule.path, content) ||
         rule.toolId === 'kiro' ||
-        rule.toolId === 'grok-build'
+        rule.toolId === 'grok-build' ||
+        rule.toolId === 'junie'
       ) {
         alwaysOn += 1;
       }
@@ -169,6 +173,7 @@ export function countRuleScopes(rules: HarnessArtifact[], read: (p: string) => s
       (rule.toolId === 'windsurf' && fm.trigger && ALWAYS_ON_TRIGGERS.has(fm.trigger.trim().toLowerCase())) ||
       (rule.toolId === 'kiro' && (fm.inclusion ?? 'always') === 'always') ||
       rule.toolId === 'grok-build' ||
+      rule.toolId === 'junie' ||
       claudeRuleIsAlwaysOn(rule.path, content)
     ) {
       alwaysOn += 1;

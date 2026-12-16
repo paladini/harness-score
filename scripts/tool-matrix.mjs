@@ -28,6 +28,10 @@ const KINDS = ['rules', 'skills', 'commands', 'subagents', 'hooks', 'mcp'];
 export const ROOT_GUIDES = [
   { toolId: 'opencode', kind: 'rules', label: '`AGENTS.md`' },
   { toolId: 'zed', kind: 'rules', label: '`AGENTS.md`' },
+  // Junie's own guide files are context guides (CTX-01), not rule specs.
+  { toolId: 'junie', kind: 'rules', label: '`.junie/AGENTS.md`', note: null },
+  { toolId: 'junie', kind: 'rules', label: '`.junie/guidelines.md`', note: 'legacy' },
+  { toolId: 'junie', kind: 'rules', label: '`AGENTS.md`' },
 ];
 
 /**
@@ -49,6 +53,7 @@ export const UNLISTED_DETECTION = [
   { toolId: 'kiro', example: '.kiro/settings/sandbox.json', why: 'sandbox settings' },
   { toolId: 'grok-build', example: '.grok/sandbox.toml', why: 'sandbox settings' },
   { toolId: 'grok-build', example: '.grok/plugins/acme/plugin.json', why: 'plugins' },
+  { toolId: 'junie', example: '.junie/playbook.md', why: 'AGENTS.md companion' },
 ];
 
 /**
@@ -133,6 +138,13 @@ export const DETECTED = [
     label: '`.opencode/plugins/*.{ts,js}`',
     example: '.opencode/plugins/guard.ts',
     note: 'detectedOnly',
+  },
+  {
+    toolId: 'junie',
+    kind: 'skills',
+    label: '`.agents/skills/**/SKILL.md`',
+    example: '.agents/skills/deploy/SKILL.md',
+    note: 'shared',
   },
   {
     toolId: 'zed',
@@ -225,7 +237,9 @@ export function renderToolMatrix({ specs, displayNames, locale }) {
         labels.push(`${d.label} (${t[d.note]})`);
       }
       for (const r of ROOT_GUIDES.filter((e) => e.toolId === toolId && e.kind === kind)) {
-        labels.push(`${r.label} (${t.shared})`);
+        // note: undefined = shared root file, null = the tool's own guide, else a TEXT key.
+        const note = r.note === undefined ? t.shared : r.note === null ? null : t[r.note];
+        labels.push(note ? `${r.label} (${note})` : r.label);
       }
       for (const p of PENDING.filter((e) => e.toolId === toolId && e.kind === kind)) {
         labels.push(`${t.pending}: ${p.label} ([#${p.issue}](${ISSUES}/${p.issue}))`);
