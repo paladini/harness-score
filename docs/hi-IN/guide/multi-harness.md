@@ -33,14 +33,20 @@ Harness Score ये artifacts पहचानता है (exact patterns scan
 | **Cursor** | `.cursor/rules/*.mdc` | `.cursor/skills/*/SKILL.md` | `.cursor/commands/*.md` | `.cursor/agents/*.md` | `.cursor/hooks.json` | `.cursor/mcp.json` |
 | **Claude Code** | `.claude/rules/**/*.md`, code dirs में nested `AGENTS.md` / `CLAUDE.md` | `.claude/skills/*/SKILL.md` | `.claude/commands/*.md` | `.claude/agents/*.md` | `.claude/settings.json` (`hooks` key) | `.mcp.json` |
 | **Devin Local** | `.devin/rules/*.md`, `.devin/global_rules.md`, nested `AGENT*.md` | `.devin/skills/*/SKILL.md` | `.devin/workflows/*.md` | `.devin/agents/*.md` या `<name>/AGENT.md` | `.devin/hooks.v1.json`, legacy `.devin/config.json` | `.devin/mcp_config.json` |
-| **Windsurf / Cascade (legacy)** | `.windsurf/rules/*.md`, `.windsurf/global_rules.md`, `.windsurfrules` | — | `.windsurf/workflows/*.md` (Cascade) | — | — | — |
-| **Cline** | `.clinerules/*.md`, `.cline/rules/*.md`, legacy `.clinerules` | `.cline/skills/*/SKILL.md` | — | — | — | — |
+| **Windsurf / Cascade (legacy, अब Devin Desktop)** | `.windsurf/rules/*.md`, `.windsurf/global_rules.md`, `.windsurfrules` | — | `.windsurf/workflows/*.md` (Cascade) | — | — | — |
+| **Cline** | `.clinerules/*.md`, `.cline/rules/*.md`, legacy `.clinerules` | `.cline/skills/*/SKILL.md` | अभी scan नहीं होता: `.cline/workflows/*.md` ([#179](https://github.com/paladini/harness-score/issues/179)) | — | अभी scan नहीं होता: `.cline/hooks/` ([#178](https://github.com/paladini/harness-score/issues/178)) | — |
 | **Continue** | `.continue/rules/*.md` | — | `.continue/prompts/*` | — | — | `.continue/mcpServers/*.{json,yaml,yml}` |
 | **GitHub Copilot** | `.github/copilot-instructions.md`, `.github/instructions/*.instructions.md` | `.github/skills/*/SKILL.md` | `.github/prompts/*.prompt.md` | `.github/agents/*.md` custom agents detect होते हैं, लेकिन delegable subagents नहीं गिने जाते | `.github/hooks/*.json` | `.vscode/mcp.json` |
 | **Codex** | nested `AGENTS.md` files | `.agents/skills/*/SKILL.md` | — | — | `.codex/hooks.json`, `.codex/config.toml` में `[[hooks.*]]` | `.codex/config.toml` में `[mcp_servers.*]` |
-| **Gemini / Antigravity** | `.agents/rules/`, `.agent/rules/`, `.gemini/rules/`, nested `GEMINI.md` | `.agents/skills/*/SKILL.md` | `.agents/workflows/`, `.agent/workflows/` | — | — | `.agents/mcp_config.json`, `.agent/mcp_config.json` |
+| **Antigravity** | `.agents/rules/*.md`, legacy `.agent/rules/`, nested `GEMINI.md`; `.gemini/rules/` (undocumented, फिर भी पढ़ा जाता है) | `.agents/skills/*/SKILL.md` | `.agents/workflows/`, `.agent/workflows/` | — | अभी scan नहीं होता: `.agents/hooks.json` ([#178](https://github.com/paladini/harness-score/issues/178)) | `.agents/mcp_config.json`, `.agent/mcp_config.json` |
 | **OpenCode** | shared `AGENTS.md` instructions | `.opencode/skills/*/SKILL.md` और root `*.md` | `.opencode/commands/**/*.md` | `.opencode/agents/*.md` | — | `opencode.json[c]` |
-| **Zed** | `.rules` (legacy); shared `AGENTS.md` | `.agents/skills/*/SKILL.md` | `.zed/commands/*.md` (existing format) | — | — | — |
+| **Zed** | `.rules` (legacy); shared `AGENTS.md` | `.agents/skills/*/SKILL.md` | `.zed/commands/*.md` (undocumented, फिर भी पढ़ा जाता है) | — | — | — |
+
+इस table में **—** का मतलब है कि scanner उस tool के लिए उस प्रकार का कुछ नहीं पढ़ता।
+**अभी scan नहीं होता** उन paths को चिह्नित करता है जिन्हें vendor document करता है लेकिन scanner अभी
+नहीं पढ़ता; linked issue हर एक को track करता है। **Undocumented, फिर भी पढ़ा जाता है** उन paths को
+चिह्नित करता है जो current vendor docs में अब नहीं हैं; scanner उन्हें पढ़ता रहता है ताकि मौजूदा
+repositories के points न घटें।
 
 ### Devbox environment compatibility
 
@@ -62,7 +68,7 @@ Root context files (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`) हर tool के �
 और सबसे महत्वपूर्ण artifacts **tool-agnostic** हैं: tests, CI pipelines, linters, type checkers, `.gitignore`, lockfiles, और `SECURITY.md` — कौन सा tool उपयोग करें, score समान।
 
 ::: tip किसी tool का column sparse होना penalty नहीं है
-Scanner अब Cursor, Claude Code, Copilot, Codex और Devin के documented lifecycle hooks पहचानता है। Windsurf-only repository भी rules, sensors और CI से L3 तक पहुँच सकती है; L4 के लिए gate hook किसी supported tool की config में हो सकता है।
+Hooks छह में से सिर्फ़ एक dimension हैं। जिस repository के tools का hook format scanner नहीं पढ़ता (आज Windsurf/Cascade, Cline, Antigravity, Continue, OpenCode और Zed), वह भी मज़बूत rules, sensors और CI से L3 तक पहुँच सकती है। L4 के लिए gate hooks चाहिए, जो आज Cursor, Claude Code, Copilot, Codex या Devin configurations से आ सकते हैं।
 :::
 
 ## अपना harness एक बार बनाएँ
