@@ -30,19 +30,28 @@ Harness Score reconoce estos artefactos (patrones exactos en el registry del esc
 | **Cursor** | `.cursor/rules/*.mdc` | `.cursor/skills/*/SKILL.md` | `.cursor/commands/*.md` | `.cursor/agents/*.md` | `.cursor/hooks.json` | `.cursor/mcp.json` |
 | **Claude Code** | `.claude/rules/**/*.md`, `AGENTS.md` / `CLAUDE.md` anidados en dirs de código | `.claude/skills/*/SKILL.md` | `.claude/commands/*.md` | `.claude/agents/*.md` | `.claude/settings.json` (`hooks`) | `.mcp.json` |
 | **Devin Local** | `.devin/rules/*.md`, `.devin/global_rules.md`, `AGENT*.md` anidados | `.devin/skills/*/SKILL.md` | `.devin/workflows/*.md` | `.devin/agents/*.md` o `<name>/AGENT.md` | `.devin/hooks.v1.json`, legacy `.devin/config.json` | `.devin/mcp_config.json` |
-| **Windsurf / Cascade (legacy)** | `.windsurf/rules/*.md`, `.windsurf/global_rules.md`, `.windsurfrules` | — | `.windsurf/workflows/*.md` (Cascade) | — | — | — |
-| **Cline** | `.clinerules/*.md`, `.cline/rules/*.md`, `.clinerules` legacy | `.cline/skills/*/SKILL.md` | — | — | — | — |
+| **Windsurf / Cascade (legacy, ahora Devin Desktop)** | `.windsurf/rules/*.md`, `.windsurf/global_rules.md`, `.windsurfrules` | — | `.windsurf/workflows/*.md` (Cascade) | — | — | — |
+| **Cline** | `.clinerules/*.md`, `.cline/rules/*.md`, `.clinerules` legacy | `.cline/skills/*/SKILL.md` | Aún no escaneado: `.cline/workflows/*.md` ([#179](https://github.com/paladini/harness-score/issues/179)) | — | Aún no escaneado: `.cline/hooks/` ([#178](https://github.com/paladini/harness-score/issues/178)) | — |
 | **Continue** | `.continue/rules/*.md` | — | `.continue/prompts/*` | — | — | `.continue/mcpServers/*.{json,yaml,yml}` |
 | **GitHub Copilot** | `.github/copilot-instructions.md`, `.github/instructions/*.instructions.md` | `.github/skills/*/SKILL.md` | `.github/prompts/*.prompt.md` | Custom agents in `.github/agents/*.md` are detected, but not counted as delegable subagents | `.github/hooks/*.json` | `.vscode/mcp.json` |
 | **Codex** | nested `AGENTS.md` | `.agents/skills/*/SKILL.md` | — | — | `.codex/hooks.json`, `[[hooks.*]]` in `.codex/config.toml` | `[mcp_servers.*]` in `.codex/config.toml` |
-| **Gemini / Antigravity** | `.agents/rules/`, `.agent/rules/`, `.gemini/rules/`, `GEMINI.md` anidados | `.agents/skills/*/SKILL.md` | `.agents/workflows/`, `.agent/workflows/` | — | — | `.agents/mcp_config.json`, `.agent/mcp_config.json` |
+| **Antigravity** | `.agents/rules/*.md`, legacy `.agent/rules/`, `GEMINI.md` anidados; `.gemini/rules/` (no documentado, aún se lee) | `.agents/skills/*/SKILL.md` | `.agents/workflows/`, `.agent/workflows/` | — | Aún no escaneado: `.agents/hooks.json` ([#178](https://github.com/paladini/harness-score/issues/178)) | `.agents/mcp_config.json`, `.agent/mcp_config.json` |
 | **OpenCode** | shared `AGENTS.md` instructions | `.opencode/skills/*/SKILL.md` and root `*.md` | `.opencode/commands/**/*.md` | `.opencode/agents/*.md` | — | `opencode.json[c]` |
-| **Zed** | `.rules` (legacy); shared `AGENTS.md` | `.agents/skills/*/SKILL.md` | `.zed/commands/*.md` (existing format) | — | — | — |
+| **Zed** | `.rules` (legacy); shared `AGENTS.md` | `.agents/skills/*/SKILL.md` | `.zed/commands/*.md` (no documentado, aún se lee) | — | — | — |
 
-Las rutas reflejan la documentación oficial actual. Consulta las referencias de
+En esta tabla, **—** significa que el escáner no lee nada de ese tipo para la herramienta.
+**Aún no escaneado** marca rutas que el proveedor documenta pero el escáner todavía no
+lee; la issue enlazada sigue cada una. **No documentado, aún se lee** marca rutas que la
+documentación actual ya no lista; el escáner las sigue leyendo para que los repositorios
+existentes no pierdan puntos. Windsurf pasó a ser Devin Desktop en junio de 2026, así que
+las configuraciones nuevas deben seguir la fila de Devin Local.
+
+Las rutas reflejan la documentación oficial de diciembre de 2026. Consulta las referencias de
 [personalización y hooks de Copilot](https://docs.github.com/en/copilot/reference/customization-cheat-sheet),
 [comandos y skills de OpenCode](https://opencode.ai/docs/commands),
-[reglas y skills de Cline](https://docs.cline.bot/customization/cline-rules),
+[reglas y skills de Cline](https://docs.cline.bot/customization/cline-rules)
+(y su [resumen de personalización](https://docs.cline.bot/customization/overview)),
+[reglas](https://antigravity.google/docs/rules) y [hooks](https://antigravity.google/docs/hooks) de Antigravity,
 [instrucciones y skills de Zed](https://zed.dev/docs/ai/instructions) y
 [personalizaciones de Devin Local](https://docs.devin.ai/desktop/devin-local/customizations).
 Los hooks TOML de Codex están en la [guía de hooks](https://learn.chatgpt.com/docs/hooks)
@@ -85,7 +94,7 @@ Archivos de contexto en raíz (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`) cuentan pa
 Y los artefactos más importantes son **agnósticos de herramienta**: tests, CI, linters, type checkers, `.gitignore`, lockfiles y `SECURITY.md` puntúan igual sin importar la herramienta.
 
 ::: tip Columna escasa de una herramienta no es penalización
-Windsurf no tiene sistema de hooks reconocido por el escáner — pero hooks son solo una dimensión de seis. Repo solo Windsurf con rules, sensores y CI fuertes aún sube a L3. L4 requiere gate hooks, lo que hoy significa `.cursor/hooks.json`, `settings.json` de Claude Code o `.devin/hooks.v1.json` / `.devin/config.json` junto a la herramienta principal.
+Los hooks son solo una dimensión de seis. Un repositorio cuyas herramientas no tienen un formato de hook que el escáner lea (hoy Windsurf/Cascade, Cline, Antigravity, Continue, OpenCode y Zed) aún sube a L3 con rules, sensores y CI fuertes. L4 requiere gate hooks, que hoy pueden venir de configuraciones de Cursor, Claude Code, Copilot, Codex o Devin.
 :::
 
 ## Construyendo el harness una vez

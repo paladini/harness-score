@@ -29,14 +29,18 @@ Harness Score 识别以下工件（精确模式见扫描器 harness registry —
 | **Cursor** | `.cursor/rules/*.mdc` | `.cursor/skills/*/SKILL.md` | `.cursor/commands/*.md` | `.cursor/agents/*.md` | `.cursor/hooks.json` | `.cursor/mcp.json` |
 | **Claude Code** | `.claude/rules/**/*.md`、代码目录中嵌套 `AGENTS.md` / `CLAUDE.md` | `.claude/skills/*/SKILL.md` | `.claude/commands/*.md` | `.claude/agents/*.md` | `.claude/settings.json`（`hooks` 键） | `.mcp.json` |
 | **Devin Local** | `.devin/rules/*.md`、`.devin/global_rules.md`、嵌套 `AGENT*.md` | `.devin/skills/*/SKILL.md` | `.devin/workflows/*.md` | `.devin/agents/*.md` 或 `<name>/AGENT.md` | `.devin/hooks.v1.json`、旧版 `.devin/config.json` | `.devin/mcp_config.json` |
-| **Windsurf / Cascade（旧版）** | `.windsurf/rules/*.md`、`.windsurf/global_rules.md`、`.windsurfrules` | — | `.windsurf/workflows/*.md`（Cascade） | — | — | — |
-| **Cline** | `.clinerules/*.md`、`.cline/rules/*.md`、旧版 `.clinerules` | `.cline/skills/*/SKILL.md` | — | — | — | — |
+| **Windsurf / Cascade（旧版，现为 Devin Desktop）** | `.windsurf/rules/*.md`、`.windsurf/global_rules.md`、`.windsurfrules` | — | `.windsurf/workflows/*.md`（Cascade） | — | — | — |
+| **Cline** | `.clinerules/*.md`、`.cline/rules/*.md`、旧版 `.clinerules` | `.cline/skills/*/SKILL.md` | 尚未扫描: `.cline/workflows/*.md` ([#179](https://github.com/paladini/harness-score/issues/179)) | — | 尚未扫描: `.cline/hooks/` ([#178](https://github.com/paladini/harness-score/issues/178)) | — |
 | **Continue** | `.continue/rules/*.md` | — | `.continue/prompts/*` | — | — | `.continue/mcpServers/*.{json,yaml,yml}` |
 | **GitHub Copilot** | `.github/copilot-instructions.md`、`.github/instructions/*.instructions.md` | `.github/skills/*/SKILL.md` | `.github/prompts/*.prompt.md` | `.github/agents/*.md` 自定义 agents 会被检测，但不计为可委派 subagents | `.github/hooks/*.json` | `.vscode/mcp.json` |
 | **Codex** | 嵌套 `AGENTS.md` | `.agents/skills/*/SKILL.md` | — | — | `.codex/hooks.json`、`.codex/config.toml` 中的 `[[hooks.*]]` | `.codex/config.toml` 中的 `[mcp_servers.*]` |
-| **Gemini / Antigravity** | `.agents/rules/`、`.agent/rules/`、`.gemini/rules/`、嵌套 `GEMINI.md` | `.agents/skills/*/SKILL.md` | `.agents/workflows/`、`.agent/workflows/` | — | — | `.agents/mcp_config.json`、`.agent/mcp_config.json` |
+| **Antigravity** | `.agents/rules/*.md`、旧版 `.agent/rules/`、嵌套 `GEMINI.md`; `.gemini/rules/` (未文档化，仍会读取) | `.agents/skills/*/SKILL.md` | `.agents/workflows/`、`.agent/workflows/` | — | 尚未扫描: `.agents/hooks.json` ([#178](https://github.com/paladini/harness-score/issues/178)) | `.agents/mcp_config.json`、`.agent/mcp_config.json` |
 | **OpenCode** | 共享 `AGENTS.md` 指令 | `.opencode/skills/*/SKILL.md` 和根目录 `*.md` | `.opencode/commands/**/*.md` | `.opencode/agents/*.md` | — | `opencode.json[c]` |
-| **Zed** | `.rules`（旧版）；共享 `AGENTS.md` | `.agents/skills/*/SKILL.md` | `.zed/commands/*.md`（现有格式） | — | — | — |
+| **Zed** | `.rules`（旧版）；共享 `AGENTS.md` | `.agents/skills/*/SKILL.md` | `.zed/commands/*.md` (未文档化，仍会读取) | — | — | — |
+
+表中 **—** 表示扫描器不会为该工具读取此类文件。**尚未扫描** 表示厂商已文档化但扫描器尚未读取的路径，
+链接的 issue 跟踪每一项。**未文档化，仍会读取** 表示当前厂商文档已不再列出的路径；扫描器继续读取，
+以免现有仓库丢分。Windsurf 已于 2026 年 6 月更名为 Devin Desktop，新配置应参照 Devin Local 一行。
 
 ### Devbox 环境兼容性
 
@@ -57,7 +61,7 @@ Harness Score 会跳过整个 `.devbox/` 目录（包括符号链接），因此
 而最重要的工件**本就与工具无关**：测试、CI 流水线、linter、类型检查器、`.gitignore`、锁文件与 `SECURITY.md`，无论使用哪种工具，得分方式相同。
 
 ::: tip 某工具列较稀疏并非扣分
-扫描器现在识别 Cursor、Claude Code、Copilot、Codex 和 Devin 文档化的生命周期 hooks。仅使用 Windsurf 的仓库仍可凭 rules、传感器和 CI 达到 L3；L4 所需的 gate hook 可以来自任一受支持工具的配置。
+Hooks 只是六个维度之一。如果仓库所用工具没有扫描器可读取的 hook 格式（目前为 Windsurf/Cascade、Cline、Antigravity、Continue、OpenCode 和 Zed），只要 rules、传感器和 CI 足够强，仍可达到 L3。L4 需要 gate hooks，目前可以来自 Cursor、Claude Code、Copilot、Codex 或 Devin 的配置。
 :::
 
 ## 一次构建 harness
