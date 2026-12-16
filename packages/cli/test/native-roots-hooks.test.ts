@@ -83,6 +83,7 @@ const canonicalExamples = [
   '.github/hooks/example.json',
   '.codex/hooks.json',
   '.agents/hooks.json',
+  '.windsurf/hooks.json',
   '.cline/hooks/PreToolUse',
   '.clinerules/hooks/PostToolUse.ps1',
   '.cursor/mcp.json',

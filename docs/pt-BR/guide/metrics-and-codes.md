@@ -52,7 +52,7 @@ Narrativa completa: [O modelo de maturidade](./maturity-model).
 |---|---|---|---|
 | `context` | Context & Guides | 20 | AGENTS.md, rules com escopo, README |
 | `skills` | Skills & Commands | 17 | Skills, commands/workflows, subagents |
-| `hooks` | Hooks & Guardrails | 14 | Configurações de hooks de Cursor, Claude Code, Copilot, Codex, Devin, Antigravity, Cline, Gemini CLI e Kiro |
+| `hooks` | Hooks & Guardrails | 14 | Configurações de hooks de Cursor, Claude Code, Copilot, Codex, Devin, Antigravity, Cline, Gemini CLI, Kiro e Windsurf |
 | `sensors` | Sensors & Feedback | 20 | Testes, linter, tipos, formatter |
 | `ci` | CI Feedback | 14 | Pipeline, pre-commit |
 | `hygiene` | Hygiene & Safety | 23 | .gitignore, segredos, lockfile, licença, higiene MCP |
