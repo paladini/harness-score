@@ -39,6 +39,24 @@ export function toolDisplayName(id: string): string {
   return TOOL_DISPLAY_NAMES[id as ToolId] ?? id;
 }
 
+/**
+ * Documentation for one path spec. `npm run docs:matrix` renders these into
+ * the support matrix in docs/guide/multi-harness.md (all locales), and the
+ * tests check that `pathRegex` matches `example`.
+ */
+export interface PathSpecDoc {
+  /** Markdown shown in the matrix cell, e.g. "`.cursor/rules/*.mdc`". No `|`. */
+  label: string;
+  /** A concrete repository path the regex must match. */
+  example: string;
+  /** Official vendor page the path was checked against. */
+  source: string;
+  /** ISO date (YYYY-MM-DD) of the last check against `source`. */
+  verifiedOn: string;
+  /** Qualifier rendered next to the label in each locale. */
+  note?: 'nested' | 'legacy' | 'undocumented';
+}
+
 export interface PathSpec {
   toolId: ToolId;
   kind: HarnessKind;
@@ -46,6 +64,7 @@ export interface PathSpec {
   pathRegex: RegExp;
   /** Tool-native directory that may itself be used as the scan root. */
   nativeRoot?: string;
+  doc: PathSpecDoc;
 }
 
 export interface PathSpecMatch {
@@ -125,103 +144,268 @@ export const CLINE_HOOK_EVENTS = [
 function clineHookFile(root: RegExp): RegExp {
   return new RegExp(`(^|/)${root.source}/hooks/(?:${CLINE_HOOK_EVENTS.join('|')})(?:\\.ps1)?$`);
 }
+/** Date of the last vendor-docs audit (see the tool-support audit, Dec 2026). */
+const VERIFIED = '2026-12-16';
+
+/** Official vendor documentation per topic, shared by the path specs below. */
+const DOCS = {
+  agentsMd: 'https://agents.md',
+  antigravityHooks: 'https://antigravity.google/docs/hooks',
+  antigravityMcp: 'https://antigravity.google/docs/mcp',
+  antigravityRules: 'https://antigravity.google/docs/rules',
+  claudeDirectory: 'https://code.claude.com/docs/en/claude-directory',
+  claudeSettings: 'https://code.claude.com/docs/en/settings',
+  clineOverview: 'https://docs.cline.bot/customization/overview',
+  clineRules: 'https://docs.cline.bot/customization/cline-rules',
+  codexConfig: 'https://learn.chatgpt.com/docs/config-file/config-advanced',
+  codexHooks: 'https://learn.chatgpt.com/docs/hooks',
+  codexSkills: 'https://learn.chatgpt.com/docs/build-skills',
+  continueReference: 'https://docs.continue.dev/reference',
+  continueRules: 'https://docs.continue.dev/customize/rules',
+  copilot: 'https://docs.github.com/en/copilot/reference/customization-cheat-sheet',
+  cursorCustomize: 'https://cursor.com/docs/customize-cursor',
+  cursorHooks: 'https://cursor.com/docs/agent/hooks',
+  cursorMcp: 'https://cursor.com/docs/cli/mcp',
+  cursorRules: 'https://cursor.com/docs/rules',
+  cursorSkills: 'https://cursor.com/docs/skills',
+  cursorSubagents: 'https://cursor.com/docs/subagents',
+  devin: 'https://docs.devin.ai/desktop/devin-local/customizations',
+  opencodeAgents: 'https://opencode.ai/docs/agents/',
+  opencodeCommands: 'https://opencode.ai/docs/commands',
+  opencodeMcp: 'https://opencode.ai/docs/mcp-servers',
+  windsurfRules: 'https://docs.windsurf.com/windsurf/cascade/memories',
+  windsurfWorkflows: 'https://docs.windsurf.com/windsurf/cascade/workflows',
+  zed: 'https://zed.dev/docs/ai/instructions',
+} as const;
 
 export const PATH_SPECS: PathSpec[] = [
   // Rules
   {
     toolId: 'cursor',
     kind: 'rules',
-    pathRegex: /(^|\/)\.cursor\/rules\/[^/]+\.mdc$/,
+    pathRegex: /(^|\/)\.cursor\/rules\/.+\.mdc$/,
     nativeRoot: '.cursor',
+    doc: {
+      label: '`.cursor/rules/**/*.mdc`',
+      example: '.cursor/rules/style.mdc',
+      source: DOCS.cursorRules,
+      verifiedOn: VERIFIED,
+    },
   },
   {
     toolId: 'windsurf',
     kind: 'rules',
     pathRegex: /(^|\/)\.windsurf\/rules\/[^/]+\.md$/,
     nativeRoot: '.windsurf',
+    doc: {
+      label: '`.windsurf/rules/*.md`',
+      example: '.windsurf/rules/style.md',
+      source: DOCS.windsurfRules,
+      verifiedOn: VERIFIED,
+    },
   },
   {
     toolId: 'cline',
     kind: 'rules',
     pathRegex: /(^|\/)\.clinerules\/[^/]+\.md$/,
     nativeRoot: '.clinerules',
+    doc: {
+      label: '`.clinerules/*.md`',
+      example: '.clinerules/style.md',
+      source: DOCS.clineRules,
+      verifiedOn: VERIFIED,
+    },
   },
   {
     toolId: 'cline',
     kind: 'rules',
     pathRegex: /(^|\/)\.clinerules$/,
+    doc: {
+      label: '`.clinerules`',
+      example: '.clinerules',
+      source: DOCS.clineRules,
+      verifiedOn: VERIFIED,
+      note: 'legacy',
+    },
   },
   {
     toolId: 'cline',
     kind: 'rules',
     pathRegex: /(^|\/)\.cline\/rules\/[^/]+\.md$/,
     nativeRoot: '.cline',
+    doc: {
+      label: '`.cline/rules/*.md`',
+      example: '.cline/rules/style.md',
+      source: DOCS.clineRules,
+      verifiedOn: VERIFIED,
+    },
   },
   {
     toolId: 'continue',
     kind: 'rules',
     pathRegex: /(^|\/)\.continue\/rules\/[^/]+\.md$/,
     nativeRoot: '.continue',
+    doc: {
+      label: '`.continue/rules/*.md`',
+      example: '.continue/rules/style.md',
+      source: DOCS.continueRules,
+      verifiedOn: VERIFIED,
+    },
   },
   {
     toolId: 'copilot',
     kind: 'rules',
     pathRegex: /(^|\/)\.github\/instructions\/[^/]+\.instructions\.md$/,
     nativeRoot: '.github',
+    doc: {
+      label: '`.github/instructions/*.instructions.md`',
+      example: '.github/instructions/api.instructions.md',
+      source: DOCS.copilot,
+      verifiedOn: VERIFIED,
+    },
   },
   {
     toolId: 'copilot',
     kind: 'rules',
     pathRegex: /(^|\/)\.github\/copilot-instructions\.md$/,
     nativeRoot: '.github',
+    doc: {
+      label: '`.github/copilot-instructions.md`',
+      example: '.github/copilot-instructions.md',
+      source: DOCS.copilot,
+      verifiedOn: VERIFIED,
+    },
   },
   {
     toolId: 'zed',
     kind: 'rules',
     pathRegex: /(^|\/)\.rules$/,
+    doc: { label: '`.rules`', example: '.rules', source: DOCS.zed, verifiedOn: VERIFIED, note: 'legacy' },
   },
   {
     toolId: 'windsurf',
     kind: 'rules',
     pathRegex: /(^|\/)(?:\.windsurfrules|\.windsurf\/global_rules\.md)$/,
+    doc: {
+      label: '`.windsurfrules`, `.windsurf/global_rules.md`',
+      example: '.windsurfrules',
+      source: DOCS.windsurfRules,
+      verifiedOn: VERIFIED,
+    },
   },
   {
     toolId: 'devin',
     kind: 'rules',
     pathRegex: /(^|\/)\.devin\/(?:rules\/[^/]+\.md|global_rules\.md)$/,
     nativeRoot: '.devin',
+    doc: {
+      label: '`.devin/rules/*.md`, `.devin/global_rules.md`',
+      example: '.devin/rules/style.md',
+      source: DOCS.devin,
+      verifiedOn: VERIFIED,
+    },
   },
   {
     toolId: 'antigravity',
     kind: 'rules',
     pathRegex: /(^|\/)\.agents\/rules\/[^/]+$/,
     nativeRoot: '.agents',
+    doc: {
+      label: '`.agents/rules/*`',
+      example: '.agents/rules/style.md',
+      source: DOCS.antigravityRules,
+      verifiedOn: VERIFIED,
+    },
   },
   {
     toolId: 'antigravity',
     kind: 'rules',
     pathRegex: /(^|\/)\.agent\/rules\/[^/]+$/,
     nativeRoot: '.agent',
+    doc: {
+      label: '`.agent/rules/*`',
+      example: '.agent/rules/style.md',
+      source: DOCS.antigravityRules,
+      verifiedOn: VERIFIED,
+      note: 'legacy',
+    },
   },
   {
     toolId: 'antigravity',
     kind: 'rules',
     pathRegex: /(^|\/)\.gemini\/rules\/[^/]+$/,
     nativeRoot: '.gemini',
+    doc: {
+      label: '`.gemini/rules/*`',
+      example: '.gemini/rules/style.md',
+      source: DOCS.antigravityRules,
+      verifiedOn: VERIFIED,
+      note: 'undocumented',
+    },
   },
   {
     toolId: 'claude-code',
     kind: 'rules',
     pathRegex: /(^|\/)\.claude\/rules\/.+\.md$/,
     nativeRoot: '.claude',
+    doc: {
+      label: '`.claude/rules/**/*.md`',
+      example: '.claude/rules/api/style.md',
+      source: DOCS.claudeDirectory,
+      verifiedOn: VERIFIED,
+    },
   },
   // Nested context files (root ones are CTX-01's job) — directory-scoped
   // guidance loaded automatically by Codex/Cursor (AGENTS.md), Claude Code
   // (CLAUDE.md), and Gemini/Antigravity (GEMINI.md).
-  { toolId: 'codex', kind: 'rules', pathRegex: /.\/AGENTS\.md$/ },
-  { toolId: 'devin', kind: 'rules', pathRegex: /.\/(?:AGENT|AGENTS|AGENTS\.local)\.md$/ },
-  { toolId: 'claude-code', kind: 'rules', pathRegex: /.\/CLAUDE\.md$/ },
-  { toolId: 'antigravity', kind: 'rules', pathRegex: /.\/GEMINI\.md$/ },
+  {
+    toolId: 'codex',
+    kind: 'rules',
+    pathRegex: /.\/AGENTS\.md$/,
+    doc: {
+      label: '`AGENTS.md`',
+      example: 'src/AGENTS.md',
+      source: DOCS.agentsMd,
+      verifiedOn: VERIFIED,
+      note: 'nested',
+    },
+  },
+  {
+    toolId: 'devin',
+    kind: 'rules',
+    pathRegex: /.\/(?:AGENT|AGENTS|AGENTS\.local)\.md$/,
+    doc: {
+      label: '`AGENT.md`, `AGENTS.md`, `AGENTS.local.md`',
+      example: 'src/AGENT.md',
+      source: DOCS.devin,
+      verifiedOn: VERIFIED,
+      note: 'nested',
+    },
+  },
+  {
+    toolId: 'claude-code',
+    kind: 'rules',
+    pathRegex: /.\/CLAUDE\.md$/,
+    doc: {
+      label: '`CLAUDE.md`',
+      example: 'src/CLAUDE.md',
+      source: DOCS.claudeDirectory,
+      verifiedOn: VERIFIED,
+      note: 'nested',
+    },
+  },
+  {
+    toolId: 'antigravity',
+    kind: 'rules',
+    pathRegex: /.\/GEMINI\.md$/,
+    doc: {
+      label: '`GEMINI.md`',
+      example: 'src/GEMINI.md',
+      source: DOCS.antigravityRules,
+      verifiedOn: VERIFIED,
+      note: 'nested',
+    },
+  },
 
   // Skills
   {
@@ -229,60 +413,134 @@ export const PATH_SPECS: PathSpec[] = [
     kind: 'skills',
     pathRegex: /(^|\/)\.cursor\/skills\/[^/]+\/SKILL\.md$/,
     nativeRoot: '.cursor',
+    doc: {
+      label: '`.cursor/skills/*/SKILL.md`',
+      example: '.cursor/skills/deploy/SKILL.md',
+      source: DOCS.cursorSkills,
+      verifiedOn: VERIFIED,
+    },
   },
   {
     toolId: 'claude-code',
     kind: 'skills',
     pathRegex: /(^|\/)\.claude\/skills\/[^/]+\/SKILL\.md$/,
     nativeRoot: '.claude',
+    doc: {
+      label: '`.claude/skills/*/SKILL.md`',
+      example: '.claude/skills/deploy/SKILL.md',
+      source: DOCS.claudeDirectory,
+      verifiedOn: VERIFIED,
+    },
   },
   {
     toolId: 'devin',
     kind: 'skills',
     pathRegex: /(^|\/)\.devin\/skills\/.+\/SKILL\.md$/,
     nativeRoot: '.devin',
+    doc: {
+      label: '`.devin/skills/**/SKILL.md`',
+      example: '.devin/skills/deploy/SKILL.md',
+      source: DOCS.devin,
+      verifiedOn: VERIFIED,
+    },
   },
   {
     toolId: 'codex',
     kind: 'skills',
     pathRegex: /(^|\/)\.agents\/skills\/[^/]+\/SKILL\.md$/,
     nativeRoot: '.agents',
+    doc: {
+      label: '`.agents/skills/*/SKILL.md`',
+      example: '.agents/skills/deploy/SKILL.md',
+      source: DOCS.codexSkills,
+      verifiedOn: VERIFIED,
+    },
   },
   {
     toolId: 'antigravity',
     kind: 'skills',
     pathRegex: /(^|\/)\.agents\/skills\/[^/]+\/SKILL\.md$/,
     nativeRoot: '.agents',
+    doc: {
+      label: '`.agents/skills/*/SKILL.md`',
+      example: '.agents/skills/deploy/SKILL.md',
+      source: DOCS.antigravityRules,
+      verifiedOn: VERIFIED,
+    },
+  },
+  {
+    // Devin Local still reads the legacy Windsurf skills location.
+    toolId: 'devin',
+    kind: 'skills',
+    pathRegex: /(^|\/)\.windsurf\/skills\/.+\/SKILL\.md$/,
+    nativeRoot: '.windsurf',
+    doc: {
+      label: '`.windsurf/skills/**/SKILL.md`',
+      example: '.windsurf/skills/deploy/SKILL.md',
+      source: DOCS.devin,
+      verifiedOn: VERIFIED,
+      note: 'legacy',
+    },
   },
   {
     toolId: 'copilot',
     kind: 'skills',
     pathRegex: /(^|\/)\.github\/skills\/.+\/SKILL\.md$/,
     nativeRoot: '.github',
+    doc: {
+      label: '`.github/skills/**/SKILL.md`',
+      example: '.github/skills/deploy/SKILL.md',
+      source: DOCS.copilot,
+      verifiedOn: VERIFIED,
+    },
   },
   {
     toolId: 'copilot',
     kind: 'skills',
     pathRegex: /(^|\/)\.agents\/skills\/.+\/SKILL\.md$/,
     nativeRoot: '.agents',
+    doc: {
+      label: '`.agents/skills/**/SKILL.md`',
+      example: '.agents/skills/deploy/SKILL.md',
+      source: DOCS.copilot,
+      verifiedOn: VERIFIED,
+    },
   },
   {
     toolId: 'cline',
     kind: 'skills',
     pathRegex: /(^|\/)\.cline\/skills\/.+\/SKILL\.md$/,
     nativeRoot: '.cline',
+    doc: {
+      label: '`.cline/skills/**/SKILL.md`',
+      example: '.cline/skills/deploy/SKILL.md',
+      source: DOCS.clineOverview,
+      verifiedOn: VERIFIED,
+    },
   },
   {
     toolId: 'cline',
     kind: 'skills',
     pathRegex: /(^|\/)\.clinerules\/skills\/.+\/SKILL\.md$/,
     nativeRoot: '.clinerules',
+    doc: {
+      label: '`.clinerules/skills/**/SKILL.md`',
+      example: '.clinerules/skills/deploy/SKILL.md',
+      source: DOCS.clineOverview,
+      verifiedOn: VERIFIED,
+    },
   },
   {
     toolId: 'opencode',
     kind: 'skills',
     pathRegex: /(^|\/)\.opencode\/skills\/(?:[^/]+\.md|.+\/SKILL\.md)$/,
     nativeRoot: '.opencode',
+    doc: {
+      label: '`.opencode/skills/*.md`, `.opencode/skills/**/SKILL.md`',
+      example: '.opencode/skills/deploy/SKILL.md',
+      source: DOCS.opencodeCommands,
+      verifiedOn: VERIFIED,
+    },
   },
 
   // Commands / workflows
@@ -291,60 +549,147 @@ export const PATH_SPECS: PathSpec[] = [
     kind: 'commands',
     pathRegex: /(^|\/)\.cursor\/commands\/[^/]+\.md$/,
     nativeRoot: '.cursor',
+    doc: {
+      label: '`.cursor/commands/*.md`',
+      example: '.cursor/commands/review.md',
+      source: DOCS.cursorCustomize,
+      verifiedOn: VERIFIED,
+    },
   },
   {
     toolId: 'claude-code',
     kind: 'commands',
     pathRegex: /(^|\/)\.claude\/commands\/[^/]+\.md$/,
     nativeRoot: '.claude',
+    doc: {
+      label: '`.claude/commands/*.md`',
+      example: '.claude/commands/review.md',
+      source: DOCS.claudeDirectory,
+      verifiedOn: VERIFIED,
+    },
   },
   {
     toolId: 'windsurf',
     kind: 'commands',
     pathRegex: /(^|\/)\.windsurf\/workflows\/[^/]+\.md$/,
     nativeRoot: '.windsurf',
+    doc: {
+      label: '`.windsurf/workflows/*.md`',
+      example: '.windsurf/workflows/review.md',
+      source: DOCS.windsurfWorkflows,
+      verifiedOn: VERIFIED,
+    },
   },
   {
     toolId: 'continue',
     kind: 'commands',
     pathRegex: /(^|\/)\.continue\/prompts\/[^/]+$/,
     nativeRoot: '.continue',
+    doc: {
+      label: '`.continue/prompts/*`',
+      example: '.continue/prompts/review.prompt',
+      source: DOCS.continueReference,
+      verifiedOn: VERIFIED,
+    },
   },
   {
     toolId: 'copilot',
     kind: 'commands',
     pathRegex: /(^|\/)\.github\/prompts\/[^/]+\.prompt\.md$/,
     nativeRoot: '.github',
+    doc: {
+      label: '`.github/prompts/*.prompt.md`',
+      example: '.github/prompts/review.prompt.md',
+      source: DOCS.copilot,
+      verifiedOn: VERIFIED,
+    },
   },
   {
     toolId: 'opencode',
     kind: 'commands',
     pathRegex: /(^|\/)\.opencode\/commands\/.+\.md$/,
     nativeRoot: '.opencode',
+    doc: {
+      label: '`.opencode/commands/**/*.md`',
+      example: '.opencode/commands/review.md',
+      source: DOCS.opencodeCommands,
+      verifiedOn: VERIFIED,
+    },
   },
   {
     toolId: 'devin',
     kind: 'commands',
     pathRegex: /(^|\/)\.devin\/workflows\/[^/]+\.md$/,
     nativeRoot: '.devin',
+    doc: {
+      label: '`.devin/workflows/*.md`',
+      example: '.devin/workflows/review.md',
+      source: DOCS.devin,
+      verifiedOn: VERIFIED,
+    },
+  },
+  {
+    toolId: 'cline',
+    kind: 'commands',
+    pathRegex: /(^|\/)\.cline\/workflows\/[^/]+\.md$/,
+    nativeRoot: '.cline',
+    doc: {
+      label: '`.cline/workflows/*.md`',
+      example: '.cline/workflows/release.md',
+      source: DOCS.clineOverview,
+      verifiedOn: VERIFIED,
+    },
+  },
+  {
+    toolId: 'cline',
+    kind: 'commands',
+    pathRegex: /(^|\/)\.clinerules\/workflows\/[^/]+\.md$/,
+    nativeRoot: '.clinerules',
+    doc: {
+      label: '`.clinerules/workflows/*.md`',
+      example: '.clinerules/workflows/release.md',
+      source: DOCS.clineOverview,
+      verifiedOn: VERIFIED,
+      note: 'legacy',
+    },
   },
   {
     toolId: 'zed',
     kind: 'commands',
     pathRegex: /(^|\/)\.zed\/commands\/[^/]+\.md$/,
     nativeRoot: '.zed',
+    doc: {
+      label: '`.zed/commands/*.md`',
+      example: '.zed/commands/review.md',
+      source: DOCS.zed,
+      verifiedOn: VERIFIED,
+      note: 'undocumented',
+    },
   },
   {
     toolId: 'antigravity',
     kind: 'commands',
     pathRegex: /(^|\/)\.agents\/workflows\/[^/]+$/,
     nativeRoot: '.agents',
+    doc: {
+      label: '`.agents/workflows/*`',
+      example: '.agents/workflows/review.md',
+      source: DOCS.antigravityRules,
+      verifiedOn: VERIFIED,
+    },
   },
   {
     toolId: 'antigravity',
     kind: 'commands',
     pathRegex: /(^|\/)\.agent\/workflows\/[^/]+$/,
     nativeRoot: '.agent',
+    doc: {
+      label: '`.agent/workflows/*`',
+      example: '.agent/workflows/review.md',
+      source: DOCS.antigravityRules,
+      verifiedOn: VERIFIED,
+      note: 'legacy',
+    },
   },
 
   // Subagents
@@ -353,24 +698,48 @@ export const PATH_SPECS: PathSpec[] = [
     kind: 'subagents',
     pathRegex: /(^|\/)\.cursor\/agents\/[^/]+\.md$/,
     nativeRoot: '.cursor',
+    doc: {
+      label: '`.cursor/agents/*.md`',
+      example: '.cursor/agents/reviewer.md',
+      source: DOCS.cursorSubagents,
+      verifiedOn: VERIFIED,
+    },
   },
   {
     toolId: 'claude-code',
     kind: 'subagents',
     pathRegex: /(^|\/)\.claude\/agents\/[^/]+\.md$/,
     nativeRoot: '.claude',
+    doc: {
+      label: '`.claude/agents/*.md`',
+      example: '.claude/agents/reviewer.md',
+      source: DOCS.claudeDirectory,
+      verifiedOn: VERIFIED,
+    },
   },
   {
     toolId: 'opencode',
     kind: 'subagents',
-    pathRegex: /(^|\/)\.opencode\/agents\/[^/]+\.md$/,
+    pathRegex: /(^|\/)\.opencode\/agents\/.+\.md$/,
     nativeRoot: '.opencode',
+    doc: {
+      label: '`.opencode/agents/**/*.md`',
+      example: '.opencode/agents/reviewer.md',
+      source: DOCS.opencodeAgents,
+      verifiedOn: VERIFIED,
+    },
   },
   {
     toolId: 'devin',
     kind: 'subagents',
     pathRegex: /(^|\/)\.devin\/agents\/(?:[^/]+\.md|[^/]+\/AGENT\.md)$/,
     nativeRoot: '.devin',
+    doc: {
+      label: '`.devin/agents/*.md`, `.devin/agents/*/AGENT.md`',
+      example: '.devin/agents/reviewer.md',
+      source: DOCS.devin,
+      verifiedOn: VERIFIED,
+    },
   },
 
   // Hooks (config file paths — payload parsed separately)
@@ -379,48 +748,97 @@ export const PATH_SPECS: PathSpec[] = [
     kind: 'hooks',
     pathRegex: /(^|\/)\.cursor\/hooks\.json$/,
     nativeRoot: '.cursor',
+    doc: {
+      label: '`.cursor/hooks.json`',
+      example: '.cursor/hooks.json',
+      source: DOCS.cursorHooks,
+      verifiedOn: VERIFIED,
+    },
   },
   {
     toolId: 'claude-code',
     kind: 'hooks',
     pathRegex: /(^|\/)\.claude\/settings\.json$/,
     nativeRoot: '.claude',
+    doc: {
+      label: '`.claude/settings.json` (`hooks`)',
+      example: '.claude/settings.json',
+      source: DOCS.claudeSettings,
+      verifiedOn: VERIFIED,
+    },
   },
   {
     toolId: 'devin',
     kind: 'hooks',
     pathRegex: /(^|\/)\.devin\/hooks\.v1\.json$/,
     nativeRoot: '.devin',
+    doc: {
+      label: '`.devin/hooks.v1.json`',
+      example: '.devin/hooks.v1.json',
+      source: DOCS.devin,
+      verifiedOn: VERIFIED,
+    },
   },
   {
     toolId: 'copilot',
     kind: 'hooks',
     pathRegex: /(^|\/)\.github\/hooks\/[^/]+\.json$/,
     nativeRoot: '.github',
+    doc: {
+      label: '`.github/hooks/*.json`',
+      example: '.github/hooks/gate.json',
+      source: DOCS.copilot,
+      verifiedOn: VERIFIED,
+    },
   },
   {
     toolId: 'codex',
     kind: 'hooks',
     pathRegex: /(^|\/)\.codex\/hooks\.json$/,
     nativeRoot: '.codex',
+    doc: {
+      label: '`.codex/hooks.json`',
+      example: '.codex/hooks.json',
+      source: DOCS.codexHooks,
+      verifiedOn: VERIFIED,
+    },
   },
   {
     toolId: 'codex',
     kind: 'hooks',
     pathRegex: /(^|\/)\.codex\/config\.toml$/,
     nativeRoot: '.codex',
+    doc: {
+      label: '`.codex/config.toml` (`[[hooks.*]]`)',
+      example: '.codex/config.toml',
+      source: DOCS.codexHooks,
+      verifiedOn: VERIFIED,
+    },
   },
   {
     toolId: 'devin',
     kind: 'hooks',
     pathRegex: /(^|\/)\.devin\/config\.json$/,
     nativeRoot: '.devin',
+    doc: {
+      label: '`.devin/config.json`',
+      example: '.devin/config.json',
+      source: DOCS.devin,
+      verifiedOn: VERIFIED,
+      note: 'legacy',
+    },
   },
   {
     toolId: 'antigravity',
     kind: 'hooks',
     pathRegex: /(^|\/)\.agents\/hooks\.json$/,
     nativeRoot: '.agents',
+    doc: {
+      label: '`.agents/hooks.json`',
+      example: '.agents/hooks.json',
+      source: DOCS.antigravityHooks,
+      verifiedOn: VERIFIED,
+    },
   },
   // Cline hooks are one executable file per event, named after the event
   // (extensionless on macOS/Linux, `.ps1` on Windows). Only documented event
@@ -430,12 +848,25 @@ export const PATH_SPECS: PathSpec[] = [
     kind: 'hooks',
     pathRegex: clineHookFile(/\.cline/),
     nativeRoot: '.cline',
+    doc: {
+      label: '`.cline/hooks/<Event>`',
+      example: '.cline/hooks/PreToolUse',
+      source: DOCS.clineOverview,
+      verifiedOn: VERIFIED,
+    },
   },
   {
     toolId: 'cline',
     kind: 'hooks',
     pathRegex: clineHookFile(/\.clinerules/),
     nativeRoot: '.clinerules',
+    doc: {
+      label: '`.clinerules/hooks/<Event>`',
+      example: '.clinerules/hooks/PreToolUse',
+      source: DOCS.clineOverview,
+      verifiedOn: VERIFIED,
+      note: 'legacy',
+    },
   },
 
   // MCP
@@ -444,47 +875,101 @@ export const PATH_SPECS: PathSpec[] = [
     kind: 'mcp',
     pathRegex: /(^|\/)\.cursor\/mcp\.json$/,
     nativeRoot: '.cursor',
+    doc: {
+      label: '`.cursor/mcp.json`',
+      example: '.cursor/mcp.json',
+      source: DOCS.cursorMcp,
+      verifiedOn: VERIFIED,
+    },
   },
-  { toolId: 'claude-code', kind: 'mcp', pathRegex: /(^|\/)\.mcp\.json$/ },
+  {
+    toolId: 'claude-code',
+    kind: 'mcp',
+    pathRegex: /(^|\/)\.mcp\.json$/,
+    doc: { label: '`.mcp.json`', example: '.mcp.json', source: DOCS.claudeDirectory, verifiedOn: VERIFIED },
+  },
   {
     toolId: 'antigravity',
     kind: 'mcp',
     pathRegex: /(^|\/)\.agents\/mcp_config\.json$/,
     nativeRoot: '.agents',
+    doc: {
+      label: '`.agents/mcp_config.json`',
+      example: '.agents/mcp_config.json',
+      source: DOCS.antigravityMcp,
+      verifiedOn: VERIFIED,
+    },
   },
   {
     toolId: 'antigravity',
     kind: 'mcp',
     pathRegex: /(^|\/)\.agent\/mcp_config\.json$/,
     nativeRoot: '.agent',
+    doc: {
+      label: '`.agent/mcp_config.json`',
+      example: '.agent/mcp_config.json',
+      source: DOCS.antigravityMcp,
+      verifiedOn: VERIFIED,
+      note: 'legacy',
+    },
   },
   {
     toolId: 'continue',
     kind: 'mcp',
     pathRegex: /(^|\/)\.continue\/mcpServers\/.+\.(?:json|ya?ml)$/,
     nativeRoot: '.continue',
+    doc: {
+      label: '`.continue/mcpServers/**/*.{json,yaml,yml}`',
+      example: '.continue/mcpServers/github.yaml',
+      source: DOCS.continueReference,
+      verifiedOn: VERIFIED,
+    },
   },
   {
     toolId: 'copilot',
     kind: 'mcp',
     pathRegex: /(^|\/)\.vscode\/mcp\.json$/,
+    doc: {
+      label: '`.vscode/mcp.json`',
+      example: '.vscode/mcp.json',
+      source: DOCS.copilot,
+      verifiedOn: VERIFIED,
+    },
   },
   {
     toolId: 'devin',
     kind: 'mcp',
     pathRegex: /(^|\/)\.devin\/mcp_config\.json$/,
     nativeRoot: '.devin',
+    doc: {
+      label: '`.devin/mcp_config.json`',
+      example: '.devin/mcp_config.json',
+      source: DOCS.devin,
+      verifiedOn: VERIFIED,
+    },
   },
   {
     toolId: 'opencode',
     kind: 'mcp',
     pathRegex: /(^|\/)opencode\.jsonc?$/,
+    doc: {
+      label: '`opencode.json`, `opencode.jsonc`',
+      example: 'opencode.json',
+      source: DOCS.opencodeMcp,
+      verifiedOn: VERIFIED,
+    },
   },
   {
     toolId: 'codex',
     kind: 'mcp',
     pathRegex: /(^|\/)\.codex\/config\.toml$/,
     nativeRoot: '.codex',
+    doc: {
+      label: '`.codex/config.toml` (`[mcp_servers.*]`)',
+      example: '.codex/config.toml',
+      source: DOCS.codexConfig,
+      verifiedOn: VERIFIED,
+    },
   },
 ];
 
@@ -498,7 +983,9 @@ export const TOOL_DETECTION_PATHS: Partial<Record<ToolId, RegExp[]>> = {
     /\.claude\/skills\/.+\/SKILL\.md$/,
     /\.agents\/skills\/.+\/SKILL\.md$/,
   ],
-  cline: [/\.claude\/skills\/.+\/SKILL\.md$/],
+  cline: [/\.claude\/skills\/.+\/SKILL\.md$/, /\.agents\/skills\/.+\/SKILL\.md$/],
+  // Continue PR checks: detection only until declarative PR sensors are scored.
+  continue: [/(^|\/)\.continue\/checks\/[^/]+\.md$/, /(^|\/)\.agents\/checks\/[^/]+\.md$/],
   devin: [/\.agents\/skills\/.+\/SKILL\.md$/, /^AGENT\.md$/],
   opencode: [
     /\.claude\/skills\/.+\/SKILL\.md$/,
