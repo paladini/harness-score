@@ -28,6 +28,8 @@ Skills in `.agents/skills/`: `release` (versioning and publishing) and
 - `npm run lint` — Biome.
 - `npm run scan` — self-audit, must report L4.
 - `npm run docs:build` — fails on dead links.
+- `npm run docs:matrix` — regenerates the guide's support matrix from
+  `harness/registry.ts`; never edit that table by hand.
 - `npm run bench` — before and after touching `packages/cli/src/scan.ts`.
 
 The tests enforce most cross-file rules (check IDs, points and thresholds

@@ -1,0 +1,46 @@
+name: Vendor docs review
+
+# Opens a monthly checklist issue to re-check each supported tool's official
+# customization docs against packages/cli/src/harness/registry.ts.
+# The checklist lives in .github/vendor-docs-review.md.
+
+on:
+  schedule:
+    - cron: '0 9 1 * *'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  open-issue:
+    name: Open review issue
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_REPO: ${{ github.repository }}
+      LABEL: vendor-docs-review
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: .github/vendor-docs-review.md
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - name: Skip if last month's review is still open
+        id: open
+        run: |
+          gh label create "$LABEL" --color 0E8A16 --description "Monthly check of vendor docs against the scanner" 2>/dev/null || true
+          count=$(gh issue list --label "$LABEL" --state open --json number --jq length)
+          echo "count=$count" >> "$GITHUB_OUTPUT"
+          if [ "$count" != "0" ]; then
+            echo "::notice::A vendor docs review issue is still open; not opening another."
+          fi
+      - name: Open this month's review
+        if: steps.open.outputs.count == '0'
+        run: |
+          gh issue create \
+            --title "Vendor docs review: $(date -u +%Y-%m)" \
+            --label "$LABEL" \
+            --body-file .github/vendor-docs-review.md
