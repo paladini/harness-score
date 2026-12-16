@@ -104,6 +104,12 @@ export function discoverRepositories(dir: string): string[] {
 export function buildTeamReport(entries: Array<{ path: string; report: Report }>, limit = 10): TeamReport {
   if (entries.length === 0) throw new Error('team mode needs at least one repository');
   const first = entries[0]!.report;
+  const gates = [...new Set(entries.map((entry) => entry.report.gate))].sort();
+  if (gates.length > 1) {
+    throw new Error(
+      `repositories use different gates (${gates.join(', ')}); pass --gate maturity or --gate effective so every repository is measured the same way`,
+    );
+  }
   const repos: TeamRepoSummary[] = [];
   const levels: [number, number, number, number, number] = [0, 0, 0, 0, 0];
   const harnessCounts = new Map<string, number>();

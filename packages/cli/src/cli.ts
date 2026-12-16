@@ -21,7 +21,7 @@ import { renderMarkdown } from './report/markdown.js';
 import { renderTeamMarkdown, renderTeamTerminal } from './report/team.js';
 import { renderTerminal } from './report/terminal.js';
 import { buildReport, TOOL_VERSION } from './score.js';
-import { buildTeamReport, discoverRepositories } from './team.js';
+import { buildTeamReport, discoverRepositories, type TeamReport } from './team.js';
 import type { Report } from './types.js';
 import { formatIncompleteReason, reportScopeIsComplete, reportVerdict } from './verdict.js';
 
@@ -224,7 +224,8 @@ function gateExitCode(report: Report, minLevel: number | null): 0 | 1 | 2 {
   return 0;
 }
 
-function runTeam(args: Args): never {
+/** Run team mode and return its exit code; the caller sets process.exitCode so piped output is flushed. */
+function runTeam(args: Args): number {
   if (args.diff !== null) fail('--diff compares one repository; it cannot be combined with team mode');
   if (args.badge !== null) fail('--badge describes one repository; it cannot be combined with team mode');
   const paths: string[] = [...args.roots];
@@ -254,7 +255,12 @@ function runTeam(args: Args): never {
     }
     entries.push({ path: repoPath, report: buildReport(abs, config, { references: args.references }) });
   }
-  const team = buildTeamReport(entries);
+  let team: TeamReport;
+  try {
+    team = buildTeamReport(entries);
+  } catch (error) {
+    fail(String(error).replace(/^Error: /, ''));
+  }
   if (args.json) {
     process.stdout.write(`${JSON.stringify(team, null, 2)}\n`);
   } else if (!args.quiet) {
@@ -274,7 +280,7 @@ function runTeam(args: Args): never {
       `harness-score: ${repo.path}: ${team.gate} scan is incomplete; left out of the summary\n`,
     );
   }
-  if (incomplete.length > 0) process.exit(2);
+  if (incomplete.length > 0) return 2;
   if (args.minLevel !== null) {
     const below = team.repos.filter((repo) => repo.level.index < args.minLevel!);
     if (below.length > 0) {
@@ -282,100 +288,105 @@ function runTeam(args: Args): never {
         `harness-score: ${below.length} of ${team.repos.length} repositories below L${args.minLevel}: ` +
           `${below.map((repo) => `${repo.name} (L${repo.level.index})`).join(', ')}\n`,
       );
-      process.exit(1);
+      return 1;
     }
   }
-  process.exit(0);
+  return 0;
+}
+
+function runSingle(args: Args): void {
+  const rootAbs = path.resolve(args.root);
+  if (!fs.existsSync(rootAbs) || !fs.statSync(rootAbs).isDirectory()) {
+    fail(`not a directory: ${rootAbs}`);
+  }
+
+  let scanConfig: ResolvedScanConfig;
+  try {
+    scanConfig = resolveScanConfig(rootAbs, {
+      configPath: args.configPath,
+      scopeFlags: args.scopeFlags,
+      gate: args.gate,
+    });
+  } catch (error) {
+    fail(String(error).replace(/^Error: /, ''));
+  }
+
+  const report = buildReport(rootAbs, scanConfig, { references: args.references });
+
+  let baseline: Report | null = null;
+  let diff: ReturnType<typeof computeDiff> | null = null;
+  if (args.diff !== null) {
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(fs.readFileSync(args.diff, 'utf8'));
+    } catch (error) {
+      fail(`--diff: could not read/parse baseline report at ${args.diff}: ${String(error)}`);
+    }
+    if (!looksLikeReport(parsed)) {
+      fail(
+        `--diff: ${args.diff} does not look like a harness-score report ` +
+          '(expected the JSON output of a previous --json run).',
+      );
+    }
+    baseline = parsed;
+    if (!reportScopeIsComplete(baseline, 'maturity')) {
+      fail('--diff: baseline maturity report is incomplete and cannot be compared.');
+    }
+    if (!reportScopeIsComplete(report, 'maturity')) {
+      fail('--diff: current maturity report is incomplete and cannot be compared.');
+    }
+    diff = computeDiff(baseline, report);
+  }
+
+  if (args.json) {
+    const payload = diff ? { current: report, baseline, diff } : report;
+    process.stdout.write(`${JSON.stringify(payload, null, 2)}\n`);
+  } else if (!args.quiet) {
+    process.stdout.write(`${renderTerminal(report, diff)}\n`);
+  }
+
+  if (args.md !== null) {
+    const markdown = renderMarkdown(report, diff);
+    if (args.md === '-') {
+      process.stdout.write(markdown);
+    } else {
+      fs.writeFileSync(args.md, markdown, 'utf8');
+      if (!args.quiet) process.stderr.write(`markdown report written to ${args.md}\n`);
+    }
+  }
+
+  if (args.badge !== null) {
+    fs.writeFileSync(args.badge, renderBadge(report), 'utf8');
+    if (!args.quiet) process.stderr.write(`badge written to ${args.badge}\n`);
+  }
+
+  const incompleteScopes = incompleteRequestedScopes(report);
+  for (const scope of incompleteScopes) {
+    const reasons = reportVerdict(report, scope).reasons.map(formatIncompleteReason).join('; ');
+    process.stderr.write(
+      `harness-score: ${scope} scan is incomplete; no authoritative ${scope} verdict is available` +
+        `${reasons ? `: ${reasons}` : '.'}\n`,
+    );
+  }
+
+  const exitCode = gateExitCode(report, args.minLevel);
+  if (exitCode === 2) {
+    process.exit(2);
+  }
+
+  if (exitCode === 1 && args.minLevel !== null) {
+    const level = gatedLevel(report);
+    process.stderr.write(
+      `harness-score: ${report.gate} L${level.index} is below required L${args.minLevel} — ` +
+        `missing: ${level.nextLevelGaps.join('; ') || 'see failed checks'}\n`,
+    );
+    process.exit(1);
+  }
 }
 
 const args = parseArgs(process.argv.slice(2));
 if (args.repoDirs.length > 0 || args.roots.length > 1) {
-  runTeam(args);
-}
-const rootAbs = path.resolve(args.root);
-if (!fs.existsSync(rootAbs) || !fs.statSync(rootAbs).isDirectory()) {
-  fail(`not a directory: ${rootAbs}`);
-}
-
-let scanConfig: ResolvedScanConfig;
-try {
-  scanConfig = resolveScanConfig(rootAbs, {
-    configPath: args.configPath,
-    scopeFlags: args.scopeFlags,
-    gate: args.gate,
-  });
-} catch (error) {
-  fail(String(error).replace(/^Error: /, ''));
-}
-
-const report = buildReport(rootAbs, scanConfig, { references: args.references });
-
-let baseline: Report | null = null;
-let diff: ReturnType<typeof computeDiff> | null = null;
-if (args.diff !== null) {
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(fs.readFileSync(args.diff, 'utf8'));
-  } catch (error) {
-    fail(`--diff: could not read/parse baseline report at ${args.diff}: ${String(error)}`);
-  }
-  if (!looksLikeReport(parsed)) {
-    fail(
-      `--diff: ${args.diff} does not look like a harness-score report ` +
-        '(expected the JSON output of a previous --json run).',
-    );
-  }
-  baseline = parsed;
-  if (!reportScopeIsComplete(baseline, 'maturity')) {
-    fail('--diff: baseline maturity report is incomplete and cannot be compared.');
-  }
-  if (!reportScopeIsComplete(report, 'maturity')) {
-    fail('--diff: current maturity report is incomplete and cannot be compared.');
-  }
-  diff = computeDiff(baseline, report);
-}
-
-if (args.json) {
-  const payload = diff ? { current: report, baseline, diff } : report;
-  process.stdout.write(`${JSON.stringify(payload, null, 2)}\n`);
-} else if (!args.quiet) {
-  process.stdout.write(`${renderTerminal(report, diff)}\n`);
-}
-
-if (args.md !== null) {
-  const markdown = renderMarkdown(report, diff);
-  if (args.md === '-') {
-    process.stdout.write(markdown);
-  } else {
-    fs.writeFileSync(args.md, markdown, 'utf8');
-    if (!args.quiet) process.stderr.write(`markdown report written to ${args.md}\n`);
-  }
-}
-
-if (args.badge !== null) {
-  fs.writeFileSync(args.badge, renderBadge(report), 'utf8');
-  if (!args.quiet) process.stderr.write(`badge written to ${args.badge}\n`);
-}
-
-const incompleteScopes = incompleteRequestedScopes(report);
-for (const scope of incompleteScopes) {
-  const reasons = reportVerdict(report, scope).reasons.map(formatIncompleteReason).join('; ');
-  process.stderr.write(
-    `harness-score: ${scope} scan is incomplete; no authoritative ${scope} verdict is available` +
-      `${reasons ? `: ${reasons}` : '.'}\n`,
-  );
-}
-
-const exitCode = gateExitCode(report, args.minLevel);
-if (exitCode === 2) {
-  process.exit(2);
-}
-
-if (exitCode === 1 && args.minLevel !== null) {
-  const level = gatedLevel(report);
-  process.stderr.write(
-    `harness-score: ${report.gate} L${level.index} is below required L${args.minLevel} — ` +
-      `missing: ${level.nextLevelGaps.join('; ') || 'see failed checks'}\n`,
-  );
-  process.exit(1);
+  process.exitCode = runTeam(args);
+} else {
+  runSingle(args);
 }

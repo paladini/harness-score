@@ -136,6 +136,17 @@ describe('team mode', () => {
     expect(team.repos[0]!.score).toEqual(report.effective.score);
   });
 
+  test('rejects repositories measured with different gates', () => {
+    const maturity = score(path.join(FIXTURES, 'level-2'));
+    const effective = score(path.join(FIXTURES, 'level-3'), { gate: 'effective' });
+    expect(() =>
+      buildTeamReport([
+        { path: 'a', report: maturity },
+        { path: 'b', report: effective },
+      ]),
+    ).toThrow('different gates (effective, maturity)');
+  });
+
   test('needs at least one repository', () => {
     expect(() => buildTeamReport([])).toThrow('at least one repository');
   });
