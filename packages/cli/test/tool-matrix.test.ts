@@ -94,6 +94,13 @@ describe('docs/guide/multi-harness.md support matrix', () => {
     },
   );
 
+  test('replaceBlock keeps CRLF line endings', () => {
+    const page = ['# t', matrix.START, 'old', matrix.END, ''].join('\r\n');
+    expect(matrix.replaceBlock(page, 'a\nb')).toBe(
+      ['# t', matrix.START, 'a', 'b', matrix.END, ''].join('\r\n'),
+    );
+  });
+
   test('replaceBlock refuses a page without markers', () => {
     expect(() => matrix.replaceBlock('# no table', 'x')).toThrow(/markers/);
   });

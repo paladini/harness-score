@@ -1,4 +1,3 @@
-#!/usr/bin/env node
 /**
  * Renders the "Supported tools" matrix in docs/guide/multi-harness.md (and its
  * four translations) from PATH_SPECS in packages/cli/src/harness/registry.ts.
@@ -190,7 +189,10 @@ export function replaceBlock(page, table) {
   if (start === -1 || end === -1 || end < start) {
     throw new Error('tool-matrix markers not found');
   }
-  return `${page.slice(0, start + START.length)}\n${table}\n${page.slice(end)}`;
+  // Keep the page's line endings (Windows checkouts may use CRLF).
+  const eol = page.includes('\r\n') ? '\r\n' : '\n';
+  const body = table.replace(/\r?\n/g, eol);
+  return `${page.slice(0, start + START.length)}${eol}${body}${eol}${page.slice(end)}`;
 }
 
 export function pagePath(repoRoot, locale) {
@@ -223,5 +225,5 @@ async function main() {
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  await main();
+  main();
 }
