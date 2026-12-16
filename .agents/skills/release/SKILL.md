@@ -8,7 +8,8 @@ description: Use when the user asks to release, publish, or version-bump harness
 Release artifacts are **English** unless the user explicitly requests another
 language: changeset bodies, `CHANGELOG.md` entries, and GitHub release notes.
 Credit contributors with explicit `@handle` lines in the changeset when they
-are not the merge author.
+are not the merge author. Each credit says what they did and links the PR or
+issue: `Thanks to [@handle](https://github.com/handle) for reporting this in [#46](https://github.com/paladini/harness-score/issues/46).`
 
 1. Confirm every user-facing change has a changeset with an English summary
    and explicit contributor credit when applicable. Commit metadata alone is

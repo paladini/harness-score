@@ -3,7 +3,7 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { extractContributors, extractReleaseSection } from './release-notes.mjs';
+import { extractContributions, extractContributors, extractReleaseSection } from './release-notes.mjs';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SEMVER_PATTERN = /^\d+\.\d+\.\d+$/;
@@ -66,6 +66,13 @@ export function validateRepositoryRelease({ root = ROOT, expectedVersion, releas
   }
 
   const contributors = extractContributors(section);
+  const warnings = extractContributions(section)
+    .filter(({ links }) => links.length === 0)
+    .map(
+      ({ handle, change }) =>
+        `Credit for @${handle}${change ? ` on "${change}"` : ''} links no pull request or issue; ` +
+        'add one, e.g. "Thanks to [@handle](https://github.com/handle) for reporting this in [#46](https://github.com/paladini/harness-score/issues/46)."',
+    );
   if (releaseBody !== undefined) {
     const requiredFragments = [
       `Harness Score v${expectedVersion}`,
@@ -87,7 +94,7 @@ export function validateRepositoryRelease({ root = ROOT, expectedVersion, releas
     }
   }
 
-  return { contributors, errors, version: expectedVersion };
+  return { contributors, errors, warnings, version: expectedVersion };
 }
 
 function parseArgs(argv) {
@@ -117,6 +124,9 @@ export function main(argv = process.argv.slice(2)) {
     releaseBody,
   });
 
+  for (const warning of result.warnings) {
+    console.warn(process.env.GITHUB_ACTIONS ? `::warning::${warning}` : `warning: ${warning}`);
+  }
   if (result.errors.length > 0) {
     for (const error of result.errors) console.error(`- ${error}`);
     throw new Error(`Release validation failed with ${result.errors.length} error(s).`);

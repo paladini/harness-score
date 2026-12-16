@@ -10,7 +10,13 @@ const CATEGORY_TITLES = new Map([
   ['Minor Changes', 'New features'],
   ['Patch Changes', 'Fixes and improvements'],
 ]);
-const CREDIT_PATTERN = /Thanks(?:\s+also)?\s+to\s+\[@([^\]]+)\]\((https:\/\/github\.com\/[^)]+)\)[^.]*\./gi;
+// A credit sentence ends at a period followed by whitespace or the end, so
+// links inside it (for example `in [#46](https://github.com/...)`) are kept.
+const CREDIT_PATTERN =
+  /Thanks(?:\s+also)?\s+to\s+\[@([^\]]+)\]\((https:\/\/github\.com\/[^)\s]+)\)([^\n]*?)\.(?=\s|$)/gi;
+const LINK_PATTERN =
+  /\[[^\]]+\]\(https:\/\/github\.com\/[^)\s]+\/(?:issues|pull|discussions)\/\d+[^)\s]*\)|https:\/\/github\.com\/[^\s)]+\/(?:issues|pull|discussions)\/\d+/g;
+const SUMMARY_LIMIT = 90;
 const SEMVER_PATTERN = /^\d+\.\d+\.\d+$/;
 
 export function extractReleaseSection(changelog, version) {
@@ -35,9 +41,86 @@ export function extractContributors(section) {
   return [...contributors].map(([handle, url]) => ({ handle, url }));
 }
 
+/** Split a changelog section into its top-level `- ` entries (with continuation lines). */
+function splitEntries(section) {
+  const entries = [];
+  let current = null;
+  for (const line of section.replaceAll('\r\n', '\n').split('\n')) {
+    if (line.startsWith('- ')) {
+      current = [line.slice(2)];
+      entries.push(current);
+    } else if (line.startsWith('#')) {
+      current = null;
+    } else if (current) {
+      current.push(line);
+    }
+  }
+  return entries.map((lines) => lines.join('\n'));
+}
+
+function summarizeChange(entry) {
+  const text = entry
+    .replace(new RegExp(CREDIT_PATTERN.source, CREDIT_PATTERN.flags), '')
+    .replace(/^[0-9a-f]{7,40}:\s+/i, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  const sentence = text.match(/^.*?[.!?](?=\s|$)/)?.[0] ?? text;
+  if (sentence.length <= SUMMARY_LIMIT) return sentence;
+  const cut = sentence.slice(0, SUMMARY_LIMIT);
+  return `${cut.slice(0, cut.lastIndexOf(' ')).replace(/[,;:]$/, '')}…`;
+}
+
+/**
+ * Every credit with what it was for: the reason written in the credit
+ * sentence, the PR/issue links it names, and a short summary of the change it
+ * is attached to. Credits outside a list entry get an empty change summary.
+ */
+export function extractContributions(section) {
+  const contributions = [];
+  const entries = splitEntries(section);
+  const sources = entries.length ? entries : [section];
+  for (const entry of sources) {
+    const change = entries.length ? summarizeChange(entry) : '';
+    for (const match of entry.matchAll(new RegExp(CREDIT_PATTERN.source, CREDIT_PATTERN.flags))) {
+      const reason = match[3].trim().replace(/^for\s+/i, '');
+      contributions.push({
+        handle: match[1],
+        url: match[2],
+        reason: reason || 'helping improve Harness Score',
+        links: [...reason.matchAll(LINK_PATTERN)].map((link) => link[0]),
+        change,
+      });
+    }
+  }
+  return contributions;
+}
+
+function formatContribution({ reason, change }) {
+  return change ? `${reason}: ${change}` : reason;
+}
+
+function formatContributorSection(contributions) {
+  const byHandle = new Map();
+  for (const contribution of contributions) {
+    const list = byHandle.get(contribution.handle) ?? [];
+    list.push(contribution);
+    byHandle.set(contribution.handle, list);
+  }
+  const lines = [];
+  for (const [handle, list] of byHandle) {
+    const person = `[@${handle}](${list[0].url})`;
+    if (list.length === 1) {
+      lines.push(`- ${person} for ${formatContribution(list[0])}`);
+      continue;
+    }
+    lines.push(`- ${person} for:`);
+    for (const contribution of list) lines.push(`  - ${formatContribution(contribution)}`);
+  }
+  return lines;
+}
+
 function formatChanges(section) {
   return section
-    .replace(new RegExp(CREDIT_PATTERN.source, CREDIT_PATTERN.flags), '')
     .replace(/^(\s*-\s+)[0-9a-f]{7,40}:\s+/gim, '$1')
     .replace(/^### (Major Changes|Minor Changes|Patch Changes)$/gm, (_, category) => {
       return `#### ${CATEGORY_TITLES.get(category)}`;
@@ -57,7 +140,7 @@ export function generateReleaseNotes({ version, section, summary }) {
   }
 
   const changes = formatChanges(section);
-  const contributors = extractContributors(section);
+  const contributions = extractContributions(section);
   const changeCount = countTopLevelChanges(changes);
   const introduction =
     summary?.trim() ||
@@ -65,14 +148,14 @@ export function generateReleaseNotes({ version, section, summary }) {
       changeCount === 1 ? 'user-facing improvement' : 'user-facing improvements'
     }.`;
   const major = version.split('.')[0];
-  const contributorSection = contributors.length
+  const contributorSection = contributions.length
     ? [
         '',
         '### Contributors',
         '',
-        ...contributors.map(
-          ({ handle, url }) => `- Thanks to [@${handle}](${url}) for helping improve Harness Score.`,
-        ),
+        'Thank you to everyone who helped with this release:',
+        '',
+        ...formatContributorSection(contributions),
       ]
     : [];
 

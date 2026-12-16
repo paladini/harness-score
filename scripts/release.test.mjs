@@ -4,7 +4,12 @@ import { tmpdir } from 'node:os';
 import * as path from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { extractContributors, extractReleaseSection, generateReleaseNotes } from './release-notes.mjs';
+import {
+  extractContributions,
+  extractContributors,
+  extractReleaseSection,
+  generateReleaseNotes,
+} from './release-notes.mjs';
 import { validateRepositoryRelease } from './validate-release.mjs';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -34,7 +39,13 @@ test('renders polished notes and promotes contributor credit', () => {
   assert.match(notes, /- Fix generated files\./);
   assert.doesNotMatch(notes, /abc1234:/);
   assert.match(notes, /### Contributors/);
-  assert.equal(notes.match(/@contributor/g)?.length, 1);
+  // Credit stays under its change and the contributor list says what it was for.
+  assert.match(notes, /- Fix generated files\.\n\n {2}Thanks to \[@contributor\]/);
+  assert.match(
+    notes,
+    /- \[@contributor\]\(https:\/\/github\.com\/contributor\) for contributing this fix: Fix generated files\./,
+  );
+  assert.doesNotMatch(notes, /for helping improve Harness Score/);
   assert.match(notes, /paladini\/harness-score@v1/);
 });
 
@@ -44,6 +55,44 @@ test('deduplicates contributor handles', () => {
 Thanks also to [@person](https://github.com/person) for another fix.`);
 
   assert.deepEqual(contributors, [{ handle: 'person', url: 'https://github.com/person' }]);
+});
+
+test('keeps PR and issue links and groups several contributions per person', () => {
+  const section = `### Patch Changes
+
+- Detect PHP projects. Also more text here.
+
+  Thanks to [@ana](https://github.com/ana) for reporting this in [#46](https://github.com/paladini/harness-score/issues/46).
+  Thanks to [@bo](https://github.com/bo) for contributing this change in https://github.com/paladini/harness-score/pull/50.
+- Detect Buildkite pipelines.
+
+  Thanks to [@ana](https://github.com/ana) for reporting a Buildkite gap.`;
+  const contributions = extractContributions(section);
+  assert.deepEqual(
+    contributions.map(({ handle, links, change }) => ({ handle, links, change })),
+    [
+      {
+        handle: 'ana',
+        links: ['[#46](https://github.com/paladini/harness-score/issues/46)'],
+        change: 'Detect PHP projects.',
+      },
+      {
+        handle: 'bo',
+        links: ['https://github.com/paladini/harness-score/pull/50'],
+        change: 'Detect PHP projects.',
+      },
+      { handle: 'ana', links: [], change: 'Detect Buildkite pipelines.' },
+    ],
+  );
+  const notes = generateReleaseNotes({ version: '1.2.3', section, summary: 'x' });
+  assert.match(
+    notes,
+    /- \[@ana\]\(https:\/\/github\.com\/ana\) for:\n {2}- reporting this in \[#46\]\(https:\/\/github\.com\/paladini\/harness-score\/issues\/46\): Detect PHP projects\.\n {2}- reporting a Buildkite gap: Detect Buildkite pipelines\./,
+  );
+  assert.deepEqual(
+    extractContributors(section).map(({ handle }) => handle),
+    ['ana', 'bo'],
+  );
 });
 
 test('validates the repository release surfaces and contributor notes', () => {
@@ -98,6 +147,8 @@ test('rejects release notes that omit required contributor credit', () => {
       root: fixture,
     });
     assert.deepEqual(withCredit.errors, []);
+    assert.equal(withCredit.warnings.length, 1);
+    assert.match(withCredit.warnings[0], /@contributor.*links no pull request or issue/);
     const withoutCredit = validateRepositoryRelease({
       expectedVersion: packageJson.version,
       releaseBody: body.replaceAll('@contributor', '@someone-else'),

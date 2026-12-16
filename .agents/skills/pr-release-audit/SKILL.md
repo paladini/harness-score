@@ -32,7 +32,9 @@ When a PR adds or changes support for a tool, file path or config format:
 - Every user-facing change has a changeset with an English summary.
 - Credit is explicit text, not commit trailers: name the PR author and every
   real contributor, and the **issue author** when the PR fixes a reported
-  issue, e.g. `Thanks to @handle for reporting this.` Use exact public
+  issue, e.g. `Thanks to [@handle](https://github.com/handle) for reporting
+  this in [#46](https://github.com/paladini/harness-score/issues/46).` Each
+  credit says what the person did and links the PR or issue. Use exact public
   handles; never invent one; ask when unsure. Do not credit reviewers or the
   merger unless they contributed.
 - If a merged PR's pending changeset lacks credit, report it and fix it only
