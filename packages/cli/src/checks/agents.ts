@@ -13,10 +13,11 @@ function agentMetadata(file: string, content: string): Record<string, string> | 
 
 /**
  * Kiro agents may be JSON or Markdown, and the file path is the agent's name;
- * JetBrains Junie also falls back to the file name when `name` is missing. So
+ * JetBrains Junie falls back to the file name when `name` is missing, and Kilo
+ * Code always names an agent after its file. So
  * only a description is required there. Every other tool needs name + description.
  */
-const FILENAME_IS_NAME = /(^|\/)\.(?:kiro|junie)\/agents\//;
+const FILENAME_IS_NAME = /(^|\/)\.(?:kiro|junie|kilo)\/agents\//;
 
 function declaresNameAndDescription(file: string, content: string | null): boolean {
   if (!content) return false;
@@ -37,7 +38,7 @@ export const agentChecks: Check[] = [
     title: 'Custom subagent defined',
     points: 3,
     remediation:
-      'Create a subagent definition (.cursor/agents/, .claude/agents/, .opencode/agents/, .codex/agents/*.toml, .gemini/agents/, .kiro/agents/, or .junie/agents/) for a purpose-built delegate (planning, review, release…).',
+      'Create a subagent definition (.cursor/agents/, .claude/agents/, .opencode/agents/, .codex/agents/*.toml, .gemini/agents/, .kiro/agents/, .junie/agents/, or .kilo/agents/) for a purpose-built delegate (planning, review, release…).',
     run(ctx) {
       const agents = collectSubagents(ctx);
       return agents.length > 0
@@ -45,7 +46,7 @@ export const agentChecks: Check[] = [
         : {
             passed: false,
             evidence:
-              'No subagent files found (.cursor/agents, .claude/agents, .opencode/agents, .codex/agents, .kiro/agents, .junie/agents, or plugin agents/).',
+              'No subagent files found (.cursor/agents, .claude/agents, .opencode/agents, .codex/agents, .kiro/agents, .junie/agents, .kilo/agents, or plugin agents/).',
           };
     },
   },

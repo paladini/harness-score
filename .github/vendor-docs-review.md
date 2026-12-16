@@ -39,6 +39,7 @@ The CLI itself stays offline and deterministic: this review is a maintenance pro
 - [ ] Gemini CLI (`gemini-cli`): [hooks](https://geminicli.com/docs/hooks/), [subagents](https://www.geminicli.com/docs/core/subagents), [skills](https://geminicli.com/docs/cli/skills/), [custom commands](https://geminicli.com/docs/cli/custom-commands/), [GEMINI.md](https://geminicli.com/docs/cli/gemini-md)
 - [ ] Kiro (`kiro`): [configuration](https://kiro.dev/docs/configuration/), [steering](https://kiro.dev/docs/steering/), [hooks](https://kiro.dev/docs/hooks/), [custom agents](https://kiro.dev/docs/custom-agents/), [skills](https://kiro.dev/docs/skills/), [workflows](https://kiro.dev/docs/workflows/)
 - [ ] JetBrains Junie (`junie`): [guidelines](https://junie.jetbrains.com/docs/guidelines-and-memory.html), [skills](https://junie.jetbrains.com/docs/agent-skills.html), [slash commands](https://junie.jetbrains.com/docs/custom-slash-commands.html), [subagents](https://junie.jetbrains.com/docs/junie-cli-subagents.html), [MCP](https://junie.jetbrains.com/docs/junie-cli-mcp-configuration.html), [hooks](https://junie.jetbrains.com/docs/junie-cli-hooks.html)
+- [ ] Kilo Code (`kilo`): [custom rules](https://kilo.ai/docs/customize/custom-rules), [skills](https://kilo.ai/docs/customize/skills), [workflows](https://kilo.ai/docs/customize/workflows), [custom subagents](https://kilo.ai/docs/customize/custom-subagents), [MCP](https://kilo.ai/docs/automate/mcp/using-in-kilo-code), [plugins](https://kilo.ai/docs/automate/extending/plugins)
 
 ## Tracked, not yet supported
 

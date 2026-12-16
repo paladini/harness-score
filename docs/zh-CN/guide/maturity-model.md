@@ -9,7 +9,7 @@
 
 - **确定性。** 每个 check 都是 filesystem 事实：文件是否存在、能否解析、是否匹配某模式。不调用 model、不做 judgment calls、不访问 network。
 - **两种分数。** **Maturity**（仅 repo）是 CI 与 badge 的官方等级。**Effective**（repo ∪ 可选全局 scope）反映开发者机器上 agent 可能看到的内容 — 见 [指标与代码](./metrics-and-codes#scores-maturity-vs-effective)。
-- **Harness 无关，Cursor 为旗舰示例。** 任意受支持的 AI-first 工具的 rules、skills、hooks、commands（[支持矩阵](./multi-harness)中的 13 种工具：Cursor / Grok Build、Claude Code、GitHub Copilot、Codex、Devin Local（含旧版 Windsurf）、Cline、Continue、OpenCode、Antigravity、Gemini CLI、JetBrains Junie、Kiro、Zed）均通过 OR 语义评分 — 配置一个工具即可。Universal harness 基础设施（tests、linters、types、CI）无论 IDE 如何，都构成同一套控制系统。
+- **Harness 无关，Cursor 为旗舰示例。** 任意受支持的 AI-first 工具的 rules、skills、hooks、commands（[支持矩阵](./multi-harness)中的 14 种工具：Cursor / Grok Build、Claude Code、GitHub Copilot、Codex、Devin Local（含旧版 Windsurf）、Cline、Continue、OpenCode、Antigravity、Gemini CLI、JetBrains Junie、Kilo Code、Kiro、Zed）均通过 OR 语义评分 — 配置一个工具即可。Universal harness 基础设施（tests、linters、types、CI）无论 IDE 如何，都构成同一套控制系统。
 - **阶梯，而非 grade。** Levels 按 harness *形态*（哪些 dimensions 被覆盖）门禁，而不只看 raw percentage — 八十分的 guides 配零 sensors，称不上 maturity。
 
 ## 六个维度

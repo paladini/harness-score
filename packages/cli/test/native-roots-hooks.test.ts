@@ -113,6 +113,12 @@ const canonicalExamples = [
   '.junie/commands/example.md',
   '.junie/agents/example.md',
   '.junie/mcp/mcp.json',
+  '.kilo/rules/example.md',
+  '.kilocode/rules/example.md',
+  '.kilo/skills/example/SKILL.md',
+  '.kilo/commands/example.md',
+  '.kilocode/workflows/example.md',
+  '.kilo/agents/example.md',
 ];
 
 function checkOutcomes(ctx: ScanContext, ids: string[]): Promise<boolean[]> {
@@ -141,6 +147,7 @@ describe('tool-native scan roots', () => {
       'copilot',
       'devin',
       'junie',
+      'kilo',
       'kiro',
       'opencode',
       'zed',

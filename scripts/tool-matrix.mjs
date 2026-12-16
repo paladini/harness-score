@@ -32,6 +32,7 @@ export const ROOT_GUIDES = [
   { toolId: 'junie', kind: 'rules', label: '`.junie/AGENTS.md`', note: null },
   { toolId: 'junie', kind: 'rules', label: '`.junie/guidelines.md`', note: 'legacy' },
   { toolId: 'junie', kind: 'rules', label: '`AGENTS.md`' },
+  { toolId: 'kilo', kind: 'rules', label: '`AGENTS.md`' },
 ];
 
 /**
@@ -145,6 +146,27 @@ export const DETECTED = [
     label: '`.agents/skills/**/SKILL.md`',
     example: '.agents/skills/deploy/SKILL.md',
     note: 'shared',
+  },
+  {
+    toolId: 'kilo',
+    kind: 'skills',
+    label: '`.agents/skills/**/SKILL.md`',
+    example: '.agents/skills/deploy/SKILL.md',
+    note: 'shared',
+  },
+  {
+    toolId: 'kilo',
+    kind: 'hooks',
+    label: '`.kilo/plugin/*.{ts,js}`',
+    example: '.kilo/plugins/guard.ts',
+    note: 'detectedOnly',
+  },
+  {
+    toolId: 'kilo',
+    kind: 'hooks',
+    label: '`.kilo/plugin/*.{ts,js}`',
+    example: '.kilo/plugin/guard.ts',
+    note: 'detectedOnly',
   },
   {
     toolId: 'zed',

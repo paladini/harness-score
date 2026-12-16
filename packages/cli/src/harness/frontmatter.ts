@@ -33,6 +33,8 @@ function autoLoadsWithoutFrontmatter(path: string, toolId: ToolId, content: stri
   if (toolId === 'grok-build') return true;
   // Junie loads every .junie/rules/*.md and legacy .junie/guidelines/ file; no front matter contract.
   if (toolId === 'junie') return true;
+  // Kilo Code rules are plain Markdown loaded from .kilo/rules/ (and legacy .kilocode/rules/).
+  if (toolId === 'kilo') return true;
   return /\/(AGENT|AGENTS|AGENTS\.local|CLAUDE|GEMINI)\.md$/.test(path);
 }
 
@@ -141,6 +143,7 @@ export function ruleIsScoped(
     case 'zed':
     case 'grok-build':
     case 'junie':
+    case 'kilo':
       return false;
     default:
       return false;
@@ -160,7 +163,8 @@ export function countRuleScopes(rules: HarnessArtifact[], read: (p: string) => s
         claudeRuleIsAlwaysOn(rule.path, content) ||
         rule.toolId === 'kiro' ||
         rule.toolId === 'grok-build' ||
-        rule.toolId === 'junie'
+        rule.toolId === 'junie' ||
+        rule.toolId === 'kilo'
       ) {
         alwaysOn += 1;
       }
@@ -174,6 +178,7 @@ export function countRuleScopes(rules: HarnessArtifact[], read: (p: string) => s
       (rule.toolId === 'kiro' && (fm.inclusion ?? 'always') === 'always') ||
       rule.toolId === 'grok-build' ||
       rule.toolId === 'junie' ||
+      rule.toolId === 'kilo' ||
       claudeRuleIsAlwaysOn(rule.path, content)
     ) {
       alwaysOn += 1;
