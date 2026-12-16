@@ -19,7 +19,7 @@ Scanner tool-specific artifacts के लिए **OR semantics** उपयो�
 - `.cursor/rules/*.mdc` **या** `.windsurf/rules/*.md` **या** `.clinerules/*.md` **या** `.claude/rules/**/*.md` **या** code subdirectory में nested `AGENTS.md` / `CLAUDE.md` → **rules** में गिनता है
 - `.cursor/hooks.json` **या** `hooks` section वाला `.claude/settings.json` **या** `.devin/hooks.v1.json` **या** `hooks` section वाला `.devin/config.json` → **hooks** में गिनता है
 - `.cursor/skills/<name>/SKILL.md` **या** `.claude/skills/<name>/SKILL.md` **या** `.devin/skills/<name>/SKILL.md` → **skills** में गिनता है
-- `.cursor/agents/*.md` **या** `.claude/agents/*.md` **या** `.opencode/agents/*.md` → **subagents** में गिनता है
+- `.cursor/agents/*.md` **या** `.claude/agents/*.md` **या** `.opencode/agents/*.md` **या** `.codex/agents/*.toml` → **subagents** में गिनता है
 - root `AGENTS.md` **या** `CLAUDE.md` **या** `GEMINI.md` **या** `.claude/CLAUDE.md` **या** `.claude/AGENTS.md` → **context guides** में गिनता है
 
 सब configure करना ज़रूरी नहीं — एक काफी है। v0.5.0 से दूसरा tool जोड़ने से score कभी *कम* नहीं होता: कई hooks config होने पर सबसे अधिक registered events वाला जीतता है।
@@ -37,7 +37,7 @@ Harness Score ये artifacts पहचानता है (exact patterns scan
 | **Cline** | `.clinerules/*.md`, `.cline/rules/*.md`, legacy `.clinerules` | `.cline/skills/*/SKILL.md` | — | — | — | — |
 | **Continue** | `.continue/rules/*.md` | — | `.continue/prompts/*` | — | — | `.continue/mcpServers/*.{json,yaml,yml}` |
 | **GitHub Copilot** | `.github/copilot-instructions.md`, `.github/instructions/*.instructions.md` | `.github/skills/*/SKILL.md` | `.github/prompts/*.prompt.md` | `.github/agents/*.md` custom agents detect होते हैं, लेकिन delegable subagents नहीं गिने जाते | `.github/hooks/*.json` | `.vscode/mcp.json` |
-| **Codex** | nested `AGENTS.md` files | `.agents/skills/*/SKILL.md` | — | — | `.codex/hooks.json`, `.codex/config.toml` में `[[hooks.*]]` | `.codex/config.toml` में `[mcp_servers.*]` |
+| **Codex** | nested `AGENTS.md` files; `.codex/rules/*.rules` (केवल detection, score नहीं) | `.agents/skills/*/SKILL.md` | — | `.codex/agents/*.toml` | `.codex/hooks.json`, `.codex/config.toml` में `[[hooks.*]]` | `.codex/config.toml` में `[mcp_servers.*]` |
 | **Gemini / Antigravity** | `.agents/rules/`, `.agent/rules/`, `.gemini/rules/`, nested `GEMINI.md` | `.agents/skills/*/SKILL.md` | `.agents/workflows/`, `.agent/workflows/` | — | — | `.agents/mcp_config.json`, `.agent/mcp_config.json` |
 | **OpenCode** | shared `AGENTS.md` instructions | `.opencode/skills/*/SKILL.md` और root `*.md` | `.opencode/commands/**/*.md` | `.opencode/agents/*.md` | — | `opencode.json[c]` |
 | **Zed** | `.rules` (legacy); shared `AGENTS.md` | `.agents/skills/*/SKILL.md` | `.zed/commands/*.md` (existing format) | — | — | — |
@@ -101,7 +101,7 @@ Cursor User Rules जो केवल IDE settings UI में हैं, द�
 | **Windsurf / Cascade** | `~/.codeium/windsurf/memories/global_rules.md` → `.windsurf/rules/…`, `~/.windsurf/{rules,workflows}/`, `~/.codeium/windsurf/global_workflows/` | Cascade के legacy paths; undocumented MCP/hooks aliases नहीं |
 | **Cline** | `~/Documents/Cline/Rules/*.md`, `~/.cline/rules/`, `~/.cline/skills/` | Rules fallback: `~/Cline/Rules` |
 | **Continue** | `~/.continue/{rules,prompts,mcpServers}/` | `config.yaml` inline rules parse नहीं (v1) |
-| **Codex / Antigravity** | `~/.agents/{skills,rules,workflows}/`, `~/.agent/…`, `~/.gemini/rules/`, `~/.codex/{skills,hooks.json,config.toml}`, `~/.agents/AGENTS.md` | |
+| **Codex / Antigravity** | `~/.agents/{skills,rules,workflows}/`, `~/.agent/…`, `~/.gemini/rules/`, `~/.codex/{skills,agents,rules,hooks.json,config.toml}`, `~/.agents/AGENTS.md` | |
 | **OpenCode** | `$XDG_CONFIG_HOME/opencode/{agents,commands,skills}/`, `opencode.json[c]` | |
 | **Zed** | `~/.agents/skills/`, `~/.config/zed/AGENTS.md` या `%APPDATA%\Zed\AGENTS.md`, `~/.zed/commands/` | User instructions shared context guide से map होते हैं |
 | **GitHub Copilot** | `~/.copilot/{skills,agents,hooks}/` | User hooks recognized; global instructions UI/config में managed |

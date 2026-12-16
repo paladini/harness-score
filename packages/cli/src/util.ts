@@ -197,3 +197,47 @@ export function safeJsonParse(content: string): unknown | undefined {
     return undefined;
   }
 }
+
+/**
+ * Minimal TOML reader for the top-level string keys of a standalone agent file
+ * (Codex `.codex/agents/*.toml`). Reads `key = "…"`, `key = '…'` and
+ * triple-quoted multi-line strings until the first `[table]` header; other
+ * value types and nested tables are ignored. Determinism over full TOML
+ * compliance, and no runtime dependency.
+ */
+export function parseTomlTopLevelStrings(content: string): Record<string, string> {
+  const result: Record<string, string> = {};
+  const lines = content.replace(/^﻿/, '').split(/\r?\n/);
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i]!.trim();
+    if (line.startsWith('[')) break;
+    const kv = line.match(/^([A-Za-z_][\w-]*)\s*=\s*(.*)$/);
+    if (!kv) continue;
+    const key = kv[1]!;
+    const raw = kv[2]!;
+    const delimiter = raw.startsWith('"""') ? '"""' : raw.startsWith("'''") ? "'''" : null;
+    if (delimiter) {
+      const parts: string[] = [];
+      let rest = raw.slice(3);
+      while (!rest.includes(delimiter) && i + 1 < lines.length) {
+        parts.push(rest);
+        rest = lines[++i]!;
+      }
+      parts.push(rest.split(delimiter)[0]!);
+      result[key] = parts.join('\n').trim();
+      continue;
+    }
+    const basic = raw.match(/^"((?:[^"\\]|\\.)*)"/);
+    if (basic) {
+      try {
+        result[key] = String(JSON.parse(`"${basic[1]!}"`)).trim();
+      } catch {
+        result[key] = basic[1]!.trim();
+      }
+      continue;
+    }
+    const literal = raw.match(/^'([^']*)'/);
+    if (literal) result[key] = literal[1]!.trim();
+  }
+  return result;
+}

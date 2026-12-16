@@ -195,6 +195,8 @@ function userHarnessDirs(home: string, xdg: string): Array<[string, string]> {
     [path.join(home, '.claude', 'agents'), '.claude/agents'],
     // Codex / Antigravity skills (shared .agents/skills layout)
     [path.join(home, '.codex', 'skills'), '.agents/skills'],
+    [path.join(home, '.codex', 'agents'), '.codex/agents'],
+    [path.join(home, '.codex', 'rules'), '.codex/rules'],
     [path.join(home, '.agents', 'skills'), '.agents/skills'],
     [path.join(home, '.agents', 'rules'), '.agents/rules'],
     [path.join(home, '.agent', 'rules'), '.agent/rules'],

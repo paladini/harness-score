@@ -19,7 +19,7 @@ O scanner usa **semântica OR** para artefatos específicos de ferramenta. Cada 
 - `.cursor/rules/*.mdc`, `.cline/rules/*.md`, `.devin/rules/*.md`, `.github/copilot-instructions.md`, `.github/instructions/*.instructions.md` ou `AGENTS.md` / `CLAUDE.md` aninhados → conta para **rules**
 - `.cursor/hooks.json`, `.github/hooks/*.json`, `.codex/hooks.json`, `.claude/settings.json` ou hooks do Devin → conta para **hooks**
 - `.cursor/skills/<name>/SKILL.md`, `.cline/skills/<name>/SKILL.md`, `.github/skills/<name>/SKILL.md` ou `.agents/skills/<name>/SKILL.md` compartilhado → conta para **skills**
-- `.cursor/agents/*.md`, `.claude/agents/*.md`, `.opencode/agents/*.md` ou `.devin/agents/*.md` → conta para **subagents**
+- `.cursor/agents/*.md`, `.claude/agents/*.md`, `.opencode/agents/*.md`, `.devin/agents/*.md` ou `.codex/agents/*.toml` → conta para **subagents**
 - `AGENTS.md`, `AGENT.md`, `AGENTS.local.md`, `CLAUDE.md` ou `GEMINI.md` na raiz, ou `.claude/CLAUDE.md` / `.claude/AGENTS.md` → conta para **guias de contexto**
 
 Você não precisa configurar todos — um basta. Desde v0.5.0, adicionar segunda ferramenta nunca *abaixa* sua pontuação: quando várias configs de hooks existem, vence a com mais eventos registrados.
@@ -38,7 +38,7 @@ O Harness Score reconhece estes artefatos (padrões exatos no registry do scanne
 | **Cline** | `.clinerules/*.md`, `.cline/rules/*.md`, `.clinerules` legado | `.cline/skills/*/SKILL.md` | — | — | — | — |
 | **Continue** | `.continue/rules/*.md` | — | `.continue/prompts/*` | — | — | `.continue/mcpServers/*.{json,yaml,yml}` |
 | **GitHub Copilot** | `.github/copilot-instructions.md`, `.github/instructions/*.instructions.md` | `.github/skills/*/SKILL.md` | `.github/prompts/*.prompt.md` | Agentes personalizados em `.github/agents/*.md` são detectados, mas não contam como subagents delegáveis | `.github/hooks/*.json` | `.vscode/mcp.json` |
-| **Codex** | `AGENTS.md` aninhados | `.agents/skills/*/SKILL.md` | — | — | `.codex/hooks.json`, `[[hooks.*]]` em `.codex/config.toml` | `[mcp_servers.*]` em `.codex/config.toml` |
+| **Codex** | `AGENTS.md` aninhados; `.codex/rules/*.rules` (detectado, sem pontuar) | `.agents/skills/*/SKILL.md` | — | `.codex/agents/*.toml` | `.codex/hooks.json`, `[[hooks.*]]` em `.codex/config.toml` | `[mcp_servers.*]` em `.codex/config.toml` |
 | **Gemini / Antigravity** | `.agents/rules/`, `.agent/rules/`, `.gemini/rules/`, `GEMINI.md` aninhados | `.agents/skills/*/SKILL.md` | `.agents/workflows/`, `.agent/workflows/` | — | — | `.agents/mcp_config.json`, `.agent/mcp_config.json` |
 | **OpenCode** | instruções compartilhadas `AGENTS.md` | `.opencode/skills/*/SKILL.md` e `*.md` na raiz | `.opencode/commands/**/*.md` | `.opencode/agents/*.md` | — | `opencode.json[c]` |
 | **Zed** | `.rules` (legado); `AGENTS.md` compartilhado | `.agents/skills/*/SKILL.md` | `.zed/commands/*.md` (formato existente) | — | — | — |
@@ -51,6 +51,8 @@ Os caminhos refletem a documentação oficial atual. Consulte as referências de
 [personalizações do Devin Local](https://docs.devin.ai/desktop/devin-local/customizations).
 Os hooks TOML do Codex estão na [documentação de hooks](https://learn.chatgpt.com/docs/hooks)
 e na [referência de configuração](https://learn.chatgpt.com/docs/config-file/config-advanced).
+Os [agentes personalizados](https://learn.chatgpt.com/docs/agent-configuration/subagents) e as
+[rules](https://learn.chatgpt.com/docs/agent-configuration/rules) do Codex têm documentação própria.
 Skills compartilhadas são detectadas para cada consumidor documentado, mas coletadas
 e pontuadas uma só vez. Agentes personalizados do Copilot identificam a ferramenta,
 mas não contam como subagents delegáveis.
@@ -128,7 +130,7 @@ repo-relative do registry, para checks se comportarem como arquivos do repo.
 | **Windsurf / Cascade** | `~/.codeium/windsurf/memories/global_rules.md` → `.windsurf/rules/…`, `~/.windsurf/{rules,workflows}/`, `~/.codeium/windsurf/global_workflows/` | Caminhos legados do Cascade; sem aliases MCP/hooks não documentados |
 | **Cline** | `~/Documents/Cline/Rules/*.md`, `~/.cline/rules/`, `~/.cline/skills/` | Fallback das regras: `~/Cline/Rules` |
 | **Continue** | `~/.continue/{rules,prompts,mcpServers}/` | Regras inline em `config.yaml` não parseadas (v1) |
-| **Codex / Antigravity** | `~/.agents/{skills,rules,workflows}/`, `~/.agent/…`, `~/.gemini/rules/`, `~/.codex/{skills,hooks.json,config.toml}`, `~/.agents/AGENTS.md` | |
+| **Codex / Antigravity** | `~/.agents/{skills,rules,workflows}/`, `~/.agent/…`, `~/.gemini/rules/`, `~/.codex/{skills,agents,rules,hooks.json,config.toml}`, `~/.agents/AGENTS.md` | |
 | **OpenCode** | `$XDG_CONFIG_HOME/opencode/{agents,commands,skills}/`, `opencode.json[c]` | |
 | **Zed** | `~/.agents/skills/`, `~/.config/zed/AGENTS.md` ou `%APPDATA%\Zed\AGENTS.md`, `~/.zed/commands/` | Instruções pessoais mapeadas para o guia de contexto compartilhado |
 | **GitHub Copilot** | `~/.copilot/{skills,agents,hooks}/` | Hooks pessoais reconhecidos; instruções globais continuam gerenciadas pela UI/config |

@@ -19,7 +19,7 @@ Harness Score 把这一点说清楚了：测量一次，任意工具受益。你
 - `.cursor/rules/*.mdc` **或** `.windsurf/rules/*.md` **或** `.clinerules/*.md` **或** `.claude/rules/**/*.md` **或** 代码子目录中嵌套的 `AGENTS.md` / `CLAUDE.md` → 计入 **rules**
 - `.cursor/hooks.json` **或** 带 `hooks` 节的 `.claude/settings.json` **或** `.devin/hooks.v1.json` **或** 带 `hooks` 节的 `.devin/config.json` → 计入 **hooks**
 - `.cursor/skills/<name>/SKILL.md` **或** `.claude/skills/<name>/SKILL.md` **或** `.devin/skills/<name>/SKILL.md` → 计入 **skills**
-- `.cursor/agents/*.md` **或** `.claude/agents/*.md` **或** `.opencode/agents/*.md` → 计入 **subagents**
+- `.cursor/agents/*.md` **或** `.claude/agents/*.md` **或** `.opencode/agents/*.md` **或** `.codex/agents/*.toml` → 计入 **subagents**
 - 根目录 `AGENTS.md` **或** `CLAUDE.md` **或** `GEMINI.md` **或** `.claude/CLAUDE.md` **或** `.claude/AGENTS.md` → 计入 **context guides**
 
 无需全部配置 — 有一个即可。自 v0.5.0 起，添加第二个工具永远不会*降低*分数：存在多个 hooks 配置时，注册事件最多者胜出。
@@ -37,7 +37,7 @@ Harness Score 识别以下工件（精确模式见扫描器 harness registry —
 | **Cline** | `.clinerules/*.md`、`.cline/rules/*.md`、旧版 `.clinerules` | `.cline/skills/*/SKILL.md` | — | — | — | — |
 | **Continue** | `.continue/rules/*.md` | — | `.continue/prompts/*` | — | — | `.continue/mcpServers/*.{json,yaml,yml}` |
 | **GitHub Copilot** | `.github/copilot-instructions.md`、`.github/instructions/*.instructions.md` | `.github/skills/*/SKILL.md` | `.github/prompts/*.prompt.md` | `.github/agents/*.md` 自定义 agents 会被检测，但不计为可委派 subagents | `.github/hooks/*.json` | `.vscode/mcp.json` |
-| **Codex** | 嵌套 `AGENTS.md` | `.agents/skills/*/SKILL.md` | — | — | `.codex/hooks.json`、`.codex/config.toml` 中的 `[[hooks.*]]` | `.codex/config.toml` 中的 `[mcp_servers.*]` |
+| **Codex** | 嵌套 `AGENTS.md`；`.codex/rules/*.rules`（仅检测，不计分） | `.agents/skills/*/SKILL.md` | — | `.codex/agents/*.toml` | `.codex/hooks.json`、`.codex/config.toml` 中的 `[[hooks.*]]` | `.codex/config.toml` 中的 `[mcp_servers.*]` |
 | **Gemini / Antigravity** | `.agents/rules/`、`.agent/rules/`、`.gemini/rules/`、嵌套 `GEMINI.md` | `.agents/skills/*/SKILL.md` | `.agents/workflows/`、`.agent/workflows/` | — | — | `.agents/mcp_config.json`、`.agent/mcp_config.json` |
 | **OpenCode** | 共享 `AGENTS.md` 指令 | `.opencode/skills/*/SKILL.md` 和根目录 `*.md` | `.opencode/commands/**/*.md` | `.opencode/agents/*.md` | — | `opencode.json[c]` |
 | **Zed** | `.rules`（旧版）；共享 `AGENTS.md` | `.agents/skills/*/SKILL.md` | `.zed/commands/*.md`（现有格式） | — | — | — |
@@ -100,7 +100,7 @@ Harness Score 会跳过整个 `.devbox/` 目录（包括符号链接），因此
 | **Windsurf / Cascade** | `~/.codeium/windsurf/memories/global_rules.md` → `.windsurf/rules/…`、`~/.windsurf/{rules,workflows}/`、`~/.codeium/windsurf/global_workflows/` | Cascade 旧版路径；不识别未文档化的 MCP/hooks 别名 |
 | **Cline** | `~/Documents/Cline/Rules/*.md`、`~/.cline/rules/`、`~/.cline/skills/` | 规则回退：`~/Cline/Rules` |
 | **Continue** | `~/.continue/{rules,prompts,mcpServers}/` | `config.yaml` 内联 rules 未解析（v1） |
-| **Codex / Antigravity** | `~/.agents/{skills,rules,workflows}/`、`~/.agent/…`、`~/.gemini/rules/`、`~/.codex/{skills,hooks.json,config.toml}`、`~/.agents/AGENTS.md` | |
+| **Codex / Antigravity** | `~/.agents/{skills,rules,workflows}/`、`~/.agent/…`、`~/.gemini/rules/`、`~/.codex/{skills,agents,rules,hooks.json,config.toml}`、`~/.agents/AGENTS.md` | |
 | **OpenCode** | `$XDG_CONFIG_HOME/opencode/{agents,commands,skills}/`、`opencode.json[c]` | |
 | **Zed** | `~/.agents/skills/`、`~/.config/zed/AGENTS.md` 或 `%APPDATA%\Zed\AGENTS.md`、`~/.zed/commands/` | 用户指令映射到共享上下文指南 |
 | **GitHub Copilot** | `~/.copilot/{skills,agents,hooks}/` | 识别用户 hooks；全局指令仍由 UI/config 管理 |
