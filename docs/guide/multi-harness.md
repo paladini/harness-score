@@ -1,6 +1,6 @@
 # Multi-Harness Support
 
-Starting from **v0.4.0**, Harness Score measures the maturity of your AI coding harness across tools, not just Cursor. It reads the native config of **12 tools**: Claude Code, Cursor / Grok Build, GitHub Copilot, Codex, Devin Local (including legacy Windsurf files), Cline, Continue, OpenCode, Antigravity, Gemini CLI, Kiro, and Zed. Any other tool that reads shared files like `AGENTS.md` benefits from the tool-agnostic checks. The same 108-point scoring model applies to all of them, but coverage differs per tool: the [support matrix](#supported-tools) below shows exactly what each one gets.
+Starting from **v0.4.0**, Harness Score measures the maturity of your AI coding harness across tools, not just Cursor. It reads the native config of **13 tools**: Claude Code, Cursor / Grok Build, GitHub Copilot, Codex, Devin Local (including legacy Windsurf files), Cline, Continue, OpenCode, Antigravity, Gemini CLI, JetBrains Junie, Kiro, and Zed. Any other tool that reads shared files like `AGENTS.md` benefits from the tool-agnostic checks. The same 108-point scoring model applies to all of them, but coverage differs per tool: the [support matrix](#supported-tools) below shows exactly what each one gets.
 
 ::: info Tool names as of 2026-12-16
 Cursor was renamed **Grok Build** on 2026-11-30, and its desktop app still reads `.cursor/`. Windsurf became **Devin Desktop** on 2026-06-02 (legacy Cascade ran until 2026-07-01), so `.windsurf/` files are listed as legacy, next to Devin Local.
@@ -16,11 +16,11 @@ Harness Score makes this explicit: you measure once, any tool benefits. You don'
 
 The scanner uses **OR semantics** for tool-specific artifacts. Each check asks "does *any* recognized tool provide this?" — not "does Cursor provide this?". For example:
 
-- `.cursor/rules/*.mdc`, `.kiro/steering/*.md`, `.grok/rules/*.md`, `.cline/rules/*.md`, `.devin/rules/*.md`, `.github/instructions/*.instructions.md`, or a nested `AGENTS.md` / `CLAUDE.md` → counts toward **rules**
+- `.cursor/rules/*.mdc`, `.junie/rules/*.md`, `.kiro/steering/*.md`, `.grok/rules/*.md`, `.cline/rules/*.md`, `.devin/rules/*.md`, `.github/instructions/*.instructions.md`, or a nested `AGENTS.md` / `CLAUDE.md` → counts toward **rules**
 - `.cursor/hooks.json`, `.gemini/settings.json` (`hooks`), `.kiro/hooks/*.json`, `.github/hooks/*.json`, `.codex/hooks.json`, `.agents/hooks.json` (Antigravity), `.claude/settings.json`, Cline `hooks/` scripts, or Devin hook files → counts toward **hooks**
-- `.cursor/skills/<name>/SKILL.md`, `.gemini/skills/<name>/SKILL.md`, `.kiro/skills/<name>/SKILL.md`, `.cline/skills/<name>/SKILL.md`, `.github/skills/<name>/SKILL.md`, or shared `.agents/skills/<name>/SKILL.md` → counts toward **skills**
-- `.cursor/agents/*.md`, `.claude/agents/*.md`, `.gemini/agents/*.md`, `.kiro/agents/*.md`, `.opencode/agents/*.md`, `.devin/agents/*.md`, or `.codex/agents/*.toml` → counts toward **subagents**
-- A root `AGENTS.md`, `AGENT.md`, `AGENTS.local.md`, `CLAUDE.md`, or `GEMINI.md`, or `.claude/CLAUDE.md` / `.claude/AGENTS.md` → counts toward **context guides**
+- `.cursor/skills/<name>/SKILL.md`, `.gemini/skills/<name>/SKILL.md`, `.junie/skills/<name>/SKILL.md`, `.kiro/skills/<name>/SKILL.md`, `.cline/skills/<name>/SKILL.md`, `.github/skills/<name>/SKILL.md`, or shared `.agents/skills/<name>/SKILL.md` → counts toward **skills**
+- `.cursor/agents/*.md`, `.claude/agents/*.md`, `.gemini/agents/*.md`, `.junie/agents/*.md`, `.kiro/agents/*.md`, `.opencode/agents/*.md`, `.devin/agents/*.md`, or `.codex/agents/*.toml` → counts toward **subagents**
+- A root `AGENTS.md`, `AGENT.md`, `AGENTS.local.md`, `CLAUDE.md`, or `GEMINI.md`, or `.claude/CLAUDE.md` / `.claude/AGENTS.md`, or Junie's `.junie/AGENTS.md` / `.junie/guidelines.md` → counts toward **context guides**
 
 You don't need to configure all of them — one is enough. And since v0.5.0, adding a second tool can never *lower* your score: when several hooks configs exist, the closest one that covers both a gate and a feedback hook wins, then the one with the most registered events.
 
@@ -46,6 +46,7 @@ harness registry — [`registry.ts`](https://github.com/paladini/harness-score/b
 | **Zed** | `.rules` (legacy), `AGENTS.md` (shared) | `.agents/skills/**/SKILL.md` (shared) | `.zed/commands/*.md` (undocumented, still read) | — | — | — | [1](https://zed.dev/docs/ai/instructions) · 2026-12-16 |
 | **Kiro** | `.kiro/steering/*.md` | `.kiro/skills/*/SKILL.md`, `.agents/skills/**/SKILL.md` (shared) | `.kiro/workflows/*.{json,yaml}` | `.kiro/agents/**/*.{md,json}` | `.kiro/hooks/*.json` | `.kiro/settings/mcp.json` | [1](https://kiro.dev/docs/steering/) [2](https://kiro.dev/docs/skills/) [3](https://kiro.dev/docs/workflows/) [4](https://kiro.dev/docs/custom-agents/) [5](https://kiro.dev/docs/hooks/) [6](https://kiro.dev/docs/configuration/) · 2026-12-16 |
 | **Grok Build (.grok/)** | `.grok/rules/*.md` | `.grok/skills/*/SKILL.md` | — | — | `.grok/hooks/*` (detected, not scored) | `.grok/config.toml` (`[mcp_servers]`) | [1](https://docs.grok.com/build/features/project-rules) [2](https://docs.grok.com/build/features/skills-plugins-marketplaces) [3](https://docs.grok.com/build/settings/reference) · 2026-12-16 |
+| **JetBrains Junie** | `.junie/rules/*.md`, `.junie/guidelines/**/*.md` (legacy), `.junie/AGENTS.md`, `.junie/guidelines.md` (legacy), `AGENTS.md` (shared) | `.junie/skills/*/SKILL.md`, `.agents/skills/**/SKILL.md` (shared) | `.junie/commands/*.md` | `.junie/agents/*.md` | — | `.junie/mcp/mcp.json` | [1](https://junie.jetbrains.com/docs/guidelines-and-memory.html) [2](https://junie.jetbrains.com/docs/agent-skills.html) [3](https://junie.jetbrains.com/docs/custom-slash-commands.html) [4](https://junie.jetbrains.com/docs/junie-cli-subagents.html) [5](https://junie.jetbrains.com/docs/junie-cli-mcp-configuration.html) · 2026-12-16 |
 <!-- tool-matrix:end -->
 
 Kiro paths follow the [configuration reference](https://kiro.dev/docs/configuration/) and [hooks guide](https://kiro.dev/docs/hooks/); `.kiro/specs/` and `.kiro/settings/sandbox.json` identify Kiro but are not scored. Grok Build paths follow its [settings reference](https://docs.grok.com/build/settings/reference.md) and [project rules](https://docs.grok.com/build/features/project-rules.md); `.grok/hooks/`, `.grok/plugins/` and `.grok/sandbox.toml` identify Grok Build but are not scored, because the hooks format is not documented yet.
@@ -113,7 +114,7 @@ Root context files (`AGENTS.md`, `AGENT.md`, `AGENTS.local.md`, `CLAUDE.md`, `GE
 And the most important artifacts are **tool-agnostic** anyway: tests, CI pipelines, linters, type checkers, `.gitignore`, lockfiles, and `SECURITY.md` score the same no matter which tool you use.
 
 ::: tip A tool's column being sparse is not a penalty
-Hooks are only one dimension of six. A repository whose tools have no hook format the scanner reads (today Windsurf/Cascade, Continue, OpenCode, Zed, and Grok Build's `.grok/` folder) still climbs to L3 with strong rules, sensors, and CI. L4 requires gate hooks, which today can come from Cursor, Claude Code, Copilot, Codex, Devin, Antigravity, Cline, Gemini CLI, or Kiro configurations.
+Hooks are only one dimension of six. A repository whose tools have no hook format the scanner reads (today Windsurf/Cascade, Continue, OpenCode, Zed, JetBrains Junie, and Grok Build's `.grok/` folder) still climbs to L3 with strong rules, sensors, and CI. L4 requires gate hooks, which today can come from Cursor, Claude Code, Copilot, Codex, Devin, Antigravity, Cline, Gemini CLI, or Kiro configurations.
 :::
 
 ## Building your harness once
@@ -161,6 +162,7 @@ full list.
 | **Zed** | `~/.agents/skills/`, `~/.config/zed/AGENTS.md` or `%APPDATA%\Zed\AGENTS.md`, `~/.zed/commands/` | Personal instructions are mapped to the shared context guide |
 | **Gemini CLI** | `~/.gemini/{skills,commands,agents}/`, `~/.gemini/settings.json`, `~/.gemini/GEMINI.md` | Hooks and `mcpServers` in user settings count toward effective score |
 | **Kiro** | `~/.kiro/{steering,skills,agents,workflows}/`, `~/.kiro/settings/mcp.json` | Global steering, skills, agents, workflows |
+| **JetBrains Junie** | `~/.junie/{skills,commands,agents}/`, `~/.junie/mcp/mcp.json`, `~/.junie/AGENTS.md` → `AGENTS.md` | Hooks live in `~/.junie/config.json` and are not read |
 | **GitHub Copilot** | `~/.copilot/{skills,agents,hooks}/` | Personal hooks are recognized; global instructions remain UI/config-managed |
 | **Devin Local** | `$XDG_CONFIG_HOME/devin/{rules,skills,agents,workflows,AGENTS.md,hooks.v1.json,mcp_config.json}` | User files map to equivalent project paths for effective score |
 

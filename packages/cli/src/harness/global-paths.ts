@@ -224,6 +224,10 @@ function userHarnessDirs(home: string, xdg: string): Array<[string, string]> {
     [path.join(home, '.kiro', 'skills'), '.kiro/skills'],
     [path.join(home, '.kiro', 'agents'), '.kiro/agents'],
     [path.join(home, '.kiro', 'workflows'), '.kiro/workflows'],
+    // JetBrains Junie
+    [path.join(home, '.junie', 'skills'), '.junie/skills'],
+    [path.join(home, '.junie', 'commands'), '.junie/commands'],
+    [path.join(home, '.junie', 'agents'), '.junie/agents'],
     // OpenCode
     [path.join(xdg, 'opencode', 'agents'), '.opencode/agents'],
     [path.join(xdg, 'opencode', 'commands'), '.opencode/commands'],
@@ -242,6 +246,7 @@ function userHarnessFileAliases(home: string, xdg: string): Array<[string, strin
     [path.join(home, '.claude', 'settings.json'), '.claude/settings.json'],
     [path.join(home, '.mcp.json'), '.mcp.json'],
     [path.join(home, '.junie', 'AGENTS.md'), 'AGENTS.md'],
+    [path.join(home, '.junie', 'mcp', 'mcp.json'), '.junie/mcp/mcp.json'],
     [path.join(home, '.agents', 'AGENTS.md'), 'AGENTS.md'],
     [path.join(home, '.codex', 'AGENTS.md'), 'AGENTS.md'],
     [path.join(home, '.codex', 'hooks.json'), '.codex/hooks.json'],

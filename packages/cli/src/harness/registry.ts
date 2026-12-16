@@ -18,7 +18,8 @@ export type ToolId =
   | 'gemini-cli'
   | 'zed'
   | 'kiro'
-  | 'grok-build';
+  | 'grok-build'
+  | 'junie';
 
 export type HarnessKind = 'rules' | 'skills' | 'commands' | 'subagents' | 'hooks' | 'mcp';
 
@@ -38,6 +39,7 @@ export const TOOL_DISPLAY_NAMES: Record<ToolId, string> = {
   zed: 'Zed',
   kiro: 'Kiro',
   'grok-build': 'Grok Build (.grok/)',
+  junie: 'JetBrains Junie',
 };
 
 /** Display name for a detected tool id; unknown ids pass through as-is. */
@@ -130,10 +132,21 @@ export const CONTEXT_ROOT_FILES = [
   'GEMINI.md',
   '.claude/CLAUDE.md',
   '.claude/AGENTS.md',
+  // JetBrains Junie reads .junie/AGENTS.md first, then the legacy .junie/guidelines.md.
+  '.junie/AGENTS.md',
+  '.junie/guidelines.md',
 ] as const;
 
-/** Claude Code session-start instructions — never CTX-03..06 rule artifacts. */
-export const CLAUDE_PROJECT_GUIDE_PATHS = new Set<string>(['.claude/CLAUDE.md', '.claude/AGENTS.md']);
+/**
+ * Project guides kept inside a tool folder (Claude Code session-start
+ * instructions, JetBrains Junie's main guideline file) — context guides for
+ * CTX-01/02, never CTX-03..06 rule artifacts.
+ */
+export const CLAUDE_PROJECT_GUIDE_PATHS = new Set<string>([
+  '.claude/CLAUDE.md',
+  '.claude/AGENTS.md',
+  '.junie/AGENTS.md',
+]);
 
 /** Date of the last vendor-docs audit (see the tool-support audit, Dec 2026). */
 const VERIFIED = '2026-12-16';
@@ -178,6 +191,11 @@ const DOCS = {
   kiroSkills: 'https://kiro.dev/docs/skills/',
   kiroSteering: 'https://kiro.dev/docs/steering/',
   kiroWorkflows: 'https://kiro.dev/docs/workflows/',
+  junieCommands: 'https://junie.jetbrains.com/docs/custom-slash-commands.html',
+  junieGuidelines: 'https://junie.jetbrains.com/docs/guidelines-and-memory.html',
+  junieMcp: 'https://junie.jetbrains.com/docs/junie-cli-mcp-configuration.html',
+  junieSkills: 'https://junie.jetbrains.com/docs/agent-skills.html',
+  junieSubagents: 'https://junie.jetbrains.com/docs/junie-cli-subagents.html',
   opencodeAgents: 'https://opencode.ai/docs/agents/',
   opencodeCommands: 'https://opencode.ai/docs/commands',
   opencodeMcp: 'https://opencode.ai/docs/mcp-servers',
@@ -886,6 +904,81 @@ export const PATH_SPECS: PathSpec[] = [
     },
   },
 
+  // JetBrains Junie (.junie/AGENTS.md and .junie/guidelines.md are context guides, see CONTEXT_ROOT_FILES)
+  {
+    toolId: 'junie',
+    kind: 'rules',
+    pathRegex: /(^|\/)\.junie\/rules\/[^/]+\.md$/,
+    nativeRoot: '.junie',
+    doc: {
+      label: '`.junie/rules/*.md`',
+      example: '.junie/rules/style.md',
+      source: DOCS.junieGuidelines,
+      verifiedOn: VERIFIED,
+    },
+  },
+  {
+    toolId: 'junie',
+    kind: 'rules',
+    pathRegex: /(^|\/)\.junie\/guidelines\/.+\.md$/,
+    nativeRoot: '.junie',
+    doc: {
+      label: '`.junie/guidelines/**/*.md`',
+      example: '.junie/guidelines/style.md',
+      source: DOCS.junieGuidelines,
+      verifiedOn: VERIFIED,
+      note: 'legacy',
+    },
+  },
+  {
+    toolId: 'junie',
+    kind: 'skills',
+    pathRegex: /(^|\/)\.junie\/skills\/[^/]+\/SKILL\.md$/,
+    nativeRoot: '.junie',
+    doc: {
+      label: '`.junie/skills/*/SKILL.md`',
+      example: '.junie/skills/deploy/SKILL.md',
+      source: DOCS.junieSkills,
+      verifiedOn: VERIFIED,
+    },
+  },
+  {
+    toolId: 'junie',
+    kind: 'commands',
+    pathRegex: /(^|\/)\.junie\/commands\/(?:[^/]+\/)?[^/]+\.md$/,
+    nativeRoot: '.junie',
+    doc: {
+      label: '`.junie/commands/*.md`',
+      example: '.junie/commands/review.md',
+      source: DOCS.junieCommands,
+      verifiedOn: VERIFIED,
+    },
+  },
+  {
+    toolId: 'junie',
+    kind: 'subagents',
+    pathRegex: /(^|\/)\.junie\/agents\/(?!skills\/)(?:[^/]+\/)?[^/]+\.md$/,
+    nativeRoot: '.junie',
+    doc: {
+      label: '`.junie/agents/*.md`',
+      example: '.junie/agents/reviewer.md',
+      source: DOCS.junieSubagents,
+      verifiedOn: VERIFIED,
+    },
+  },
+  {
+    toolId: 'junie',
+    kind: 'mcp',
+    pathRegex: /(^|\/)\.junie\/mcp\/mcp\.json$/,
+    nativeRoot: '.junie',
+    doc: {
+      label: '`.junie/mcp/mcp.json`',
+      example: '.junie/mcp/mcp.json',
+      source: DOCS.junieMcp,
+      verifiedOn: VERIFIED,
+    },
+  },
+
   // Hooks (config file paths — payload parsed separately)
   {
     toolId: 'cursor',
@@ -1204,6 +1297,9 @@ export const TOOL_DETECTION_PATHS: Partial<Record<ToolId, RegExp[]>> = {
   // Kiro: spec-driven development folders, the command sandbox, and the shared
   // .agents/skills layout (Kiro CLI 3.7.1+). Not scored on their own.
   kiro: [/\.kiro\/specs\/.+\.md$/, /\.kiro\/settings\/sandbox\.json$/, /\.agents\/skills\/.+\/SKILL\.md$/],
+  // JetBrains Junie loads shared .agents/skills in trusted projects; the
+  // .junie/playbook.md companion of AGENTS.md identifies the tool only.
+  junie: [/\.agents\/skills\/.+\/SKILL\.md$/, /\.junie\/playbook\.md$/],
   // Grok Build terminal UI: project config, sandbox profiles, hooks and plugins.
   // The hooks file format is not documented yet, so it is detection-only.
   'grok-build': [
@@ -1227,6 +1323,7 @@ export const TOOL_GLOBAL_DETECTION_PATHS: Partial<Record<ToolId, RegExp[]>> = {
   ],
   zed: [/\.agents\/skills\/.+\/SKILL\.md$/],
   kiro: [/\.agents\/skills\/.+\/SKILL\.md$/],
+  junie: [/\.agents\/skills\/.+\/SKILL\.md$/],
 };
 
 /** Plugin-facing path hints — kept in sync with PATH_SPECS via plugins:sync-check. */

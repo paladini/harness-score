@@ -1,6 +1,6 @@
 # Soporte multi-harness
 
-Desde **v0.4.0**, Harness Score mide la madurez del harness de código con IA en varias herramientas, no solo en Cursor. Lee la config nativa de **12 herramientas**: Claude Code, Cursor / Grok Build, GitHub Copilot, Codex, Devin Local (incluidos los archivos legados de Windsurf), Cline, Continue, OpenCode, Antigravity, Gemini CLI, Kiro y Zed. Cualquier otra herramienta que lea archivos compartidos como `AGENTS.md` aprovecha las verificaciones agnósticas. El mismo modelo de 108 puntos vale para todas, pero la cobertura cambia por herramienta: la [matriz de soporte](#herramientas-soportadas) de abajo muestra lo que recibe cada una.
+Desde **v0.4.0**, Harness Score mide la madurez del harness de código con IA en varias herramientas, no solo en Cursor. Lee la config nativa de **13 herramientas**: Claude Code, Cursor / Grok Build, GitHub Copilot, Codex, Devin Local (incluidos los archivos legados de Windsurf), Cline, Continue, OpenCode, Antigravity, Gemini CLI, JetBrains Junie, Kiro y Zed. Cualquier otra herramienta que lea archivos compartidos como `AGENTS.md` aprovecha las verificaciones agnósticas. El mismo modelo de 108 puntos vale para todas, pero la cobertura cambia por herramienta: la [matriz de soporte](#herramientas-soportadas) de abajo muestra lo que recibe cada una.
 
 ::: info Nombres de las herramientas a 2026-12-16
 Cursor pasó a llamarse **Grok Build** el 2026-11-30, y su app de escritorio sigue leyendo `.cursor/`. Windsurf se convirtió en **Devin Desktop** el 2026-06-02 (el Cascade legado funcionó hasta el 2026-07-01), así que los archivos `.windsurf/` figuran como legado, junto a Devin Local.
@@ -16,11 +16,11 @@ Harness Score lo hace explícito: mides una vez, cualquier herramienta se benefi
 
 El escáner usa **semántica OR** para artefactos específicos de herramienta. Cada check pregunta "¿alguna herramienta reconocida provee esto?" — no "¿Cursor lo provee?". Por ejemplo:
 
-- `.cursor/rules/*.mdc` **o** `.kiro/steering/*.md` **o** `.grok/rules/*.md` **o** `.windsurf/rules/*.md` **o** `.clinerules/*.md` **o** `.claude/rules/**/*.md` **o** `AGENTS.md` / `CLAUDE.md` anidados en subdirectorio de código → cuenta para **rules**
+- `.cursor/rules/*.mdc` **o** `.junie/rules/*.md` **o** `.kiro/steering/*.md` **o** `.grok/rules/*.md` **o** `.windsurf/rules/*.md` **o** `.clinerules/*.md` **o** `.claude/rules/**/*.md` **o** `AGENTS.md` / `CLAUDE.md` anidados en subdirectorio de código → cuenta para **rules**
 - `.cursor/hooks.json` **o** `.gemini/settings.json` (`hooks`) **o** `.kiro/hooks/*.json` **o** `.github/hooks/*.json` **o** `.codex/hooks.json` **o** `.claude/settings.json` con sección `hooks` **o** `.devin/hooks.v1.json` **o** `.devin/config.json` con sección `hooks` **o** `.agents/hooks.json` (Antigravity) **o** scripts en `hooks/` de Cline → cuenta para **hooks**
-- `.cursor/skills/<name>/SKILL.md` **o** `.gemini/skills/<name>/SKILL.md` **o** `.kiro/skills/<name>/SKILL.md` **o** `.github/skills/<name>/SKILL.md` **o** `.agents/skills/<name>/SKILL.md` **o** `.claude/skills/<name>/SKILL.md` **o** `.devin/skills/<name>/SKILL.md` → cuenta para **skills**
-- `.cursor/agents/*.md` **o** `.gemini/agents/*.md` **o** `.kiro/agents/*.md` **o** `.claude/agents/*.md` **o** `.opencode/agents/*.md` **o** `.codex/agents/*.toml` → cuenta para **subagents**
-- `AGENTS.md` en raíz **o** `CLAUDE.md` **o** `GEMINI.md` **o** `.claude/CLAUDE.md` **o** `.claude/AGENTS.md` → cuenta para **guías de contexto**
+- `.cursor/skills/<name>/SKILL.md` **o** `.gemini/skills/<name>/SKILL.md` **o** `.junie/skills/<name>/SKILL.md` **o** `.kiro/skills/<name>/SKILL.md` **o** `.github/skills/<name>/SKILL.md` **o** `.agents/skills/<name>/SKILL.md` **o** `.claude/skills/<name>/SKILL.md` **o** `.devin/skills/<name>/SKILL.md` → cuenta para **skills**
+- `.cursor/agents/*.md` **o** `.gemini/agents/*.md` **o** `.junie/agents/*.md` **o** `.kiro/agents/*.md` **o** `.claude/agents/*.md` **o** `.opencode/agents/*.md` **o** `.codex/agents/*.toml` → cuenta para **subagents**
+- `AGENTS.md` en raíz **o** `CLAUDE.md` **o** `GEMINI.md` **o** `.claude/CLAUDE.md` **o** `.claude/AGENTS.md` **o** `.junie/AGENTS.md` **o** `.junie/guidelines.md` → cuenta para **guías de contexto**
 
 No necesitas configurar todos — uno basta. Desde v0.5.0, agregar segunda herramienta nunca *baja* tu puntuación: cuando existen varias configs de hooks, gana la más cercana que cubre un gate y un hook de feedback, y después la que tiene más eventos registrados.
 
@@ -46,6 +46,7 @@ Harness Score reconoce estos artefactos (patrones exactos en el registry del esc
 | **Zed** | `.rules` (legacy), `AGENTS.md` (compartido) | `.agents/skills/**/SKILL.md` (compartido) | `.zed/commands/*.md` (no documentado, aún se lee) | — | — | — | [1](https://zed.dev/docs/ai/instructions) · 2026-12-16 |
 | **Kiro** | `.kiro/steering/*.md` | `.kiro/skills/*/SKILL.md`, `.agents/skills/**/SKILL.md` (compartido) | `.kiro/workflows/*.{json,yaml}` | `.kiro/agents/**/*.{md,json}` | `.kiro/hooks/*.json` | `.kiro/settings/mcp.json` | [1](https://kiro.dev/docs/steering/) [2](https://kiro.dev/docs/skills/) [3](https://kiro.dev/docs/workflows/) [4](https://kiro.dev/docs/custom-agents/) [5](https://kiro.dev/docs/hooks/) [6](https://kiro.dev/docs/configuration/) · 2026-12-16 |
 | **Grok Build (.grok/)** | `.grok/rules/*.md` | `.grok/skills/*/SKILL.md` | — | — | `.grok/hooks/*` (detectado, no puntúa) | `.grok/config.toml` (`[mcp_servers]`) | [1](https://docs.grok.com/build/features/project-rules) [2](https://docs.grok.com/build/features/skills-plugins-marketplaces) [3](https://docs.grok.com/build/settings/reference) · 2026-12-16 |
+| **JetBrains Junie** | `.junie/rules/*.md`, `.junie/guidelines/**/*.md` (legacy), `.junie/AGENTS.md`, `.junie/guidelines.md` (legacy), `AGENTS.md` (compartido) | `.junie/skills/*/SKILL.md`, `.agents/skills/**/SKILL.md` (compartido) | `.junie/commands/*.md` | `.junie/agents/*.md` | — | `.junie/mcp/mcp.json` | [1](https://junie.jetbrains.com/docs/guidelines-and-memory.html) [2](https://junie.jetbrains.com/docs/agent-skills.html) [3](https://junie.jetbrains.com/docs/custom-slash-commands.html) [4](https://junie.jetbrains.com/docs/junie-cli-subagents.html) [5](https://junie.jetbrains.com/docs/junie-cli-mcp-configuration.html) · 2026-12-16 |
 <!-- tool-matrix:end -->
 
 Las rutas de Kiro siguen la [referencia de configuración](https://kiro.dev/docs/configuration/) y la [guía de hooks](https://kiro.dev/docs/hooks/); `.kiro/specs/` y `.kiro/settings/sandbox.json` identifican a Kiro, pero no puntúan. Las rutas de Grok Build siguen su [referencia de settings](https://docs.grok.com/build/settings/reference.md) y las [project rules](https://docs.grok.com/build/features/project-rules.md); `.grok/hooks/`, `.grok/plugins/` y `.grok/sandbox.toml` identifican a Grok Build, pero no puntúan, porque el formato de hooks aún no está documentado.
@@ -110,7 +111,7 @@ Archivos de contexto en raíz (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`) cuentan pa
 Y los artefactos más importantes son **agnósticos de herramienta**: tests, CI, linters, type checkers, `.gitignore`, lockfiles y `SECURITY.md` puntúan igual sin importar la herramienta.
 
 ::: tip Columna escasa de una herramienta no es penalización
-Los hooks son solo una dimensión de seis. Un repositorio cuyas herramientas no tienen un formato de hook que el escáner lea (hoy Windsurf/Cascade, Continue, OpenCode, Zed y la carpeta `.grok/` de Grok Build) aún sube a L3 con rules, sensores y CI fuertes. L4 requiere gate hooks, que hoy pueden venir de configuraciones de Cursor, Claude Code, Copilot, Codex, Devin, Antigravity, Cline, Gemini CLI o Kiro.
+Los hooks son solo una dimensión de seis. Un repositorio cuyas herramientas no tienen un formato de hook que el escáner lea (hoy Windsurf/Cascade, Continue, OpenCode, Zed, JetBrains Junie y la carpeta `.grok/` de Grok Build) aún sube a L3 con rules, sensores y CI fuertes. L4 requiere gate hooks, que hoy pueden venir de configuraciones de Cursor, Claude Code, Copilot, Codex, Devin, Antigravity, Cline, Gemini CLI o Kiro.
 :::
 
 ## Construyendo el harness una vez
@@ -155,6 +156,7 @@ del registry para que los checks se comporten como archivos del repo.
 | **Zed** | `~/.agents/skills/`, `~/.config/zed/AGENTS.md` o `%APPDATA%\Zed\AGENTS.md`, `~/.zed/commands/` | Instrucciones personales se mapean a la guía compartida |
 | **Gemini CLI** | `~/.gemini/{skills,commands,agents}/`, `~/.gemini/settings.json`, `~/.gemini/GEMINI.md` | Los hooks y `mcpServers` de la configuración de usuario cuentan para el score efectivo |
 | **Kiro** | `~/.kiro/{steering,skills,agents,workflows}/`, `~/.kiro/settings/mcp.json` | Steering, skills, agentes y workflows globales |
+| **JetBrains Junie** | `~/.junie/{skills,commands,agents}/`, `~/.junie/mcp/mcp.json`, `~/.junie/AGENTS.md` → `AGENTS.md` | Los hooks viven en `~/.junie/config.json` y no se leen |
 | **GitHub Copilot** | `~/.copilot/{skills,agents,hooks}/` | Se reconocen hooks personales; las instrucciones globales siguen gestionadas por UI/config |
 | **Devin Local** | `$XDG_CONFIG_HOME/devin/{rules,skills,agents,workflows,AGENTS.md,hooks.v1.json,mcp_config.json}` | Archivos mapeados a equivalentes del proyecto para effective |
 

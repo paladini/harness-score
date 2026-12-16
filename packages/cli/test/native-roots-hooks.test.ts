@@ -106,6 +106,12 @@ const canonicalExamples = [
   '.grok/rules/example.md',
   '.grok/skills/example/SKILL.md',
   '.grok/config.toml',
+  '.junie/rules/example.md',
+  '.junie/guidelines/example.md',
+  '.junie/skills/example/SKILL.md',
+  '.junie/commands/example.md',
+  '.junie/agents/example.md',
+  '.junie/mcp/mcp.json',
 ];
 
 function checkOutcomes(ctx: ScanContext, ids: string[]): Promise<boolean[]> {
@@ -133,6 +139,7 @@ describe('tool-native scan roots', () => {
       'codex',
       'copilot',
       'devin',
+      'junie',
       'kiro',
       'opencode',
       'zed',

@@ -78,6 +78,7 @@ export function detectHarnesses(ctx: ScanContext): ToolId[] {
   if (ctx.has('CLAUDE.md') || ctx.has('.claude/CLAUDE.md') || ctx.has('.claude/AGENTS.md')) {
     tools.add('claude-code');
   }
+  if (ctx.has('.junie/AGENTS.md') || ctx.has('.junie/guidelines.md')) tools.add('junie');
   for (const kind of ['rules', 'skills', 'commands', 'subagents', 'hooks', 'mcp'] as HarnessKind[]) {
     for (const spec of specsForKind(kind)) {
       if (matchPathSpec(ctx, spec).length > 0) tools.add(spec.toolId);

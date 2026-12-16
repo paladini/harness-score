@@ -1,6 +1,6 @@
 # 多 harness 支持
 
-自 **v0.4.0** 起，Harness Score 可跨多种工具测量 AI 编码 harness 的成熟度，不限于 Cursor。它读取 **12 种工具**的原生配置：Claude Code、Cursor / Grok Build、GitHub Copilot、Codex、Devin Local（包含旧版 Windsurf 文件）、Cline、Continue、OpenCode、Antigravity、Gemini CLI、Kiro 和 Zed。任何读取 `AGENTS.md` 等共享文件的其他工具也能受益于与工具无关的检查。同一套 108 分评分模型适用于所有工具，但各工具的覆盖范围不同：请看下方的支持工具矩阵。
+自 **v0.4.0** 起，Harness Score 可跨多种工具测量 AI 编码 harness 的成熟度，不限于 Cursor。它读取 **13 种工具**的原生配置：Claude Code、Cursor / Grok Build、GitHub Copilot、Codex、Devin Local（包含旧版 Windsurf 文件）、Cline、Continue、OpenCode、Antigravity、Gemini CLI、JetBrains Junie、Kiro 和 Zed。任何读取 `AGENTS.md` 等共享文件的其他工具也能受益于与工具无关的检查。同一套 108 分评分模型适用于所有工具，但各工具的覆盖范围不同：请看下方的支持工具矩阵。
 
 ::: info 截至 2026-12-16 的工具名称
 Cursor 于 2026-11-30 更名为 **Grok Build**，其桌面应用仍读取 `.cursor/`。Windsurf 于 2026-06-02 成为 **Devin Desktop**（旧版 Cascade 运行至 2026-07-01），因此 `.windsurf/` 文件作为旧版列在 Devin Local 旁边。
@@ -16,11 +16,11 @@ Harness Score 把这一点说清楚了：测量一次，任意工具受益。你
 
 扫描器对工具特定工件使用 **OR 语义**。每项 check 问的是「*任意*已识别工具是否提供此项？」— 而非「Cursor 是否提供？」。例如：
 
-- `.cursor/rules/*.mdc` **或** `.kiro/steering/*.md` **或** `.grok/rules/*.md` **或** `.windsurf/rules/*.md` **或** `.clinerules/*.md` **或** `.claude/rules/**/*.md` **或** 代码子目录中嵌套的 `AGENTS.md` / `CLAUDE.md` → 计入 **rules**
+- `.cursor/rules/*.mdc` **或** `.junie/rules/*.md` **或** `.kiro/steering/*.md` **或** `.grok/rules/*.md` **或** `.windsurf/rules/*.md` **或** `.clinerules/*.md` **或** `.claude/rules/**/*.md` **或** 代码子目录中嵌套的 `AGENTS.md` / `CLAUDE.md` → 计入 **rules**
 - `.cursor/hooks.json` **或** `.gemini/settings.json` (`hooks`) **或** `.kiro/hooks/*.json` **或** `.github/hooks/*.json` **或** `.codex/hooks.json` **或** 带 `hooks` 节的 `.claude/settings.json` **或** `.devin/hooks.v1.json` **或** 带 `hooks` 节的 `.devin/config.json` **或** `.agents/hooks.json`（Antigravity）**或** Cline 的 `hooks/` 脚本 → 计入 **hooks**
-- `.cursor/skills/<name>/SKILL.md` **或** `.gemini/skills/<name>/SKILL.md` **或** `.kiro/skills/<name>/SKILL.md` **或** `.github/skills/<name>/SKILL.md` **或** `.agents/skills/<name>/SKILL.md` **或** `.claude/skills/<name>/SKILL.md` **或** `.devin/skills/<name>/SKILL.md` → 计入 **skills**
-- `.cursor/agents/*.md` **或** `.gemini/agents/*.md` **或** `.kiro/agents/*.md` **或** `.claude/agents/*.md` **或** `.opencode/agents/*.md` **或** `.codex/agents/*.toml` → 计入 **subagents**
-- 根目录 `AGENTS.md` **或** `CLAUDE.md` **或** `GEMINI.md` **或** `.claude/CLAUDE.md` **或** `.claude/AGENTS.md` → 计入 **context guides**
+- `.cursor/skills/<name>/SKILL.md` **或** `.gemini/skills/<name>/SKILL.md` **或** `.junie/skills/<name>/SKILL.md` **或** `.kiro/skills/<name>/SKILL.md` **或** `.github/skills/<name>/SKILL.md` **或** `.agents/skills/<name>/SKILL.md` **或** `.claude/skills/<name>/SKILL.md` **或** `.devin/skills/<name>/SKILL.md` → 计入 **skills**
+- `.cursor/agents/*.md` **或** `.gemini/agents/*.md` **或** `.junie/agents/*.md` **或** `.kiro/agents/*.md` **或** `.claude/agents/*.md` **或** `.opencode/agents/*.md` **或** `.codex/agents/*.toml` → 计入 **subagents**
+- 根目录 `AGENTS.md` **或** `CLAUDE.md` **或** `GEMINI.md` **或** `.claude/CLAUDE.md` **或** `.claude/AGENTS.md` **或** `.junie/AGENTS.md` **或** `.junie/guidelines.md` → 计入 **context guides**
 
 无需全部配置 — 有一个即可。自 v0.5.0 起，添加第二个工具永远不会*降低*分数：存在多个 hooks 配置时，优先选择同时覆盖 gate 与 feedback hook 的最近配置，其次是注册事件最多者。
 
@@ -45,6 +45,7 @@ Harness Score 识别以下工件（精确模式见扫描器 harness registry —
 | **Zed** | `.rules` (旧版), `AGENTS.md` (共享) | `.agents/skills/**/SKILL.md` (共享) | `.zed/commands/*.md` (未文档化，仍会读取) | — | — | — | [1](https://zed.dev/docs/ai/instructions) · 2026-12-16 |
 | **Kiro** | `.kiro/steering/*.md` | `.kiro/skills/*/SKILL.md`, `.agents/skills/**/SKILL.md` (共享) | `.kiro/workflows/*.{json,yaml}` | `.kiro/agents/**/*.{md,json}` | `.kiro/hooks/*.json` | `.kiro/settings/mcp.json` | [1](https://kiro.dev/docs/steering/) [2](https://kiro.dev/docs/skills/) [3](https://kiro.dev/docs/workflows/) [4](https://kiro.dev/docs/custom-agents/) [5](https://kiro.dev/docs/hooks/) [6](https://kiro.dev/docs/configuration/) · 2026-12-16 |
 | **Grok Build (.grok/)** | `.grok/rules/*.md` | `.grok/skills/*/SKILL.md` | — | — | `.grok/hooks/*` (仅检测，不计分) | `.grok/config.toml` (`[mcp_servers]`) | [1](https://docs.grok.com/build/features/project-rules) [2](https://docs.grok.com/build/features/skills-plugins-marketplaces) [3](https://docs.grok.com/build/settings/reference) · 2026-12-16 |
+| **JetBrains Junie** | `.junie/rules/*.md`, `.junie/guidelines/**/*.md` (旧版), `.junie/AGENTS.md`, `.junie/guidelines.md` (旧版), `AGENTS.md` (共享) | `.junie/skills/*/SKILL.md`, `.agents/skills/**/SKILL.md` (共享) | `.junie/commands/*.md` | `.junie/agents/*.md` | — | `.junie/mcp/mcp.json` | [1](https://junie.jetbrains.com/docs/guidelines-and-memory.html) [2](https://junie.jetbrains.com/docs/agent-skills.html) [3](https://junie.jetbrains.com/docs/custom-slash-commands.html) [4](https://junie.jetbrains.com/docs/junie-cli-subagents.html) [5](https://junie.jetbrains.com/docs/junie-cli-mcp-configuration.html) · 2026-12-16 |
 <!-- tool-matrix:end -->
 
 Kiro 路径依据其[配置参考](https://kiro.dev/docs/configuration/)和 [hooks 指南](https://kiro.dev/docs/hooks/)；`.kiro/specs/` 与 `.kiro/settings/sandbox.json` 仅用于识别 Kiro，不计分。Grok Build 路径依据其 [settings 参考](https://docs.grok.com/build/settings/reference.md)和 [project rules](https://docs.grok.com/build/features/project-rules.md)；`.grok/hooks/`、`.grok/plugins/` 与 `.grok/sandbox.toml` 仅用于识别 Grok Build，不计分，因为 hooks 格式尚未公开文档。
@@ -70,7 +71,7 @@ Harness Score 会跳过整个 `.devbox/` 目录（包括符号链接），因此
 而最重要的工件**本就与工具无关**：测试、CI 流水线、linter、类型检查器、`.gitignore`、锁文件与 `SECURITY.md`，无论使用哪种工具，得分方式相同。
 
 ::: tip 某工具列较稀疏并非扣分
-Hooks 只是六个维度之一。如果仓库所用工具没有扫描器可读取的 hook 格式（目前为 Windsurf/Cascade、Continue、OpenCode、Zed，以及 Grok Build 的 `.grok/` 目录），只要 rules、传感器和 CI 足够强，仍可达到 L3。L4 需要 gate hooks，目前可以来自 Cursor、Claude Code、Copilot、Codex、Devin、Antigravity、Cline、Gemini CLI 或 Kiro 的配置。
+Hooks 只是六个维度之一。如果仓库所用工具没有扫描器可读取的 hook 格式（目前为 Windsurf/Cascade、Continue、OpenCode、Zed、JetBrains Junie，以及 Grok Build 的 `.grok/` 目录），只要 rules、传感器和 CI 足够强，仍可达到 L3。L4 需要 gate hooks，目前可以来自 Cursor、Claude Code、Copilot、Codex、Devin、Antigravity、Cline、Gemini CLI 或 Kiro 的配置。
 :::
 
 ## 一次构建 harness
@@ -114,6 +115,7 @@ Hooks 只是六个维度之一。如果仓库所用工具没有扫描器可读�
 | **Zed** | `~/.agents/skills/`、`~/.config/zed/AGENTS.md` 或 `%APPDATA%\Zed\AGENTS.md`、`~/.zed/commands/` | 用户指令映射到共享上下文指南 |
 | **Gemini CLI** | `~/.gemini/{skills,commands,agents}/`, `~/.gemini/settings.json`, `~/.gemini/GEMINI.md` | 用户配置中的 hooks 与 `mcpServers` 计入 effective 分数 |
 | **Kiro** | `~/.kiro/{steering,skills,agents,workflows}/`, `~/.kiro/settings/mcp.json` | 全局 steering、skills、agents、workflows |
+| **JetBrains Junie** | `~/.junie/{skills,commands,agents}/`, `~/.junie/mcp/mcp.json`, `~/.junie/AGENTS.md` → `AGENTS.md` | hooks 位于 `~/.junie/config.json`，不读取 |
 | **GitHub Copilot** | `~/.copilot/{skills,agents,hooks}/` | 识别用户 hooks；全局指令仍由 UI/config 管理 |
 | **Devin Local** | `$XDG_CONFIG_HOME/devin/{rules,skills,agents,workflows,AGENTS.md,hooks.v1.json,mcp_config.json}` | 映射到 effective score 的项目等效配置 |
 
