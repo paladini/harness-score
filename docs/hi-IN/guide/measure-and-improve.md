@@ -443,7 +443,7 @@ README hero, blog posts, या social previews के लिए बैनर (`
 
 #### CTX-01 · Agent context file present — 4 pts {#ctx-01}
 Project guide मौजूद है: root `AGENTS.md`, `AGENT.md`, `AGENTS.local.md`, `CLAUDE.md`, या `GEMINI.md`, या Claude Code
-`.claude/CLAUDE.md` / `.claude/AGENTS.md` पर session-start instructions (scoped rules नहीं), या JetBrains Junie की `.junie/AGENTS.md` या legacy `.junie/guidelines.md`।
+`.claude/CLAUDE.md` / `.claude/AGENTS.md` पर session-start instructions (scoped rules नहीं), या JetBrains Junie का legacy `.junie/guidelines.md`। Junie की `.junie/AGENTS.md` nested `AGENTS.md` rule (CTX-03..06) के रूप में गिनी जाती है, जैसे Junie के supported tool बनने से पहले।
 **सुधार:** `AGENTS.md` बनाएँ जो इनका उत्तर दे: यह प्रोजेक्ट क्या है, build और test कैसे करें, कौन-सी conventions लागू हैं, क्या कभी न छुएँ। recipe
 [अध्याय 3](./guides-feedforward#writing-an-agents-md-that-works) में।
 
