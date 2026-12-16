@@ -12,6 +12,7 @@ import {
   detectHarnesses,
 } from '../src/harness/collectors.js';
 import { readNormalizedHooks } from '../src/harness/hooks.js';
+import { mcpConfigPaths } from '../src/harness/mcp.js';
 import { matchPathSpec, PATH_SPECS } from '../src/harness/registry.js';
 import { createScanContext } from '../src/scan.js';
 import type { ScanContext } from '../src/types.js';
@@ -92,6 +93,10 @@ const canonicalExamples = [
   '.devin/mcp_config.json',
   '.codex/config.toml',
   'opencode.json',
+  '.gemini/skills/example/SKILL.md',
+  '.gemini/commands/git/example.toml',
+  '.gemini/agents/example.md',
+  '.gemini/settings.json',
 ];
 
 function checkOutcomes(ctx: ScanContext, ids: string[]): Promise<boolean[]> {
@@ -469,6 +474,82 @@ const claudeEvents = [
   'Elicitation',
   'ElicitationResult',
 ] as const;
+
+describe('Gemini CLI', () => {
+  const settings = JSON.stringify({
+    mcpServers: { github: { command: 'npx', args: ['-y', 'github-mcp'], env: { TOKEN: '$GITHUB_TOKEN' } } },
+    hooks: {
+      BeforeTool: [
+        {
+          matcher: 'run_shell_command',
+          hooks: [{ type: 'command', command: '$GEMINI_PROJECT_DIR/.gemini/hooks/guard.sh', name: 'guard' }],
+        },
+      ],
+      AfterTool: [{ matcher: 'write_file|replace', hooks: [{ type: 'command', command: 'npm run lint' }] }],
+      SessionStart: [{ hooks: [{ type: 'command', command: 'echo hi' }] }],
+    },
+  });
+
+  test('collects documented project paths as gemini-cli artifacts', () => {
+    const ctx = fakeContext({
+      'GEMINI.md': '# Project',
+      'packages/api/GEMINI.md': '# API',
+      '.gemini/settings.json': settings,
+      '.gemini/hooks/guard.sh': '#!/bin/sh',
+      '.gemini/agents/security-auditor.md': '---\nname: security-auditor\ndescription: Audits code\n---',
+      '.gemini/commands/git/commit.toml': 'prompt = "Write a commit message"',
+      '.gemini/skills/release/SKILL.md': '---\nname: release\ndescription: Release\n---',
+    });
+    expect(detectHarnesses(ctx)).toEqual(['antigravity', 'gemini-cli']);
+    expect(collectRules(ctx).map((a) => [a.path, a.toolId])).toEqual([
+      ['packages/api/GEMINI.md', 'gemini-cli'],
+    ]);
+    expect(collectSubagents(ctx).map((a) => a.toolId)).toEqual(['gemini-cli']);
+    expect(collectCommands(ctx).map((a) => a.path)).toEqual(['.gemini/commands/git/commit.toml']);
+    expect(collectSkills(ctx).map((a) => a.toolId)).toEqual(['gemini-cli']);
+    expect(collectMcpConfigs(ctx).map((a) => a.path)).toEqual(['.gemini/settings.json']);
+  });
+
+  test('normalizes hooks: BeforeTool gates, AfterTool gives feedback, $GEMINI_PROJECT_DIR resolves', async () => {
+    const ctx = fakeContext({ '.gemini/settings.json': settings, '.gemini/hooks/guard.sh': '#!/bin/sh' });
+    expect(readNormalizedHooks(ctx)).toMatchObject({
+      toolId: 'gemini-cli',
+      versionRequirement: 'not-required',
+      events: ['BeforeTool', 'AfterTool', 'SessionStart'],
+      gateEvents: ['BeforeTool'],
+      feedbackEvents: ['AfterTool'],
+      handlerCount: 3,
+      structuralErrors: [],
+      eventWarnings: [],
+    });
+    expect(await checkOutcomes(ctx, ['HKS-01', 'HKS-02', 'HKS-03', 'HKS-04', 'HKS-05'])).toEqual([
+      true,
+      true,
+      true,
+      true,
+      true,
+    ]);
+  });
+
+  test('ignores settings.json without hooks or MCP servers, but still detects the tool', () => {
+    const ctx = fakeContext({ '.gemini/settings.json': JSON.stringify({ model: { name: 'gemini-3-pro' } }) });
+    expect(collectHookConfigs(ctx)).toEqual([]);
+    expect(readNormalizedHooks(ctx)).toBeNull();
+    expect(mcpConfigPaths(ctx)).toEqual([]);
+    expect(detectHarnesses(ctx)).toEqual(['gemini-cli']);
+  });
+
+  test('rejects handler types Gemini CLI does not support', () => {
+    const ctx = fakeContext({
+      '.gemini/settings.json': JSON.stringify({
+        hooks: { BeforeTool: [{ hooks: [{ type: 'http', url: 'https://example.test' }] }] },
+      }),
+    });
+    expect(readNormalizedHooks(ctx)?.structuralErrors).toEqual([
+      'BeforeTool contains a handler with an unknown or missing type.',
+    ]);
+  });
+});
 
 describe('modern hook contract', () => {
   test('normalizes Copilot and Codex hook schemas with gate and feedback events', async () => {

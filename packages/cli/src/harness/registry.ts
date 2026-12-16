@@ -15,6 +15,7 @@ export type ToolId =
   | 'codex'
   | 'opencode'
   | 'antigravity'
+  | 'gemini-cli'
   | 'zed';
 
 export type HarnessKind = 'rules' | 'skills' | 'commands' | 'subagents' | 'hooks' | 'mcp';
@@ -31,6 +32,7 @@ export const TOOL_DISPLAY_NAMES: Record<ToolId, string> = {
   codex: 'Codex',
   opencode: 'OpenCode',
   antigravity: 'Antigravity',
+  'gemini-cli': 'Gemini CLI',
   zed: 'Zed',
 };
 
@@ -147,6 +149,12 @@ const DOCS = {
   codexSubagents: 'https://learn.chatgpt.com/docs/agent-configuration/subagents',
   codexHooks: 'https://learn.chatgpt.com/docs/hooks',
   codexSkills: 'https://learn.chatgpt.com/docs/build-skills',
+  geminiCommands: 'https://geminicli.com/docs/cli/custom-commands/',
+  geminiContext: 'https://geminicli.com/docs/cli/gemini-md',
+  geminiHooks: 'https://geminicli.com/docs/hooks/reference',
+  geminiMcp: 'https://geminicli.com/docs/tools/mcp-server',
+  geminiSkills: 'https://geminicli.com/docs/cli/skills/',
+  geminiSubagents: 'https://geminicli.com/docs/core/subagents',
   continueReference: 'https://docs.continue.dev/reference',
   continueRules: 'https://docs.continue.dev/customize/rules',
   copilot: 'https://docs.github.com/en/copilot/reference/customization-cheat-sheet',
@@ -359,7 +367,7 @@ export const PATH_SPECS: PathSpec[] = [
   },
   // Nested context files (root ones are CTX-01's job) — directory-scoped
   // guidance loaded automatically by Codex/Cursor (AGENTS.md), Claude Code
-  // (CLAUDE.md), and Gemini/Antigravity (GEMINI.md).
+  // (CLAUDE.md), and Gemini CLI (GEMINI.md).
   {
     toolId: 'codex',
     kind: 'rules',
@@ -397,13 +405,13 @@ export const PATH_SPECS: PathSpec[] = [
     },
   },
   {
-    toolId: 'antigravity',
+    toolId: 'gemini-cli',
     kind: 'rules',
     pathRegex: /.\/GEMINI\.md$/,
     doc: {
       label: '`GEMINI.md`',
       example: 'src/GEMINI.md',
-      source: DOCS.antigravityRules,
+      source: DOCS.geminiContext,
       verifiedOn: VERIFIED,
       note: 'nested',
     },
@@ -541,6 +549,18 @@ export const PATH_SPECS: PathSpec[] = [
       label: '`.opencode/skills/*.md`, `.opencode/skills/**/SKILL.md`',
       example: '.opencode/skills/deploy/SKILL.md',
       source: DOCS.opencodeCommands,
+      verifiedOn: VERIFIED,
+    },
+  },
+  {
+    toolId: 'gemini-cli',
+    kind: 'skills',
+    pathRegex: /(^|\/)\.gemini\/skills\/[^/]+\/SKILL\.md$/,
+    nativeRoot: '.gemini',
+    doc: {
+      label: '`.gemini/skills/*/SKILL.md`',
+      example: '.gemini/skills/deploy/SKILL.md',
+      source: DOCS.geminiSkills,
       verifiedOn: VERIFIED,
     },
   },
@@ -693,6 +713,18 @@ export const PATH_SPECS: PathSpec[] = [
       note: 'legacy',
     },
   },
+  {
+    toolId: 'gemini-cli',
+    kind: 'commands',
+    pathRegex: /(^|\/)\.gemini\/commands\/.+\.toml$/,
+    nativeRoot: '.gemini',
+    doc: {
+      label: '`.gemini/commands/**/*.toml`',
+      example: '.gemini/commands/git/commit.toml',
+      source: DOCS.geminiCommands,
+      verifiedOn: VERIFIED,
+    },
+  },
 
   // Subagents
   {
@@ -753,6 +785,18 @@ export const PATH_SPECS: PathSpec[] = [
       label: '`.codex/agents/*.toml`',
       example: '.codex/agents/reviewer.toml',
       source: DOCS.codexSubagents,
+      verifiedOn: VERIFIED,
+    },
+  },
+  {
+    toolId: 'gemini-cli',
+    kind: 'subagents',
+    pathRegex: /(^|\/)\.gemini\/agents\/[^/]+\.md$/,
+    nativeRoot: '.gemini',
+    doc: {
+      label: '`.gemini/agents/*.md`',
+      example: '.gemini/agents/reviewer.md',
+      source: DOCS.geminiSubagents,
       verifiedOn: VERIFIED,
     },
   },
@@ -883,6 +927,18 @@ export const PATH_SPECS: PathSpec[] = [
       note: 'legacy',
     },
   },
+  {
+    toolId: 'gemini-cli',
+    kind: 'hooks',
+    pathRegex: /(^|\/)\.gemini\/settings\.json$/,
+    nativeRoot: '.gemini',
+    doc: {
+      label: '`.gemini/settings.json` (`hooks`)',
+      example: '.gemini/settings.json',
+      source: DOCS.geminiHooks,
+      verifiedOn: VERIFIED,
+    },
+  },
 
   // MCP
   {
@@ -983,6 +1039,18 @@ export const PATH_SPECS: PathSpec[] = [
       label: '`.codex/config.toml` (`[mcp_servers.*]`)',
       example: '.codex/config.toml',
       source: DOCS.codexConfig,
+      verifiedOn: VERIFIED,
+    },
+  },
+  {
+    toolId: 'gemini-cli',
+    kind: 'mcp',
+    pathRegex: /(^|\/)\.gemini\/settings\.json$/,
+    nativeRoot: '.gemini',
+    doc: {
+      label: '`.gemini/settings.json` (`mcpServers`)',
+      example: '.gemini/settings.json',
+      source: DOCS.geminiMcp,
       verifiedOn: VERIFIED,
     },
   },
