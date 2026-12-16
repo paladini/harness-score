@@ -487,7 +487,7 @@ Commands over descriptions; point to rules instead of pasting them.
 #### CTX-03 · Scoped rules in use — 4 pts {#ctx-03}
 At least one scoped rule file for any supported tool (e.g. `.cursor/rules/*.mdc`,
 `.windsurf/rules/*.md`, `.clinerules/*.md`, `.continue/rules/*.md`,
-`.cline/rules/*.md`, `.devin/rules/*.md`, `.github/copilot-instructions.md`, `.github/instructions/*.instructions.md`, `.rules`, `.agents/rules/*`, `.claude/rules/**/*.md`).
+`.cline/rules/*.md`, `.devin/rules/*.md`, `.github/copilot-instructions.md`, `.github/instructions/*.instructions.md`, `.rules`, `.agents/rules/*`, `.claude/rules/**/*.md`, `.kiro/steering/*.md`, `.grok/rules/*.md`).
 Nested context files in code subdirectories (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`
 below the root, but not `.claude/CLAUDE.md` or `.claude/AGENTS.md`) also count —
 they are directory-scoped rules in tools like Claude Code and Codex.
@@ -496,7 +496,7 @@ then add path-scoped rules per area (or nested context files per subtree).
 
 #### CTX-04 · Rules have valid frontmatter — 3 pts {#ctx-04}
 Every rule declares activation metadata (`description`, `globs`/`trigger`/`paths`/`applyTo`, or `alwaysApply`).
-Rules a tool auto-loads without metadata — `.continue/rules/*`, `.cline/rules/*`, `.clinerules/*`, `.rules`, `.github/copilot-instructions.md`, `.claude/rules/*`
+Rules a tool auto-loads without metadata — `.continue/rules/*`, `.cline/rules/*`, `.clinerules/*`, `.rules`, `.github/copilot-instructions.md`, `.kiro/steering/*`, `.grok/rules/*`, `.claude/rules/*`
 (optional `paths` only), and nested context files — pass by construction.
 **Correção:** add the frontmatter block; without it the agent can't decide when the
 rule applies.
@@ -506,7 +506,7 @@ Not every rule is blanket always-on. Nested context files count as scoped —
 they apply only to their subtree. Claude Code `.claude/rules/*.md` without
 `paths` frontmatter is always-on; omit `paths` on only one rule, or scope
 with `paths:`.
-**Correção:** scope rules to paths (`globs:`, `trigger:` glob, `paths:`, `applyTo:`)
+**Correção:** scope rules to paths (`globs:`, `trigger:` glob, `paths:`, `applyTo:`, Kiro `inclusion: fileMatch`)
 so they load only when relevant — every always-on rule taxes every request's context.
 
 #### CTX-06 · No bloated rules — 2 pts {#ctx-06}
@@ -524,7 +524,7 @@ The deprecated single-file format is absent (or modern scoped rules also exist).
 ### Skills & Commands (17 pts)
 
 #### SKL-01 · At least one skill — 4 pts {#skl-01}
-A `SKILL.md` under `.cursor/skills/<name>/`, `.claude/skills/<name>/`, `.agents/skills/<name>/`, `.cline/skills/<name>/`, `.clinerules/skills/<name>/`, `.github/skills/<name>/`, `.opencode/skills/<name>/`, or — when the scan root is a Claude Code or Cursor plugin repository — under default plugin `skills/<name>/` (manifest at `.claude-plugin/plugin.json` or `.cursor-plugin/plugin.json` at the scan root).
+A `SKILL.md` under `.cursor/skills/<name>/`, `.claude/skills/<name>/`, `.agents/skills/<name>/`, `.cline/skills/<name>/`, `.clinerules/skills/<name>/`, `.devin/skills/<name>/`, `.kiro/skills/<name>/`, `.grok/skills/<name>/`, `.gemini/skills/<name>/`, `.github/skills/<name>/`, `.opencode/skills/<name>/`, or — when the scan root is a Claude Code or Cursor plugin repository — under default plugin `skills/<name>/` (manifest at `.claude-plugin/plugin.json` or `.cursor-plugin/plugin.json` at the scan root).
 **Correção:** package your most repeated procedure (deploy, release, migration)
 as a skill — [capítulo 3](./guides-feedforward#skills-the-procedural-layer).
 
@@ -535,7 +535,7 @@ alone; without them the skill is invisible.
 
 #### SKL-03 · Explicit workflows/commands defined — 3 pts {#skl-03}
 Command or workflow files (`.cursor/commands/`, `.windsurf/workflows/`,
-`.claude/commands/`, `.continue/prompts/`, `.zed/commands/`, `.agents/workflows/`, `.github/prompts/`, `.opencode/commands/`, `.devin/workflows/`, or plugin `commands/` at the scan root).
+`.claude/commands/`, `.continue/prompts/`, `.zed/commands/`, `.agents/workflows/`, `.github/prompts/`, `.opencode/commands/`, `.devin/workflows/`, `.cline/workflows/`, `.clinerules/workflows/`, `.gemini/commands/`, `.kiro/workflows/`, or plugin `commands/` at the scan root).
 **Correção:** encode workflows you trigger deliberately (`/review`, `/release`)
 as command/workflow files.
 
@@ -545,7 +545,7 @@ Descriptions ≥40 characters.
 to deploy or release; covers tagging, pipeline, rollback, smoke tests."
 
 #### AGT-01 · Custom subagent defined — 3 pts {#agt-01}
-A delegable subagent file under `.cursor/agents/`, `.claude/agents/`, `.opencode/agents/`, `.devin/agents/`, `.codex/agents/*.toml`, or plugin `agents/` at the scan root. Copilot custom agents identify the tool but are not counted as subagents.
+A delegable subagent file under `.cursor/agents/`, `.claude/agents/`, `.opencode/agents/`, `.devin/agents/`, `.codex/agents/*.toml`, `.gemini/agents/`, `.kiro/agents/`, or plugin `agents/` at the scan root. Copilot custom agents identify the tool but are not counted as subagents.
 **Correção:** package a purpose-built subagent for a job the primary agent should
 delegate (planning, review, release) — see
 [Subagents](./cursor-harness-surface#subagents-purpose-built-delegates)
@@ -578,7 +578,7 @@ verificado. Plugins do OpenCode em `.opencode/plugins/*.{ts,js}` são código: i
 mas não contam para esta dimensão.
 
 #### HKS-01 · Hooks configuration present and valid JSON — 4 pts {#hks-01}
-`.cursor/hooks.json`, `.claude/settings.json` (chave `hooks`), `.github/hooks/*.json`, `.codex/hooks.json` ou `[[hooks.*]]` inline em `.codex/config.toml`, plugin `hooks/hooks.json` na raiz do
+`.cursor/hooks.json`, `.claude/settings.json` (chave `hooks`), `.github/hooks/*.json`, `.gemini/settings.json` (chave `hooks`), `.agents/hooks.json` (Antigravity), `.kiro/hooks/*.json`, `.cline/hooks/<Event>` / `.clinerules/hooks/<Event>`, `.codex/hooks.json` ou `[[hooks.*]]` inline em `.codex/config.toml`, plugin `hooks/hooks.json` na raiz do
 scan, `.devin/hooks.v1.json` (mapa
 standalone de eventos) ou `.devin/config.json` (chave `hooks`) existe e parseia como JSON. Quando há
 várias configurações, uma configuração válida e não vazia vence; profundidade da raiz nativa,
@@ -605,13 +605,13 @@ e emite o warning `unknown-hook-event`. Eventos vazios ou malformados continuam 
 
 #### HKS-03 · Gate hook guards risky operations — 4 pts {#hks-03}
 A gate hook registered (Cursor: `beforeShellExecution`, `beforeMCPExecution`,
-`preToolUse`, or `beforeReadFile`; Claude Code, Codex ou Devin: `PreToolUse` ou `PermissionRequest`; Copilot: `preToolUse` ou `permissionRequest`).
+`preToolUse`, or `beforeReadFile`; Claude Code, Codex ou Devin: `PreToolUse` ou `PermissionRequest`; Copilot: `preToolUse` ou `permissionRequest`; Antigravity, Cline: `PreToolUse`; Gemini CLI: `BeforeTool`; Kiro: `PreToolUse` ou `PermissionRequest`).
 **Correção:** gate de deny de comandos destrutivos do capítulo 5 — rules em prosa são
 pedidos; gates são fatos.
 
 #### HKS-04 · Feedback hook observes output — 2 pts {#hks-04}
 A feedback hook registered (Cursor: `afterFileEdit`, `postToolUse`, …;
-Claude Code/Codex: `PostToolUse`; Devin: `PostToolUse` ou `Stop`; Copilot: `postToolUse`, `postToolUseFailure` ou `agentStop`).
+Claude Code/Codex: `PostToolUse`; Devin: `PostToolUse` ou `Stop`; Copilot: `postToolUse`, `postToolUseFailure` ou `agentStop`; Antigravity: `PostToolUse` ou `Stop`; Cline: `PostToolUse` ou `TaskComplete`; Gemini CLI: `AfterTool` ou `AfterAgent`; Kiro: `PostToolUse`, `PostFileSave`, `Stop` ou `SubagentStop`).
 **Correção:** format-and-lint on edit gives the agent instant feedback inside the
 session.
 
@@ -712,7 +712,7 @@ file when the git index can't be read.
 
 #### HYG-04 · MCP config free of credentials — 4 pts {#hyg-04}
 No credential signatures in MCP config (`.cursor/mcp.json`, `.mcp.json`,
-`.agents/mcp_config.json`, `.continue/mcpServers/`, `.vscode/mcp.json`, `opencode.json[c]`, `.codex/config.toml` ou configuração MCP do Devin).
+`.agents/mcp_config.json`, `.continue/mcpServers/`, `.vscode/mcp.json`, `opencode.json[c]`, `.codex/config.toml`, `.gemini/settings.json`, `.kiro/settings/mcp.json`, `.grok/config.toml` ou configuração MCP do Devin).
 **Correção:** use `${ENV_VAR}` interpolation — an inlined key in MCP config is a
 secret published to every clone.
 

@@ -16,13 +16,13 @@ O Harness Score torna isso explícito: você mede uma vez, qualquer ferramenta s
 
 O scanner usa **semântica OR** para artefatos específicos de ferramenta. Cada check pergunta "alguma ferramenta reconhecida fornece isso?" — não "o Cursor fornece?". Por exemplo:
 
-- `.cursor/rules/*.mdc`, `.cline/rules/*.md`, `.devin/rules/*.md`, `.github/copilot-instructions.md`, `.github/instructions/*.instructions.md` ou `AGENTS.md` / `CLAUDE.md` aninhados → conta para **rules**
-- `.cursor/hooks.json`, `.github/hooks/*.json`, `.codex/hooks.json`, `.agents/hooks.json` (Antigravity), `.claude/settings.json`, scripts em `hooks/` do Cline ou hooks do Devin → conta para **hooks**
-- `.cursor/skills/<name>/SKILL.md`, `.cline/skills/<name>/SKILL.md`, `.github/skills/<name>/SKILL.md` ou `.agents/skills/<name>/SKILL.md` compartilhado → conta para **skills**
-- `.cursor/agents/*.md`, `.claude/agents/*.md`, `.opencode/agents/*.md`, `.devin/agents/*.md` ou `.codex/agents/*.toml` → conta para **subagents**
+- `.cursor/rules/*.mdc`, `.kiro/steering/*.md`, `.grok/rules/*.md`, `.cline/rules/*.md`, `.devin/rules/*.md`, `.github/copilot-instructions.md`, `.github/instructions/*.instructions.md` ou `AGENTS.md` / `CLAUDE.md` aninhados → conta para **rules**
+- `.cursor/hooks.json`, `.gemini/settings.json` (`hooks`), `.kiro/hooks/*.json`, `.github/hooks/*.json`, `.codex/hooks.json`, `.agents/hooks.json` (Antigravity), `.claude/settings.json`, scripts em `hooks/` do Cline ou hooks do Devin → conta para **hooks**
+- `.cursor/skills/<name>/SKILL.md`, `.gemini/skills/<name>/SKILL.md`, `.kiro/skills/<name>/SKILL.md`, `.cline/skills/<name>/SKILL.md`, `.github/skills/<name>/SKILL.md` ou `.agents/skills/<name>/SKILL.md` compartilhado → conta para **skills**
+- `.cursor/agents/*.md`, `.claude/agents/*.md`, `.gemini/agents/*.md`, `.kiro/agents/*.md`, `.opencode/agents/*.md`, `.devin/agents/*.md` ou `.codex/agents/*.toml` → conta para **subagents**
 - `AGENTS.md`, `AGENT.md`, `AGENTS.local.md`, `CLAUDE.md` ou `GEMINI.md` na raiz, ou `.claude/CLAUDE.md` / `.claude/AGENTS.md` → conta para **guias de contexto**
 
-Você não precisa configurar todos — um basta. Desde v0.5.0, adicionar segunda ferramenta nunca *abaixa* sua pontuação: quando várias configs de hooks existem, vence a com mais eventos registrados.
+Você não precisa configurar todos — um basta. Desde v0.5.0, adicionar segunda ferramenta nunca *abaixa* sua pontuação: quando várias configs de hooks existem, vence a mais próxima que cobre um gate e um hook de feedback, depois a com mais eventos registrados.
 
 ## Ferramentas suportadas
 
@@ -109,7 +109,7 @@ Arquivos de contexto na raiz (`AGENTS.md`, `AGENT.md`, `AGENTS.local.md`, `CLAUD
 E os artefatos mais importantes são **agnósticos de ferramenta**: testes, CI, linters, type checkers, `.gitignore`, lockfiles e `SECURITY.md` pontuam igual independente da ferramenta.
 
 ::: tip Coluna esparça de uma ferramenta não é penalidade
-Hooks são só uma dimensão de seis. Um repositório cujas ferramentas não têm formato de hook lido pelo scanner (hoje Windsurf/Cascade, Cline, Antigravity, Continue, OpenCode e Zed) ainda sobe a L3 com rules, sensores e CI fortes. L4 exige gate hooks, que hoje podem vir de configurações do Cursor, Claude Code, Copilot, Codex ou Devin.
+Hooks são só uma dimensão de seis. Um repositório cujas ferramentas não têm formato de hook lido pelo scanner (hoje Windsurf/Cascade, Continue, OpenCode, Zed e a pasta `.grok/` do Grok Build) ainda sobe a L3 com rules, sensores e CI fortes. L4 exige gate hooks, que hoje podem vir de configurações de Cursor, Claude Code, Copilot, Codex, Devin, Antigravity, Cline, Gemini CLI ou Kiro.
 :::
 
 ## Construindo o harness uma vez
@@ -152,6 +152,7 @@ repo-relative do registry, para checks se comportarem como arquivos do repo.
 | **Codex / Antigravity** | `~/.agents/{skills,rules,workflows}/`, `~/.agent/…`, `~/.gemini/rules/`, `~/.gemini/config/hooks.json`, `~/.codex/{skills,hooks.json,config.toml}`, `~/.agents/AGENTS.md` | |
 | **OpenCode** | `$XDG_CONFIG_HOME/opencode/{agents,commands,skills,plugins}/`, `opencode.json[c]` | |
 | **Zed** | `~/.agents/skills/`, `~/.config/zed/AGENTS.md` ou `%APPDATA%\Zed\AGENTS.md`, `~/.zed/commands/` | Instruções pessoais mapeadas para o guia de contexto compartilhado |
+| **Gemini CLI** | `~/.gemini/{skills,commands,agents}/`, `~/.gemini/settings.json`, `~/.gemini/GEMINI.md` | Hooks e `mcpServers` nas configurações do usuário contam para o score efetivo |
 | **Kiro** | `~/.kiro/{steering,skills,agents,workflows}/`, `~/.kiro/settings/mcp.json` | Steering, skills, agentes e workflows globais |
 | **GitHub Copilot** | `~/.copilot/{skills,agents,hooks}/` | Hooks pessoais reconhecidos; instruções globais continuam gerenciadas pela UI/config |
 | **Devin Local** | `$XDG_CONFIG_HOME/devin/{rules,skills,agents,workflows,AGENTS.md,hooks.v1.json,mcp_config.json}` | Arquivos mapeados para equivalentes de projeto no effective |

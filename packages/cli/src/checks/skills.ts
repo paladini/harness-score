@@ -13,7 +13,7 @@ export const skillChecks: Check[] = [
     title: 'At least one agent skill defined',
     points: 4,
     remediation:
-      'Create a SKILL.md under your tool skills directory (.cursor/skills/, .claude/skills/, .cline/skills/, .devin/skills/, .opencode/skills/, .github/skills/, or .agents/skills/) packaging a procedural workflow the agent should follow on demand.',
+      'Create a SKILL.md under your tool skills directory (.cursor/skills/, .claude/skills/, .cline/skills/, .devin/skills/, .opencode/skills/, .github/skills/, .gemini/skills/, .kiro/skills/, .grok/skills/, or .agents/skills/) packaging a procedural workflow the agent should follow on demand.',
     run(ctx) {
       const skills = collectSkills(ctx);
       return skills.length > 0
@@ -53,7 +53,7 @@ export const skillChecks: Check[] = [
     title: 'Explicit workflows/commands defined',
     points: 3,
     remediation:
-      'Add explicit workflow/command entry points (.cursor/commands/, .windsurf/workflows/, .claude/commands/, .continue/prompts/, .github/prompts/, .opencode/commands/, .devin/workflows/, .gemini/commands/, …) for workflows you trigger intentionally.',
+      'Add explicit workflow/command entry points (.cursor/commands/, .windsurf/workflows/, .claude/commands/, .continue/prompts/, .github/prompts/, .opencode/commands/, .devin/workflows/, .gemini/commands/, .kiro/workflows/, …) for workflows you trigger intentionally.',
     run(ctx) {
       const commands = collectCommands(ctx);
       return commands.length > 0

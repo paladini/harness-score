@@ -378,9 +378,14 @@
   }
 }
 
-/* Hero: rotating word ("repository" ↔ "team") */
+/* Hero: rotating word ("repository" ↔ "team"). The old word fades out with a
+   small upward slide, the new one fades in from below, and the box eases to
+   the new word's width so the rest of the line glides instead of jumping. */
 .hs-rotator {
+  position: relative;
   display: inline-block;
+  white-space: nowrap;
+  transition: width 0.4s cubic-bezier(0.22, 1, 0.36, 1);
   --hs-word-a: #16a877;
   --hs-word-b: #3b82f6;
 }
@@ -391,13 +396,52 @@
 }
 
 .hs-rotator__word {
+  display: inline-block;
   color: var(--hs-word-a);
-  transition: color 0.45s ease;
   white-space: nowrap;
 }
 
-.hs-rotator.is-word-1 .hs-rotator__word {
+.hs-rotator__word.is-word-1 {
   color: var(--hs-word-b);
+}
+
+/* Invisible copies of every word, used only to measure their widths. */
+.hs-rotator__measure {
+  position: absolute;
+  top: 0;
+  left: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.hs-word-leave-active {
+  transition:
+    opacity 0.22s ease-in,
+    transform 0.22s ease-in;
+}
+
+.hs-word-enter-active {
+  transition:
+    opacity 0.34s ease-out,
+    transform 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.hs-word-leave-to {
+  opacity: 0;
+  transform: translateY(-0.18em);
+}
+
+.hs-word-enter-from {
+  opacity: 0;
+  transform: translateY(0.18em);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hs-rotator,
+  .hs-word-enter-active,
+  .hs-word-leave-active {
+    transition: none;
+  }
 }
 
 .hs-sr-only {
