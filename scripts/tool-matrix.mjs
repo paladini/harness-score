@@ -35,22 +35,7 @@ export const ROOT_GUIDES = [
  * { toolId, kind, label, example, issue }. Remove an entry in the same PR that
  * adds its path spec to the registry; a test fails while both exist.
  */
-export const PENDING = [
-  {
-    toolId: 'cline',
-    kind: 'hooks',
-    label: '`.cline/hooks/`',
-    example: '.cline/hooks/PreToolUse',
-    issue: 178,
-  },
-  {
-    toolId: 'antigravity',
-    kind: 'hooks',
-    label: '`.agents/hooks.json`',
-    example: '.agents/hooks.json',
-    issue: 178,
-  },
-];
+export const PENDING = [];
 
 /**
  * Detection-only paths that have no column in the matrix (they identify a tool
@@ -117,6 +102,13 @@ export const DETECTED = [
     label: '`.claude/skills/**/SKILL.md`, `.agents/skills/**/SKILL.md`',
     example: '.claude/skills/deploy/SKILL.md',
     note: 'shared',
+  },
+  {
+    toolId: 'opencode',
+    kind: 'hooks',
+    label: '`.opencode/plugins/*.{ts,js}`',
+    example: '.opencode/plugins/guard.ts',
+    note: 'detectedOnly',
   },
   {
     toolId: 'zed',

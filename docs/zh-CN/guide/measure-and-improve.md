@@ -519,6 +519,13 @@ Harness 工件既可从仓库根目录按规范路径识别，也可在工具目
 `agents/` 与 `hooks/hooks.json` 为对应工具的规范路径；树内其他位置的嵌套 plugin manifest 不会启用此别名。其他名称的通用根目录不会应用此规则。证据始终使用
 实际读取的物理路径。
 
+**Antigravity、Cline 与 OpenCode。** Antigravity 的 `.agents/hooks.json` 是具名 hook 的映射；
+合并每个已启用 hook 的事件，`PreToolUse` 计为 gate（HKS-03），`PostToolUse` 或 `Stop` 计为 feedback
+（HKS-04）。`"enabled": false` 的 hook 不注册任何事件。Cline 的 hooks 是 `.cline/hooks/` 或
+`.clinerules/hooks/` 中每个事件一个脚本，以事件命名（`PreToolUse`，Windows 上为 `PreToolUse.ps1`）；
+`PreToolUse` 是 gate，`PostToolUse` 或 `TaskComplete` 是 feedback，文件夹中的其他文件会被忽略。不检查可执行位。
+`.opencode/plugins/*.{ts,js}` 中的 OpenCode 插件是代码：它们用于识别 OpenCode，但不计入本维度。
+
 #### HKS-01 · Hooks configuration present and valid JSON — 4 pts {#hks-01}
 `.cursor/hooks.json`、`.claude/settings.json`（`hooks` 键）、`.github/hooks/*.json`、`.codex/hooks.json` 或 `.codex/config.toml` 中的 `[[hooks.*]]`、扫描根下的 plugin `hooks/hooks.json`、`.devin/hooks.v1.json`（独立
 event 映射）或 `.devin/config.json`（`hooks` 键）存在且可解析为 JSON。当存在多个配置时，优先选择有效且非空的配置；再依次按原生根目录深度、事件数量
