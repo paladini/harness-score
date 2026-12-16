@@ -11,15 +11,16 @@ Vendor docs move fast: Cursor became Grok Build and Windsurf became Devin Deskto
 **What to compare against**
 
 - `packages/cli/src/harness/registry.ts`: path specs per tool and kind (rules, skills, commands, subagents, hooks, MCP)
-- `docs/guide/multi-harness.md`: the public support matrix (all five locales)
+- `docs/guide/multi-harness.md`: the public support matrix (all five locales), generated from the registry by `npm run docs:matrix`
 - `README.md` and `packages/cli/README.md`: tool names and the support claim
 
 **How to work it**
 
 1. For each tool, open its pages and note new, renamed or removed project paths, hook events and file formats.
 2. Use the official docs or upstream source only, not blog posts. Separate user-authored config (the scanner should read it) from generated runtime state (it should ignore it).
-3. Open one issue per real gap and link it here. A rename or wrong matrix row is a docs fix; a new path is a scanner change with a changeset.
-4. Tick the tool when done, then close this issue with a one-line summary ("no changes" is a valid result).
+3. When a page still matches, bump `verifiedOn` (or `VERIFIED`) for its path specs in `registry.ts` and run `npm run docs:matrix`, so the matrix shows the new check date. When a vendor moves a page, update `doc.source` the same way.
+4. Open one issue per real gap and link it here. A rename or wrong matrix row is a docs fix; a new path is a scanner change with a changeset.
+5. Tick the tool when done, then close this issue with a one-line summary ("no changes" is a valid result).
 
 The CLI itself stays offline and deterministic: this review is a maintenance process, not a runtime check.
 
