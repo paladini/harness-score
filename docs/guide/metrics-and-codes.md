@@ -93,7 +93,7 @@ Stable IDs — linked to remediation in [Measure & Improve](./measure-and-improv
 |---|---|---|---|
 | HKS-01 | 4 | A Cursor, Claude Code, or Devin hooks config exists and parses as JSON | [hks-01](./measure-and-improve#hks-01) |
 | HKS-02 | 2 | Hook events and typed handlers are structurally valid; unknown valid events warn | [hks-02](./measure-and-improve#hks-02) |
-| HKS-03 | 4 | A gate-class hook is registered (shell/MCP/read/tool gate) | [hks-03](./measure-and-improve#hks-03) |
+| HKS-03 | 4 | A gate-class hook or a declarative deny/ask/sandbox rule | [hks-03](./measure-and-improve#hks-03) |
 | HKS-04 | 2 | A feedback-class hook is registered (post-edit/tool) | [hks-04](./measure-and-improve#hks-04) |
 | HKS-05 | 2 | Script/input paths in executables and args exist; leading environment assignments and recognized output options are excluded | [hks-05](./measure-and-improve#hks-05) |
 

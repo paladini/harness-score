@@ -93,7 +93,7 @@ Stable IDs — remediation से linked [मापन और सुधार](.
 |---|---|---|---|
 | HKS-01 | 4 | Cursor, Claude Code, या Devin hooks config exists और JSON के रूप में parse होता है | [hks-01](./measure-and-improve#hks-01) |
 | HKS-02 | 2 | Events और typed handlers structurally valid हैं; unknown valid event warning देता है | [hks-02](./measure-and-improve#hks-02) |
-| HKS-03 | 4 | Gate-class hook registered (shell/MCP/read/tool gate) | [hks-03](./measure-and-improve#hks-03) |
+| HKS-03 | 4 | Gate-class hook or declarative deny/ask/sandbox rule | [hks-03](./measure-and-improve#hks-03) |
 | HKS-04 | 2 | Feedback-class hook registered (post-edit/tool) | [hks-04](./measure-and-improve#hks-04) |
 | HKS-05 | 2 | Executables और args के script/input paths मौजूद हैं; leading environment assignments और recognized output options excluded हैं | [hks-05](./measure-and-improve#hks-05) |
 

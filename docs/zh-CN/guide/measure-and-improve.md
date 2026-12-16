@@ -541,9 +541,10 @@ event 映射）或 `.devin/config.json`（`hooks` 键）存在且可解析为 JS
 **向前兼容：** 未知但结构有效的事件保留分数，并产生 `unknown-hook-event` warning。
 空事件或结构错误的事件仍会失败。
 
-#### HKS-03 · Gate hook guards risky operations — 4 pts {#hks-03}
+#### HKS-03 · Risky operations are gated — 4 pts {#hks-03}
 已注册 gate hook（Cursor：`beforeShellExecution`、`beforeMCPExecution`、
 `preToolUse` 或 `beforeReadFile`；Claude Code、Codex 或 Devin：`PreToolUse` 或 `PermissionRequest`；Copilot：`preToolUse` 或 `permissionRequest`）。
+或者一个已提交的声明式 guardrail，由工具直接执行、无需运行仓库代码：`.claude/settings.json` (`permissions.deny`, `permissions.ask` or `sandbox.enabled: true`), `.codex/rules/*.rules` (`prefix_rule` with `decision = "forbidden"` or `"prompt"`), `opencode.json(c)` (`ask`/`deny` permission rules, global or per agent), `.kiro/settings/sandbox.json` (`"enabled": true`)。保存在仓库之外的规则（Kiro `permissions.yaml`、Grok Build 用户级规则）不会被读取。
 **修复：** 添加第 5 章的 destructive-command deny gate — 文字 rules 是请求；gate 是事实。
 
 #### HKS-04 · Feedback hook observes output — 2 pts {#hks-04}
