@@ -38,13 +38,6 @@ export const ROOT_GUIDES = [
 export const PENDING = [
   {
     toolId: 'cline',
-    kind: 'commands',
-    label: '`.cline/workflows/*.md`',
-    example: '.cline/workflows/release.md',
-    issue: 179,
-  },
-  {
-    toolId: 'cline',
     kind: 'hooks',
     label: '`.cline/hooks/`',
     example: '.cline/hooks/PreToolUse',
@@ -65,7 +58,10 @@ export const PENDING = [
  * { toolId, example, why }. Listed so the drift test knows they are left out
  * on purpose.
  */
-export const UNLISTED_DETECTION = [];
+export const UNLISTED_DETECTION = [
+  { toolId: 'continue', example: '.continue/checks/security.md', why: 'PR checks' },
+  { toolId: 'continue', example: '.agents/checks/security.md', why: 'PR checks' },
+];
 
 /**
  * Detection-only paths (TOOL_DETECTION_PATHS in the registry): files that
@@ -78,6 +74,13 @@ export const DETECTED = [
     kind: 'skills',
     label: '`.claude/skills/**/SKILL.md`',
     example: '.claude/skills/deploy/SKILL.md',
+    note: 'shared',
+  },
+  {
+    toolId: 'cline',
+    kind: 'skills',
+    label: '`.agents/skills/**/SKILL.md`',
+    example: '.agents/skills/deploy/SKILL.md',
     note: 'shared',
   },
   {
