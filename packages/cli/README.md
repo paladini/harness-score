@@ -1,21 +1,24 @@
 # harness-score
 
-**Deterministic harness-maturity scanner for AI-assisted repositories —
-Cursor-first, zero LLM calls.**
+**Free, open-source CLI that scores how ready your code is for AI coding
+agents, from one repo to your whole team, and tells you what to fix first.**
+Runs locally in seconds: no AI, no network, no sign-up.
 
 [![npm](https://img.shields.io/npm/v/harness-score)](https://www.npmjs.com/package/harness-score)
 [![guide](https://img.shields.io/badge/guide-github%20pages-blue)](https://paladini.github.io/harness-score/)
 [![license](https://img.shields.io/badge/license-MIT-green)](https://github.com/paladini/harness-score/blob/main/LICENSE)
 
 `harness-score` measures how well a repository is set up for reliable
-AI-assisted development: `AGENTS.md`, Cursor rules/skills/commands/subagents,
-hooks, tests/linters/types, CI, and secret hygiene. It scores 36 checks
+AI-assisted development: `AGENTS.md`, rules, skills, commands, subagents,
+hooks, tests/linters/types, CI, and secret hygiene. It recognizes Claude Code,
+Cursor, GitHub Copilot, Codex, Windsurf, Cline, Continue, OpenCode, Devin Local,
+Antigravity, and Zed. It scores 36 checks
 across 6 dimensions and reports a maturity level from **L0 (Unharnessed)**
 to **L4 (Self-correcting)**.
 
-The scan reads your filesystem and parses config — that's it. No network
-calls, no telemetry, no model in the loop. Same repo in, same score out,
-every time.
+The scan reads your filesystem and parses config, nothing else. No network
+calls, no telemetry, no model in the loop, so the result is reproducible: your
+laptop and CI agree.
 
 Repository discovery walks the complete relevant filesystem tree without a
 production depth cap, including tracked, untracked, and ignored files. Known
@@ -62,11 +65,27 @@ harness-score --json              # full report as JSON
 harness-score --md report.md      # markdown report ("-" for stdout)
 harness-score --badge badge.svg   # SVG pill: harness + detected level (L0–L4)
 harness-score --min-level 3       # exit 1 if below L3 — the CI gate
+harness-score --repos ~/work      # team mode: every Git repository in ~/work
 harness-score --references        # also check the references written in AGENTS.md, rules, skills and specs
 ```
 
-For a local example that summarizes recurring findings across comparable JSON
-reports, see [aggregate reports](../../examples/README.md).
+### Team mode (`--repos`)
+
+Pass several paths, or `--repos <dir>` to scan every Git repository directly
+inside a folder. Each repository is scanned exactly as a single run would scan
+it, and the output adds one summary: the level spread, the average score, which
+tools are configured where, and the failing checks that recur across the most
+repositories.
+
+```bash
+harness-score ./api ./web ./mobile            # explicit list
+harness-score --repos ~/work --md team.md     # markdown team report
+harness-score --repos ~/work --json           # aggregate JSON
+harness-score --repos ~/work --min-level 2    # exit 1 if any repo is below L2
+```
+
+`--diff` and `--badge` describe one repository and are not available in team
+mode. Details: [Team mode guide](https://paladini.github.io/harness-score/guide/measure-and-improve#team-mode).
 
 ### Reference check (`--references`)
 
@@ -98,7 +117,7 @@ glob language and the anchor convention) are in
 Example:
 
 ```
-  harness-score v1.0.0  /work/my-app
+  harness-score v1.14.0  /work/my-app
 
   Maturity: L2 · Guided   Score: 66/108 (61%)
   Detected: Cursor, Claude Code
@@ -146,21 +165,13 @@ scope is incomplete, `--gate maturity` can still pass and reports the effective
 snapshot as unavailable. JSON output keeps incomplete values for diagnosis and
 marks their authority through `verdicts`.
 
-Or use the [packaged GitHub Action](https://github.com/paladini/harness-score/tree/main/action),
-which also emits the badge.
+Or use the [packaged GitHub Action](https://github.com/marketplace/actions/harness-score),
+which also comments the score on pull requests and emits the badge.
 
 Two branded SVG formats (README badge + share card). Copy-paste embeds:
 [Embed snippets](https://paladini.github.io/harness-score/guide/measure-and-improve#embed-snippets).
 Gallery and CI wiring:
 [Show your maturity](https://paladini.github.io/harness-score/guide/measure-and-improve#show-your-maturity).
-
-## Cursor plugin
-
-Install **Harness Score** from
-[its plugin directory in this repo](https://github.com/paladini/harness-score/tree/main/plugins/cursor)
-for a `/harness-audit` command and a remediation skill that fixes gaps
-directly in your editor. (Cursor Marketplace listing submitted, pending
-review.)
 
 ## License
 
