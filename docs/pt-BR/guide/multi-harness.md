@@ -47,8 +47,7 @@ Nesta tabela, **—** significa que o scanner não lê nada desse tipo para a fe
 **Ainda não escaneado** marca caminhos que o fornecedor documenta mas o scanner ainda
 não lê; a issue linkada acompanha cada um. **Não documentado, ainda lido** marca
 caminhos que a documentação atual não lista mais; o scanner continua lendo para que
-repositórios existentes não percam pontos. O Windsurf virou Devin Desktop em junho de
-2026, então novas configurações devem seguir a linha do Devin Local.
+repositórios existentes não percam pontos.
 
 Os caminhos refletem a documentação oficial de dezembro de 2026. Consulte as referências de
 [personalização e hooks do Copilot](https://docs.github.com/en/copilot/reference/customization-cheat-sheet),

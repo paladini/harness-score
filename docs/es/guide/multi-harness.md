@@ -47,8 +47,7 @@ En esta tabla, **—** significa que el escáner no lee nada de ese tipo para la
 **Aún no escaneado** marca rutas que el proveedor documenta pero el escáner todavía no
 lee; la issue enlazada sigue cada una. **No documentado, aún se lee** marca rutas que la
 documentación actual ya no lista; el escáner las sigue leyendo para que los repositorios
-existentes no pierdan puntos. Windsurf pasó a ser Devin Desktop en junio de 2026, así que
-las configuraciones nuevas deben seguir la fila de Devin Local.
+existentes no pierdan puntos.
 
 Las rutas reflejan la documentación oficial de diciembre de 2026. Consulta las referencias de
 [personalización y hooks de Copilot](https://docs.github.com/en/copilot/reference/customization-cheat-sheet),

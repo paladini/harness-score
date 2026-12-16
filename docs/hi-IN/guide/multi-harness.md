@@ -46,8 +46,7 @@ Harness Score ये artifacts पहचानता है (exact patterns scan
 **अभी scan नहीं होता** उन paths को चिह्नित करता है जिन्हें vendor document करता है लेकिन scanner अभी
 नहीं पढ़ता; linked issue हर एक को track करता है। **Undocumented, फिर भी पढ़ा जाता है** उन paths को
 चिह्नित करता है जो current vendor docs में अब नहीं हैं; scanner उन्हें पढ़ता रहता है ताकि मौजूदा
-repositories के points न घटें। Windsurf जून 2026 में Devin Desktop बन गया, इसलिए नए setups Devin Local
-row का पालन करें।
+repositories के points न घटें।
 
 ### Devbox environment compatibility
 

@@ -47,8 +47,7 @@ In this table, **—** means the scanner reads nothing of that kind for the tool
 **Not scanned yet** marks paths the vendor documents but the scanner does not read
 yet; the linked issue tracks each one. **Undocumented, still read** marks paths that
 current vendor docs no longer list; the scanner keeps reading them so existing
-repositories do not lose points. Windsurf became Devin Desktop in June 2026, so new
-setups should follow the Devin Local row.
+repositories do not lose points.
 
 The supported paths reflect current vendor documentation as of December 2026.
 See the official references for [Copilot customizations and hooks](https://docs.github.com/en/copilot/reference/customization-cheat-sheet),
