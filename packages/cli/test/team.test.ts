@@ -4,7 +4,10 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
-import { buildTeamReport, discoverRepositories, renderTeamMarkdown, score } from '../dist/index.js';
+import { score } from '../src/index.js';
+import { renderTeamMarkdown, renderTeamTerminal } from '../src/report/team.js';
+import { buildTeamReport, discoverRepositories } from '../src/team.js';
+import type { Report } from '../src/types.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const CLI = path.join(here, '..', 'dist', 'cli.js');
@@ -88,5 +91,52 @@ describe('team mode', () => {
   test('rejects single-repository options and empty directories', () => {
     expect(run(['--repos', workspace, '--badge', 'x.svg']).status).toBe(2);
     expect(run(['--repos', path.join(workspace, 'notes')]).stderr).toContain('no Git repositories');
+  });
+
+  test('renders the terminal summary with tools and fixes', () => {
+    const entries = ['level-2', 'level-4'].map((name) => ({
+      path: name,
+      report: score(path.join(FIXTURES, name)),
+    }));
+    const text = renderTeamTerminal(buildTeamReport(entries));
+    expect(text).toContain('2 repositories');
+    expect(text).toContain('Tools: Cursor 2');
+    expect(text).toContain('Fixes with the widest reach');
+  });
+
+  test('leaves incomplete scans out of the summary', () => {
+    const complete = score(path.join(FIXTURES, 'level-3'));
+    const incomplete: Report = {
+      ...score(path.join(FIXTURES, 'level-1')),
+      verdicts: {
+        maturity: { status: 'incomplete', reasons: [] },
+        effective: { status: 'incomplete', reasons: [] },
+      },
+    };
+    const team = buildTeamReport([
+      { path: 'a', report: complete },
+      { path: 'b', report: incomplete },
+    ]);
+    expect(team.summary.completeCount).toBe(1);
+    expect(team.summary.levels).toEqual([0, 0, 0, 1, 0]);
+    expect(team.repos[1]!.complete).toBe(false);
+    expect(renderTeamTerminal(team)).toContain('incomplete scan');
+    const md = renderTeamMarkdown(team);
+    expect(md).toContain('Incomplete scans left out: 1');
+    const none = buildTeamReport([{ path: 'b', report: incomplete }]);
+    expect(none.summary.averagePercent).toBeNull();
+    expect(none.summary.lowestLevel).toBeNull();
+    expect(renderTeamMarkdown(none)).not.toContain('Average score');
+  });
+
+  test('uses the effective snapshot when the gate is effective', () => {
+    const report = score(path.join(FIXTURES, 'level-2'), { gate: 'effective' });
+    const team = buildTeamReport([{ path: 'x', report }]);
+    expect(team.gate).toBe('effective');
+    expect(team.repos[0]!.score).toEqual(report.effective.score);
+  });
+
+  test('needs at least one repository', () => {
+    expect(() => buildTeamReport([])).toThrow('at least one repository');
   });
 });
