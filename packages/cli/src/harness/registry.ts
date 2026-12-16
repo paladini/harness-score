@@ -110,6 +110,22 @@ export const CONTEXT_ROOT_FILES = [
 /** Claude Code session-start instructions — never CTX-03..06 rule artifacts. */
 export const CLAUDE_PROJECT_GUIDE_PATHS = new Set<string>(['.claude/CLAUDE.md', '.claude/AGENTS.md']);
 
+/** Cline hook events documented at docs.cline.bot (hooks) on 2026-12-16. */
+export const CLINE_HOOK_EVENTS = [
+  'TaskStart',
+  'TaskResume',
+  'TaskCancel',
+  'TaskComplete',
+  'PreToolUse',
+  'PostToolUse',
+  'UserPromptSubmit',
+  'PreCompact',
+] as const;
+
+function clineHookFile(root: RegExp): RegExp {
+  return new RegExp(`(^|/)${root.source}/hooks/(?:${CLINE_HOOK_EVENTS.join('|')})(?:\\.ps1)?$`);
+}
+
 export const PATH_SPECS: PathSpec[] = [
   // Rules
   {
@@ -400,6 +416,27 @@ export const PATH_SPECS: PathSpec[] = [
     pathRegex: /(^|\/)\.devin\/config\.json$/,
     nativeRoot: '.devin',
   },
+  {
+    toolId: 'antigravity',
+    kind: 'hooks',
+    pathRegex: /(^|\/)\.agents\/hooks\.json$/,
+    nativeRoot: '.agents',
+  },
+  // Cline hooks are one executable file per event, named after the event
+  // (extensionless on macOS/Linux, `.ps1` on Windows). Only documented event
+  // names match, so helper scripts in the same folder are not hooks.
+  {
+    toolId: 'cline',
+    kind: 'hooks',
+    pathRegex: clineHookFile(/\.cline/),
+    nativeRoot: '.cline',
+  },
+  {
+    toolId: 'cline',
+    kind: 'hooks',
+    pathRegex: clineHookFile(/\.clinerules/),
+    nativeRoot: '.clinerules',
+  },
 
   // MCP
   {
@@ -451,6 +488,9 @@ export const PATH_SPECS: PathSpec[] = [
   },
 ];
 
+/** OpenCode plugin entry files (opencode.ai/docs/plugins): direct `.ts`/`.js` files only. */
+const OPENCODE_PLUGIN_FILE = /(^|\/)\.opencode\/plugins\/[^/]+\.(?:ts|js)$/;
+
 /** Official tool-specific files that identify a harness but do not map to a scored artifact kind. */
 export const TOOL_DETECTION_PATHS: Partial<Record<ToolId, RegExp[]>> = {
   copilot: [
@@ -460,7 +500,12 @@ export const TOOL_DETECTION_PATHS: Partial<Record<ToolId, RegExp[]>> = {
   ],
   cline: [/\.claude\/skills\/.+\/SKILL\.md$/],
   devin: [/\.agents\/skills\/.+\/SKILL\.md$/, /^AGENT\.md$/],
-  opencode: [/\.claude\/skills\/.+\/SKILL\.md$/, /\.agents\/skills\/.+\/SKILL\.md$/],
+  opencode: [
+    /\.claude\/skills\/.+\/SKILL\.md$/,
+    /\.agents\/skills\/.+\/SKILL\.md$/,
+    // Plugins are code: they identify OpenCode but are not scored as hooks.
+    OPENCODE_PLUGIN_FILE,
+  ],
   zed: [/\.agents\/skills\/.+\/SKILL\.md$/],
 };
 
@@ -468,7 +513,12 @@ export const TOOL_DETECTION_PATHS: Partial<Record<ToolId, RegExp[]>> = {
 export const TOOL_GLOBAL_DETECTION_PATHS: Partial<Record<ToolId, RegExp[]>> = {
   copilot: [/\.github\/agents\/[^/]+\.md$/, /\.agents\/skills\/.+\/SKILL\.md$/],
   devin: [/\.agents\/skills\/.+\/SKILL\.md$/, /^AGENT\.md$/],
-  opencode: [/\.claude\/skills\/.+\/SKILL\.md$/, /\.agents\/skills\/.+\/SKILL\.md$/],
+  opencode: [
+    /\.claude\/skills\/.+\/SKILL\.md$/,
+    /\.agents\/skills\/.+\/SKILL\.md$/,
+    // Plugins are code: they identify OpenCode but are not scored as hooks.
+    OPENCODE_PLUGIN_FILE,
+  ],
   zed: [/\.agents\/skills\/.+\/SKILL\.md$/],
 };
 

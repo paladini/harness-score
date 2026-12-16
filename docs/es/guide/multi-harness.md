@@ -17,7 +17,7 @@ Harness Score lo hace explícito: mides una vez, cualquier herramienta se benefi
 El escáner usa **semántica OR** para artefactos específicos de herramienta. Cada check pregunta "¿alguna herramienta reconocida provee esto?" — no "¿Cursor lo provee?". Por ejemplo:
 
 - `.cursor/rules/*.mdc` **o** `.windsurf/rules/*.md` **o** `.clinerules/*.md` **o** `.claude/rules/**/*.md` **o** `AGENTS.md` / `CLAUDE.md` anidados en subdirectorio de código → cuenta para **rules**
-- `.cursor/hooks.json` **o** `.claude/settings.json` con sección `hooks` **o** `.devin/hooks.v1.json` **o** `.devin/config.json` con sección `hooks` → cuenta para **hooks**
+- `.cursor/hooks.json` **o** `.claude/settings.json` con sección `hooks` **o** `.devin/hooks.v1.json` **o** `.devin/config.json` con sección `hooks` **o** `.agents/hooks.json` (Antigravity) **o** scripts en `hooks/` de Cline → cuenta para **hooks**
 - `.cursor/skills/<name>/SKILL.md` **o** `.claude/skills/<name>/SKILL.md` **o** `.devin/skills/<name>/SKILL.md` → cuenta para **skills**
 - `.cursor/agents/*.md` **o** `.claude/agents/*.md` **o** `.opencode/agents/*.md` → cuenta para **subagents**
 - `AGENTS.md` en raíz **o** `CLAUDE.md` **o** `GEMINI.md` **o** `.claude/CLAUDE.md` **o** `.claude/AGENTS.md` → cuenta para **guías de contexto**
@@ -89,7 +89,7 @@ Archivos de contexto en raíz (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`) cuentan pa
 Y los artefactos más importantes son **agnósticos de herramienta**: tests, CI, linters, type checkers, `.gitignore`, lockfiles y `SECURITY.md` puntúan igual sin importar la herramienta.
 
 ::: tip Columna escasa de una herramienta no es penalización
-Windsurf no tiene sistema de hooks reconocido por el escáner — pero hooks son solo una dimensión de seis. Repo solo Windsurf con rules, sensores y CI fuertes aún sube a L3. L4 requiere gate hooks, lo que hoy significa `.cursor/hooks.json`, `settings.json` de Claude Code o `.devin/hooks.v1.json` / `.devin/config.json` junto a la herramienta principal.
+Windsurf no tiene sistema de hooks reconocido por el escáner — pero hooks son solo una dimensión de seis. Repo solo Windsurf con rules, sensores y CI fuertes aún sube a L3. L4 requiere gate hooks, lo que hoy significa `.cursor/hooks.json`, `settings.json` de Claude Code, `.devin/hooks.v1.json` / `.devin/config.json`, `.agents/hooks.json` de Antigravity o los scripts `hooks/` de Cline junto a la herramienta principal.
 :::
 
 ## Construyendo el harness una vez
@@ -127,10 +127,10 @@ del registry para que los checks se comporten como archivos del repo.
 | **Cursor** | `~/.cursor/{skills,commands,agents,rules}`, `~/.cursor/mcp.json` | User Rules solo en UI siguen invisibles |
 | **Claude Code** | `~/.claude/{skills,commands,agents}`, `~/.claude/settings.json`, `~/.mcp.json`, user-scoped plugins from `~/.claude/plugins/installed_plugins.json` | User plugins count toward effective score only |
 | **Windsurf / Cascade** | `~/.codeium/windsurf/memories/global_rules.md` → `.windsurf/rules/…`, `~/.windsurf/{rules,workflows}/`, `~/.codeium/windsurf/global_workflows/` | Rutas legacy de Cascade; sin aliases MCP/hooks no documentados |
-| **Cline** | `~/Documents/Cline/Rules/*.md`, `~/.cline/rules/`, `~/.cline/skills/` | Fallback de reglas: `~/Cline/Rules` |
+| **Cline** | `~/Documents/Cline/Rules/*.md`, `~/.cline/rules/`, `~/.cline/skills/`, `~/.cline/hooks/`, `~/Documents/Cline/Hooks/` | Fallback de reglas: `~/Cline/Rules` |
 | **Continue** | `~/.continue/{rules,prompts,mcpServers}/` | Las reglas inline de `config.yaml` no se analizan (v1) |
-| **Codex / Antigravity** | `~/.agents/{skills,rules,workflows}/`, `~/.agent/…`, `~/.gemini/rules/`, `~/.codex/{skills,hooks.json,config.toml}`, `~/.agents/AGENTS.md` | |
-| **OpenCode** | `$XDG_CONFIG_HOME/opencode/{agents,commands,skills}/`, `opencode.json[c]` | |
+| **Codex / Antigravity** | `~/.agents/{skills,rules,workflows}/`, `~/.agent/…`, `~/.gemini/rules/`, `~/.gemini/config/hooks.json`, `~/.codex/{skills,hooks.json,config.toml}`, `~/.agents/AGENTS.md` | |
+| **OpenCode** | `$XDG_CONFIG_HOME/opencode/{agents,commands,skills,plugins}/`, `opencode.json[c]` | |
 | **Zed** | `~/.agents/skills/`, `~/.config/zed/AGENTS.md` o `%APPDATA%\Zed\AGENTS.md`, `~/.zed/commands/` | Instrucciones personales se mapean a la guía compartida |
 | **GitHub Copilot** | `~/.copilot/{skills,agents,hooks}/` | Se reconocen hooks personales; las instrucciones globales siguen gestionadas por UI/config |
 | **Devin Local** | `$XDG_CONFIG_HOME/devin/{rules,skills,agents,workflows,AGENTS.md,hooks.v1.json,mcp_config.json}` | Archivos mapeados a equivalentes del proyecto para effective |

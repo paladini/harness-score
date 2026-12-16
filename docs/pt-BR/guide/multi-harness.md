@@ -17,7 +17,7 @@ O Harness Score torna isso explícito: você mede uma vez, qualquer ferramenta s
 O scanner usa **semântica OR** para artefatos específicos de ferramenta. Cada check pergunta "alguma ferramenta reconhecida fornece isso?" — não "o Cursor fornece?". Por exemplo:
 
 - `.cursor/rules/*.mdc`, `.cline/rules/*.md`, `.devin/rules/*.md`, `.github/copilot-instructions.md`, `.github/instructions/*.instructions.md` ou `AGENTS.md` / `CLAUDE.md` aninhados → conta para **rules**
-- `.cursor/hooks.json`, `.github/hooks/*.json`, `.codex/hooks.json`, `.claude/settings.json` ou hooks do Devin → conta para **hooks**
+- `.cursor/hooks.json`, `.github/hooks/*.json`, `.codex/hooks.json`, `.agents/hooks.json` (Antigravity), `.claude/settings.json`, scripts em `hooks/` do Cline ou hooks do Devin → conta para **hooks**
 - `.cursor/skills/<name>/SKILL.md`, `.cline/skills/<name>/SKILL.md`, `.github/skills/<name>/SKILL.md` ou `.agents/skills/<name>/SKILL.md` compartilhado → conta para **skills**
 - `.cursor/agents/*.md`, `.claude/agents/*.md`, `.opencode/agents/*.md` ou `.devin/agents/*.md` → conta para **subagents**
 - `AGENTS.md`, `AGENT.md`, `AGENTS.local.md`, `CLAUDE.md` ou `GEMINI.md` na raiz, ou `.claude/CLAUDE.md` / `.claude/AGENTS.md` → conta para **guias de contexto**
@@ -88,7 +88,7 @@ Arquivos de contexto na raiz (`AGENTS.md`, `AGENT.md`, `AGENTS.local.md`, `CLAUD
 E os artefatos mais importantes são **agnósticos de ferramenta**: testes, CI, linters, type checkers, `.gitignore`, lockfiles e `SECURITY.md` pontuam igual independente da ferramenta.
 
 ::: tip Coluna esparça de uma ferramenta não é penalidade
-Windsurf não tem sistema de hooks de ciclo de vida reconhecido pelo scanner — mas hooks são só uma dimensão de seis. Repositório só Windsurf com rules, sensores e CI fortes ainda sobe a L3. L4 exige gate hooks, que podem vir de configurações do Cursor, Claude Code, Copilot, Codex ou Devin.
+Windsurf não tem sistema de hooks de ciclo de vida reconhecido pelo scanner — mas hooks são só uma dimensão de seis. Repositório só Windsurf com rules, sensores e CI fortes ainda sobe a L3. L4 exige gate hooks, que podem vir de configurações do Cursor, Claude Code, Copilot, Codex, Devin, Antigravity ou Cline.
 :::
 
 ## Construindo o harness uma vez
@@ -126,10 +126,10 @@ repo-relative do registry, para checks se comportarem como arquivos do repo.
 | **Cursor** | `~/.cursor/{skills,commands,agents,rules}`, `~/.cursor/mcp.json` | User Rules só na UI continuam invisíveis |
 | **Claude Code** | `~/.claude/{skills,commands,agents}`, `~/.claude/settings.json`, `~/.mcp.json`, user-scoped plugins from `~/.claude/plugins/installed_plugins.json` | User plugins count toward effective score only |
 | **Windsurf / Cascade** | `~/.codeium/windsurf/memories/global_rules.md` → `.windsurf/rules/…`, `~/.windsurf/{rules,workflows}/`, `~/.codeium/windsurf/global_workflows/` | Caminhos legados do Cascade; sem aliases MCP/hooks não documentados |
-| **Cline** | `~/Documents/Cline/Rules/*.md`, `~/.cline/rules/`, `~/.cline/skills/` | Fallback das regras: `~/Cline/Rules` |
+| **Cline** | `~/Documents/Cline/Rules/*.md`, `~/.cline/rules/`, `~/.cline/skills/`, `~/.cline/hooks/`, `~/Documents/Cline/Hooks/` | Fallback das regras: `~/Cline/Rules` |
 | **Continue** | `~/.continue/{rules,prompts,mcpServers}/` | Regras inline em `config.yaml` não parseadas (v1) |
-| **Codex / Antigravity** | `~/.agents/{skills,rules,workflows}/`, `~/.agent/…`, `~/.gemini/rules/`, `~/.codex/{skills,hooks.json,config.toml}`, `~/.agents/AGENTS.md` | |
-| **OpenCode** | `$XDG_CONFIG_HOME/opencode/{agents,commands,skills}/`, `opencode.json[c]` | |
+| **Codex / Antigravity** | `~/.agents/{skills,rules,workflows}/`, `~/.agent/…`, `~/.gemini/rules/`, `~/.gemini/config/hooks.json`, `~/.codex/{skills,hooks.json,config.toml}`, `~/.agents/AGENTS.md` | |
+| **OpenCode** | `$XDG_CONFIG_HOME/opencode/{agents,commands,skills,plugins}/`, `opencode.json[c]` | |
 | **Zed** | `~/.agents/skills/`, `~/.config/zed/AGENTS.md` ou `%APPDATA%\Zed\AGENTS.md`, `~/.zed/commands/` | Instruções pessoais mapeadas para o guia de contexto compartilhado |
 | **GitHub Copilot** | `~/.copilot/{skills,agents,hooks}/` | Hooks pessoais reconhecidos; instruções globais continuam gerenciadas pela UI/config |
 | **Devin Local** | `$XDG_CONFIG_HOME/devin/{rules,skills,agents,workflows,AGENTS.md,hooks.v1.json,mcp_config.json}` | Arquivos mapeados para equivalentes de projeto no effective |

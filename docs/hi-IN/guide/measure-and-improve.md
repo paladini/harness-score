@@ -534,6 +534,14 @@ Harness artifacts repository root से canonical path द्वारा औ�
 equivalents के रूप में पहचाना जाता है; tree में कहीं और nested plugin manifest इस aliasing को enable नहीं करते। किसी अन्य नाम वाली generic root पर यह नियम लागू नहीं होता। Evidence हमेशा पढ़े गए
 physical path का उपयोग करता है।
 
+**Antigravity, Cline और OpenCode.** Antigravity का `.agents/hooks.json` named hooks का map है;
+हर enabled hook के events जोड़े जाते हैं, `PreToolUse` gate (HKS-03) और `PostToolUse` या `Stop`
+feedback (HKS-04) गिना जाता है। `"enabled": false` वाले hooks कुछ register नहीं करते। Cline hooks
+`.cline/hooks/` या `.clinerules/hooks/` में हर event के लिए एक script हैं, जिनका नाम event पर होता है
+(`PreToolUse`, या Windows पर `PreToolUse.ps1`); `PreToolUse` gate है, `PostToolUse` या `TaskComplete`
+feedback, और folder की बाकी files ignore होती हैं। Executable bit check नहीं होता। `.opencode/plugins/*.{ts,js}`
+में OpenCode plugins code हैं: वे OpenCode को पहचानते हैं, पर इस dimension में नहीं गिने जाते।
+
 #### HKS-01 · Hooks configuration present and valid JSON — 4 pts {#hks-01}
 `.cursor/hooks.json`, `.claude/settings.json` (`hooks` key), `.github/hooks/*.json`, `.codex/hooks.json` या `.codex/config.toml` में inline `[[hooks.*]]`, scan root पर plugin `hooks/hooks.json`, `.devin/hooks.v1.json` (standalone
 event map), या `.devin/config.json` (`hooks` key) मौजूद है और JSON के रूप में parse होता है। कई configs होने पर valid non-empty config जीतता है; native-root depth,
