@@ -1,7 +1,7 @@
 # harness-score
 
-**Deterministic harness-maturity scanner for AI-assisted repositories —
-Cursor-first, zero LLM calls.**
+**Harness-maturity scanner for AI-assisted repositories: one repository or
+your whole team, with zero LLM calls.**
 
 [![npm](https://img.shields.io/npm/v/harness-score)](https://www.npmjs.com/package/harness-score)
 [![guide](https://img.shields.io/badge/guide-github%20pages-blue)](https://paladini.github.io/harness-score/)
@@ -14,8 +14,7 @@ across 6 dimensions and reports a maturity level from **L0 (Unharnessed)**
 to **L4 (Self-correcting)**.
 
 The scan reads your filesystem and parses config — that's it. No network
-calls, no telemetry, no model in the loop. Same repo in, same score out,
-every time.
+calls, no telemetry, no model in the loop.
 
 Repository discovery walks the complete relevant filesystem tree without a
 production depth cap, including tracked, untracked, and ignored files. Known
@@ -27,6 +26,19 @@ marks the affected snapshot as incomplete instead of authoritative.
 
 Full maturity model, check catalog, and remediation guide:
 **[paladini.github.io/harness-score](https://paladini.github.io/harness-score/)**
+
+## Team mode
+
+Scan every Git repository inside a folder, or an explicit list of paths, and
+get one report for the whole team: each repository's level, the level spread,
+and the fixes that help the most repositories at once.
+
+```bash
+npx harness-score --repos ~/work                 # every Git repo in ~/work
+npx harness-score ./api ./web ./mobile           # an explicit list
+npx harness-score --repos ~/work --md team.md    # a Markdown report to share
+npx harness-score --repos ~/work --min-level 2   # CI: fail if any repo is below L2
+```
 
 ## Install
 
@@ -153,14 +165,6 @@ Two branded SVG formats (README badge + share card). Copy-paste embeds:
 [Embed snippets](https://paladini.github.io/harness-score/guide/measure-and-improve#embed-snippets).
 Gallery and CI wiring:
 [Show your maturity](https://paladini.github.io/harness-score/guide/measure-and-improve#show-your-maturity).
-
-## Cursor plugin
-
-Install **Harness Score** from
-[its plugin directory in this repo](https://github.com/paladini/harness-score/tree/main/plugins/cursor)
-for a `/harness-audit` command and a remediation skill that fixes gaps
-directly in your editor. (Cursor Marketplace listing submitted, pending
-review.)
 
 ## License
 

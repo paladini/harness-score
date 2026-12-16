@@ -9,7 +9,8 @@
 
 <p align="center">
   <b>Your AI coding agent is only as reliable as the harness around it.</b><br>
-  Measure that harness in seconds. Know exactly what to fix. Watch the number go up.
+  Measure that harness in seconds, for one repository or your whole team.<br>
+  Know exactly what to fix. Watch the number go up.
 </p>
 
 <p align="center">
@@ -31,11 +32,12 @@ before they ship and the other has none.
 repository using Cursor, Claude Code, Devin Local, Windsurf/Cascade, Cline,
 Continue, GitHub Copilot, Codex, OpenCode, Antigravity, Zed, or another AI
 coding tool, and get a maturity level (L0–L4), a 108-point breakdown across
-six dimensions, and the precise, ranked list of what to fix next — with zero
-LLM calls, zero network access, and the same result every time you run it.
+six dimensions, and the precise, ranked list of what to fix next. It runs
+entirely on your machine: no LLM calls, no network access, no account.
 
 ```bash
-npx harness-score
+npx harness-score                 # one repository
+npx harness-score --repos ~/work  # every repository your team owns
 ```
 
 ```
@@ -57,9 +59,25 @@ npx harness-score
 Not just a score — a **diagnosis**. Every failed check names the file,
 explains what's missing, and links to the exact recipe to fix it. Every
 check is a filesystem fact — a file exists, parses, matches a pattern —
-never a judgment call and never a network request. Same repository, same
-commit, same score, on your laptop or in CI, forever. That's what lets you
+never a judgment call and never a network request, which is what lets you
 gate a pipeline on it.
+
+### Team mode: every repository at once
+
+Tech leads and engineering managers rarely own one repository. Point Harness
+Score at the folder where your team's repositories live and get one report for
+all of them: each repository's level, the level spread, the average score and
+the **fixes with the widest reach**, the failing checks that recur across the
+most repositories. One change, many repositories lifted.
+
+```bash
+npx harness-score --repos ~/work                 # every Git repo in ~/work
+npx harness-score ./api ./web ./mobile           # an explicit list
+npx harness-score --repos ~/work --md team.md    # a Markdown report to share
+npx harness-score --repos ~/work --min-level 2   # CI: fail if any repo is below L2
+```
+
+More in the guide: [Team mode](https://paladini.github.io/harness-score/guide/measure-and-improve#team-mode).
 
 ---
 
