@@ -28,7 +28,7 @@ The CLI itself stays offline and deterministic: this review is a maintenance pro
 - [ ] Claude Code (`claude-code`): [.claude directory](https://code.claude.com/docs/en/claude-directory.md), [settings](https://code.claude.com/docs/en/settings)
 - [ ] GitHub Copilot (`copilot`): [customization cheat sheet](https://docs.github.com/en/copilot/reference/customization-cheat-sheet)
 - [ ] Devin Local, incl. legacy Windsurf (`devin`, `windsurf`): [customizations](https://docs.devin.ai/desktop/devin-local/customizations)
-- [ ] Cursor / Grok Build (`cursor`): [rules](https://docs.grok.com/build/agents-window/rules.md), [settings reference](https://docs.grok.com/build/settings/reference.md)
+- [ ] Cursor / Grok Build (`cursor`, `grok-build`): [rules](https://docs.grok.com/build/agents-window/rules.md), [settings reference](https://docs.grok.com/build/settings/reference.md)
 - [ ] Codex (`codex`): [rules](https://learn.chatgpt.com/docs/agent-configuration/rules), [subagents](https://learn.chatgpt.com/docs/agent-configuration/subagents.md), [hooks](https://learn.chatgpt.com/docs/hooks), [advanced config](https://learn.chatgpt.com/docs/config-file/config-advanced)
 - [ ] OpenCode (`opencode`): [agents](https://opencode.ai/docs/agents/), [commands](https://opencode.ai/docs/commands), [plugins](https://opencode.ai/docs/plugins/)
 - [ ] Continue (`continue`): [check file reference](https://docs.continue.dev/checks/reference)
@@ -38,7 +38,7 @@ The CLI itself stays offline and deterministic: this review is a maintenance pro
 
 ## Tracked, not yet supported
 
-- [ ] Gemini CLI: [hooks](https://geminicli.com/docs/hooks/), [subagents](https://www.geminicli.com/docs/core/subagents), [skills](https://geminicli.com/docs/cli/skills/), [custom commands](https://geminicli.com/docs/cli/custom-commands/)
-- [ ] Kiro: [configuration](https://kiro.dev/docs/configuration/)
+- [ ] Gemini CLI (`gemini-cli`): [hooks](https://geminicli.com/docs/hooks/), [subagents](https://www.geminicli.com/docs/core/subagents), [skills](https://geminicli.com/docs/cli/skills/), [custom commands](https://geminicli.com/docs/cli/custom-commands/)
+- [ ] Kiro (`kiro`): [configuration](https://kiro.dev/docs/configuration/)
 
 When a tool here becomes supported, move it up and add its registry id in backticks. A dead link is a finding too: replace it with the vendor's current page.
