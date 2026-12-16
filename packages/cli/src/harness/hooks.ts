@@ -182,6 +182,23 @@ const GEMINI_GATE_EVENTS = new Set(['BeforeTool']);
 // AfterAgent can reject a response and force a retry, like Claude Code's Stop.
 const GEMINI_FEEDBACK_EVENTS = new Set(['AfterTool', 'AfterAgent']);
 
+/** Kiro hook triggers spelled out at kiro.dev/docs/hooks on 2026-12-16. */
+const KIRO_KNOWN_EVENTS = new Set([
+  'SessionStart',
+  'AgentSpawn',
+  'SessionEnd',
+  'PreCompact',
+  'PostCompact',
+  'PreToolUse',
+  'PermissionRequest',
+  'PostToolUse',
+  'PostFileSave',
+  'Stop',
+  'SubagentStop',
+]);
+const KIRO_GATE_EVENTS = new Set(['PreToolUse', 'PermissionRequest']);
+const KIRO_FEEDBACK_EVENTS = new Set(['PostToolUse', 'PostFileSave', 'Stop', 'SubagentStop']);
+
 type HookToolId = HarnessArtifact['toolId'];
 type VersionRequirement = 'present' | 'not-required' | 'missing';
 
@@ -769,6 +786,61 @@ function isDevinConfigJson(artifact: HarnessArtifact): boolean {
   );
 }
 
+/**
+ * Kiro: `.kiro/hooks/<id>.json` with `version: "v1"` and a `hooks` array whose
+ * entries carry `trigger` and an `action` of type `command` or `agent`. A file
+ * holding one hook object at the top level is accepted too.
+ */
+function normalizeKiro(artifact: HarnessArtifact, content: string): NormalizedHooks | null {
+  const parsed = safeJsonParse(content);
+  if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
+  const config = parsed as Record<string, unknown>;
+  const entries = Array.isArray(config.hooks) ? config.hooks : config.trigger !== undefined ? [config] : null;
+  const events = [
+    ...new Set(
+      (entries ?? [])
+        .map((entry) =>
+          entry && typeof entry === 'object' ? (entry as Record<string, unknown>).trigger : null,
+        )
+        .filter((trigger): trigger is string => typeof trigger === 'string' && trigger.length > 0),
+    ),
+  ];
+  const normalized: NormalizedHooks = {
+    ...baseNormalized(artifact, 'kiro'),
+    hasEventMap: entries !== null,
+    versionRequirement: typeof config.version === 'string' ? 'present' : 'missing',
+    events,
+    gateEvents: events.filter((event) => KIRO_GATE_EVENTS.has(event)),
+    feedbackEvents: events.filter((event) => KIRO_FEEDBACK_EVENTS.has(event)),
+    eventWarnings: unknownEventWarnings(artifact.path, events, KIRO_KNOWN_EVENTS),
+  };
+  if (entries === null) {
+    normalized.structuralErrors.push('hooks must be an array.');
+    return normalized;
+  }
+  for (const entry of entries) {
+    const hook =
+      entry && typeof entry === 'object' && !Array.isArray(entry) ? (entry as Record<string, unknown>) : null;
+    const trigger = typeof hook?.trigger === 'string' && hook.trigger.length > 0 ? hook.trigger : null;
+    const action = hook?.action;
+    if (!hook || !trigger || !action || typeof action !== 'object' || Array.isArray(action)) {
+      normalized.structuralErrors.push('Each hook needs a trigger and an action object.');
+      continue;
+    }
+    const value = action as Record<string, unknown>;
+    if (value.type === 'command' && typeof value.command === 'string' && value.command.trim().length > 0) {
+      normalized.commands.push({ command: value.command, args: [] });
+    } else if (
+      !(value.type === 'agent' && typeof value.prompt === 'string' && value.prompt.trim().length > 0)
+    ) {
+      normalized.structuralErrors.push(`${trigger} contains an invalid action.`);
+      continue;
+    }
+    normalized.handlerCount += 1;
+  }
+  return normalized;
+}
+
 function normalizeArtifact(artifact: HarnessArtifact, content: string): NormalizedHooks | null {
   if (artifact.toolId === 'cursor') return normalizeCursor(artifact, content);
   if (artifact.toolId === 'claude-code') return normalizeClaude(artifact, content);
@@ -780,6 +852,7 @@ function normalizeArtifact(artifact: HarnessArtifact, content: string): Normaliz
   if (artifact.toolId === 'copilot') return normalizeCopilot(artifact, content);
   if (artifact.toolId === 'antigravity') return normalizeAntigravity(artifact, content);
   if (artifact.toolId === 'gemini-cli') return normalizeGemini(artifact, content);
+  if (artifact.toolId === 'kiro') return normalizeKiro(artifact, content);
   if (artifact.toolId === 'devin') {
     return isDevinConfigJson(artifact)
       ? normalizeDevinConfig(artifact, content)

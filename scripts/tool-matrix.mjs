@@ -34,6 +34,10 @@ export const PENDING = [];
 export const UNLISTED_DETECTION = [
   { toolId: 'continue', example: '.continue/checks/security.md', why: 'PR checks' },
   { toolId: 'continue', example: '.agents/checks/security.md', why: 'PR checks' },
+  { toolId: 'kiro', example: '.kiro/specs/auth/design.md', why: 'specs' },
+  { toolId: 'kiro', example: '.kiro/settings/sandbox.json', why: 'sandbox settings' },
+  { toolId: 'grok-build', example: '.grok/sandbox.toml', why: 'sandbox settings' },
+  { toolId: 'grok-build', example: '.grok/plugins/acme/plugin.json', why: 'plugins' },
 ];
 
 /**
@@ -96,6 +100,20 @@ export const DETECTED = [
     kind: 'skills',
     label: '`.claude/skills/**/SKILL.md`, `.agents/skills/**/SKILL.md`',
     example: '.claude/skills/deploy/SKILL.md',
+    note: 'shared',
+  },
+  {
+    toolId: 'grok-build',
+    kind: 'hooks',
+    label: '`.grok/hooks/*`',
+    example: '.grok/hooks/pre-tool',
+    note: 'detectedOnly',
+  },
+  {
+    toolId: 'kiro',
+    kind: 'skills',
+    label: '`.agents/skills/**/SKILL.md`',
+    example: '.agents/skills/deploy/SKILL.md',
     note: 'shared',
   },
   {

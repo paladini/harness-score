@@ -14,7 +14,7 @@ un nivel de madurez con los gaps exactos al siguiente:
   harness-score v1.0.0  /work/my-app
 
   Maturity: L2 · Guided   Score: 66/108 (61%)
-  Detected: Cursor, Claude Code
+  Detected: Cursor / Grok Build, Claude Code
 
   Context & Guides     ████████████████░░░░  80%
   Skills & Commands    █████████████░░░░░░░  67%
