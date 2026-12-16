@@ -583,7 +583,7 @@ mas não contam para esta dimensão.
 scan, `.devin/hooks.v1.json` (mapa
 standalone de eventos) ou `.devin/config.json` (chave `hooks`) existe e parseia como JSON. Quando há
 várias configurações, uma configuração válida e não vazia vence; profundidade da raiz nativa,
-cobertura de gate e feedback, scripts de hooks existentes, quantidade de eventos e caminho lexical
+cobertura de gate e feedback (gate conta mais que feedback), scripts de hooks existentes, quantidade de eventos e caminho lexical
 são os desempates determinísticos. `.devin/config.local.json`
 (gitignored) não é escaneado.
 **Correção:** crie a configuração de hooks e evolua a partir das receitas do
