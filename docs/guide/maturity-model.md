@@ -17,8 +17,8 @@ Design goals:
   badges. **Effective** (repo ∪ optional global scopes) shows what a developer
   machine likely exposes to the agent — see [Metrics & Codes](./metrics-and-codes#scores-maturity-vs-effective).
 - **Harness-agnostic, Cursor as flagship example.** Rules, skills, hooks, and
-  commands from any supported AI-first tool (the 13 tools in the
-  [support matrix](./multi-harness#supported-tools): Cursor / Grok Build, Claude Code, GitHub Copilot, Codex, Devin Local (incl. legacy Windsurf), Cline, Continue, OpenCode, Antigravity, Gemini CLI, JetBrains Junie, Kiro, Zed) score via OR semantics — one configured tool is enough.
+  commands from any supported AI-first tool (the 14 tools in the
+  [support matrix](./multi-harness#supported-tools): Cursor / Grok Build, Claude Code, GitHub Copilot, Codex, Devin Local (incl. legacy Windsurf), Cline, Continue, OpenCode, Antigravity, Gemini CLI, JetBrains Junie, Kilo Code, Kiro, Zed) score via OR semantics — one configured tool is enough.
   Universal harness infrastructure (tests, linters, types, CI) forms the same
   control system regardless of IDE.
 - **A ladder, not a grade.** Levels gate on the *shape* of your harness (which

@@ -19,7 +19,8 @@ export type ToolId =
   | 'zed'
   | 'kiro'
   | 'grok-build'
-  | 'junie';
+  | 'junie'
+  | 'kilo';
 
 export type HarnessKind = 'rules' | 'skills' | 'commands' | 'subagents' | 'hooks' | 'mcp';
 
@@ -40,6 +41,7 @@ export const TOOL_DISPLAY_NAMES: Record<ToolId, string> = {
   kiro: 'Kiro',
   'grok-build': 'Grok Build (.grok/)',
   junie: 'JetBrains Junie',
+  kilo: 'Kilo Code',
 };
 
 /** Display name for a detected tool id; unknown ids pass through as-is. */
@@ -191,6 +193,11 @@ const DOCS = {
   kiroSkills: 'https://kiro.dev/docs/skills/',
   kiroSteering: 'https://kiro.dev/docs/steering/',
   kiroWorkflows: 'https://kiro.dev/docs/workflows/',
+  kiloAgents: 'https://kilo.ai/docs/customize/custom-subagents',
+  kiloCommands: 'https://kilo.ai/docs/customize/workflows',
+  kiloMcp: 'https://kilo.ai/docs/automate/mcp/using-in-kilo-code',
+  kiloRules: 'https://kilo.ai/docs/customize/custom-rules',
+  kiloSkills: 'https://kilo.ai/docs/customize/skills',
   junieCommands: 'https://junie.jetbrains.com/docs/custom-slash-commands.html',
   junieGuidelines: 'https://junie.jetbrains.com/docs/guidelines-and-memory.html',
   junieMcp: 'https://junie.jetbrains.com/docs/junie-cli-mcp-configuration.html',
@@ -979,6 +986,93 @@ export const PATH_SPECS: PathSpec[] = [
     },
   },
 
+  // Kilo Code (successor named by the Roo Code shutdown; .kilocode/ is its legacy layout)
+  {
+    toolId: 'kilo',
+    kind: 'rules',
+    pathRegex: /(^|\/)\.kilo\/rules\/[^/]+\.md$/,
+    nativeRoot: '.kilo',
+    doc: {
+      label: '`.kilo/rules/*.md`',
+      example: '.kilo/rules/style.md',
+      source: DOCS.kiloRules,
+      verifiedOn: VERIFIED,
+    },
+  },
+  {
+    toolId: 'kilo',
+    kind: 'rules',
+    pathRegex: /(^|\/)\.kilocode\/rules\/[^/]+\.md$/,
+    nativeRoot: '.kilocode',
+    doc: {
+      label: '`.kilocode/rules/*.md`',
+      example: '.kilocode/rules/style.md',
+      source: DOCS.kiloRules,
+      verifiedOn: VERIFIED,
+      note: 'legacy',
+    },
+  },
+  {
+    toolId: 'kilo',
+    kind: 'skills',
+    pathRegex: /(^|\/)\.kilo\/skills\/[^/]+\/SKILL\.md$/,
+    nativeRoot: '.kilo',
+    doc: {
+      label: '`.kilo/skills/*/SKILL.md`',
+      example: '.kilo/skills/deploy/SKILL.md',
+      source: DOCS.kiloSkills,
+      verifiedOn: VERIFIED,
+    },
+  },
+  {
+    toolId: 'kilo',
+    kind: 'commands',
+    pathRegex: /(^|\/)\.kilo\/commands\/[^/]+\.md$/,
+    nativeRoot: '.kilo',
+    doc: {
+      label: '`.kilo/commands/*.md`',
+      example: '.kilo/commands/review.md',
+      source: DOCS.kiloCommands,
+      verifiedOn: VERIFIED,
+    },
+  },
+  {
+    toolId: 'kilo',
+    kind: 'commands',
+    pathRegex: /(^|\/)\.kilocode\/workflows\/[^/]+\.md$/,
+    nativeRoot: '.kilocode',
+    doc: {
+      label: '`.kilocode/workflows/*.md`',
+      example: '.kilocode/workflows/review.md',
+      source: DOCS.kiloCommands,
+      verifiedOn: VERIFIED,
+      note: 'legacy',
+    },
+  },
+  {
+    toolId: 'kilo',
+    kind: 'subagents',
+    pathRegex: /(^|\/)\.kilo\/agents\/[^/]+\.md$/,
+    nativeRoot: '.kilo',
+    doc: {
+      label: '`.kilo/agents/*.md`',
+      example: '.kilo/agents/reviewer.md',
+      source: DOCS.kiloAgents,
+      verifiedOn: VERIFIED,
+    },
+  },
+  {
+    toolId: 'kilo',
+    kind: 'mcp',
+    pathRegex: /(^|\/)(?:\.kilo\/)?kilo\.jsonc?$/,
+    doc: {
+      label: '`kilo.json[c]`, `.kilo/kilo.json[c]` (`mcp`)',
+      example: 'kilo.jsonc',
+      source: DOCS.kiloMcp,
+      verifiedOn: VERIFIED,
+    },
+  },
+
   // Hooks (config file paths — payload parsed separately)
   {
     toolId: 'cursor',
@@ -1272,6 +1366,8 @@ export const PATH_SPECS: PathSpec[] = [
 
 /** OpenCode plugin entry files (opencode.ai/docs/plugins): direct `.ts`/`.js` files only. */
 const OPENCODE_PLUGIN_FILE = /(^|\/)\.opencode\/plugins\/[^/]+\.(?:ts|js)$/;
+/** Kilo Code plugins (kilo.ai/docs/automate/extending/plugins): code, like OpenCode's. */
+const KILO_PLUGIN_FILE = /(^|\/)\.kilo(?:code)?\/plugins?\/[^/]+\.(?:ts|js)$/;
 export const CODEX_RULES_PATH = /(^|\/)\.codex\/rules\/[^/]+\.rules$/;
 
 /** Official tool-specific files that identify a harness but do not map to a scored artifact kind. */
@@ -1300,6 +1396,8 @@ export const TOOL_DETECTION_PATHS: Partial<Record<ToolId, RegExp[]>> = {
   // JetBrains Junie loads shared .agents/skills in trusted projects; the
   // .junie/playbook.md companion of AGENTS.md identifies the tool only.
   junie: [/\.agents\/skills\/.+\/SKILL\.md$/, /\.junie\/playbook\.md$/],
+  // Kilo Code loads shared .agents/skills by default; plugins are code, not hooks.
+  kilo: [/\.agents\/skills\/.+\/SKILL\.md$/, KILO_PLUGIN_FILE],
   // Grok Build terminal UI: project config, sandbox profiles, hooks and plugins.
   // The hooks file format is not documented yet, so it is detection-only.
   'grok-build': [
@@ -1324,6 +1422,7 @@ export const TOOL_GLOBAL_DETECTION_PATHS: Partial<Record<ToolId, RegExp[]>> = {
   zed: [/\.agents\/skills\/.+\/SKILL\.md$/],
   kiro: [/\.agents\/skills\/.+\/SKILL\.md$/],
   junie: [/\.agents\/skills\/.+\/SKILL\.md$/],
+  kilo: [/\.agents\/skills\/.+\/SKILL\.md$/, KILO_PLUGIN_FILE],
 };
 
 /** Plugin-facing path hints — kept in sync with PATH_SPECS via plugins:sync-check. */

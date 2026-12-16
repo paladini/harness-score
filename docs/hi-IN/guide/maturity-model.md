@@ -8,7 +8,7 @@
 
 - **निश्चित (deterministic)।** हर check filesystem fact है: file मौजूद है, parse होती है, pattern match। कोई model नहीं, judgment calls नहीं, network नहीं।
 - **दो scores।** **Maturity** (repo-only) CI और badges के लिए official level है। **Effective** (repo ∪ optional global scopes) developer machine पर agent को likely दिखने वाला harness — [Metrics & Codes](./metrics-and-codes#scores-maturity-vs-effective) देखें।
-- **Harness-agnostic, Cursor flagship example।** किसी supported AI-first tool ([support matrix](./multi-harness) के 13 tools: Cursor / Grok Build, Claude Code, GitHub Copilot, Codex, Devin Local (incl. legacy Windsurf), Cline, Continue, OpenCode, Antigravity, Gemini CLI, JetBrains Junie, Kiro, Zed) के rules, skills, hooks, commands OR semantics से score — एक configured tool काफी। Universal harness infrastructure (tests, linters, types, CI) IDE से स्वतंत्र same control system बनाती है।
+- **Harness-agnostic, Cursor flagship example।** किसी supported AI-first tool ([support matrix](./multi-harness) के 14 tools: Cursor / Grok Build, Claude Code, GitHub Copilot, Codex, Devin Local (incl. legacy Windsurf), Cline, Continue, OpenCode, Antigravity, Gemini CLI, JetBrains Junie, Kilo Code, Kiro, Zed) के rules, skills, hooks, commands OR semantics से score — एक configured tool काफी। Universal harness infrastructure (tests, linters, types, CI) IDE से स्वतंत्र same control system बनाती है।
 - **Grade नहीं, सीढ़ी।** Levels harness के *संरचना* (कौन-से dimensions covered) पर gate — केवल raw percentage नहीं — guides के 80 points, sensors शून्य, परिपक्वता नहीं।
 
 ## छह dimensions

@@ -228,6 +228,10 @@ function userHarnessDirs(home: string, xdg: string): Array<[string, string]> {
     [path.join(home, '.junie', 'skills'), '.junie/skills'],
     [path.join(home, '.junie', 'commands'), '.junie/commands'],
     [path.join(home, '.junie', 'agents'), '.junie/agents'],
+    // Kilo Code
+    [path.join(home, '.kilo', 'skills'), '.kilo/skills'],
+    [path.join(xdg, 'kilo', 'commands'), '.kilo/commands'],
+    [path.join(xdg, 'kilo', 'agents'), '.kilo/agents'],
     // OpenCode
     [path.join(xdg, 'opencode', 'agents'), '.opencode/agents'],
     [path.join(xdg, 'opencode', 'commands'), '.opencode/commands'],
@@ -258,6 +262,8 @@ function userHarnessFileAliases(home: string, xdg: string): Array<[string, strin
     [path.join(xdg, 'devin', 'AGENTS.md'), 'AGENTS.md'],
     [path.join(xdg, 'devin', 'hooks.v1.json'), '.devin/hooks.v1.json'],
     [path.join(xdg, 'devin', 'mcp_config.json'), '.devin/mcp_config.json'],
+    [path.join(xdg, 'kilo', 'kilo.json'), 'kilo.json'],
+    [path.join(xdg, 'kilo', 'kilo.jsonc'), 'kilo.jsonc'],
     [path.join(xdg, 'opencode', 'opencode.json'), 'opencode.json'],
     [path.join(xdg, 'opencode', 'opencode.jsonc'), 'opencode.jsonc'],
     [path.join(xdg, 'zed', 'AGENTS.md'), 'AGENTS.md'],

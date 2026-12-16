@@ -50,7 +50,7 @@ export const contextChecks: Check[] = [
     title: 'Scoped rules in use',
     points: 4,
     remediation:
-      'Add at least one rule file for your AI tool (e.g. .cursor/rules/*.mdc, .windsurf/rules/*.md, .cline/rules/*.md, .devin/rules/*.md, .github/instructions/*.instructions.md, .kiro/steering/*.md, .grok/rules/*.md, .junie/rules/*.md, or .rules) or a nested AGENTS.md/CLAUDE.md in a subdirectory, stating the project non-negotiables.',
+      'Add at least one rule file for your AI tool (e.g. .cursor/rules/*.mdc, .windsurf/rules/*.md, .cline/rules/*.md, .devin/rules/*.md, .github/instructions/*.instructions.md, .kiro/steering/*.md, .grok/rules/*.md, .junie/rules/*.md, .kilo/rules/*.md, or .rules) or a nested AGENTS.md/CLAUDE.md in a subdirectory, stating the project non-negotiables.',
     run(ctx) {
       const rules = collectRules(ctx);
       return rules.length > 0
@@ -58,7 +58,7 @@ export const contextChecks: Check[] = [
         : {
             passed: false,
             evidence:
-              'No scoped rule files found (.cursor/rules, .windsurf/rules, .clinerules, .cline/rules, .continue/rules, .github/instructions, .agents/rules, .devin/rules, .claude/rules, .junie/rules, nested AGENTS.md/CLAUDE.md, …).',
+              'No scoped rule files found (.cursor/rules, .windsurf/rules, .clinerules, .cline/rules, .continue/rules, .github/instructions, .agents/rules, .devin/rules, .claude/rules, .junie/rules, .kilo/rules, nested AGENTS.md/CLAUDE.md, …).',
           };
     },
   },
