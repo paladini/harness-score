@@ -143,6 +143,8 @@ const DOCS = {
   clineOverview: 'https://docs.cline.bot/customization/overview',
   clineRules: 'https://docs.cline.bot/customization/cline-rules',
   codexConfig: 'https://learn.chatgpt.com/docs/config-file/config-advanced',
+  codexRules: 'https://learn.chatgpt.com/docs/agent-configuration/rules',
+  codexSubagents: 'https://learn.chatgpt.com/docs/agent-configuration/subagents',
   codexHooks: 'https://learn.chatgpt.com/docs/hooks',
   codexSkills: 'https://learn.chatgpt.com/docs/build-skills',
   continueReference: 'https://docs.continue.dev/reference',
@@ -741,6 +743,19 @@ export const PATH_SPECS: PathSpec[] = [
       verifiedOn: VERIFIED,
     },
   },
+  {
+    // Standalone TOML custom agents (name, description, developer_instructions).
+    toolId: 'codex',
+    kind: 'subagents',
+    pathRegex: /(^|\/)\.codex\/agents\/[^/]+\.toml$/,
+    nativeRoot: '.codex',
+    doc: {
+      label: '`.codex/agents/*.toml`',
+      example: '.codex/agents/reviewer.toml',
+      source: DOCS.codexSubagents,
+      verifiedOn: VERIFIED,
+    },
+  },
 
   // Hooks (config file paths — payload parsed separately)
   {
@@ -975,6 +990,7 @@ export const PATH_SPECS: PathSpec[] = [
 
 /** OpenCode plugin entry files (opencode.ai/docs/plugins): direct `.ts`/`.js` files only. */
 const OPENCODE_PLUGIN_FILE = /(^|\/)\.opencode\/plugins\/[^/]+\.(?:ts|js)$/;
+export const CODEX_RULES_PATH = /(^|\/)\.codex\/rules\/[^/]+\.rules$/;
 
 /** Official tool-specific files that identify a harness but do not map to a scored artifact kind. */
 export const TOOL_DETECTION_PATHS: Partial<Record<ToolId, RegExp[]>> = {
@@ -986,6 +1002,8 @@ export const TOOL_DETECTION_PATHS: Partial<Record<ToolId, RegExp[]>> = {
   cline: [/\.claude\/skills\/.+\/SKILL\.md$/, /\.agents\/skills\/.+\/SKILL\.md$/],
   // Continue PR checks: detection only until declarative PR sensors are scored.
   continue: [/(^|\/)\.continue\/checks\/[^/]+\.md$/, /(^|\/)\.agents\/checks\/[^/]+\.md$/],
+  // Starlark execpolicy rules: command permissions, not prose guidance, so detection-only.
+  codex: [CODEX_RULES_PATH],
   devin: [/\.agents\/skills\/.+\/SKILL\.md$/, /^AGENT\.md$/],
   opencode: [
     /\.claude\/skills\/.+\/SKILL\.md$/,
@@ -998,6 +1016,7 @@ export const TOOL_DETECTION_PATHS: Partial<Record<ToolId, RegExp[]>> = {
 
 /** Detection-only shared paths allowed in user/global overlays by vendor documentation. */
 export const TOOL_GLOBAL_DETECTION_PATHS: Partial<Record<ToolId, RegExp[]>> = {
+  codex: [CODEX_RULES_PATH],
   copilot: [/\.github\/agents\/[^/]+\.md$/, /\.agents\/skills\/.+\/SKILL\.md$/],
   devin: [/\.agents\/skills\/.+\/SKILL\.md$/, /^AGENT\.md$/],
   opencode: [

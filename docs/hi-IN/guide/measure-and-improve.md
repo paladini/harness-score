@@ -513,13 +513,13 @@ Descriptions ≥40 characters।
 to deploy or release; covers tagging, pipeline, rollback, smoke tests.»
 
 #### AGT-01 · Custom subagent defined — 3 pts {#agt-01}
-`.cursor/agents/`, `.claude/agents/`, `.opencode/agents/`, `.devin/agents/`, या scan root पर plugin `agents/` के अंतर्गत delegable subagent फ़ाइल। Copilot custom agents tool पहचानते हैं, लेकिन subagents नहीं गिने जाते।
+`.cursor/agents/`, `.claude/agents/`, `.opencode/agents/`, `.devin/agents/`, `.codex/agents/*.toml`, या scan root पर plugin `agents/` के अंतर्गत delegable subagent फ़ाइल। Copilot custom agents tool पहचानते हैं, लेकिन subagents नहीं गिने जाते।
 **सुधार:** primary agent को delegate करने वाले काम (planning, review, release) के लिए purpose-built subagent package करें — देखें
 [Subagents](./cursor-harness-surface#subagents-purpose-built-delegates)
 अध्याय 2 में।
 
 #### AGT-02 · Subagents declare name and description — 2 pts {#agt-02}
-हर subagent definition पर frontmatter में `name:` और `description:`।
+हर subagent definition में `name` और `description`: Markdown agents में frontmatter, Codex `.codex/agents/*.toml` agents में top-level keys।
 **सुधार:** parent agent केवल इन दो fields से decide करता है कि delegate करना है या नहीं;
 इनके बिना subagent कभी invoke नहीं होता।
 

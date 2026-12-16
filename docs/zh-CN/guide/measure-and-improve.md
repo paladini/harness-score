@@ -499,13 +499,13 @@ description ≥40 字符。
 **修复：** 将 description 写成触发条件 — 「当用户要求部署或发布时使用；涵盖打 tag、流水线、回滚、冒烟测试。」
 
 #### AGT-01 · Custom subagent defined — 3 pts {#agt-01}
-`.cursor/agents/`、`.claude/agents/`、`.opencode/agents/`、`.devin/agents/` 或扫描根下的 plugin `agents/` 下存在可委派 subagent 文件。Copilot custom agents 可用于识别工具，但不计为 subagents。
+`.cursor/agents/`、`.claude/agents/`、`.opencode/agents/`、`.devin/agents/`、`.codex/agents/*.toml` 或扫描根下的 plugin `agents/` 下存在可委派 subagent 文件。Copilot custom agents 可用于识别工具，但不计为 subagents。
 **修复：** 为主智能体应委派的任务（规划、审查、发布）封装专用 subagent — 见
 [Subagents](./cursor-harness-surface#subagents-purpose-built-delegates)
 （第 2 章）。
 
 #### AGT-02 · Subagents declare name and description — 2 pts {#agt-02}
-每条 subagent 定义的 frontmatter 含 `name:` 与 `description:`。
+每条 subagent 定义都含 `name` 与 `description`：Markdown agent 写在 frontmatter 中，Codex `.codex/agents/*.toml` agent 写为顶层键。
 **修复：** 父智能体仅凭这两个字段决定是否委派；
 缺少它们，subagent 永远不会被调用。
 

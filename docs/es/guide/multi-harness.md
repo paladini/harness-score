@@ -19,7 +19,7 @@ El escáner usa **semántica OR** para artefactos específicos de herramienta. C
 - `.cursor/rules/*.mdc` **o** `.windsurf/rules/*.md` **o** `.clinerules/*.md` **o** `.claude/rules/**/*.md` **o** `AGENTS.md` / `CLAUDE.md` anidados en subdirectorio de código → cuenta para **rules**
 - `.cursor/hooks.json` **o** `.claude/settings.json` con sección `hooks` **o** `.devin/hooks.v1.json` **o** `.devin/config.json` con sección `hooks` **o** `.agents/hooks.json` (Antigravity) **o** scripts en `hooks/` de Cline → cuenta para **hooks**
 - `.cursor/skills/<name>/SKILL.md` **o** `.claude/skills/<name>/SKILL.md` **o** `.devin/skills/<name>/SKILL.md` → cuenta para **skills**
-- `.cursor/agents/*.md` **o** `.claude/agents/*.md` **o** `.opencode/agents/*.md` → cuenta para **subagents**
+- `.cursor/agents/*.md` **o** `.claude/agents/*.md` **o** `.opencode/agents/*.md` **o** `.codex/agents/*.toml` → cuenta para **subagents**
 - `AGENTS.md` en raíz **o** `CLAUDE.md` **o** `GEMINI.md` **o** `.claude/CLAUDE.md` **o** `.claude/AGENTS.md` → cuenta para **guías de contexto**
 
 No necesitas configurar todos — uno basta. Desde v0.5.0, agregar segunda herramienta nunca *baja* tu puntuación: cuando existen varias configs de hooks, gana la que tiene más eventos registrados.
@@ -39,7 +39,7 @@ Harness Score reconoce estos artefactos (patrones exactos en el registry del esc
 | **GitHub Copilot** | `.github/instructions/*.instructions.md`, `.github/copilot-instructions.md` | `.github/skills/**/SKILL.md`, `.agents/skills/**/SKILL.md`, `.claude/skills/**/SKILL.md` (compartido) | `.github/prompts/*.prompt.md` | `.github/agents/*.md` (detectado, no puntúa) | `.github/hooks/*.json` | `.vscode/mcp.json` | [1](https://docs.github.com/en/copilot/reference/customization-cheat-sheet) · 2026-12-16 |
 | **Claude Code** | `.claude/rules/**/*.md`, `CLAUDE.md` (anidado) | `.claude/skills/*/SKILL.md` | `.claude/commands/*.md` | `.claude/agents/*.md` | `.claude/settings.json` (`hooks`) | `.mcp.json` | [1](https://code.claude.com/docs/en/claude-directory) [2](https://code.claude.com/docs/en/settings) · 2026-12-16 |
 | **Devin Local** | `.devin/rules/*.md`, `.devin/global_rules.md`, `AGENT.md`, `AGENTS.md`, `AGENTS.local.md` (anidado) | `.devin/skills/**/SKILL.md`, `.windsurf/skills/**/SKILL.md` (legacy), `.agents/skills/**/SKILL.md` (compartido) | `.devin/workflows/*.md` | `.devin/agents/*.md`, `.devin/agents/*/AGENT.md` | `.devin/hooks.v1.json`, `.devin/config.json` (legacy) | `.devin/mcp_config.json` | [1](https://docs.devin.ai/desktop/devin-local/customizations) · 2026-12-16 |
-| **Codex** | `AGENTS.md` (anidado) | `.agents/skills/*/SKILL.md` | — | — | `.codex/hooks.json`, `.codex/config.toml` (`[[hooks.*]]`) | `.codex/config.toml` (`[mcp_servers.*]`) | [1](https://agents.md) [2](https://learn.chatgpt.com/docs/build-skills) [3](https://learn.chatgpt.com/docs/hooks) [4](https://learn.chatgpt.com/docs/config-file/config-advanced) · 2026-12-16 |
+| **Codex** | `AGENTS.md` (anidado), `.codex/rules/*.rules` (detectado, no puntúa) | `.agents/skills/*/SKILL.md` | — | `.codex/agents/*.toml` | `.codex/hooks.json`, `.codex/config.toml` (`[[hooks.*]]`) | `.codex/config.toml` (`[mcp_servers.*]`) | [1](https://agents.md) [2](https://learn.chatgpt.com/docs/build-skills) [3](https://learn.chatgpt.com/docs/agent-configuration/subagents) [4](https://learn.chatgpt.com/docs/hooks) [5](https://learn.chatgpt.com/docs/config-file/config-advanced) · 2026-12-16 |
 | **OpenCode** | — | `.opencode/skills/*.md`, `.opencode/skills/**/SKILL.md`, `.claude/skills/**/SKILL.md`, `.agents/skills/**/SKILL.md` (compartido) | `.opencode/commands/**/*.md` | `.opencode/agents/**/*.md` | `.opencode/plugins/*.{ts,js}` (detectado, no puntúa) | `opencode.json`, `opencode.jsonc` | [1](https://opencode.ai/docs/commands) [2](https://opencode.ai/docs/agents/) [3](https://opencode.ai/docs/mcp-servers) · 2026-12-16 |
 | **Antigravity** | `.agents/rules/*`, `.agent/rules/*` (legacy), `.gemini/rules/*` (no documentado, aún se lee), `GEMINI.md` (anidado) | `.agents/skills/*/SKILL.md` | `.agents/workflows/*`, `.agent/workflows/*` (legacy) | — | `.agents/hooks.json` | `.agents/mcp_config.json`, `.agent/mcp_config.json` (legacy) | [1](https://antigravity.google/docs/rules) [2](https://antigravity.google/docs/hooks) [3](https://antigravity.google/docs/mcp) · 2026-12-16 |
 | **Zed** | `.rules` (legacy) | `.agents/skills/**/SKILL.md` (compartido) | `.zed/commands/*.md` (no documentado, aún se lee) | — | — | — | [1](https://zed.dev/docs/ai/instructions) · 2026-12-16 |
@@ -61,6 +61,8 @@ Las rutas reflejan la documentación oficial de diciembre de 2026. Consulta las 
 [personalizaciones de Devin Local](https://docs.devin.ai/desktop/devin-local/customizations).
 Los hooks TOML de Codex están en la [guía de hooks](https://learn.chatgpt.com/docs/hooks)
 y la [referencia de configuración](https://learn.chatgpt.com/docs/config-file/config-advanced).
+Los [agentes personalizados](https://learn.chatgpt.com/docs/agent-configuration/subagents) y las
+[rules](https://learn.chatgpt.com/docs/agent-configuration/rules) de Codex tienen su propia documentación.
 Las skills compartidas se detectan para cada consumidor documentado, pero se recopilan
 y puntúan una sola vez. Los agentes personalizados de Copilot identifican la herramienta,
 pero no cuentan como subagents delegables.

@@ -52,6 +52,25 @@ describe('buildUserOverlay', () => {
     });
   });
 
+  test('maps ~/.codex agents and rules to their project shapes', () => {
+    withTempHome((home) => {
+      fs.mkdirSync(path.join(home, '.codex', 'agents'), { recursive: true });
+      fs.mkdirSync(path.join(home, '.codex', 'rules'), { recursive: true });
+      fs.writeFileSync(path.join(home, '.codex', 'agents', 'reviewer.toml'), 'name = "r"\n', 'utf8');
+      fs.writeFileSync(
+        path.join(home, '.codex', 'rules', 'default.rules'),
+        'prefix_rule(pattern = ["ls"])\n',
+        'utf8',
+      );
+      fs.writeFileSync(path.join(home, '.codex', 'rules', 'notes.md'), '# not a rule\n', 'utf8');
+
+      const overlay = buildUserOverlay();
+      expect(overlay?.files.has('.codex/agents/reviewer.toml')).toBe(true);
+      expect(overlay?.files.has('.codex/rules/default.rules')).toBe(true);
+      expect(overlay?.files.has('.codex/rules/notes.md')).toBe(false);
+    });
+  });
+
   test('uses XDG_CONFIG_HOME for opencode agents', () => {
     withTempHome((home) => {
       const xdg = path.join(home, 'xdg-config');
