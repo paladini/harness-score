@@ -1098,6 +1098,24 @@ describe('ci checks', () => {
     expect((await check('CI-03')).run(ctx).passed).toBe(false);
   });
 
+  test('CI-03 does not read "directory" as a Rector run', async () => {
+    for (const run of [
+      'run: dotnet test --results-directory TestResults',
+      'run: uv run --directory api pytest',
+      'run: tar -xzf build.tgz --directory dist',
+    ]) {
+      const ctx = fakeContext({ '.github/workflows/ci.yml': run });
+      expect((await check('CI-03')).run(ctx).passed, run).toBe(false);
+    }
+  });
+
+  test('CI-03 still recognizes Rector commands', async () => {
+    for (const run of ['run: vendor/bin/rector process --dry-run', 'run: rector --dry-run']) {
+      const ctx = fakeContext({ '.github/workflows/ci.yml': run });
+      expect((await check('CI-03')).run(ctx).evidence, run).toBe('CI invokes static checks ("rector").');
+    }
+  });
+
   test('CI-03 passes when CI runs eslint/tsc', async () => {
     const ctx = fakeContext({ '.github/workflows/ci.yml': 'run: npx eslint .' });
     expect((await check('CI-03')).run(ctx).passed).toBe(true);
