@@ -586,8 +586,8 @@ and other files in the folder are ignored. The executable bit is not checked. Op
 `.cursor/hooks.json`, `.claude/settings.json` (`hooks` key), `.github/hooks/*.json`, `.gemini/settings.json` (`hooks` key), `.agents/hooks.json` (Antigravity), `.kiro/hooks/*.json`, `.windsurf/hooks.json`, `.cline/hooks/<Event>` / `.clinerules/hooks/<Event>`,
 `.codex/hooks.json` or inline `[[hooks.*]]` in `.codex/config.toml`, plugin `hooks/hooks.json` at the scan root, `.devin/hooks.v1.json` (standalone
 event map), or `.devin/config.json` (`hooks` key) exists and parses as JSON. When several configs
-exist, a valid non-empty config wins; native-root depth, event count, and lexical path provide
-deterministic tie-breakers. Gitignored `.devin/config.local.json` is not scanned.
+exist, a valid non-empty config wins; native-root depth, gate and feedback coverage, hook scripts
+that exist, event count, and lexical path provide deterministic tie-breakers. Gitignored `.devin/config.local.json` is not scanned.
 **Fix:** create hooks config and grow from the recipes in
 [chapter 5](/guide/guardrails-and-safety#gate-hooks).
 

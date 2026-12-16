@@ -582,8 +582,8 @@ pero no cuentan para esta dimensión.
 `.cursor/hooks.json`, `.claude/settings.json` (clave `hooks`), `.github/hooks/*.json`, `.gemini/settings.json` (clave `hooks`), `.agents/hooks.json` (Antigravity), `.kiro/hooks/*.json`, `.windsurf/hooks.json`, `.cline/hooks/<Event>` / `.clinerules/hooks/<Event>`, `.codex/hooks.json` o `[[hooks.*]]` inline en `.codex/config.toml`, plugin `hooks/hooks.json` en la raíz del
 scan, `.devin/hooks.v1.json` (mapa
 standalone de eventos) o `.devin/config.json` (clave `hooks`) existe y se parsea como JSON. Cuando existen varias configuraciones,
-gana una válida y no vacía; la profundidad de la raíz nativa, la cantidad de eventos y la ruta léxica son los desempates
-deterministas. `.devin/config.local.json` (gitignored) no se escanea.
+gana una válida y no vacía; la profundidad de la raíz nativa, la cobertura de gate y feedback, que los scripts de hooks existan,
+la cantidad de eventos y la ruta léxica son los desempates deterministas. `.devin/config.local.json` (gitignored) no se escanea.
 **Corrección:** crea la configuración de hooks y amplíala con las recetas del
 [capítulo 5](./guardrails-and-safety#gate-hooks).
 

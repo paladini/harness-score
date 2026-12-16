@@ -22,7 +22,7 @@ Harness Score 把这一点说清楚了：测量一次，任意工具受益。你
 - `.cursor/agents/*.md` **或** `.gemini/agents/*.md` **或** `.junie/agents/*.md` **或** `.kilo/agents/*.md` **或** `.kiro/agents/*.md` **或** `.claude/agents/*.md` **或** `.opencode/agents/*.md` **或** `.codex/agents/*.toml` → 计入 **subagents**
 - 根目录 `AGENTS.md` **或** `CLAUDE.md` **或** `GEMINI.md` **或** `.claude/CLAUDE.md` **或** `.claude/AGENTS.md` **或** `.junie/guidelines.md` → 计入 **context guides**
 
-无需全部配置 — 有一个即可。自 v0.5.0 起，添加第二个工具永远不会*降低*分数：存在多个 hooks 配置时，优先选择同时覆盖 gate 与 feedback hook 的最近配置，其次是注册事件最多者。
+无需全部配置 — 有一个即可。自 v0.5.0 起，添加第二个工具永远不会*降低*分数：存在多个 hooks 配置时，优先选择同时覆盖 gate 与 feedback hook 的最近配置，其次是 hook 脚本全部存在者，再次是注册事件最多者。
 
 ## 支持的工具
 

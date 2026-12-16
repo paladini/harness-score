@@ -22,7 +22,7 @@ O scanner usa **semântica OR** para artefatos específicos de ferramenta. Cada 
 - `.cursor/agents/*.md`, `.claude/agents/*.md`, `.gemini/agents/*.md`, `.junie/agents/*.md`, `.kilo/agents/*.md`, `.kiro/agents/*.md`, `.opencode/agents/*.md`, `.devin/agents/*.md` ou `.codex/agents/*.toml` → conta para **subagents**
 - `AGENTS.md`, `AGENT.md`, `AGENTS.local.md`, `CLAUDE.md` ou `GEMINI.md` na raiz, ou `.claude/CLAUDE.md` / `.claude/AGENTS.md`, ou o `.junie/guidelines.md` legado do Junie → conta para **guias de contexto**
 
-Você não precisa configurar todos — um basta. Desde v0.5.0, adicionar segunda ferramenta nunca *abaixa* sua pontuação: quando várias configs de hooks existem, vence a mais próxima que cobre um gate e um hook de feedback, depois a com mais eventos registrados.
+Você não precisa configurar todos — um basta. Desde v0.5.0, adicionar segunda ferramenta nunca *abaixa* sua pontuação: quando várias configs de hooks existem, vence a mais próxima que cobre um gate e um hook de feedback, depois a que tem todos os scripts de hooks presentes, depois a com mais eventos registrados.
 
 ## Ferramentas suportadas
 
