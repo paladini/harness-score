@@ -987,7 +987,7 @@ export const PATH_SPECS: PathSpec[] = [
     },
   },
 
-  // Kilo Code (successor named by the Roo Code shutdown; .kilocode/ is its legacy layout)
+  // Kilo Code (supported in place of the discontinued Roo Code; .kilocode/ is its legacy layout)
   {
     toolId: 'kilo',
     kind: 'rules',

@@ -14,7 +14,10 @@ export const contextChecks: Check[] = [
     run(ctx) {
       const file = contextRootFile(ctx);
       return file
-        ? { passed: true, evidence: `Found ${file} at repository root.` }
+        ? {
+            passed: true,
+            evidence: file.includes('/') ? `Found ${file}.` : `Found ${file} at repository root.`,
+          }
         : {
             passed: false,
             evidence:
