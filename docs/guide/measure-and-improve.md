@@ -550,14 +550,14 @@ Descriptions ≥40 characters.
 to deploy or release; covers tagging, pipeline, rollback, smoke tests."
 
 #### AGT-01 · Custom subagent defined — 3 pts {#agt-01}
-A delegable subagent file under `.cursor/agents/`, `.claude/agents/`, `.opencode/agents/`, `.devin/agents/`, or plugin `agents/` at the scan root. Copilot custom agents identify the tool but are not counted as subagents.
+A delegable subagent file under `.cursor/agents/`, `.claude/agents/`, `.opencode/agents/`, `.devin/agents/`, `.codex/agents/*.toml`, or plugin `agents/` at the scan root. Copilot custom agents identify the tool but are not counted as subagents.
 **Fix:** package a purpose-built subagent for a job the primary agent should
 delegate (planning, review, release) — see
 [Subagents](/guide/cursor-harness-surface#subagents-purpose-built-delegates)
 in chapter 2.
 
 #### AGT-02 · Subagents declare name and description — 2 pts {#agt-02}
-Frontmatter with `name:` and `description:` on every subagent definition.
+`name` and `description` on every subagent definition: frontmatter in Markdown agents, top-level keys in Codex `.codex/agents/*.toml` agents.
 **Fix:** the parent agent decides whether to delegate from these two fields
 alone; without them the subagent is never invoked.
 
@@ -572,6 +572,14 @@ equivalents; scanning `.devin` similarly recognizes `hooks.v1.json`, `config.jso
 and `hooks/hooks.json` as their tool-canonical equivalents. Nested plugin manifests elsewhere in the
 tree do not enable this aliasing. Generic roots named something else do not receive this treatment.
 Evidence always uses the physical path that was read.
+
+**Antigravity, Cline and OpenCode.** Antigravity's `.agents/hooks.json` is a map of named hooks;
+each enabled hook's events are merged, `PreToolUse` counts as a gate (HKS-03), and `PostToolUse` or
+`Stop` as feedback (HKS-04). Hooks with `"enabled": false` register nothing. Cline hooks are one
+script per event in `.cline/hooks/` or `.clinerules/hooks/`, named after the event (`PreToolUse`,
+or `PreToolUse.ps1` on Windows); `PreToolUse` is a gate, `PostToolUse` or `TaskComplete` feedback,
+and other files in the folder are ignored. The executable bit is not checked. OpenCode plugins in
+`.opencode/plugins/*.{ts,js}` are code, so they identify OpenCode but do not count toward this dimension.
 
 #### HKS-01 · Hooks configuration present and valid JSON — 4 pts {#hks-01}
 `.cursor/hooks.json`, `.claude/settings.json` (`hooks` key), `.github/hooks/*.json`,

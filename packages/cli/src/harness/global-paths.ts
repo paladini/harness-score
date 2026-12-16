@@ -185,6 +185,8 @@ function userHarnessDirs(home: string, xdg: string): Array<[string, string]> {
     // Cline / Devin Local
     [path.join(home, '.cline', 'skills'), '.cline/skills'],
     [path.join(home, '.cline', 'rules'), '.cline/rules'],
+    [path.join(home, '.cline', 'hooks'), '.cline/hooks'],
+    [path.join(documentsPath(home), 'Cline', 'Hooks'), '.cline/hooks'],
     [path.join(xdg, 'devin', 'rules'), '.devin/rules'],
     [path.join(xdg, 'devin', 'skills'), '.devin/skills'],
     [path.join(xdg, 'devin', 'agents'), '.devin/agents'],
@@ -195,6 +197,8 @@ function userHarnessDirs(home: string, xdg: string): Array<[string, string]> {
     [path.join(home, '.claude', 'agents'), '.claude/agents'],
     // Codex / Antigravity skills (shared .agents/skills layout)
     [path.join(home, '.codex', 'skills'), '.agents/skills'],
+    [path.join(home, '.codex', 'agents'), '.codex/agents'],
+    [path.join(home, '.codex', 'rules'), '.codex/rules'],
     [path.join(home, '.agents', 'skills'), '.agents/skills'],
     [path.join(home, '.agents', 'rules'), '.agents/rules'],
     [path.join(home, '.agent', 'rules'), '.agent/rules'],
@@ -219,6 +223,7 @@ function userHarnessDirs(home: string, xdg: string): Array<[string, string]> {
     [path.join(xdg, 'opencode', 'agents'), '.opencode/agents'],
     [path.join(xdg, 'opencode', 'commands'), '.opencode/commands'],
     [path.join(xdg, 'opencode', 'skills'), '.opencode/skills'],
+    [path.join(xdg, 'opencode', 'plugins'), '.opencode/plugins'],
   ];
 }
 
@@ -236,6 +241,7 @@ function userHarnessFileAliases(home: string, xdg: string): Array<[string, strin
     [path.join(home, '.codex', 'AGENTS.md'), 'AGENTS.md'],
     [path.join(home, '.codex', 'hooks.json'), '.codex/hooks.json'],
     [path.join(home, '.codex', 'config.toml'), '.codex/config.toml'],
+    [path.join(home, '.gemini', 'config', 'hooks.json'), '.agents/hooks.json'],
     [path.join(home, '.gemini', 'GEMINI.md'), 'GEMINI.md'],
     [path.join(home, '.gemini', 'settings.json'), '.gemini/settings.json'],
     [path.join(xdg, 'devin', 'AGENTS.md'), 'AGENTS.md'],

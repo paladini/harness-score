@@ -130,7 +130,7 @@ hooks or subagents scored yet), so see the
 | | |
 |---|---|
 | **5,900+** | public repositories scored |
-| **10** | AI coding tools recognized |
+| **11** | AI coding tools recognized |
 | **36** | checks across 6 dimensions |
 | **0** | LLM calls, network requests or sign-ups |
 

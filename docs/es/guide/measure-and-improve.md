@@ -545,14 +545,14 @@ Descriptions ≥40 characters.
 to deploy or release; covers tagging, pipeline, rollback, smoke tests."
 
 #### AGT-01 · Custom subagent defined — 3 pts {#agt-01}
-A delegable subagent file under `.cursor/agents/`, `.claude/agents/`, `.opencode/agents/`, `.devin/agents/`, or plugin `agents/` at the scan root. Copilot custom agents identify the tool but are not counted as subagents.
+A delegable subagent file under `.cursor/agents/`, `.claude/agents/`, `.opencode/agents/`, `.devin/agents/`, `.codex/agents/*.toml`, or plugin `agents/` at the scan root. Copilot custom agents identify the tool but are not counted as subagents.
 **Corrección:** package a purpose-built subagent for a job the primary agent should
 delegate (planning, review, release) — see
 [Subagents](./cursor-harness-surface#subagents-purpose-built-delegates)
 en el capítulo 2.
 
 #### AGT-02 · Subagents declare name and description — 2 pts {#agt-02}
-Frontmatter with `name:` and `description:` on every subagent definition.
+`name` and `description` on every subagent definition: frontmatter in Markdown agents, top-level keys in Codex `.codex/agents/*.toml` agents.
 **Corrección:** the parent agent decides whether to delegate from these two fields
 alone; without them the subagent is never invoked.
 
@@ -567,6 +567,15 @@ sus equivalentes `.claude/...`; al escanear `.devin`, también se reconocen `hoo
 `skills/`, `commands/`, `agents/` y `hooks/hooks.json` default como equivalentes canónicos de la
 herramienta. Los manifiestos plugin anidados en otras rutas no activan este alias. Las raíces genéricas con otro nombre no reciben este tratamiento.
 La evidencia siempre usa la ruta física que se leyó.
+
+**Antigravity, Cline y OpenCode.** El `.agents/hooks.json` de Antigravity es un mapa de hooks
+con nombre; se suman los eventos de cada hook habilitado, `PreToolUse` cuenta como gate (HKS-03) y
+`PostToolUse` o `Stop` como feedback (HKS-04). Los hooks con `"enabled": false` no registran nada.
+Los hooks de Cline son un script por evento en `.cline/hooks/` o `.clinerules/hooks/`, con el nombre
+del evento (`PreToolUse`, o `PreToolUse.ps1` en Windows); `PreToolUse` es gate, `PostToolUse` o
+`TaskComplete` es feedback, y los demás archivos de la carpeta se ignoran. No se verifica el bit de
+ejecución. Los plugins de OpenCode en `.opencode/plugins/*.{ts,js}` son código: identifican OpenCode,
+pero no cuentan para esta dimensión.
 
 #### HKS-01 · Hooks configuration present and valid JSON — 4 pts {#hks-01}
 `.cursor/hooks.json`, `.claude/settings.json` (clave `hooks`), `.github/hooks/*.json`, `.codex/hooks.json` o `[[hooks.*]]` inline en `.codex/config.toml`, plugin `hooks/hooks.json` en la raíz del

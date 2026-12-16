@@ -160,7 +160,7 @@ export const LANDING: Record<LocaleId, LandingCopy> = {
       lede: 'Every release is run on a public corpus of open-source projects pinned to exact commits, and a sample was checked against a blind human review. All reports are public, so you can see how projects like yours score.',
       stats: [
         { value: '5,900+', label: 'public repositories scored' },
-        { value: '10', label: 'AI coding tools recognized' },
+        { value: '11', label: 'AI coding tools recognized' },
         { value: '36', label: 'checks across 6 dimensions' },
         { value: '0', label: 'LLM calls, network requests or sign-ups' },
       ],
@@ -329,7 +329,7 @@ export const LANDING: Record<LocaleId, LandingCopy> = {
       lede: 'Cada versão roda num corpus público de projetos open-source fixados em commits exatos, e uma amostra foi conferida por uma revisão humana às cegas. Todos os relatórios são públicos: veja como projetos parecidos com o seu pontuam.',
       stats: [
         { value: '5.900+', label: 'repositórios públicos avaliados' },
-        { value: '10', label: 'ferramentas de IA reconhecidas' },
+        { value: '11', label: 'ferramentas de IA reconhecidas' },
         { value: '36', label: 'verificações em 6 dimensões' },
         { value: '0', label: 'chamadas a LLM, requisições de rede ou cadastros' },
       ],
@@ -498,7 +498,7 @@ export const LANDING: Record<LocaleId, LandingCopy> = {
       lede: 'Cada versión se ejecuta sobre un corpus público de proyectos open source fijados en commits exactos, y una muestra se contrastó con una revisión humana a ciegas. Todos los informes son públicos: mira cómo puntúan proyectos como el tuyo.',
       stats: [
         { value: '5.900+', label: 'repositorios públicos evaluados' },
-        { value: '10', label: 'herramientas de IA reconocidas' },
+        { value: '11', label: 'herramientas de IA reconocidas' },
         { value: '36', label: 'checks en 6 dimensiones' },
         { value: '0', label: 'llamadas a LLM, peticiones de red o registros' },
       ],
@@ -667,7 +667,7 @@ export const LANDING: Record<LocaleId, LandingCopy> = {
       lede: '每个版本都会在固定到具体 commit 的公开开源项目语料上运行，并抽样与盲评人工审查进行了对照。所有报告公开可查，你可以看到与你相似的项目得分如何。',
       stats: [
         { value: '5,900+', label: '个公开仓库已评分' },
-        { value: '10', label: '种 AI 编码工具可识别' },
+        { value: '11', label: '种 AI 编码工具可识别' },
         { value: '36', label: '项检查，覆盖 6 个维度' },
         { value: '0', label: '次 LLM 调用、网络请求或注册' },
       ],
@@ -836,7 +836,7 @@ export const LANDING: Record<LocaleId, LandingCopy> = {
       lede: 'हर रिलीज़ खास commits पर पिन किए गए ओपन-सोर्स प्रोजेक्ट्स के एक सार्वजनिक कॉर्पस पर चलती है, और एक नमूने को ब्लाइंड मानवीय समीक्षा से मिलाया गया। सभी रिपोर्ट सार्वजनिक हैं: देखें कि आप जैसे प्रोजेक्ट कैसा स्कोर करते हैं।',
       stats: [
         { value: '5,900+', label: 'सार्वजनिक रिपॉज़िटरी स्कोर की गईं' },
-        { value: '10', label: 'AI कोडिंग टूल पहचाने जाते हैं' },
+        { value: '11', label: 'AI कोडिंग टूल पहचाने जाते हैं' },
         { value: '36', label: 'चेक, 6 आयामों में' },
         { value: '0', label: 'LLM कॉल, नेटवर्क रिक्वेस्ट या साइन-अप' },
       ],

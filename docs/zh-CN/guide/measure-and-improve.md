@@ -499,13 +499,13 @@ description ≥40 字符。
 **修复：** 将 description 写成触发条件 — 「当用户要求部署或发布时使用；涵盖打 tag、流水线、回滚、冒烟测试。」
 
 #### AGT-01 · Custom subagent defined — 3 pts {#agt-01}
-`.cursor/agents/`、`.claude/agents/`、`.opencode/agents/`、`.devin/agents/` 或扫描根下的 plugin `agents/` 下存在可委派 subagent 文件。Copilot custom agents 可用于识别工具，但不计为 subagents。
+`.cursor/agents/`、`.claude/agents/`、`.opencode/agents/`、`.devin/agents/`、`.codex/agents/*.toml` 或扫描根下的 plugin `agents/` 下存在可委派 subagent 文件。Copilot custom agents 可用于识别工具，但不计为 subagents。
 **修复：** 为主智能体应委派的任务（规划、审查、发布）封装专用 subagent — 见
 [Subagents](./cursor-harness-surface#subagents-purpose-built-delegates)
 （第 2 章）。
 
 #### AGT-02 · Subagents declare name and description — 2 pts {#agt-02}
-每条 subagent 定义的 frontmatter 含 `name:` 与 `description:`。
+每条 subagent 定义都含 `name` 与 `description`：Markdown agent 写在 frontmatter 中，Codex `.codex/agents/*.toml` agent 写为顶层键。
 **修复：** 父智能体仅凭这两个字段决定是否委派；
 缺少它们，subagent 永远不会被调用。
 
@@ -518,6 +518,13 @@ Harness 工件既可从仓库根目录按规范路径识别，也可在工具目
 `.claude-plugin/plugin.json` 或 `.cursor-plugin/plugin.json`）时，默认识别 `skills/`、`commands/`、
 `agents/` 与 `hooks/hooks.json` 为对应工具的规范路径；树内其他位置的嵌套 plugin manifest 不会启用此别名。其他名称的通用根目录不会应用此规则。证据始终使用
 实际读取的物理路径。
+
+**Antigravity、Cline 与 OpenCode。** Antigravity 的 `.agents/hooks.json` 是具名 hook 的映射；
+合并每个已启用 hook 的事件，`PreToolUse` 计为 gate（HKS-03），`PostToolUse` 或 `Stop` 计为 feedback
+（HKS-04）。`"enabled": false` 的 hook 不注册任何事件。Cline 的 hooks 是 `.cline/hooks/` 或
+`.clinerules/hooks/` 中每个事件一个脚本，以事件命名（`PreToolUse`，Windows 上为 `PreToolUse.ps1`）；
+`PreToolUse` 是 gate，`PostToolUse` 或 `TaskComplete` 是 feedback，文件夹中的其他文件会被忽略。不检查可执行位。
+`.opencode/plugins/*.{ts,js}` 中的 OpenCode 插件是代码：它们用于识别 OpenCode，但不计入本维度。
 
 #### HKS-01 · Hooks configuration present and valid JSON — 4 pts {#hks-01}
 `.cursor/hooks.json`、`.claude/settings.json`（`hooks` 键）、`.github/hooks/*.json`、`.codex/hooks.json` 或 `.codex/config.toml` 中的 `[[hooks.*]]`、扫描根下的 plugin `hooks/hooks.json`、`.devin/hooks.v1.json`（独立
