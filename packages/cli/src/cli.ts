@@ -18,8 +18,10 @@ import {
 import { computeDiff } from './diff.js';
 import { renderBadge } from './report/badge.js';
 import { renderMarkdown } from './report/markdown.js';
+import { renderTeamMarkdown, renderTeamTerminal } from './report/team.js';
 import { renderTerminal } from './report/terminal.js';
 import { buildReport, TOOL_VERSION } from './score.js';
+import { buildTeamReport, discoverRepositories } from './team.js';
 import type { Report } from './types.js';
 import { formatIncompleteReason, reportScopeIsComplete, reportVerdict } from './verdict.js';
 
@@ -27,6 +29,8 @@ const HELP = `harness-score — deterministic harness-maturity scanner for AI-as
 
 Usage:
   harness-score [path] [options]
+  harness-score <path> <path> [...] [options]   Team mode: scan several repositories
+  harness-score --repos <dir> [options]         Team mode: scan every Git repository in <dir>
 
 Options:
   --json               Print the full report as JSON instead of the terminal view
@@ -37,6 +41,10 @@ Options:
   --config <file>      Load scan configuration from a JSON file
   --scope <scopes>     Include global harness scopes: user, system (comma-separated)
   --gate <mode>        Score used for --min-level: maturity (repo-only, default) or effective
+  --repos <dir>        Team mode: scan each Git repository directly inside <dir> and print one
+                       summary (levels, average score, fixes that help the most repositories).
+                       Repeatable; combines with paths. --json and --md print the team report;
+                       --min-level fails when any repository is below <n>
   --references         Also check the file, directory, glob and anchor references written in
                        AGENTS.md, rules, skills and specs (informational: never changes the
                        score, the level or the exit code)
@@ -57,6 +65,8 @@ Guide: https://paladini.github.io/harness-score/
 
 interface Args {
   root: string;
+  roots: string[];
+  repoDirs: string[];
   json: boolean;
   md: string | null;
   badge: string | null;
@@ -72,6 +82,8 @@ interface Args {
 function parseArgs(argv: string[]): Args {
   const args: Args = {
     root: '.',
+    roots: [],
+    repoDirs: [],
     json: false,
     md: null,
     badge: null,
@@ -115,6 +127,12 @@ function parseArgs(argv: string[]): Args {
         args.badge = value;
         break;
       }
+      case '--repos': {
+        const value = argv[++i];
+        if (!value) return fail('--repos requires a directory');
+        args.repoDirs.push(value);
+        break;
+      }
       case '--diff': {
         const value = argv[++i];
         if (!value) return fail('--diff requires a path to a baseline JSON report');
@@ -155,9 +173,10 @@ function parseArgs(argv: string[]): Args {
       }
       default:
         if (arg.startsWith('-')) return fail(`Unknown option: ${arg}\n\n${HELP}`);
-        args.root = arg;
+        args.roots.push(arg);
     }
   }
+  if (args.roots.length > 0) args.root = args.roots[args.roots.length - 1]!;
   return args;
 }
 
@@ -205,7 +224,74 @@ function gateExitCode(report: Report, minLevel: number | null): 0 | 1 | 2 {
   return 0;
 }
 
+function runTeam(args: Args): never {
+  if (args.diff !== null) fail('--diff compares one repository; it cannot be combined with team mode');
+  if (args.badge !== null) fail('--badge describes one repository; it cannot be combined with team mode');
+  const paths: string[] = [...args.roots];
+  for (const dir of args.repoDirs) {
+    const abs = path.resolve(dir);
+    if (!fs.existsSync(abs) || !fs.statSync(abs).isDirectory()) fail(`not a directory: ${abs}`);
+    const found = discoverRepositories(dir);
+    if (found.length === 0) fail(`--repos: no Git repositories found directly inside ${abs}`);
+    paths.push(...found);
+  }
+  const seen = new Set<string>();
+  const entries: Array<{ path: string; report: Report }> = [];
+  for (const repoPath of paths) {
+    const abs = path.resolve(repoPath);
+    if (seen.has(abs)) continue;
+    seen.add(abs);
+    if (!fs.existsSync(abs) || !fs.statSync(abs).isDirectory()) fail(`not a directory: ${abs}`);
+    let config: ResolvedScanConfig;
+    try {
+      config = resolveScanConfig(abs, {
+        configPath: args.configPath,
+        scopeFlags: args.scopeFlags,
+        gate: args.gate,
+      });
+    } catch (error) {
+      fail(`${repoPath}: ${String(error).replace(/^Error: /, '')}`);
+    }
+    entries.push({ path: repoPath, report: buildReport(abs, config, { references: args.references }) });
+  }
+  const team = buildTeamReport(entries);
+  if (args.json) {
+    process.stdout.write(`${JSON.stringify(team, null, 2)}\n`);
+  } else if (!args.quiet) {
+    process.stdout.write(`${renderTeamTerminal(team)}\n`);
+  }
+  if (args.md !== null) {
+    const markdown = renderTeamMarkdown(team);
+    if (args.md === '-') process.stdout.write(markdown);
+    else {
+      fs.writeFileSync(args.md, markdown, 'utf8');
+      if (!args.quiet) process.stderr.write(`markdown report written to ${args.md}\n`);
+    }
+  }
+  const incomplete = team.repos.filter((repo) => !repo.complete);
+  for (const repo of incomplete) {
+    process.stderr.write(
+      `harness-score: ${repo.path}: ${team.gate} scan is incomplete; left out of the summary\n`,
+    );
+  }
+  if (incomplete.length > 0) process.exit(2);
+  if (args.minLevel !== null) {
+    const below = team.repos.filter((repo) => repo.level.index < args.minLevel!);
+    if (below.length > 0) {
+      process.stderr.write(
+        `harness-score: ${below.length} of ${team.repos.length} repositories below L${args.minLevel}: ` +
+          `${below.map((repo) => `${repo.name} (L${repo.level.index})`).join(', ')}\n`,
+      );
+      process.exit(1);
+    }
+  }
+  process.exit(0);
+}
+
 const args = parseArgs(process.argv.slice(2));
+if (args.repoDirs.length > 0 || args.roots.length > 1) {
+  runTeam(args);
+}
 const rootAbs = path.resolve(args.root);
 if (!fs.existsSync(rootAbs) || !fs.statSync(rootAbs).isDirectory()) {
   fail(`not a directory: ${rootAbs}`);

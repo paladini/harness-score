@@ -92,7 +92,25 @@ harness-score --diff base.json    # compare maturity against a previous --json r
 harness-score --config .harness-score.json
 harness-score --scope user        # include user-level harness in effective score
 harness-score --gate maturity     # or effective — which score --min-level uses
+harness-score --repos ~/work      # 团队模式：扫描 ~/work 下的每个 Git 仓库
 ```
+
+### 扫描多个仓库 {#team-mode}
+
+传入多个路径，或使用 `--repos <dir>` 扫描某个文件夹下直接包含的每个 Git 仓库。
+每个仓库的扫描方式与单次运行完全相同；输出会额外给出整个团队的汇总：级别分布、
+平均分、各工具在哪些仓库中配置，以及在最多仓库中重复失败的检查项（覆盖面最广的修复）。
+
+```bash
+harness-score --repos ~/work                  # ~/work 下的每个 Git 仓库
+harness-score ./api ./web ./mobile            # 显式列表
+harness-score --repos ~/work --md team.md     # Markdown 团队报告
+harness-score --repos ~/work --json           # 汇总 JSON
+harness-score --repos ~/work --min-level 2    # 任一仓库低于 L2 时以 1 退出
+```
+
+每个仓库保留自己的 `.harness-score.json`。`--diff` 和 `--badge` 只描述单个仓库，
+在团队模式下不可用。不完整的扫描会列出，但不计入汇总，且运行以 2 退出。
 
 ### 随时间跟踪分数 {#diff-mode}
 

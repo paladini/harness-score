@@ -108,7 +108,28 @@ harness-score --diff base.json    # compare maturity against a previous --json r
 harness-score --config .harness-score.json
 harness-score --scope user        # include user-level harness in effective score
 harness-score --gate maturity     # or effective — which score --min-level uses
+harness-score --repos ~/work      # team mode: every Git repository inside ~/work
 ```
+
+### Scanning many repositories {#team-mode}
+
+Pass several paths, or `--repos <dir>` to scan every Git repository directly
+inside a folder. Each repository is scanned exactly as a single run would scan
+it; the output adds one summary for the whole team: the level spread, the
+average score, which tools are configured where, and the failing checks that
+recur across the most repositories (the fixes with the widest reach).
+
+```bash
+harness-score --repos ~/work                  # every Git repo in ~/work
+harness-score ./api ./web ./mobile            # explicit list
+harness-score --repos ~/work --md team.md     # markdown team report
+harness-score --repos ~/work --json           # aggregate JSON
+harness-score --repos ~/work --min-level 2    # exit 1 if any repo is below L2
+```
+
+Each repository keeps its own `.harness-score.json`. `--diff` and `--badge`
+describe one repository and are not available in team mode. An incomplete scan
+is listed but left out of the summary, and the run exits 2.
 
 ### Tracking score over time {#diff-mode}
 

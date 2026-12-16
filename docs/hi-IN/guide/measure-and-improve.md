@@ -97,7 +97,28 @@ harness-score --diff base.json    # compare maturity against a previous --json r
 harness-score --config .harness-score.json
 harness-score --scope user        # include user-level harness in effective score
 harness-score --gate maturity     # or effective — which score --min-level uses
+harness-score --repos ~/work      # टीम मोड: ~/work के अंदर हर Git रिपॉज़िटरी
 ```
+
+### कई रिपॉज़िटरी स्कैन करना {#team-mode}
+
+कई पाथ दें, या किसी फ़ोल्डर के ठीक अंदर मौजूद हर Git रिपॉज़िटरी को स्कैन करने के
+लिए `--repos <dir>` का उपयोग करें। हर रिपॉज़िटरी ठीक वैसे ही स्कैन होती है जैसे
+एक अकेले रन में; आउटपुट पूरी टीम का एक सारांश जोड़ता है: लेवल का वितरण, औसत स्कोर,
+कौन-से टूल कहाँ कॉन्फ़िगर हैं, और वे चेक जो सबसे ज़्यादा रिपॉज़िटरी में बार-बार फ़ेल
+होते हैं (सबसे व्यापक असर वाले सुधार)।
+
+```bash
+harness-score --repos ~/work                  # ~/work की हर Git रिपॉज़िटरी
+harness-score ./api ./web ./mobile            # स्पष्ट सूची
+harness-score --repos ~/work --md team.md     # markdown टीम रिपोर्ट
+harness-score --repos ~/work --json           # समेकित JSON
+harness-score --repos ~/work --min-level 2    # कोई रिपॉज़िटरी L2 से नीचे हो तो 1 पर exit
+```
+
+हर रिपॉज़िटरी अपनी `.harness-score.json` रखती है। `--diff` और `--badge` एक ही
+रिपॉज़िटरी का वर्णन करते हैं और टीम मोड में उपलब्ध नहीं हैं। अधूरा स्कैन सूची में
+दिखता है, सारांश से बाहर रहता है, और रन 2 पर exit होता है।
 
 ### समय के साथ स्कोर ट्रैक करना {#diff-mode}
 

@@ -28,6 +28,7 @@ export type {
 export { RULES } from './references/types.js';
 export { renderBadge } from './report/badge.js';
 export { renderMarkdown } from './report/markdown.js';
+export { renderTeamMarkdown, renderTeamTerminal } from './report/team.js';
 export { renderTerminal } from './report/terminal.js';
 export type { CreateScanOptions, ScanOverlay } from './scan.js';
 export { createScanContext } from './scan.js';
@@ -41,6 +42,8 @@ export {
   LEVEL_REQUIREMENTS,
   TOOL_VERSION,
 } from './score.js';
+export type { TeamCheckSummary, TeamReport, TeamRepoSummary } from './team.js';
+export { buildTeamReport, discoverRepositories } from './team.js';
 export type * from './types.js';
 export type { VerdictScope } from './verdict.js';
 export { formatIncompleteReason, reportScopeIsComplete, reportVerdict } from './verdict.js';
