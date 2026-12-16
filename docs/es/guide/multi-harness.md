@@ -1,6 +1,10 @@
 # Soporte multi-harness
 
-Desde **v0.4.0**, Harness Score mide la madurez del harness de código con IA en **cualquier herramienta** — no solo Cursor. Ya uses Cursor, Claude Code, Devin, Windsurf, Cline, Continue, Codex u otro IDE/editor AI-first, aplica el mismo modelo de 108 puntos.
+Desde **v0.4.0**, Harness Score mide la madurez del harness de código con IA en varias herramientas, no solo en Cursor. Lee la config nativa de **10 herramientas**: Claude Code, Cursor / Grok Build, GitHub Copilot, Codex, Devin Local (incluidos los archivos legados de Windsurf), Cline, Continue, OpenCode, Antigravity y Zed. Cualquier otra herramienta que lea archivos compartidos como `AGENTS.md` aprovecha las verificaciones agnósticas. El mismo modelo de 108 puntos vale para todas, pero la cobertura cambia por herramienta: la [matriz de soporte](#herramientas-soportadas) de abajo muestra lo que recibe cada una.
+
+::: info Nombres de las herramientas a 2026-12-16
+Cursor pasó a llamarse **Grok Build** el 2026-11-30, y su app de escritorio sigue leyendo `.cursor/`. Windsurf se convirtió en **Devin Desktop** el 2026-06-02 (el Cascade legado funcionó hasta el 2026-07-01), así que los archivos `.windsurf/` figuran como legado, junto a Devin Local.
+:::
 
 ## Por qué importa multi-harness
 
