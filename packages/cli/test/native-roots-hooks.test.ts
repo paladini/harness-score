@@ -398,6 +398,26 @@ describe('tool-native scan roots', () => {
 });
 
 describe('deterministic hook normalization', () => {
+  test('at equal coverage, prefers the config whose scripts exist over one with more events', () => {
+    const ctx = fakeContext({
+      '.claude/settings.json': JSON.stringify({
+        hooks: {
+          PreToolUse: [{ matcher: 'Bash', hooks: [{ type: 'command', command: 'bash .claude/hooks/g.sh' }] }],
+          PostToolUse: [{ hooks: [{ type: 'command', command: 'bash .claude/hooks/g.sh' }] }],
+        },
+      }),
+      '.claude/hooks/g.sh': 'exit 0\n',
+      '.windsurf/hooks.json': JSON.stringify({
+        hooks: {
+          pre_run_command: [{ command: 'python3 .windsurf/hooks/guard.py' }],
+          pre_read_code: [{ command: 'python3 .windsurf/hooks/guard.py' }],
+          post_write_code: [{ command: 'python3 .windsurf/hooks/fmt.py' }],
+        },
+      }),
+    });
+    expect(readNormalizedHooks(ctx)?.source).toBe('.claude/settings.json');
+  });
+
   test('prefers a root configuration over a richer nested scratch configuration', () => {
     const ctx = fakeContext({
       '.claude/settings.json': JSON.stringify({

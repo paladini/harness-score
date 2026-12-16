@@ -434,7 +434,7 @@ image:{BADGE_URL}[Harness Score L4,link={LINK},height=20]
 
 #### CTX-01 · Agent context file present — 4 pts {#ctx-01}
 存在项目 guide：根目录 `AGENTS.md`、`AGENT.md`、`AGENTS.local.md`、`CLAUDE.md` 或 `GEMINI.md`，或 Claude Code
-在 `.claude/CLAUDE.md` / `.claude/AGENTS.md` 的 session-start 说明（非 scoped rules），或 JetBrains Junie 的 `.junie/AGENTS.md` 或旧版 `.junie/guidelines.md`。
+在 `.claude/CLAUDE.md` / `.claude/AGENTS.md` 的 session-start 说明（非 scoped rules），或 JetBrains Junie 旧版的 `.junie/guidelines.md`。Junie 的 `.junie/AGENTS.md` 作为嵌套 `AGENTS.md` 规则计入 CTX-03..06，与 Junie 成为受支持工具之前相同。
 **修复：** 创建 `AGENTS.md`，回答：项目是什么、如何构建与测试、有哪些约定、哪些地方绝对不能动。方案见
 [第 3 章](./guides-feedforward#writing-an-agents-md-that-works)。
 
@@ -528,7 +528,7 @@ Harness 工件既可从仓库根目录按规范路径识别，也可在工具目
 
 #### HKS-01 · Hooks configuration present and valid JSON — 4 pts {#hks-01}
 `.cursor/hooks.json`、`.claude/settings.json`（`hooks` 键）、`.github/hooks/*.json`、`.gemini/settings.json`（`hooks` 键）、`.agents/hooks.json`（Antigravity）、`.kiro/hooks/*.json`、`.windsurf/hooks.json`、`.cline/hooks/<Event>` / `.clinerules/hooks/<Event>`、`.codex/hooks.json` 或 `.codex/config.toml` 中的 `[[hooks.*]]`、扫描根下的 plugin `hooks/hooks.json`、`.devin/hooks.v1.json`（独立
-event 映射）或 `.devin/config.json`（`hooks` 键）存在且可解析为 JSON。当存在多个配置时，优先选择有效且非空的配置；再依次按原生根目录深度、事件数量
+event 映射）或 `.devin/config.json`（`hooks` 键）存在且可解析为 JSON。当存在多个配置时，优先选择有效且非空的配置；再依次按原生根目录深度、gate 与 feedback 覆盖、hook 脚本是否存在、事件数量
 和路径字典序进行确定性选择。gitignore 的 `.devin/config.local.json` 不会被扫描。
 **修复：** 创建 hooks 配置，并按
 [第 5 章](./guardrails-and-safety#gate-hooks) 的方案逐步扩展。

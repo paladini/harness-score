@@ -21,7 +21,7 @@ export const skillChecks: Check[] = [
         : {
             passed: false,
             evidence:
-              'No SKILL.md under .cursor/skills/, .claude/skills/, .cline/skills/, .devin/skills/, .opencode/skills/, .github/skills/, .agents/skills/, or a plugin skills/ directory at the scan root.',
+              'No SKILL.md under .cursor/skills/, .claude/skills/, .cline/skills/, .clinerules/skills/, .devin/skills/, .windsurf/skills/, .opencode/skills/, .github/skills/, .gemini/skills/, .kiro/skills/, .grok/skills/, .junie/skills/, .kilo/skills/, .agents/skills/, or a plugin skills/ directory at the scan root.',
           };
     },
   },
