@@ -88,6 +88,20 @@ describe('detection-only paths in the matrix', () => {
   });
 });
 
+describe('pending matrix entries', () => {
+  test('every PENDING path is still not scanned', () => {
+    type PendingEntry = { toolId: string; kind: string; example: string; issue: number };
+    for (const entry of matrix.PENDING as PendingEntry[]) {
+      expect(typeof entry.example, `${entry.toolId} #${entry.issue} needs an example`).toBe('string');
+      const scanned = PATH_SPECS.some(
+        (spec) =>
+          spec.toolId === entry.toolId && spec.kind === entry.kind && spec.pathRegex.test(entry.example),
+      );
+      expect(scanned, `${entry.example} is scanned now: remove it from PENDING`).toBe(false);
+    }
+  });
+});
+
 describe('docs/guide/multi-harness.md support matrix', () => {
   test.each(matrix.LOCALES as string[])(
     '%s table matches the registry (run `npm run docs:matrix`)',

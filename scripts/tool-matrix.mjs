@@ -21,8 +21,19 @@ export const LOCALES = ['en', 'pt-BR', 'es', 'zh-CN', 'hi-IN'];
 const KINDS = ['rules', 'skills', 'commands', 'subagents', 'hooks', 'mcp'];
 
 /**
- * Paths the vendor documents but the scanner does not read yet. Remove an entry
- * in the same PR that adds its path spec to the registry.
+ * Root context guides (CTX-01 reads them for every tool) that a tool uses as
+ * its main rules file. Shown so the table does not suggest the tool gets no
+ * rules at all.
+ */
+export const ROOT_GUIDES = [
+  { toolId: 'opencode', kind: 'rules', label: '`AGENTS.md`' },
+  { toolId: 'zed', kind: 'rules', label: '`AGENTS.md`' },
+];
+
+/**
+ * Paths the vendor documents but the scanner does not read yet, as
+ * { toolId, kind, label, example, issue }. Remove an entry in the same PR that
+ * adds its path spec to the registry; a test fails while both exist.
  */
 export const PENDING = [];
 
@@ -212,6 +223,9 @@ export function renderToolMatrix({ specs, displayNames, locale }) {
         .map((s) => (s.doc.note ? `${s.doc.label} (${t[s.doc.note]})` : s.doc.label));
       for (const d of DETECTED.filter((e) => e.toolId === toolId && e.kind === kind)) {
         labels.push(`${d.label} (${t[d.note]})`);
+      }
+      for (const r of ROOT_GUIDES.filter((e) => e.toolId === toolId && e.kind === kind)) {
+        labels.push(`${r.label} (${t.shared})`);
       }
       for (const p of PENDING.filter((e) => e.toolId === toolId && e.kind === kind)) {
         labels.push(`${t.pending}: ${p.label} ([#${p.issue}](${ISSUES}/${p.issue}))`);
