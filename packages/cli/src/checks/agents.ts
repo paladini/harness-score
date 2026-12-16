@@ -34,7 +34,7 @@ export const agentChecks: Check[] = [
     title: 'Custom subagent defined',
     points: 3,
     remediation:
-      'Create a subagent definition (.cursor/agents/, .claude/agents/, .opencode/agents/, .codex/agents/*.toml, or .kiro/agents/) for a purpose-built delegate (planning, review, release…).',
+      'Create a subagent definition (.cursor/agents/, .claude/agents/, .opencode/agents/, .codex/agents/*.toml, .gemini/agents/, or .kiro/agents/) for a purpose-built delegate (planning, review, release…).',
     run(ctx) {
       const agents = collectSubagents(ctx);
       return agents.length > 0

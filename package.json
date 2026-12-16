@@ -2,7 +2,7 @@
   "name": "harness-score-monorepo",
   "private": true,
   "version": "0.1.0",
-  "description": "AI coding harness engineering guide + deterministic harness-maturity scanner, Cursor-flagship and expanding to other AI-first dev tools",
+  "description": "AI coding harness engineering guide + deterministic harness-maturity scanner, reads the native config of 12 AI coding tools (Claude Code, Cursor / Grok Build, Copilot, Codex, Gemini CLI, Kiro and more) plus AGENTS.md",
   "type": "module",
   "workspaces": [
     "packages/*"

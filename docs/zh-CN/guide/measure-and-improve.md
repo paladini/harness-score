@@ -447,7 +447,7 @@ image:{BADGE_URL}[Harness Score L4,link={LINK},height=20]
 #### CTX-03 · Scoped rules in use — 4 pts {#ctx-03}
 任意受支持工具至少有一条 scoped rule 文件（如 `.cursor/rules/*.mdc`、
 `.windsurf/rules/*.md`、`.clinerules/*.md`、`.cline/rules/*.md`、`.devin/rules/*.md`、`.continue/rules/*.md`、
-`.github/copilot-instructions.md`、`.github/instructions/*.instructions.md`、`.rules`、`.agents/rules/*`、`.claude/rules/**/*.md`）。代码子目录中的嵌套 context
+`.github/copilot-instructions.md`、`.github/instructions/*.instructions.md`、`.rules`、`.agents/rules/*`、`.claude/rules/**/*.md`、`.kiro/steering/*.md`、`.grok/rules/*.md`）。代码子目录中的嵌套 context
 文件（根目录以下、且非 `.claude/CLAUDE.md` 或 `.claude/AGENTS.md` 的 `AGENTS.md`、`CLAUDE.md`、`GEMINI.md`）同样计入 — 在 Claude
 Code、Codex 等工具中，它们相当于目录级 rules。
 **修复：** 先写一条简短的 always-on rule 承载不可妥协的底线，
@@ -455,14 +455,14 @@ Code、Codex 等工具中，它们相当于目录级 rules。
 
 #### CTX-04 · Rules have valid frontmatter — 3 pts {#ctx-04}
 每条 rule 都声明激活元数据（`description`、`globs`/`trigger`/`paths`/`applyTo`，或 `alwaysApply`）。
-工具无需元数据即自动加载的 rules — `.continue/rules/*`、`.cline/rules/*`、`.clinerules/*`、`.rules`、`.github/copilot-instructions.md`、`.claude/rules/*`（仅可选 `paths`）与嵌套
+工具无需元数据即自动加载的 rules — `.continue/rules/*`、`.cline/rules/*`、`.clinerules/*`、`.rules`、`.github/copilot-instructions.md`、`.kiro/steering/*`、`.grok/rules/*`、`.claude/rules/*`（仅可选 `paths`）与嵌套
 context 文件 — 按设计即通过。
 **修复：** 添加 frontmatter 块；没有它，智能体无法判断 rule 何时生效。
 
 #### CTX-05 · Rules are scoped — 2 pts {#ctx-05}
 并非每条 rule 都是全局 always-on。嵌套 context 文件视为 scoped —
 仅作用于其所在子树。Claude Code 的 `.claude/rules/*.md` 若无 `paths` frontmatter 则为 always-on；仅保留一条无 `paths` 的 rule，或使用 `paths:` 限定范围。
-**修复：** 将 rules 限定到路径（`globs:`、`trigger:` glob、`paths:`、`applyTo:`），
+**修复：** 将 rules 限定到路径（`globs:`、`trigger:` glob、`paths:`、`applyTo:`、Kiro `inclusion: fileMatch`），
 仅在相关时加载 — 每条 always-on rule 都会占用每次请求的 context。
 
 #### CTX-06 · No bloated rules — 2 pts {#ctx-06}
@@ -479,7 +479,7 @@ context 文件 — 按设计即通过。
 ### Skills & Commands (17 pts)
 
 #### SKL-01 · At least one skill — 4 pts {#skl-01}
-`.cursor/skills/<name>/`、`.claude/skills/<name>/`、`.agents/skills/<name>/`、`.cline/skills/<name>/`、`.clinerules/skills/<name>/`、`.github/skills/<name>/` 或 `.opencode/skills/<name>/` 下存在 `SKILL.md`；或当扫描根为 Claude Code / Cursor plugin 仓库时，在默认 plugin `skills/<name>/` 下（扫描根存在 `.claude-plugin/plugin.json` 或 `.cursor-plugin/plugin.json`）。
+`.cursor/skills/<name>/`、`.claude/skills/<name>/`、`.agents/skills/<name>/`、`.cline/skills/<name>/`、`.clinerules/skills/<name>/`、`.devin/skills/<name>/`、`.kiro/skills/<name>/`、`.grok/skills/<name>/`、`.gemini/skills/<name>/`、`.github/skills/<name>/` 或 `.opencode/skills/<name>/` 下存在 `SKILL.md`；或当扫描根为 Claude Code / Cursor plugin 仓库时，在默认 plugin `skills/<name>/` 下（扫描根存在 `.claude-plugin/plugin.json` 或 `.cursor-plugin/plugin.json`）。
 **修复：** 将最常重复的流程（部署、发布、迁移）
 封装为 skill — [第 3 章](./guides-feedforward#skills-the-procedural-layer)。
 
@@ -490,7 +490,7 @@ context 文件 — 按设计即通过。
 
 #### SKL-03 · Explicit workflows/commands defined — 3 pts {#skl-03}
 存在 command 或 workflow 文件（`.cursor/commands/`、`.windsurf/workflows/`、
-`.claude/commands/`、`.continue/prompts/`、`.zed/commands/`、`.agents/workflows/`、`.github/prompts/`、`.opencode/commands/`、`.devin/workflows/`，或扫描根下的 plugin `commands/`）。
+`.claude/commands/`、`.continue/prompts/`、`.zed/commands/`、`.agents/workflows/`、`.github/prompts/`、`.opencode/commands/`、`.devin/workflows/`、`.cline/workflows/`、`.clinerules/workflows/`、`.gemini/commands/`、`.kiro/workflows/`，或扫描根下的 plugin `commands/`）。
 **修复：** 将你有意触发的 workflow（`/review`、`/release`）
 编码为 command/workflow 文件。
 
@@ -499,7 +499,7 @@ description ≥40 字符。
 **修复：** 将 description 写成触发条件 — 「当用户要求部署或发布时使用；涵盖打 tag、流水线、回滚、冒烟测试。」
 
 #### AGT-01 · Custom subagent defined — 3 pts {#agt-01}
-`.cursor/agents/`、`.claude/agents/`、`.opencode/agents/`、`.devin/agents/`、`.codex/agents/*.toml` 或扫描根下的 plugin `agents/` 下存在可委派 subagent 文件。Copilot custom agents 可用于识别工具，但不计为 subagents。
+`.cursor/agents/`、`.claude/agents/`、`.opencode/agents/`、`.devin/agents/`、`.codex/agents/*.toml`、`.gemini/agents/`、`.kiro/agents/` 或扫描根下的 plugin `agents/` 下存在可委派 subagent 文件。Copilot custom agents 可用于识别工具，但不计为 subagents。
 **修复：** 为主智能体应委派的任务（规划、审查、发布）封装专用 subagent — 见
 [Subagents](./cursor-harness-surface#subagents-purpose-built-delegates)
 （第 2 章）。
@@ -527,7 +527,7 @@ Harness 工件既可从仓库根目录按规范路径识别，也可在工具目
 `.opencode/plugins/*.{ts,js}` 中的 OpenCode 插件是代码：它们用于识别 OpenCode，但不计入本维度。
 
 #### HKS-01 · Hooks configuration present and valid JSON — 4 pts {#hks-01}
-`.cursor/hooks.json`、`.claude/settings.json`（`hooks` 键）、`.github/hooks/*.json`、`.codex/hooks.json` 或 `.codex/config.toml` 中的 `[[hooks.*]]`、扫描根下的 plugin `hooks/hooks.json`、`.devin/hooks.v1.json`（独立
+`.cursor/hooks.json`、`.claude/settings.json`（`hooks` 键）、`.github/hooks/*.json`、`.gemini/settings.json`（`hooks` 键）、`.agents/hooks.json`（Antigravity）、`.kiro/hooks/*.json`、`.cline/hooks/<Event>` / `.clinerules/hooks/<Event>`、`.codex/hooks.json` 或 `.codex/config.toml` 中的 `[[hooks.*]]`、扫描根下的 plugin `hooks/hooks.json`、`.devin/hooks.v1.json`（独立
 event 映射）或 `.devin/config.json`（`hooks` 键）存在且可解析为 JSON。当存在多个配置时，优先选择有效且非空的配置；再依次按原生根目录深度、事件数量
 和路径字典序进行确定性选择。gitignore 的 `.devin/config.local.json` 不会被扫描。
 **修复：** 创建 hooks 配置，并按
@@ -550,12 +550,12 @@ event 映射）或 `.devin/config.json`（`hooks` 键）存在且可解析为 JS
 
 #### HKS-03 · Gate hook guards risky operations — 4 pts {#hks-03}
 已注册 gate hook（Cursor：`beforeShellExecution`、`beforeMCPExecution`、
-`preToolUse` 或 `beforeReadFile`；Claude Code、Codex 或 Devin：`PreToolUse` 或 `PermissionRequest`；Copilot：`preToolUse` 或 `permissionRequest`）。
+`preToolUse` 或 `beforeReadFile`；Claude Code、Codex 或 Devin：`PreToolUse` 或 `PermissionRequest`；Copilot：`preToolUse` 或 `permissionRequest`；Antigravity、Cline：`PreToolUse`；Gemini CLI：`BeforeTool`；Kiro：`PreToolUse` 或 `PermissionRequest`）。
 **修复：** 添加第 5 章的 destructive-command deny gate — 文字 rules 是请求；gate 是事实。
 
 #### HKS-04 · Feedback hook observes output — 2 pts {#hks-04}
 已注册 feedback hook（Cursor：`afterFileEdit`、`postToolUse` 等；
-Claude Code/Codex：`PostToolUse`；Devin：`PostToolUse` 或 `Stop`；Copilot：`postToolUse`、`postToolUseFailure` 或 `agentStop`）。
+Claude Code/Codex：`PostToolUse`；Devin：`PostToolUse` 或 `Stop`；Copilot：`postToolUse`、`postToolUseFailure` 或 `agentStop`；Antigravity：`PostToolUse` 或 `Stop`；Cline：`PostToolUse` 或 `TaskComplete`；Gemini CLI：`AfterTool` 或 `AfterAgent`；Kiro：`PostToolUse`、`PostFileSave`、`Stop` 或 `SubagentStop`）。
 **修复：** 编辑时 format-and-lint，让智能体在会话内获得即时反馈。
 
 #### HKS-05 · Hook scripts present — 2 pts {#hks-05}
@@ -637,7 +637,7 @@ husky/lint-staged、`pre-commit`、`.githooks/pre-commit` 或 lefthook。扫描�
 **修复：** 移走 secrets（对已提交的 env 文件执行 `git rm --cached`）；保留 `.env.example` 记录所需变量。
 
 #### HYG-04 · MCP config free of credentials — 4 pts {#hyg-04}
-MCP 配置（`.cursor/mcp.json`、`.mcp.json`、`.agents/mcp_config.json`、`.continue/mcpServers/`、`.vscode/mcp.json`、`opencode.json[c]`、`.codex/config.toml` 或 Devin MCP config）中无 credential 特征。
+MCP 配置（`.cursor/mcp.json`、`.mcp.json`、`.agents/mcp_config.json`、`.continue/mcpServers/`、`.vscode/mcp.json`、`opencode.json[c]`、`.codex/config.toml`、`.gemini/settings.json`、`.kiro/settings/mcp.json`、`.grok/config.toml` 或 Devin MCP config）中无 credential 特征。
 **修复：** 使用 `${ENV_VAR}` 插值 — MCP 配置中的内联 key 等于向每个 clone 公开的 secret。
 
 #### HYG-05 · License present — 2 pts {#hyg-05}
