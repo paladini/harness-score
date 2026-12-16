@@ -545,7 +545,7 @@ feedback, और folder की बाकी files ignore होती हैं�
 #### HKS-01 · Hooks configuration present and valid JSON — 4 pts {#hks-01}
 `.cursor/hooks.json`, `.claude/settings.json` (`hooks` key), `.github/hooks/*.json`, `.gemini/settings.json` (`hooks` key), `.agents/hooks.json` (Antigravity), `.kiro/hooks/*.json`, `.windsurf/hooks.json`, `.cline/hooks/<Event>` / `.clinerules/hooks/<Event>`, `.codex/hooks.json` या `.codex/config.toml` में inline `[[hooks.*]]`, scan root पर plugin `hooks/hooks.json`, `.devin/hooks.v1.json` (standalone
 event map), या `.devin/config.json` (`hooks` key) मौजूद है और JSON के रूप में parse होता है। कई configs होने पर valid non-empty config जीतता है; native-root depth,
-gate और feedback coverage, मौजूद hook scripts, event count, और lexical path deterministic tie-breakers हैं। Gitignored `.devin/config.local.json` scan नहीं होता।
+gate और feedback coverage (gate का वज़न feedback से ज़्यादा), मौजूद hook scripts, event count, और lexical path deterministic tie-breakers हैं। Gitignored `.devin/config.local.json` scan नहीं होता।
 **सुधार:** hooks config बनाएँ और
 [अध्याय 5](./guardrails-and-safety#gate-hooks) की recipes से बढ़ाएँ।
 
