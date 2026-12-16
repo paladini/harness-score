@@ -23,6 +23,10 @@ When a PR adds or changes support for a tool, file path or config format:
   boundary is.
 - "Supported" must be stated precisely: detection, scoring, and runtime
   behavior are different claims.
+- New or changed path specs need `doc` metadata (label, example, vendor URL,
+  verified-on date); then run `npm run docs:matrix` to regenerate the guide's
+  support matrix in all locales. Drop the matching `PENDING` entry in
+  `scripts/tool-matrix.mjs` when a "not scanned yet" path gets a spec.
 - Update every surface in the same PR: README support matrix, the guide page
   and sidebar in all five locales, examples, and plugin prose via
   `plugins/shared/`.
