@@ -30,16 +30,16 @@ Harness Score 识别以下工件（精确模式见扫描器 harness registry —
 
 | 工具 | Rules | Skills | Commands / workflows | Subagents | Hooks | MCP |
 |---|---|---|---|---|---|---|
-| **Cursor** | `.cursor/rules/*.mdc` | `.cursor/skills/*/SKILL.md` | `.cursor/commands/*.md` | `.cursor/agents/*.md` | `.cursor/hooks.json` | `.cursor/mcp.json` |
+| **Cursor** | `.cursor/rules/**/*.mdc` | `.cursor/skills/*/SKILL.md` | `.cursor/commands/*.md` | `.cursor/agents/*.md` | `.cursor/hooks.json` | `.cursor/mcp.json` |
 | **Claude Code** | `.claude/rules/**/*.md`、代码目录中嵌套 `AGENTS.md` / `CLAUDE.md` | `.claude/skills/*/SKILL.md` | `.claude/commands/*.md` | `.claude/agents/*.md` | `.claude/settings.json`（`hooks` 键） | `.mcp.json` |
-| **Devin Local** | `.devin/rules/*.md`、`.devin/global_rules.md`、嵌套 `AGENT*.md` | `.devin/skills/*/SKILL.md` | `.devin/workflows/*.md` | `.devin/agents/*.md` 或 `<name>/AGENT.md` | `.devin/hooks.v1.json`、旧版 `.devin/config.json` | `.devin/mcp_config.json` |
+| **Devin Local** | `.devin/rules/*.md`、`.devin/global_rules.md`、嵌套 `AGENT*.md` | `.devin/skills/*/SKILL.md`，旧版 `.windsurf/skills/*/SKILL.md` | `.devin/workflows/*.md` | `.devin/agents/*.md` 或 `<name>/AGENT.md` | `.devin/hooks.v1.json`、旧版 `.devin/config.json` | `.devin/mcp_config.json` |
 | **Windsurf / Cascade（旧版）** | `.windsurf/rules/*.md`、`.windsurf/global_rules.md`、`.windsurfrules` | — | `.windsurf/workflows/*.md`（Cascade） | — | — | — |
-| **Cline** | `.clinerules/*.md`、`.cline/rules/*.md`、旧版 `.clinerules` | `.cline/skills/*/SKILL.md` | — | — | — | — |
-| **Continue** | `.continue/rules/*.md` | — | `.continue/prompts/*` | — | — | `.continue/mcpServers/*.{json,yaml,yml}` |
+| **Cline** | `.clinerules/*.md`、`.cline/rules/*.md`、旧版 `.clinerules` | `.cline/skills/*/SKILL.md`，共享 `.agents/skills/*/SKILL.md` | `.cline/workflows/*.md`、`.clinerules/workflows/*.md` | — | — | — |
+| **Continue** | `.continue/rules/*.md`；`.continue/checks/*.md` / `.agents/checks/*.md` 中的 PR 检查会被识别，但不计分 | — | `.continue/prompts/*` | — | — | `.continue/mcpServers/*.{json,yaml,yml}` |
 | **GitHub Copilot** | `.github/copilot-instructions.md`、`.github/instructions/*.instructions.md` | `.github/skills/*/SKILL.md` | `.github/prompts/*.prompt.md` | `.github/agents/*.md` 自定义 agents 会被检测，但不计为可委派 subagents | `.github/hooks/*.json` | `.vscode/mcp.json` |
 | **Codex** | 嵌套 `AGENTS.md` | `.agents/skills/*/SKILL.md` | — | — | `.codex/hooks.json`、`.codex/config.toml` 中的 `[[hooks.*]]` | `.codex/config.toml` 中的 `[mcp_servers.*]` |
 | **Gemini / Antigravity** | `.agents/rules/`、`.agent/rules/`、`.gemini/rules/`、嵌套 `GEMINI.md` | `.agents/skills/*/SKILL.md` | `.agents/workflows/`、`.agent/workflows/` | — | — | `.agents/mcp_config.json`、`.agent/mcp_config.json` |
-| **OpenCode** | 共享 `AGENTS.md` 指令 | `.opencode/skills/*/SKILL.md` 和根目录 `*.md` | `.opencode/commands/**/*.md` | `.opencode/agents/*.md` | — | `opencode.json[c]` |
+| **OpenCode** | 共享 `AGENTS.md` 指令 | `.opencode/skills/*/SKILL.md` 和根目录 `*.md` | `.opencode/commands/**/*.md` | `.opencode/agents/**/*.md` | — | `opencode.json[c]` |
 | **Zed** | `.rules`（旧版）；共享 `AGENTS.md` | `.agents/skills/*/SKILL.md` | `.zed/commands/*.md`（现有格式） | — | — | — |
 
 ### Devbox 环境兼容性

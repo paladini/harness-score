@@ -115,7 +115,7 @@ export const PATH_SPECS: PathSpec[] = [
   {
     toolId: 'cursor',
     kind: 'rules',
-    pathRegex: /(^|\/)\.cursor\/rules\/[^/]+\.mdc$/,
+    pathRegex: /(^|\/)\.cursor\/rules\/.+\.mdc$/,
     nativeRoot: '.cursor',
   },
   {
@@ -239,6 +239,13 @@ export const PATH_SPECS: PathSpec[] = [
     nativeRoot: '.agents',
   },
   {
+    // Devin Local still reads the legacy Windsurf skills location.
+    toolId: 'devin',
+    kind: 'skills',
+    pathRegex: /(^|\/)\.windsurf\/skills\/.+\/SKILL\.md$/,
+    nativeRoot: '.windsurf',
+  },
+  {
     toolId: 'copilot',
     kind: 'skills',
     pathRegex: /(^|\/)\.github\/skills\/.+\/SKILL\.md$/,
@@ -313,6 +320,18 @@ export const PATH_SPECS: PathSpec[] = [
     nativeRoot: '.devin',
   },
   {
+    toolId: 'cline',
+    kind: 'commands',
+    pathRegex: /(^|\/)\.cline\/workflows\/[^/]+\.md$/,
+    nativeRoot: '.cline',
+  },
+  {
+    toolId: 'cline',
+    kind: 'commands',
+    pathRegex: /(^|\/)\.clinerules\/workflows\/[^/]+\.md$/,
+    nativeRoot: '.clinerules',
+  },
+  {
     toolId: 'zed',
     kind: 'commands',
     pathRegex: /(^|\/)\.zed\/commands\/[^/]+\.md$/,
@@ -347,7 +366,7 @@ export const PATH_SPECS: PathSpec[] = [
   {
     toolId: 'opencode',
     kind: 'subagents',
-    pathRegex: /(^|\/)\.opencode\/agents\/[^/]+\.md$/,
+    pathRegex: /(^|\/)\.opencode\/agents\/.+\.md$/,
     nativeRoot: '.opencode',
   },
   {
@@ -458,7 +477,9 @@ export const TOOL_DETECTION_PATHS: Partial<Record<ToolId, RegExp[]>> = {
     /\.claude\/skills\/.+\/SKILL\.md$/,
     /\.agents\/skills\/.+\/SKILL\.md$/,
   ],
-  cline: [/\.claude\/skills\/.+\/SKILL\.md$/],
+  cline: [/\.claude\/skills\/.+\/SKILL\.md$/, /\.agents\/skills\/.+\/SKILL\.md$/],
+  // Continue PR checks: detection only until declarative PR sensors are scored.
+  continue: [/(^|\/)\.continue\/checks\/[^/]+\.md$/, /(^|\/)\.agents\/checks\/[^/]+\.md$/],
   devin: [/\.agents\/skills\/.+\/SKILL\.md$/, /^AGENT\.md$/],
   opencode: [/\.claude\/skills\/.+\/SKILL\.md$/, /\.agents\/skills\/.+\/SKILL\.md$/],
   zed: [/\.agents\/skills\/.+\/SKILL\.md$/],

@@ -31,16 +31,16 @@ O Harness Score reconhece estes artefatos (padrões exatos no registry do scanne
 
 | Ferramenta | Rules | Skills | Commands / workflows | Subagents | Hooks | MCP |
 |---|---|---|---|---|---|---|
-| **Cursor** | `.cursor/rules/*.mdc` | `.cursor/skills/*/SKILL.md` | `.cursor/commands/*.md` | `.cursor/agents/*.md` | `.cursor/hooks.json` | `.cursor/mcp.json` |
+| **Cursor** | `.cursor/rules/**/*.mdc` | `.cursor/skills/*/SKILL.md` | `.cursor/commands/*.md` | `.cursor/agents/*.md` | `.cursor/hooks.json` | `.cursor/mcp.json` |
 | **Claude Code** | `.claude/rules/**/*.md`, `AGENTS.md` / `CLAUDE.md` aninhados em dirs de código | `.claude/skills/*/SKILL.md` | `.claude/commands/*.md` | `.claude/agents/*.md` | `.claude/settings.json` (`hooks`) | `.mcp.json` |
-| **Devin Local** | `.devin/rules/*.md`, `.devin/global_rules.md`, `AGENT*.md` aninhados | `.devin/skills/*/SKILL.md` | `.devin/workflows/*.md` | `.devin/agents/*.md` ou `<name>/AGENT.md` | `.devin/hooks.v1.json`, legado `.devin/config.json` | `.devin/mcp_config.json` |
+| **Devin Local** | `.devin/rules/*.md`, `.devin/global_rules.md`, `AGENT*.md` aninhados | `.devin/skills/*/SKILL.md`, legacy `.windsurf/skills/*/SKILL.md` | `.devin/workflows/*.md` | `.devin/agents/*.md` ou `<name>/AGENT.md` | `.devin/hooks.v1.json`, legado `.devin/config.json` | `.devin/mcp_config.json` |
 | **Windsurf / Cascade (legado)** | `.windsurf/rules/*.md`, `.windsurf/global_rules.md`, `.windsurfrules` | — | `.windsurf/workflows/*.md` (Cascade) | — | — | — |
-| **Cline** | `.clinerules/*.md`, `.cline/rules/*.md`, `.clinerules` legado | `.cline/skills/*/SKILL.md` | — | — | — | — |
-| **Continue** | `.continue/rules/*.md` | — | `.continue/prompts/*` | — | — | `.continue/mcpServers/*.{json,yaml,yml}` |
+| **Cline** | `.clinerules/*.md`, `.cline/rules/*.md`, `.clinerules` legado | `.cline/skills/*/SKILL.md`, shared `.agents/skills/*/SKILL.md` | `.cline/workflows/*.md`, `.clinerules/workflows/*.md` | — | — | — |
+| **Continue** | `.continue/rules/*.md`; checks de PR em `.continue/checks/*.md` / `.agents/checks/*.md` são detectados, mas não pontuam | — | `.continue/prompts/*` | — | — | `.continue/mcpServers/*.{json,yaml,yml}` |
 | **GitHub Copilot** | `.github/copilot-instructions.md`, `.github/instructions/*.instructions.md` | `.github/skills/*/SKILL.md` | `.github/prompts/*.prompt.md` | Agentes personalizados em `.github/agents/*.md` são detectados, mas não contam como subagents delegáveis | `.github/hooks/*.json` | `.vscode/mcp.json` |
 | **Codex** | `AGENTS.md` aninhados | `.agents/skills/*/SKILL.md` | — | — | `.codex/hooks.json`, `[[hooks.*]]` em `.codex/config.toml` | `[mcp_servers.*]` em `.codex/config.toml` |
 | **Gemini / Antigravity** | `.agents/rules/`, `.agent/rules/`, `.gemini/rules/`, `GEMINI.md` aninhados | `.agents/skills/*/SKILL.md` | `.agents/workflows/`, `.agent/workflows/` | — | — | `.agents/mcp_config.json`, `.agent/mcp_config.json` |
-| **OpenCode** | instruções compartilhadas `AGENTS.md` | `.opencode/skills/*/SKILL.md` e `*.md` na raiz | `.opencode/commands/**/*.md` | `.opencode/agents/*.md` | — | `opencode.json[c]` |
+| **OpenCode** | instruções compartilhadas `AGENTS.md` | `.opencode/skills/*/SKILL.md` e `*.md` na raiz | `.opencode/commands/**/*.md` | `.opencode/agents/**/*.md` | — | `opencode.json[c]` |
 | **Zed** | `.rules` (legado); `AGENTS.md` compartilhado | `.agents/skills/*/SKILL.md` | `.zed/commands/*.md` (formato existente) | — | — | — |
 
 Os caminhos refletem a documentação oficial atual. Consulte as referências de
