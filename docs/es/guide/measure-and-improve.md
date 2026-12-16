@@ -107,7 +107,29 @@ harness-score --diff base.json    # compare maturity against a previous --json r
 harness-score --config .harness-score.json
 harness-score --scope user        # include user-level harness in effective score
 harness-score --gate maturity     # or effective — which score --min-level uses
+harness-score --repos ~/work      # modo equipo: cada repositorio Git dentro de ~/work
 ```
+
+### Escanear varios repositorios {#team-mode}
+
+Pasa varias rutas, o `--repos <dir>` para escanear cada repositorio Git
+directamente dentro de una carpeta. Cada repositorio se escanea exactamente
+como en una ejecución única; la salida añade un resumen de todo el equipo: la
+distribución de niveles, la puntuación media, qué herramientas están
+configuradas dónde y los checks que más fallan entre los repositorios (las
+correcciones de mayor alcance).
+
+```bash
+harness-score --repos ~/work                  # cada repo Git en ~/work
+harness-score ./api ./web ./mobile            # lista explícita
+harness-score --repos ~/work --md equipo.md   # informe del equipo en markdown
+harness-score --repos ~/work --json           # JSON agregado
+harness-score --repos ~/work --min-level 2    # sale con 1 si algún repo está por debajo de L2
+```
+
+Cada repositorio conserva su propio `.harness-score.json`. `--diff` y `--badge`
+describen un solo repositorio y no están disponibles en modo equipo. Un escaneo
+incompleto aparece en la lista, queda fuera del resumen y la ejecución sale con 2.
 
 ### Seguir puntuación en el tiempo {#diff-mode}
 

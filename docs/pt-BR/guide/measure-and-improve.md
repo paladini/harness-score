@@ -107,7 +107,29 @@ harness-score --diff base.json    # compare maturity against a previous --json r
 harness-score --config .harness-score.json
 harness-score --scope user        # include user-level harness in effective score
 harness-score --gate maturity     # or effective — which score --min-level uses
+harness-score --repos ~/work      # modo time: todo repositório Git dentro de ~/work
 ```
+
+### Escanear vários repositórios {#team-mode}
+
+Passe vários caminhos, ou `--repos <dir>` para escanear cada repositório Git
+diretamente dentro de uma pasta. Cada repositório é escaneado exatamente como
+numa execução única; a saída adiciona um resumo do time inteiro: a distribuição
+de níveis, a pontuação média, quais ferramentas estão configuradas onde e as
+verificações que mais falham entre os repositórios (as correções de maior
+alcance).
+
+```bash
+harness-score --repos ~/work                  # todo repo Git em ~/work
+harness-score ./api ./web ./mobile            # lista explícita
+harness-score --repos ~/work --md time.md     # relatório do time em markdown
+harness-score --repos ~/work --json           # JSON agregado
+harness-score --repos ~/work --min-level 2    # sai com 1 se algum repo estiver abaixo de L2
+```
+
+Cada repositório mantém o seu próprio `.harness-score.json`. `--diff` e
+`--badge` descrevem um único repositório e não estão disponíveis no modo time.
+Um scan incompleto aparece na lista, fica fora do resumo e a execução sai com 2.
 
 ### Acompanhar pontuação no tempo {#diff-mode}
 
