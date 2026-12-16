@@ -1,0 +1,12 @@
+# Codex execpolicy rules (Starlark). Most restrictive matching decision wins.
+prefix_rule(
+    pattern = ["git", "push"],
+    decision = "prompt",
+    justification = "Pushing publishes work; confirm first.",
+)
+
+prefix_rule(
+    pattern = ["rm", "-rf"],
+    decision = "forbidden",
+    justification = "Recursive deletes are never run by the agent.",
+)

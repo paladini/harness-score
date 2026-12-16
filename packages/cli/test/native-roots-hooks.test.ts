@@ -74,6 +74,7 @@ const canonicalExamples = [
   '.claude/agents/example.md',
   '.opencode/agents/example.md',
   '.devin/agents/example.md',
+  '.codex/agents/example.toml',
   '.cursor/hooks.json',
   '.claude/settings.json',
   '.devin/hooks.v1.json',

@@ -69,6 +69,13 @@ export const DETECTED = [
     note: 'shared',
   },
   {
+    toolId: 'codex',
+    kind: 'rules',
+    label: '`.codex/rules/*.rules`',
+    example: '.codex/rules/default.rules',
+    note: 'detectedOnly',
+  },
+  {
     toolId: 'copilot',
     kind: 'skills',
     label: '`.claude/skills/**/SKILL.md`',
