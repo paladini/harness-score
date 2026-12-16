@@ -1,9 +1,25 @@
 import { collectSubagents, summarizeArtifacts } from '../harness/index.js';
 import type { Check, ScanContext } from '../types.js';
-import { parseFrontmatter } from '../util.js';
+import { parseFrontmatter, safeJsonParse } from '../util.js';
 
 function agentPaths(ctx: ScanContext): string[] {
   return collectSubagents(ctx).map((a) => a.path);
+}
+
+/**
+ * Kiro agents may be JSON or Markdown, and the file path is the agent's name, so
+ * only a description is required there. Every other tool needs name + description.
+ */
+function declaresNameAndDescription(file: string, content: string | null): boolean {
+  if (!content) return false;
+  const kiro = /(^|\/)\.kiro\/agents\//.test(file);
+  if (kiro && file.endsWith('.json')) {
+    const parsed = safeJsonParse(content);
+    const description = (parsed as Record<string, unknown> | null)?.description;
+    return typeof description === 'string' && description.trim().length > 0;
+  }
+  const fm = parseFrontmatter(content);
+  return Boolean(fm?.description && (kiro || fm.name));
 }
 
 export const agentChecks: Check[] = [
@@ -13,7 +29,7 @@ export const agentChecks: Check[] = [
     title: 'Custom subagent defined',
     points: 3,
     remediation:
-      'Create a subagent definition (.cursor/agents/, .claude/agents/, or .opencode/agents/) for a purpose-built delegate (planning, review, release…).',
+      'Create a subagent definition (.cursor/agents/, .claude/agents/, .opencode/agents/, or .kiro/agents/) for a purpose-built delegate (planning, review, release…).',
     run(ctx) {
       const agents = collectSubagents(ctx);
       return agents.length > 0
@@ -21,7 +37,7 @@ export const agentChecks: Check[] = [
         : {
             passed: false,
             evidence:
-              'No subagent files found (.cursor/agents, .claude/agents, .opencode/agents, or plugin agents/).',
+              'No subagent files found (.cursor/agents, .claude/agents, .opencode/agents, .kiro/agents, or plugin agents/).',
           };
     },
   },
@@ -37,11 +53,7 @@ export const agentChecks: Check[] = [
       if (agents.length === 0) {
         return { passed: false, evidence: 'No subagents found to validate.' };
       }
-      const invalid = agents.filter((a) => {
-        const content = ctx.read(a);
-        const fm = content ? parseFrontmatter(content) : null;
-        return !(fm?.name && fm.description);
-      });
+      const invalid = agents.filter((a) => !declaresNameAndDescription(a, ctx.read(a)));
       return invalid.length === 0
         ? { passed: true, evidence: `All ${agents.length} subagent(s) declare name and description.` }
         : {

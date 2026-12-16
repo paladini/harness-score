@@ -15,23 +15,27 @@ export type ToolId =
   | 'codex'
   | 'opencode'
   | 'antigravity'
-  | 'zed';
+  | 'zed'
+  | 'kiro'
+  | 'grok-build';
 
 export type HarnessKind = 'rules' | 'skills' | 'commands' | 'subagents' | 'hooks' | 'mcp';
 
 /** Human-readable tool names for report renderers. */
 export const TOOL_DISPLAY_NAMES: Record<ToolId, string> = {
-  cursor: 'Cursor',
-  windsurf: 'Windsurf',
+  cursor: 'Cursor / Grok Build',
+  windsurf: 'Windsurf (legacy)',
   cline: 'Cline',
   continue: 'Continue',
   copilot: 'GitHub Copilot',
   'claude-code': 'Claude Code',
-  devin: 'Devin',
+  devin: 'Devin Local',
   codex: 'Codex',
   opencode: 'OpenCode',
   antigravity: 'Antigravity',
   zed: 'Zed',
+  kiro: 'Kiro',
+  'grok-build': 'Grok Build (.grok/)',
 };
 
 /** Display name for a detected tool id; unknown ids pass through as-is. */
@@ -199,6 +203,18 @@ export const PATH_SPECS: PathSpec[] = [
     pathRegex: /(^|\/)\.claude\/rules\/.+\.md$/,
     nativeRoot: '.claude',
   },
+  {
+    toolId: 'kiro',
+    kind: 'rules',
+    pathRegex: /(^|\/)\.kiro\/steering\/[^/]+\.md$/,
+    nativeRoot: '.kiro',
+  },
+  {
+    toolId: 'grok-build',
+    kind: 'rules',
+    pathRegex: /(^|\/)\.grok\/rules\/[^/]+\.md$/,
+    nativeRoot: '.grok',
+  },
   // Nested context files (root ones are CTX-01's job) — directory-scoped
   // guidance loaded automatically by Codex/Cursor (AGENTS.md), Claude Code
   // (CLAUDE.md), and Gemini/Antigravity (GEMINI.md).
@@ -261,6 +277,18 @@ export const PATH_SPECS: PathSpec[] = [
     kind: 'skills',
     pathRegex: /(^|\/)\.clinerules\/skills\/.+\/SKILL\.md$/,
     nativeRoot: '.clinerules',
+  },
+  {
+    toolId: 'kiro',
+    kind: 'skills',
+    pathRegex: /(^|\/)\.kiro\/skills\/[^/]+\/SKILL\.md$/,
+    nativeRoot: '.kiro',
+  },
+  {
+    toolId: 'grok-build',
+    kind: 'skills',
+    pathRegex: /(^|\/)\.grok\/skills\/[^/]+\/SKILL\.md$/,
+    nativeRoot: '.grok',
   },
   {
     toolId: 'opencode',
@@ -330,6 +358,12 @@ export const PATH_SPECS: PathSpec[] = [
     pathRegex: /(^|\/)\.agent\/workflows\/[^/]+$/,
     nativeRoot: '.agent',
   },
+  {
+    toolId: 'kiro',
+    kind: 'commands',
+    pathRegex: /(^|\/)\.kiro\/workflows\/[^/]+\.(?:json|ya?ml)$/,
+    nativeRoot: '.kiro',
+  },
 
   // Subagents
   {
@@ -355,6 +389,12 @@ export const PATH_SPECS: PathSpec[] = [
     kind: 'subagents',
     pathRegex: /(^|\/)\.devin\/agents\/(?:[^/]+\.md|[^/]+\/AGENT\.md)$/,
     nativeRoot: '.devin',
+  },
+  {
+    toolId: 'kiro',
+    kind: 'subagents',
+    pathRegex: /(^|\/)\.kiro\/agents\/.+\.(?:md|json)$/,
+    nativeRoot: '.kiro',
   },
 
   // Hooks (config file paths — payload parsed separately)
@@ -399,6 +439,12 @@ export const PATH_SPECS: PathSpec[] = [
     kind: 'hooks',
     pathRegex: /(^|\/)\.devin\/config\.json$/,
     nativeRoot: '.devin',
+  },
+  {
+    toolId: 'kiro',
+    kind: 'hooks',
+    pathRegex: /(^|\/)\.kiro\/hooks\/[^/]+\.json$/,
+    nativeRoot: '.kiro',
   },
 
   // MCP
@@ -449,6 +495,18 @@ export const PATH_SPECS: PathSpec[] = [
     pathRegex: /(^|\/)\.codex\/config\.toml$/,
     nativeRoot: '.codex',
   },
+  {
+    toolId: 'kiro',
+    kind: 'mcp',
+    pathRegex: /(^|\/)\.kiro\/settings\/mcp\.json$/,
+    nativeRoot: '.kiro',
+  },
+  {
+    toolId: 'grok-build',
+    kind: 'mcp',
+    pathRegex: /(^|\/)\.grok\/config\.toml$/,
+    nativeRoot: '.grok',
+  },
 ];
 
 /** Official tool-specific files that identify a harness but do not map to a scored artifact kind. */
@@ -462,6 +520,17 @@ export const TOOL_DETECTION_PATHS: Partial<Record<ToolId, RegExp[]>> = {
   devin: [/\.agents\/skills\/.+\/SKILL\.md$/, /^AGENT\.md$/],
   opencode: [/\.claude\/skills\/.+\/SKILL\.md$/, /\.agents\/skills\/.+\/SKILL\.md$/],
   zed: [/\.agents\/skills\/.+\/SKILL\.md$/],
+  // Kiro: spec-driven development folders, the command sandbox, and the shared
+  // .agents/skills layout (Kiro CLI 3.7.1+). Not scored on their own.
+  kiro: [/\.kiro\/specs\/.+\.md$/, /\.kiro\/settings\/sandbox\.json$/, /\.agents\/skills\/.+\/SKILL\.md$/],
+  // Grok Build terminal UI: project config, sandbox profiles, hooks and plugins.
+  // The hooks file format is not documented yet, so it is detection-only.
+  'grok-build': [
+    /\.grok\/config\.toml$/,
+    /\.grok\/sandbox\.toml$/,
+    /\.grok\/hooks\/[^/]+$/,
+    /\.grok\/plugins\/.+$/,
+  ],
 };
 
 /** Detection-only shared paths allowed in user/global overlays by vendor documentation. */
@@ -470,6 +539,7 @@ export const TOOL_GLOBAL_DETECTION_PATHS: Partial<Record<ToolId, RegExp[]>> = {
   devin: [/\.agents\/skills\/.+\/SKILL\.md$/, /^AGENT\.md$/],
   opencode: [/\.claude\/skills\/.+\/SKILL\.md$/, /\.agents\/skills\/.+\/SKILL\.md$/],
   zed: [/\.agents\/skills\/.+\/SKILL\.md$/],
+  kiro: [/\.agents\/skills\/.+\/SKILL\.md$/],
 };
 
 /** Plugin-facing path hints — kept in sync with PATH_SPECS via plugins:sync-check. */

@@ -1,6 +1,6 @@
 # 多 harness 支持
 
-自 **v0.4.0** 起，Harness Score 可跨多种工具测量 AI 编码 harness 的成熟度，不限于 Cursor。它读取 **10 种工具**的原生配置：Claude Code、Cursor / Grok Build、GitHub Copilot、Codex、Devin Local（包含旧版 Windsurf 文件）、Cline、Continue、OpenCode、Antigravity 和 Zed。任何读取 `AGENTS.md` 等共享文件的其他工具也能受益于与工具无关的检查。同一套 108 分评分模型适用于所有工具，但各工具的覆盖范围不同：请看下方的支持工具矩阵。
+自 **v0.4.0** 起，Harness Score 可跨多种工具测量 AI 编码 harness 的成熟度，不限于 Cursor。它读取 **11 种工具**的原生配置：Claude Code、Cursor / Grok Build、GitHub Copilot、Codex、Devin Local（包含旧版 Windsurf 文件）、Cline、Continue、OpenCode、Antigravity、Kiro 和 Zed。任何读取 `AGENTS.md` 等共享文件的其他工具也能受益于与工具无关的检查。同一套 108 分评分模型适用于所有工具，但各工具的覆盖范围不同：请看下方的支持工具矩阵。
 
 ::: info 截至 2026-12-16 的工具名称
 Cursor 于 2026-11-30 更名为 **Grok Build**，其桌面应用仍读取 `.cursor/`。Windsurf 于 2026-06-02 成为 **Devin Desktop**（旧版 Cascade 运行至 2026-07-01），因此 `.windsurf/` 文件作为旧版列在 Devin Local 旁边。
@@ -30,7 +30,8 @@ Harness Score 识别以下工件（精确模式见扫描器 harness registry —
 
 | 工具 | Rules | Skills | Commands / workflows | Subagents | Hooks | MCP |
 |---|---|---|---|---|---|---|
-| **Cursor** | `.cursor/rules/*.mdc` | `.cursor/skills/*/SKILL.md` | `.cursor/commands/*.md` | `.cursor/agents/*.md` | `.cursor/hooks.json` | `.cursor/mcp.json` |
+| **Cursor / Grok Build** | `.cursor/rules/*.mdc` | `.cursor/skills/*/SKILL.md` | `.cursor/commands/*.md` | `.cursor/agents/*.md` | `.cursor/hooks.json` | `.cursor/mcp.json` |
+| **Grok Build (`.grok/`)** | `.grok/rules/*.md`（忽略 front matter，始终加载） | `.grok/skills/*/SKILL.md` | — | — | `.grok/hooks/` (仅检测，不计分) | `[mcp_servers.*]` in `.grok/config.toml` |
 | **Claude Code** | `.claude/rules/**/*.md`、代码目录中嵌套 `AGENTS.md` / `CLAUDE.md` | `.claude/skills/*/SKILL.md` | `.claude/commands/*.md` | `.claude/agents/*.md` | `.claude/settings.json`（`hooks` 键） | `.mcp.json` |
 | **Devin Local** | `.devin/rules/*.md`、`.devin/global_rules.md`、嵌套 `AGENT*.md` | `.devin/skills/*/SKILL.md` | `.devin/workflows/*.md` | `.devin/agents/*.md` 或 `<name>/AGENT.md` | `.devin/hooks.v1.json`、旧版 `.devin/config.json` | `.devin/mcp_config.json` |
 | **Windsurf / Cascade（旧版）** | `.windsurf/rules/*.md`、`.windsurf/global_rules.md`、`.windsurfrules` | — | `.windsurf/workflows/*.md`（Cascade） | — | — | — |
@@ -41,6 +42,9 @@ Harness Score 识别以下工件（精确模式见扫描器 harness registry —
 | **Gemini / Antigravity** | `.agents/rules/`、`.agent/rules/`、`.gemini/rules/`、嵌套 `GEMINI.md` | `.agents/skills/*/SKILL.md` | `.agents/workflows/`、`.agent/workflows/` | — | — | `.agents/mcp_config.json`、`.agent/mcp_config.json` |
 | **OpenCode** | 共享 `AGENTS.md` 指令 | `.opencode/skills/*/SKILL.md` 和根目录 `*.md` | `.opencode/commands/**/*.md` | `.opencode/agents/*.md` | — | `opencode.json[c]` |
 | **Zed** | `.rules`（旧版）；共享 `AGENTS.md` | `.agents/skills/*/SKILL.md` | `.zed/commands/*.md`（现有格式） | — | — | — |
+| **Kiro** | `.kiro/steering/*.md` | `.kiro/skills/*/SKILL.md` | `.kiro/workflows/*.{json,yaml,yml}` | `.kiro/agents/*.{md,json}` | `.kiro/hooks/*.json` | `.kiro/settings/mcp.json` |
+
+Kiro 路径依据其[配置参考](https://kiro.dev/docs/configuration/)和 [hooks 指南](https://kiro.dev/docs/hooks/)；`.kiro/specs/` 与 `.kiro/settings/sandbox.json` 仅用于识别 Kiro，不计分。Grok Build 路径依据其 [settings 参考](https://docs.grok.com/build/settings/reference.md)和 [project rules](https://docs.grok.com/build/features/project-rules.md)；`.grok/hooks/`、`.grok/plugins/` 与 `.grok/sandbox.toml` 仅用于识别 Grok Build，不计分，因为 hooks 格式尚未公开文档。
 
 ### Devbox 环境兼容性
 
@@ -95,7 +99,7 @@ Harness Score 会跳过整个 `.devbox/` 目录（包括符号链接），因此
 
 | 工具 | user scope 路径（示例） | 说明 |
 |---|---|---|
-| **Cursor** | `~/.cursor/{skills,commands,agents,rules}`、`~/.cursor/mcp.json` | 仅 UI 中的 User Rules 仍不可见 |
+| **Cursor / Grok Build** | `~/.cursor/{skills,commands,agents,rules}`、`~/.cursor/mcp.json` | 仅 UI 中的 User Rules 仍不可见 |
 | **Claude Code** | `~/.claude/{skills,commands,agents}`、`~/.claude/settings.json`、`~/.mcp.json`、来自 `~/.claude/plugins/installed_plugins.json` 的 user-scoped plugins | User plugins count toward effective score only |
 | **Windsurf / Cascade** | `~/.codeium/windsurf/memories/global_rules.md` → `.windsurf/rules/…`、`~/.windsurf/{rules,workflows}/`、`~/.codeium/windsurf/global_workflows/` | Cascade 旧版路径；不识别未文档化的 MCP/hooks 别名 |
 | **Cline** | `~/Documents/Cline/Rules/*.md`、`~/.cline/rules/`、`~/.cline/skills/` | 规则回退：`~/Cline/Rules` |
@@ -103,6 +107,7 @@ Harness Score 会跳过整个 `.devbox/` 目录（包括符号链接），因此
 | **Codex / Antigravity** | `~/.agents/{skills,rules,workflows}/`、`~/.agent/…`、`~/.gemini/rules/`、`~/.codex/{skills,hooks.json,config.toml}`、`~/.agents/AGENTS.md` | |
 | **OpenCode** | `$XDG_CONFIG_HOME/opencode/{agents,commands,skills}/`、`opencode.json[c]` | |
 | **Zed** | `~/.agents/skills/`、`~/.config/zed/AGENTS.md` 或 `%APPDATA%\Zed\AGENTS.md`、`~/.zed/commands/` | 用户指令映射到共享上下文指南 |
+| **Kiro** | `~/.kiro/{steering,skills,agents,workflows}/`, `~/.kiro/settings/mcp.json` | 全局 steering、skills、agents、workflows |
 | **GitHub Copilot** | `~/.copilot/{skills,agents,hooks}/` | 识别用户 hooks；全局指令仍由 UI/config 管理 |
 | **Devin Local** | `$XDG_CONFIG_HOME/devin/{rules,skills,agents,workflows,AGENTS.md,hooks.v1.json,mcp_config.json}` | 映射到 effective score 的项目等效配置 |
 

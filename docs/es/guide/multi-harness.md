@@ -1,6 +1,6 @@
 # Soporte multi-harness
 
-Desde **v0.4.0**, Harness Score mide la madurez del harness de código con IA en varias herramientas, no solo en Cursor. Lee la config nativa de **10 herramientas**: Claude Code, Cursor / Grok Build, GitHub Copilot, Codex, Devin Local (incluidos los archivos legados de Windsurf), Cline, Continue, OpenCode, Antigravity y Zed. Cualquier otra herramienta que lea archivos compartidos como `AGENTS.md` aprovecha las verificaciones agnósticas. El mismo modelo de 108 puntos vale para todas, pero la cobertura cambia por herramienta: la [matriz de soporte](#herramientas-soportadas) de abajo muestra lo que recibe cada una.
+Desde **v0.4.0**, Harness Score mide la madurez del harness de código con IA en varias herramientas, no solo en Cursor. Lee la config nativa de **11 herramientas**: Claude Code, Cursor / Grok Build, GitHub Copilot, Codex, Devin Local (incluidos los archivos legados de Windsurf), Cline, Continue, OpenCode, Antigravity, Kiro y Zed. Cualquier otra herramienta que lea archivos compartidos como `AGENTS.md` aprovecha las verificaciones agnósticas. El mismo modelo de 108 puntos vale para todas, pero la cobertura cambia por herramienta: la [matriz de soporte](#herramientas-soportadas) de abajo muestra lo que recibe cada una.
 
 ::: info Nombres de las herramientas a 2026-12-16
 Cursor pasó a llamarse **Grok Build** el 2026-11-30, y su app de escritorio sigue leyendo `.cursor/`. Windsurf se convirtió en **Devin Desktop** el 2026-06-02 (el Cascade legado funcionó hasta el 2026-07-01), así que los archivos `.windsurf/` figuran como legado, junto a Devin Local.
@@ -31,7 +31,8 @@ Harness Score reconoce estos artefactos (patrones exactos en el registry del esc
 
 | Herramienta | Rules | Skills | Commands / workflows | Subagents | Hooks | MCP |
 |---|---|---|---|---|---|---|
-| **Cursor** | `.cursor/rules/*.mdc` | `.cursor/skills/*/SKILL.md` | `.cursor/commands/*.md` | `.cursor/agents/*.md` | `.cursor/hooks.json` | `.cursor/mcp.json` |
+| **Cursor / Grok Build** | `.cursor/rules/*.mdc` | `.cursor/skills/*/SKILL.md` | `.cursor/commands/*.md` | `.cursor/agents/*.md` | `.cursor/hooks.json` | `.cursor/mcp.json` |
+| **Grok Build (`.grok/`)** | `.grok/rules/*.md` (frontmatter ignorado, siempre activo) | `.grok/skills/*/SKILL.md` | — | — | `.grok/hooks/` (detectado, sin puntuar) | `[mcp_servers.*]` in `.grok/config.toml` |
 | **Claude Code** | `.claude/rules/**/*.md`, `AGENTS.md` / `CLAUDE.md` anidados en dirs de código | `.claude/skills/*/SKILL.md` | `.claude/commands/*.md` | `.claude/agents/*.md` | `.claude/settings.json` (`hooks`) | `.mcp.json` |
 | **Devin Local** | `.devin/rules/*.md`, `.devin/global_rules.md`, `AGENT*.md` anidados | `.devin/skills/*/SKILL.md` | `.devin/workflows/*.md` | `.devin/agents/*.md` o `<name>/AGENT.md` | `.devin/hooks.v1.json`, legacy `.devin/config.json` | `.devin/mcp_config.json` |
 | **Windsurf / Cascade (legacy)** | `.windsurf/rules/*.md`, `.windsurf/global_rules.md`, `.windsurfrules` | — | `.windsurf/workflows/*.md` (Cascade) | — | — | — |
@@ -42,6 +43,9 @@ Harness Score reconoce estos artefactos (patrones exactos en el registry del esc
 | **Gemini / Antigravity** | `.agents/rules/`, `.agent/rules/`, `.gemini/rules/`, `GEMINI.md` anidados | `.agents/skills/*/SKILL.md` | `.agents/workflows/`, `.agent/workflows/` | — | — | `.agents/mcp_config.json`, `.agent/mcp_config.json` |
 | **OpenCode** | shared `AGENTS.md` instructions | `.opencode/skills/*/SKILL.md` and root `*.md` | `.opencode/commands/**/*.md` | `.opencode/agents/*.md` | — | `opencode.json[c]` |
 | **Zed** | `.rules` (legacy); shared `AGENTS.md` | `.agents/skills/*/SKILL.md` | `.zed/commands/*.md` (existing format) | — | — | — |
+| **Kiro** | `.kiro/steering/*.md` | `.kiro/skills/*/SKILL.md` | `.kiro/workflows/*.{json,yaml,yml}` | `.kiro/agents/*.{md,json}` | `.kiro/hooks/*.json` | `.kiro/settings/mcp.json` |
+
+Las rutas de Kiro siguen la [referencia de configuración](https://kiro.dev/docs/configuration/) y la [guía de hooks](https://kiro.dev/docs/hooks/); `.kiro/specs/` y `.kiro/settings/sandbox.json` identifican a Kiro, pero no puntúan. Las rutas de Grok Build siguen su [referencia de settings](https://docs.grok.com/build/settings/reference.md) y las [project rules](https://docs.grok.com/build/features/project-rules.md); `.grok/hooks/`, `.grok/plugins/` y `.grok/sandbox.toml` identifican a Grok Build, pero no puntúan, porque el formato de hooks aún no está documentado.
 
 Las rutas reflejan la documentación oficial actual. Consulta las referencias de
 [personalización y hooks de Copilot](https://docs.github.com/en/copilot/reference/customization-cheat-sheet),
@@ -124,7 +128,7 @@ del registry para que los checks se comporten como archivos del repo.
 
 | Herramienta | Rutas user-scope (ejemplos) | Notas |
 |---|---|---|
-| **Cursor** | `~/.cursor/{skills,commands,agents,rules}`, `~/.cursor/mcp.json` | User Rules solo en UI siguen invisibles |
+| **Cursor / Grok Build** | `~/.cursor/{skills,commands,agents,rules}`, `~/.cursor/mcp.json` | User Rules solo en UI siguen invisibles |
 | **Claude Code** | `~/.claude/{skills,commands,agents}`, `~/.claude/settings.json`, `~/.mcp.json`, user-scoped plugins from `~/.claude/plugins/installed_plugins.json` | User plugins count toward effective score only |
 | **Windsurf / Cascade** | `~/.codeium/windsurf/memories/global_rules.md` → `.windsurf/rules/…`, `~/.windsurf/{rules,workflows}/`, `~/.codeium/windsurf/global_workflows/` | Rutas legacy de Cascade; sin aliases MCP/hooks no documentados |
 | **Cline** | `~/Documents/Cline/Rules/*.md`, `~/.cline/rules/`, `~/.cline/skills/` | Fallback de reglas: `~/Cline/Rules` |
@@ -132,6 +136,7 @@ del registry para que los checks se comporten como archivos del repo.
 | **Codex / Antigravity** | `~/.agents/{skills,rules,workflows}/`, `~/.agent/…`, `~/.gemini/rules/`, `~/.codex/{skills,hooks.json,config.toml}`, `~/.agents/AGENTS.md` | |
 | **OpenCode** | `$XDG_CONFIG_HOME/opencode/{agents,commands,skills}/`, `opencode.json[c]` | |
 | **Zed** | `~/.agents/skills/`, `~/.config/zed/AGENTS.md` o `%APPDATA%\Zed\AGENTS.md`, `~/.zed/commands/` | Instrucciones personales se mapean a la guía compartida |
+| **Kiro** | `~/.kiro/{steering,skills,agents,workflows}/`, `~/.kiro/settings/mcp.json` | Steering, skills, agentes y workflows globales |
 | **GitHub Copilot** | `~/.copilot/{skills,agents,hooks}/` | Se reconocen hooks personales; las instrucciones globales siguen gestionadas por UI/config |
 | **Devin Local** | `$XDG_CONFIG_HOME/devin/{rules,skills,agents,workflows,AGENTS.md,hooks.v1.json,mcp_config.json}` | Archivos mapeados a equivalentes del proyecto para effective |
 

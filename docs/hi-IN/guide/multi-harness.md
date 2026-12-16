@@ -1,6 +1,6 @@
 # Multi-Harness Support
 
-**v0.4.0** से Harness Score आपके AI coding harness की परिपक्वता कई tools पर मापता है, केवल Cursor पर नहीं। यह **10 tools** का native config पढ़ता है: Claude Code, Cursor / Grok Build, GitHub Copilot, Codex, Devin Local (legacy Windsurf files सहित), Cline, Continue, OpenCode, Antigravity और Zed। `AGENTS.md` जैसी shared files पढ़ने वाला कोई भी दूसरा tool tool-agnostic checks का लाभ उठाता है। वही 108-point scoring model सब पर लागू होता है, लेकिन coverage हर tool में अलग है: नीचे दी गई support matrix दिखाती है कि हर tool को क्या मिलता है।
+**v0.4.0** से Harness Score आपके AI coding harness की परिपक्वता कई tools पर मापता है, केवल Cursor पर नहीं। यह **11 tools** का native config पढ़ता है: Claude Code, Cursor / Grok Build, GitHub Copilot, Codex, Devin Local (legacy Windsurf files सहित), Cline, Continue, OpenCode, Antigravity, Kiro और Zed। `AGENTS.md` जैसी shared files पढ़ने वाला कोई भी दूसरा tool tool-agnostic checks का लाभ उठाता है। वही 108-point scoring model सब पर लागू होता है, लेकिन coverage हर tool में अलग है: नीचे दी गई support matrix दिखाती है कि हर tool को क्या मिलता है।
 
 ::: info 2026-12-16 तक tool के नाम
 Cursor का नाम 2026-11-30 को **Grok Build** हो गया, और इसका desktop app अब भी `.cursor/` पढ़ता है। Windsurf 2026-06-02 को **Devin Desktop** बन गया (legacy Cascade 2026-07-01 तक चला), इसलिए `.windsurf/` files Devin Local के साथ legacy के रूप में दिखाई गई हैं।
@@ -30,7 +30,8 @@ Harness Score ये artifacts पहचानता है (exact patterns scan
 
 | Tool | Rules | Skills | Commands / workflows | Subagents | Hooks | MCP |
 |---|---|---|---|---|---|---|
-| **Cursor** | `.cursor/rules/*.mdc` | `.cursor/skills/*/SKILL.md` | `.cursor/commands/*.md` | `.cursor/agents/*.md` | `.cursor/hooks.json` | `.cursor/mcp.json` |
+| **Cursor / Grok Build** | `.cursor/rules/*.mdc` | `.cursor/skills/*/SKILL.md` | `.cursor/commands/*.md` | `.cursor/agents/*.md` | `.cursor/hooks.json` | `.cursor/mcp.json` |
+| **Grok Build (`.grok/`)** | `.grok/rules/*.md` (front matter ignored, always-on) | `.grok/skills/*/SKILL.md` | — | — | `.grok/hooks/` (detected, scored नहीं) | `[mcp_servers.*]` in `.grok/config.toml` |
 | **Claude Code** | `.claude/rules/**/*.md`, code dirs में nested `AGENTS.md` / `CLAUDE.md` | `.claude/skills/*/SKILL.md` | `.claude/commands/*.md` | `.claude/agents/*.md` | `.claude/settings.json` (`hooks` key) | `.mcp.json` |
 | **Devin Local** | `.devin/rules/*.md`, `.devin/global_rules.md`, nested `AGENT*.md` | `.devin/skills/*/SKILL.md` | `.devin/workflows/*.md` | `.devin/agents/*.md` या `<name>/AGENT.md` | `.devin/hooks.v1.json`, legacy `.devin/config.json` | `.devin/mcp_config.json` |
 | **Windsurf / Cascade (legacy)** | `.windsurf/rules/*.md`, `.windsurf/global_rules.md`, `.windsurfrules` | — | `.windsurf/workflows/*.md` (Cascade) | — | — | — |
@@ -41,6 +42,9 @@ Harness Score ये artifacts पहचानता है (exact patterns scan
 | **Gemini / Antigravity** | `.agents/rules/`, `.agent/rules/`, `.gemini/rules/`, nested `GEMINI.md` | `.agents/skills/*/SKILL.md` | `.agents/workflows/`, `.agent/workflows/` | — | — | `.agents/mcp_config.json`, `.agent/mcp_config.json` |
 | **OpenCode** | shared `AGENTS.md` instructions | `.opencode/skills/*/SKILL.md` और root `*.md` | `.opencode/commands/**/*.md` | `.opencode/agents/*.md` | — | `opencode.json[c]` |
 | **Zed** | `.rules` (legacy); shared `AGENTS.md` | `.agents/skills/*/SKILL.md` | `.zed/commands/*.md` (existing format) | — | — | — |
+| **Kiro** | `.kiro/steering/*.md` | `.kiro/skills/*/SKILL.md` | `.kiro/workflows/*.{json,yaml,yml}` | `.kiro/agents/*.{md,json}` | `.kiro/hooks/*.json` | `.kiro/settings/mcp.json` |
+
+Kiro paths उसके [configuration reference](https://kiro.dev/docs/configuration/) और [hooks guide](https://kiro.dev/docs/hooks/) पर आधारित हैं; `.kiro/specs/` और `.kiro/settings/sandbox.json` Kiro को पहचानते हैं, पर score नहीं होते। Grok Build paths उसके [settings reference](https://docs.grok.com/build/settings/reference.md) और [project rules](https://docs.grok.com/build/features/project-rules.md) पर आधारित हैं; `.grok/hooks/`, `.grok/plugins/` और `.grok/sandbox.toml` Grok Build को पहचानते हैं, पर score नहीं होते, क्योंकि hooks format अभी documented नहीं है।
 
 ### Devbox environment compatibility
 
@@ -96,7 +100,7 @@ Cursor User Rules जो केवल IDE settings UI में हैं, द�
 
 | Tool | User-scope paths (उदाहरण) | Notes |
 |---|---|---|
-| **Cursor** | `~/.cursor/{skills,commands,agents,rules}`, `~/.cursor/mcp.json` | UI-only User Rules invisible |
+| **Cursor / Grok Build** | `~/.cursor/{skills,commands,agents,rules}`, `~/.cursor/mcp.json` | UI-only User Rules invisible |
 | **Claude Code** | `~/.claude/{skills,commands,agents}`, `~/.claude/settings.json`, `~/.mcp.json`, user-scoped plugins from `~/.claude/plugins/installed_plugins.json` | User plugins count toward effective score only |
 | **Windsurf / Cascade** | `~/.codeium/windsurf/memories/global_rules.md` → `.windsurf/rules/…`, `~/.windsurf/{rules,workflows}/`, `~/.codeium/windsurf/global_workflows/` | Cascade के legacy paths; undocumented MCP/hooks aliases नहीं |
 | **Cline** | `~/Documents/Cline/Rules/*.md`, `~/.cline/rules/`, `~/.cline/skills/` | Rules fallback: `~/Cline/Rules` |
@@ -104,6 +108,7 @@ Cursor User Rules जो केवल IDE settings UI में हैं, द�
 | **Codex / Antigravity** | `~/.agents/{skills,rules,workflows}/`, `~/.agent/…`, `~/.gemini/rules/`, `~/.codex/{skills,hooks.json,config.toml}`, `~/.agents/AGENTS.md` | |
 | **OpenCode** | `$XDG_CONFIG_HOME/opencode/{agents,commands,skills}/`, `opencode.json[c]` | |
 | **Zed** | `~/.agents/skills/`, `~/.config/zed/AGENTS.md` या `%APPDATA%\Zed\AGENTS.md`, `~/.zed/commands/` | User instructions shared context guide से map होते हैं |
+| **Kiro** | `~/.kiro/{steering,skills,agents,workflows}/`, `~/.kiro/settings/mcp.json` | Global steering, skills, agents, workflows |
 | **GitHub Copilot** | `~/.copilot/{skills,agents,hooks}/` | User hooks recognized; global instructions UI/config में managed |
 | **Devin Local** | `$XDG_CONFIG_HOME/devin/{rules,skills,agents,workflows,AGENTS.md,hooks.v1.json,mcp_config.json}` | Effective score के project-equivalent config में map |
 
