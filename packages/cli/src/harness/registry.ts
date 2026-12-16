@@ -135,6 +135,7 @@ const VERIFIED = '2026-12-16';
 /** Official vendor documentation per topic, shared by the path specs below. */
 const DOCS = {
   agentsMd: 'https://agents.md',
+  antigravityHooks: 'https://antigravity.google/docs/hooks',
   antigravityMcp: 'https://antigravity.google/docs/mcp',
   antigravityRules: 'https://antigravity.google/docs/rules',
   claudeDirectory: 'https://code.claude.com/docs/en/claude-directory',
@@ -161,6 +162,21 @@ const DOCS = {
   windsurfWorkflows: 'https://docs.windsurf.com/windsurf/cascade/workflows',
   zed: 'https://zed.dev/docs/ai/instructions',
 } as const;
+/** Cline hook events documented at docs.cline.bot (hooks) on 2026-12-16. */
+export const CLINE_HOOK_EVENTS = [
+  'TaskStart',
+  'TaskResume',
+  'TaskCancel',
+  'TaskComplete',
+  'PreToolUse',
+  'PostToolUse',
+  'UserPromptSubmit',
+  'PreCompact',
+] as const;
+
+function clineHookFile(root: RegExp): RegExp {
+  return new RegExp(`(^|/)${root.source}/hooks/(?:${CLINE_HOOK_EVENTS.join('|')})(?:\\.ps1)?$`);
+}
 
 export const PATH_SPECS: PathSpec[] = [
   // Rules
@@ -812,6 +828,46 @@ export const PATH_SPECS: PathSpec[] = [
       note: 'legacy',
     },
   },
+  {
+    toolId: 'antigravity',
+    kind: 'hooks',
+    pathRegex: /(^|\/)\.agents\/hooks\.json$/,
+    nativeRoot: '.agents',
+    doc: {
+      label: '`.agents/hooks.json`',
+      example: '.agents/hooks.json',
+      source: DOCS.antigravityHooks,
+      verifiedOn: VERIFIED,
+    },
+  },
+  // Cline hooks are one executable file per event, named after the event
+  // (extensionless on macOS/Linux, `.ps1` on Windows). Only documented event
+  // names match, so helper scripts in the same folder are not hooks.
+  {
+    toolId: 'cline',
+    kind: 'hooks',
+    pathRegex: clineHookFile(/\.cline/),
+    nativeRoot: '.cline',
+    doc: {
+      label: '`.cline/hooks/<Event>`',
+      example: '.cline/hooks/PreToolUse',
+      source: DOCS.clineOverview,
+      verifiedOn: VERIFIED,
+    },
+  },
+  {
+    toolId: 'cline',
+    kind: 'hooks',
+    pathRegex: clineHookFile(/\.clinerules/),
+    nativeRoot: '.clinerules',
+    doc: {
+      label: '`.clinerules/hooks/<Event>`',
+      example: '.clinerules/hooks/PreToolUse',
+      source: DOCS.clineOverview,
+      verifiedOn: VERIFIED,
+      note: 'legacy',
+    },
+  },
 
   // MCP
   {
@@ -917,6 +973,9 @@ export const PATH_SPECS: PathSpec[] = [
   },
 ];
 
+/** OpenCode plugin entry files (opencode.ai/docs/plugins): direct `.ts`/`.js` files only. */
+const OPENCODE_PLUGIN_FILE = /(^|\/)\.opencode\/plugins\/[^/]+\.(?:ts|js)$/;
+
 /** Official tool-specific files that identify a harness but do not map to a scored artifact kind. */
 export const TOOL_DETECTION_PATHS: Partial<Record<ToolId, RegExp[]>> = {
   copilot: [
@@ -928,7 +987,12 @@ export const TOOL_DETECTION_PATHS: Partial<Record<ToolId, RegExp[]>> = {
   // Continue PR checks: detection only until declarative PR sensors are scored.
   continue: [/(^|\/)\.continue\/checks\/[^/]+\.md$/, /(^|\/)\.agents\/checks\/[^/]+\.md$/],
   devin: [/\.agents\/skills\/.+\/SKILL\.md$/, /^AGENT\.md$/],
-  opencode: [/\.claude\/skills\/.+\/SKILL\.md$/, /\.agents\/skills\/.+\/SKILL\.md$/],
+  opencode: [
+    /\.claude\/skills\/.+\/SKILL\.md$/,
+    /\.agents\/skills\/.+\/SKILL\.md$/,
+    // Plugins are code: they identify OpenCode but are not scored as hooks.
+    OPENCODE_PLUGIN_FILE,
+  ],
   zed: [/\.agents\/skills\/.+\/SKILL\.md$/],
 };
 
@@ -936,7 +1000,12 @@ export const TOOL_DETECTION_PATHS: Partial<Record<ToolId, RegExp[]>> = {
 export const TOOL_GLOBAL_DETECTION_PATHS: Partial<Record<ToolId, RegExp[]>> = {
   copilot: [/\.github\/agents\/[^/]+\.md$/, /\.agents\/skills\/.+\/SKILL\.md$/],
   devin: [/\.agents\/skills\/.+\/SKILL\.md$/, /^AGENT\.md$/],
-  opencode: [/\.claude\/skills\/.+\/SKILL\.md$/, /\.agents\/skills\/.+\/SKILL\.md$/],
+  opencode: [
+    /\.claude\/skills\/.+\/SKILL\.md$/,
+    /\.agents\/skills\/.+\/SKILL\.md$/,
+    // Plugins are code: they identify OpenCode but are not scored as hooks.
+    OPENCODE_PLUGIN_FILE,
+  ],
   zed: [/\.agents\/skills\/.+\/SKILL\.md$/],
 };
 
