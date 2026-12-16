@@ -18,6 +18,10 @@ here should be all you need before opening a PR.
   for existing proposals.
 - **Improve the guide.** Docs fixes, clearer recipes, better examples.
 - **Fix a bug** in the CLI, the plugin, or the GitHub Action.
+- **Work the monthly vendor docs review.** On the 1st of each month a
+  workflow opens a "Vendor docs review" issue with each supported tool's
+  official docs. Checklist source: `.github/vendor-docs-review.md`; a new
+  tool id in `registry.ts` must be added there (a test enforces it).
 
 Open an issue before a large PR (a new check, a check change) so we can
 agree on the approach first — check changes touch multiple files that must
