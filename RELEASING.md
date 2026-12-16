@@ -10,7 +10,8 @@ there are no long-lived publishing secrets in the repository.
 
 Every user-facing PR must include a changeset with the bump type, an English
 description, and explicit contributor credit when the change came from an
-outside contributor. For example:
+outside contributor. Each credit says what the person did and links the pull
+request or issue, so the release notes can show it. For example:
 
 ```md
 ---
@@ -19,8 +20,13 @@ outside contributor. For example:
 
 Describe the user-visible change.
 
-Thanks to [@handle](https://github.com/handle) for contributing this change.
+Thanks to [@handle](https://github.com/handle) for contributing this change in [#123](https://github.com/paladini/harness-score/pull/123).
+Thanks to [@reporter](https://github.com/reporter) for reporting this in [#120](https://github.com/paladini/harness-score/issues/120).
 ```
+
+The release notes keep each credit under its change and list every
+contributor with what they did. `validate-release.mjs` warns about a credit
+that links no pull request or issue.
 
 From a clean release branch based on `main`, run:
 
