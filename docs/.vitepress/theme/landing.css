@@ -377,3 +377,195 @@
     min-width: min(100%, 10rem);
   }
 }
+
+/* Hero: rotating word ("repository" ↔ "team") */
+.hs-rotator {
+  display: inline-block;
+  --hs-word-a: #16a877;
+  --hs-word-b: #3b82f6;
+}
+
+.dark .hs-rotator {
+  --hs-word-a: #3ce3a3;
+  --hs-word-b: #60a5fa;
+}
+
+.hs-rotator__word {
+  color: var(--hs-word-a);
+  transition: color 0.45s ease;
+  white-space: nowrap;
+}
+
+.hs-rotator.is-word-1 .hs-rotator__word {
+  color: var(--hs-word-b);
+}
+
+.hs-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* Who it's for */
+.hs-landing__audience-grid {
+  display: grid;
+  gap: 1rem;
+  margin-top: 1.25rem;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+}
+
+.hs-landing__audience-card {
+  padding: 1.25rem 1.35rem;
+  border: 1px solid var(--hs-line);
+  border-radius: 10px;
+  background: var(--hs-panel);
+}
+
+.hs-landing__audience-card h3 {
+  margin: 0.5rem 0 0.4rem;
+  font-size: 1.05rem;
+  line-height: 1.35;
+}
+
+.hs-landing__audience-card p {
+  margin: 0;
+  font-size: 0.94rem;
+  line-height: 1.6;
+  color: var(--hs-muted);
+}
+
+.hs-landing__audience-who {
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--hs-emer);
+}
+
+.hs-landing__audience-card:nth-child(3) .hs-landing__audience-who {
+  color: #3b82f6;
+}
+
+/* Team mode: blue accent, matching the "team" word in the hero */
+.hs-landing__eyebrow--team {
+  color: #3b82f6;
+}
+
+.hs-landing__cta--team {
+  background: #3b82f6;
+  color: #fff !important;
+}
+
+.hs-landing__team .hs-landing__terminal-pre {
+  border-color: color-mix(in srgb, #3b82f6 30%, #081117);
+}
+
+/* Hero info rendered through the home-hero-info slot. VPHero's own styles are
+   scoped, so these mirror them for the slot content. */
+.hs-hero-name,
+.hs-hero-text {
+  display: block;
+  max-width: 392px;
+  letter-spacing: -0.4px;
+  line-height: 40px;
+  font-size: 32px;
+  font-weight: 700;
+  white-space: pre-wrap;
+}
+
+.VPHero.has-image .hs-hero-name,
+.VPHero.has-image .hs-hero-text,
+.VPHero.has-image .hs-hero-tagline {
+  margin: 0 auto;
+}
+
+.hs-hero-name {
+  background: var(--vp-home-hero-name-background);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: var(--vp-home-hero-name-color);
+  color: var(--vp-home-hero-name-color);
+}
+
+.hs-hero-text .hs-rotator__word {
+  -webkit-text-fill-color: currentColor;
+}
+
+.hs-hero-tagline {
+  padding-top: 8px;
+  max-width: 392px;
+  line-height: 28px;
+  font-size: 18px;
+  font-weight: 500;
+  white-space: pre-wrap;
+  color: var(--vp-c-text-2);
+}
+
+@media (min-width: 640px) {
+  .hs-hero-name,
+  .hs-hero-text {
+    max-width: 576px;
+    line-height: 56px;
+    font-size: 48px;
+  }
+
+  .hs-hero-tagline {
+    padding-top: 12px;
+    max-width: 576px;
+    line-height: 32px;
+    font-size: 20px;
+  }
+}
+
+@media (min-width: 960px) {
+  .hs-hero-name,
+  .hs-hero-text {
+    line-height: 64px;
+    font-size: 56px;
+  }
+
+  .hs-hero-tagline {
+    line-height: 36px;
+    font-size: 24px;
+  }
+
+  .VPHero.has-image .hs-hero-name,
+  .VPHero.has-image .hs-hero-text,
+  .VPHero.has-image .hs-hero-tagline {
+    margin: 0;
+  }
+}
+
+/* Proof: numbers from the public corpus */
+.hs-landing__stat-grid {
+  display: grid;
+  gap: 1rem;
+  margin: 1.25rem 0 0.5rem;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+}
+
+.hs-landing__stat {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 1rem 1.15rem;
+  border: 1px solid var(--hs-line);
+  border-radius: 10px;
+  background: var(--hs-panel);
+}
+
+.hs-landing__stat strong {
+  font-size: 1.9rem;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  color: var(--hs-emer);
+}
+
+.hs-landing__stat span {
+  font-size: 0.9rem;
+  line-height: 1.4;
+  color: var(--hs-muted);
+}

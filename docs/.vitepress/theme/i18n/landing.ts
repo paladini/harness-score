@@ -12,6 +12,20 @@ export interface LandingCopy {
     primary: boolean;
   }[];
   pitch: { eyebrow: string; title: string; lede: string };
+  audience: {
+    eyebrow: string;
+    title: string;
+    items: { who: string; title: string; body: string }[];
+  };
+  team: { eyebrow: string; title: string; lede: string; cta: string; ariaLabel: string };
+  proof: {
+    eyebrow: string;
+    title: string;
+    lede: string;
+    stats: { value: string; label: string }[];
+    showcase: string;
+    analysis: string;
+  };
   steps: {
     eyebrow: string;
     items: { title: string; body: string }[];
@@ -45,9 +59,10 @@ export interface LandingCopy {
   measureShowPath: string;
   measureEmbedPath: string;
   whatIsPath: string;
+  teamPath: string;
 }
 
-const terminalSample = `  harness-score v1.0.0  ~/my-app
+const terminalSample = `  harness-score v1.13.2  ~/my-app
 
   Maturity: L2 · Guided   Score: 70/108 (65%)
   Detected: Cursor, Claude Code
@@ -83,24 +98,16 @@ export const LANDING: Record<LocaleId, LandingCopy> = {
       {
         title: 'npm',
         cmd: 'npm i -g harness-score',
-        note: 'v1.2.0 on npmjs.org',
+        note: 'Latest release on npmjs.org',
         href: 'https://www.npmjs.com/package/harness-score',
         external: true,
         primary: false,
       },
       {
-        title: 'Cursor plugin',
-        cmd: '/harness-audit',
-        note: 'In repo — Marketplace listing not live yet',
-        href: 'https://github.com/paladini/harness-score/tree/main/plugins/cursor',
-        external: true,
-        primary: false,
-      },
-      {
         title: 'GitHub Action',
-        cmd: 'paladini/harness-score/action',
-        note: 'CI gate + README badge',
-        href: 'https://github.com/paladini/harness-score/tree/main/action',
+        cmd: 'uses: paladini/harness-score@v1',
+        note: 'CI gate, PR comment and README badge',
+        href: 'https://github.com/marketplace/actions/harness-score',
         external: true,
         primary: false,
       },
@@ -118,6 +125,48 @@ export const LANDING: Record<LocaleId, LandingCopy> = {
       title: 'Your AI agent is only as reliable as the harness around it.',
       lede: 'Two repos can run the same model and get wildly different results. One has guides that steer the agent, sensors that verify its work, and guardrails that stop damage — the other has none. Harness Score measures that harness in seconds, across any AI tool, and tells you what to fix next.',
     },
+    audience: {
+      eyebrow: "Who it's for",
+      title: 'Built for the people who ship with AI agents',
+      items: [
+        {
+          who: 'Developers & AI engineers',
+          title: 'Stop fighting the same agent mistakes',
+          body: 'See why the agent keeps tripping over your repo and fix the biggest gap in minutes. Every failed check names the file and links a recipe.',
+        },
+        {
+          who: 'Tech leads, senior & staff engineers',
+          title: 'Set a bar every repo has to meet',
+          body: 'Agree on a target level, gate pull requests on it in CI, and post the score on every PR so it only goes up.',
+        },
+        {
+          who: 'Engineering managers & IT leaders',
+          title: 'See your whole team at a glance',
+          body: 'Scan every repository at once: the level spread, which AI tools are set up where, and the fixes that help the most repos.',
+        },
+      ],
+    },
+    team: {
+      eyebrow: 'Team mode',
+      title: 'One command for every repository you own',
+      lede: 'Point it at a folder of repositories and get one report: the level of each repo, the average, and the fixes with the widest reach. Free and local, like the rest: no account, no upload.',
+      cta: 'Team mode guide →',
+      ariaLabel: 'Example team mode output',
+    },
+    teamPath: '/guide/measure-and-improve#team-mode',
+    proof: {
+      eyebrow: 'Tested in the open',
+      title: 'Tested on thousands of real repositories',
+      lede: 'Every release is run on a public corpus of open-source projects pinned to exact commits, and a sample was checked against a blind human review. All reports are public, so you can see how projects like yours score.',
+      stats: [
+        { value: '5,900+', label: 'public repositories scored' },
+        { value: '11', label: 'AI coding tools recognized' },
+        { value: '36', label: 'checks across 6 dimensions' },
+        { value: '0', label: 'LLM calls, network requests or sign-ups' },
+      ],
+      showcase: 'Browse the showcase →',
+      analysis: 'Read the analysis →',
+    },
     steps: {
       eyebrow: 'How it works',
       items: [
@@ -131,14 +180,14 @@ export const LANDING: Record<LocaleId, LandingCopy> = {
         },
         {
           title: 'Fix',
-          body: "Every failed check links to a remediation recipe in the guide — or let an editor plugin's /harness-audit command apply the fixes.",
+          body: 'Every failed check links to a remediation recipe in the guide.',
         },
       ],
     },
     terminal: {
       eyebrow: 'Example output',
       title: 'A diagnosis, not a vibe check',
-      lede: 'Deterministic: same commit, same score — on your laptop or in CI. Gate merges with --min-level 3 so maturity only ratchets up.',
+      lede: 'The scan reads your files and never asks an AI, so the result is reproducible: your laptop and CI always agree. Gate merges with --min-level 3 so maturity only goes up.',
       cta: 'Run the scanner →',
       ariaLabel: 'Example harness-score output',
     },
@@ -168,7 +217,7 @@ export const LANDING: Record<LocaleId, LandingCopy> = {
       items: [
         {
           title: 'Guide',
-          body: '8 chapters on harness engineering for AI coding agents — feedforward, sensors, guardrails.',
+          body: '10 chapters on harness engineering for AI coding agents — feedforward, sensors, guardrails.',
           href: '/guide/what-is-harness-engineering',
         },
         {
@@ -177,15 +226,14 @@ export const LANDING: Record<LocaleId, LandingCopy> = {
           href: '/guide/measure-and-improve',
         },
         {
-          title: 'Cursor plugin',
-          body: '/harness-audit command + skill to fix every gap the scan finds.',
-          href: 'https://github.com/paladini/harness-score/tree/main/plugins/cursor',
-          external: true,
+          title: 'Team mode',
+          body: 'Scan every repository in a folder and get one report: levels, average and the fixes that help the most repos.',
+          href: '/guide/measure-and-improve#team-mode',
         },
         {
           title: 'GitHub Action',
           body: 'Scan on every push, emit the badge, fail below --min-level.',
-          href: 'https://github.com/paladini/harness-score/tree/main/action',
+          href: 'https://github.com/marketplace/actions/harness-score',
           external: true,
         },
       ],
@@ -219,24 +267,16 @@ export const LANDING: Record<LocaleId, LandingCopy> = {
       {
         title: 'npm',
         cmd: 'npm i -g harness-score',
-        note: 'v1.2.0 no npmjs.org',
+        note: 'Última versão no npmjs.org',
         href: 'https://www.npmjs.com/package/harness-score',
         external: true,
         primary: false,
       },
       {
-        title: 'Plugin Cursor',
-        cmd: '/harness-audit',
-        note: 'No repositório — Marketplace ainda não publicado',
-        href: 'https://github.com/paladini/harness-score/tree/main/plugins/cursor',
-        external: true,
-        primary: false,
-      },
-      {
         title: 'GitHub Action',
-        cmd: 'paladini/harness-score/action',
-        note: 'Gate de CI + badge no README',
-        href: 'https://github.com/paladini/harness-score/tree/main/action',
+        cmd: 'uses: paladini/harness-score@v1',
+        note: 'Gate de CI, comentário no PR e badge no README',
+        href: 'https://github.com/marketplace/actions/harness-score',
         external: true,
         primary: false,
       },
@@ -254,6 +294,48 @@ export const LANDING: Record<LocaleId, LandingCopy> = {
       title: 'Seu agente de IA só é tão confiável quanto o harness ao redor dele.',
       lede: 'Dois repositórios podem usar o mesmo modelo e ter resultados muito diferentes. Um tem guias que orientam o agente, sensores que verificam o trabalho e guardrails que evitam danos — o outro não tem nada disso. O Harness Score mede esse harness em segundos, em qualquer ferramenta de IA, e mostra o que corrigir em seguida.',
     },
+    audience: {
+      eyebrow: 'Para quem é',
+      title: 'Feito para quem entrega software com agentes de IA',
+      items: [
+        {
+          who: 'Devs e AI engineers',
+          title: 'Pare de corrigir os mesmos erros do agente',
+          body: 'Entenda por que o agente tropeça no seu repositório e resolva a maior lacuna em minutos. Cada verificação que falha aponta o arquivo e uma receita.',
+        },
+        {
+          who: 'Tech leads, seniores e staff engineers',
+          title: 'Defina um padrão para todo repositório',
+          body: 'Combine um nível mínimo, bloqueie pull requests abaixo dele no CI e mostre a pontuação em cada PR para ela só subir.',
+        },
+        {
+          who: 'Gestores de engenharia e de TI',
+          title: 'Veja o time inteiro de uma vez',
+          body: 'Escaneie todos os repositórios de uma vez: a distribuição de níveis, quais ferramentas de IA estão configuradas onde e as correções que ajudam mais repositórios.',
+        },
+      ],
+    },
+    team: {
+      eyebrow: 'Modo time',
+      title: 'Um comando para todos os seus repositórios',
+      lede: 'Aponte para uma pasta de repositórios e receba um relatório só: o nível de cada repo, a média e as correções de maior alcance. Gratuito e local como o resto: sem conta, sem upload.',
+      cta: 'Guia do modo time →',
+      ariaLabel: 'Exemplo de saída do modo time',
+    },
+    teamPath: '/pt-BR/guide/measure-and-improve#team-mode',
+    proof: {
+      eyebrow: 'Testado em público',
+      title: 'Validado em milhares de repositórios reais',
+      lede: 'Cada versão roda num corpus público de projetos open-source fixados em commits exatos, e uma amostra foi conferida por uma revisão humana às cegas. Todos os relatórios são públicos: veja como projetos parecidos com o seu pontuam.',
+      stats: [
+        { value: '5.900+', label: 'repositórios públicos avaliados' },
+        { value: '11', label: 'ferramentas de IA reconhecidas' },
+        { value: '36', label: 'verificações em 6 dimensões' },
+        { value: '0', label: 'chamadas a LLM, requisições de rede ou cadastros' },
+      ],
+      showcase: 'Ver o showcase →',
+      analysis: 'Ler a análise →',
+    },
     steps: {
       eyebrow: 'Como funciona',
       items: [
@@ -267,14 +349,14 @@ export const LANDING: Record<LocaleId, LandingCopy> = {
         },
         {
           title: 'Corrigir',
-          body: 'Cada check que falha aponta para uma receita de remediação no guia — ou use o comando /harness-audit do plugin para aplicar as correções.',
+          body: 'Cada check que falha aponta para uma receita de remediação no guia.',
         },
       ],
     },
     terminal: {
       eyebrow: 'Exemplo de saída',
       title: 'Um diagnóstico, não um palpite',
-      lede: 'Determinístico: mesmo commit, mesma pontuação — no seu laptop ou no CI. Bloqueie merges com --min-level 3 para a maturidade só subir.',
+      lede: 'O scan lê os seus arquivos e nunca consulta uma IA, então o resultado é reproduzível: seu laptop e o CI sempre concordam. Bloqueie merges com --min-level 3 para a maturidade só subir.',
       cta: 'Executar o scanner →',
       ariaLabel: 'Exemplo de saída do harness-score',
     },
@@ -304,7 +386,7 @@ export const LANDING: Record<LocaleId, LandingCopy> = {
       items: [
         {
           title: 'Guia',
-          body: '8 capítulos sobre engenharia de harness para agentes de código — feedforward, sensores, guardrails.',
+          body: '10 capítulos sobre engenharia de harness para agentes de código — feedforward, sensores, guardrails.',
           href: '/pt-BR/guide/what-is-harness-engineering',
         },
         {
@@ -313,15 +395,14 @@ export const LANDING: Record<LocaleId, LandingCopy> = {
           href: '/pt-BR/guide/measure-and-improve',
         },
         {
-          title: 'Plugin Cursor',
-          body: 'Comando /harness-audit + skill para corrigir cada gap encontrado.',
-          href: 'https://github.com/paladini/harness-score/tree/main/plugins/cursor',
-          external: true,
+          title: 'Modo time',
+          body: 'Escaneie todos os repositórios de uma pasta e receba um relatório só: níveis, média e as correções que ajudam mais repositórios.',
+          href: '/pt-BR/guide/measure-and-improve#team-mode',
         },
         {
           title: 'GitHub Action',
           body: 'Escaneia a cada push, emite o badge, falha abaixo de --min-level.',
-          href: 'https://github.com/paladini/harness-score/tree/main/action',
+          href: 'https://github.com/marketplace/actions/harness-score',
           external: true,
         },
       ],
@@ -355,24 +436,16 @@ export const LANDING: Record<LocaleId, LandingCopy> = {
       {
         title: 'npm',
         cmd: 'npm i -g harness-score',
-        note: 'v1.2.0 en npmjs.org',
+        note: 'Última versión en npmjs.org',
         href: 'https://www.npmjs.com/package/harness-score',
         external: true,
         primary: false,
       },
       {
-        title: 'Plugin Cursor',
-        cmd: '/harness-audit',
-        note: 'En el repo — Marketplace aún no publicado',
-        href: 'https://github.com/paladini/harness-score/tree/main/plugins/cursor',
-        external: true,
-        primary: false,
-      },
-      {
         title: 'GitHub Action',
-        cmd: 'paladini/harness-score/action',
-        note: 'Gate de CI + badge en README',
-        href: 'https://github.com/paladini/harness-score/tree/main/action',
+        cmd: 'uses: paladini/harness-score@v1',
+        note: 'Gate de CI, comentario en el PR y badge en el README',
+        href: 'https://github.com/marketplace/actions/harness-score',
         external: true,
         primary: false,
       },
@@ -390,6 +463,48 @@ export const LANDING: Record<LocaleId, LandingCopy> = {
       title: 'Tu agente de IA solo es tan confiable como el harness que lo rodea.',
       lede: 'Dos repos pueden usar el mismo modelo y obtener resultados muy distintos. Uno tiene guías que orientan al agente, sensores que verifican el trabajo y guardrails que evitan daños — el otro no tiene nada de eso. Harness Score mide ese harness en segundos, en cualquier herramienta de IA, y te dice qué corregir después.',
     },
+    audience: {
+      eyebrow: 'Para quién es',
+      title: 'Hecho para quienes entregan software con agentes de IA',
+      items: [
+        {
+          who: 'Devs y AI engineers',
+          title: 'Deja de corregir los mismos errores del agente',
+          body: 'Entiende por qué el agente tropieza con tu repositorio y resuelve la mayor brecha en minutos. Cada check que falla nombra el archivo y enlaza una receta.',
+        },
+        {
+          who: 'Tech leads, seniors y staff engineers',
+          title: 'Define un estándar para cada repositorio',
+          body: 'Acuerden un nivel mínimo, bloqueen pull requests por debajo en CI y muestren la puntuación en cada PR para que solo suba.',
+        },
+        {
+          who: 'Managers de ingeniería y de TI',
+          title: 'Ve a todo el equipo de un vistazo',
+          body: 'Escanea todos los repositorios a la vez: la distribución de niveles, qué herramientas de IA están configuradas dónde y las correcciones que ayudan a más repos.',
+        },
+      ],
+    },
+    team: {
+      eyebrow: 'Modo equipo',
+      title: 'Un comando para todos tus repositorios',
+      lede: 'Apúntalo a una carpeta de repositorios y obtén un solo informe: el nivel de cada repo, el promedio y las correcciones de mayor alcance. Gratis y local como el resto: sin cuenta, sin subir nada.',
+      cta: 'Guía del modo equipo →',
+      ariaLabel: 'Ejemplo de salida del modo equipo',
+    },
+    teamPath: '/es/guide/measure-and-improve#team-mode',
+    proof: {
+      eyebrow: 'Probado en abierto',
+      title: 'Validado en miles de repositorios reales',
+      lede: 'Cada versión se ejecuta sobre un corpus público de proyectos open source fijados en commits exactos, y una muestra se contrastó con una revisión humana a ciegas. Todos los informes son públicos: mira cómo puntúan proyectos como el tuyo.',
+      stats: [
+        { value: '5.900+', label: 'repositorios públicos evaluados' },
+        { value: '11', label: 'herramientas de IA reconocidas' },
+        { value: '36', label: 'checks en 6 dimensiones' },
+        { value: '0', label: 'llamadas a LLM, peticiones de red o registros' },
+      ],
+      showcase: 'Ver el showcase →',
+      analysis: 'Leer el análisis →',
+    },
     steps: {
       eyebrow: 'Cómo funciona',
       items: [
@@ -403,14 +518,14 @@ export const LANDING: Record<LocaleId, LandingCopy> = {
         },
         {
           title: 'Corregir',
-          body: 'Cada check fallido enlaza a una receta de remediación en la guía — o usa el comando /harness-audit del plugin para aplicar las correcciones.',
+          body: 'Cada check fallido enlaza a una receta de remediación en la guía.',
         },
       ],
     },
     terminal: {
       eyebrow: 'Ejemplo de salida',
       title: 'Un diagnóstico, no una corazonada',
-      lede: 'Determinista: mismo commit, misma puntuación — en tu laptop o en CI. Bloquea merges con --min-level 3 para que la madurez solo suba.',
+      lede: 'El escaneo lee tus archivos y nunca consulta a una IA, así que el resultado es reproducible: tu laptop y el CI siempre coinciden. Bloquea merges con --min-level 3 para que la madurez solo suba.',
       cta: 'Ejecutar el escáner →',
       ariaLabel: 'Ejemplo de salida de harness-score',
     },
@@ -440,7 +555,7 @@ export const LANDING: Record<LocaleId, LandingCopy> = {
       items: [
         {
           title: 'Guía',
-          body: '8 capítulos sobre ingeniería de harness para agentes de código — feedforward, sensores, guardrails.',
+          body: '10 capítulos sobre ingeniería de harness para agentes de código — feedforward, sensores, guardrails.',
           href: '/es/guide/what-is-harness-engineering',
         },
         {
@@ -449,15 +564,14 @@ export const LANDING: Record<LocaleId, LandingCopy> = {
           href: '/es/guide/measure-and-improve',
         },
         {
-          title: 'Plugin Cursor',
-          body: 'Comando /harness-audit + skill para corregir cada gap encontrado.',
-          href: 'https://github.com/paladini/harness-score/tree/main/plugins/cursor',
-          external: true,
+          title: 'Modo equipo',
+          body: 'Escanea todos los repositorios de una carpeta y obtén un solo informe: niveles, promedio y las correcciones que ayudan a más repos.',
+          href: '/es/guide/measure-and-improve#team-mode',
         },
         {
           title: 'GitHub Action',
           body: 'Escanea en cada push, emite el badge, falla bajo --min-level.',
-          href: 'https://github.com/paladini/harness-score/tree/main/action',
+          href: 'https://github.com/marketplace/actions/harness-score',
           external: true,
         },
       ],
@@ -491,24 +605,16 @@ export const LANDING: Record<LocaleId, LandingCopy> = {
       {
         title: 'npm',
         cmd: 'npm i -g harness-score',
-        note: 'v1.2.0 在 npmjs.org',
+        note: 'npmjs.org 上的最新版本',
         href: 'https://www.npmjs.com/package/harness-score',
         external: true,
         primary: false,
       },
       {
-        title: 'Cursor 插件',
-        cmd: '/harness-audit',
-        note: '在仓库中 — Marketplace 尚未上线',
-        href: 'https://github.com/paladini/harness-score/tree/main/plugins/cursor',
-        external: true,
-        primary: false,
-      },
-      {
         title: 'GitHub Action',
-        cmd: 'paladini/harness-score/action',
-        note: 'CI 门禁 + README 徽章',
-        href: 'https://github.com/paladini/harness-score/tree/main/action',
+        cmd: 'uses: paladini/harness-score@v1',
+        note: 'CI 门禁、PR 评论与 README 徽章',
+        href: 'https://github.com/marketplace/actions/harness-score',
         external: true,
         primary: false,
       },
@@ -526,6 +632,48 @@ export const LANDING: Record<LocaleId, LandingCopy> = {
       title: 'AI 智能体的可靠性取决于其 harness。',
       lede: '两个仓库可以运行同一模型，结果却天差地别。一个有引导智能体的指南、验证工作的传感器、阻止损害的 guardrails — 另一个什么都没有。Harness Score 在几秒内测量该 harness，适用于任何 AI 工具，并指出下一步该改进什么。',
     },
+    audience: {
+      eyebrow: '适合谁',
+      title: '为用 AI 智能体交付软件的人而做',
+      items: [
+        {
+          who: '开发者与 AI 工程师',
+          title: '不再反复修正智能体的同类错误',
+          body: '看清智能体为何总在你的仓库里出错，几分钟内补上最大的缺口。每个失败的检查都会指出文件并链接修复方法。',
+        },
+        {
+          who: 'Tech Lead、高级与 Staff 工程师',
+          title: '为每个仓库设定统一标准',
+          body: '约定目标级别，在 CI 中据此门禁 PR，并在每个 PR 上展示分数，让它只升不降。',
+        },
+        {
+          who: '工程经理与 IT 负责人',
+          title: '一眼看清整个团队',
+          body: '一次扫描所有仓库：级别分布、各仓库配置了哪些 AI 工具，以及能惠及最多仓库的修复。',
+        },
+      ],
+    },
+    team: {
+      eyebrow: '团队模式',
+      title: '一条命令覆盖你所有的仓库',
+      lede: '指向一个包含多个仓库的文件夹，得到一份报告：每个仓库的级别、平均分，以及覆盖面最广的修复。和其余功能一样免费且本地运行：无需账号，不上传任何内容。',
+      cta: '团队模式指南 →',
+      ariaLabel: '团队模式输出示例',
+    },
+    teamPath: '/zh-CN/guide/measure-and-improve#team-mode',
+    proof: {
+      eyebrow: '公开验证',
+      title: '在数千个真实仓库上检验',
+      lede: '每个版本都会在固定到具体 commit 的公开开源项目语料上运行，并抽样与盲评人工审查进行了对照。所有报告公开可查，你可以看到与你相似的项目得分如何。',
+      stats: [
+        { value: '5,900+', label: '个公开仓库已评分' },
+        { value: '11', label: '种 AI 编码工具可识别' },
+        { value: '36', label: '项检查，覆盖 6 个维度' },
+        { value: '0', label: '次 LLM 调用、网络请求或注册' },
+      ],
+      showcase: '浏览展示页 →',
+      analysis: '阅读分析 →',
+    },
     steps: {
       eyebrow: '工作原理',
       items: [
@@ -539,14 +687,14 @@ export const LANDING: Record<LocaleId, LandingCopy> = {
         },
         {
           title: '修复',
-          body: '每项失败的 check 都链接到指南中的修复方案 — 或使用编辑器插件的 /harness-audit 命令应用修复。',
+          body: '每项失败的 check 都链接到指南中的修复方案。',
         },
       ],
     },
     terminal: {
       eyebrow: '示例输出',
       title: '诊断，而非直觉',
-      lede: '确定性：同一 commit，同一分数 — 本地或 CI 结果一致。用 --min-level 3 门禁合并，让成熟度只升不降。',
+      lede: '扫描只读取你的文件，从不调用 AI，因此结果可复现：本地与 CI 始终一致。用 --min-level 3 门禁合并，让成熟度只升不降。',
       cta: '运行扫描器 →',
       ariaLabel: 'harness-score 示例输出',
     },
@@ -576,7 +724,7 @@ export const LANDING: Record<LocaleId, LandingCopy> = {
       items: [
         {
           title: '指南',
-          body: '8 章 AI 编码智能体 harness 工程 — feedforward、传感器、guardrails。',
+          body: '10 章 AI 编码智能体 harness 工程 — feedforward、传感器、guardrails。',
           href: '/zh-CN/guide/what-is-harness-engineering',
         },
         {
@@ -585,15 +733,14 @@ export const LANDING: Record<LocaleId, LandingCopy> = {
           href: '/zh-CN/guide/measure-and-improve',
         },
         {
-          title: 'Cursor 插件',
-          body: '/harness-audit 命令 + skill，修复扫描发现的每个差距。',
-          href: 'https://github.com/paladini/harness-score/tree/main/plugins/cursor',
-          external: true,
+          title: '团队模式',
+          body: '扫描文件夹中的所有仓库，得到一份报告：级别、平均分，以及惠及最多仓库的修复。',
+          href: '/zh-CN/guide/measure-and-improve#team-mode',
         },
         {
           title: 'GitHub Action',
           body: '每次 push 扫描，生成徽章，低于 --min-level 则失败。',
-          href: 'https://github.com/paladini/harness-score/tree/main/action',
+          href: 'https://github.com/marketplace/actions/harness-score',
           external: true,
         },
       ],
@@ -627,24 +774,16 @@ export const LANDING: Record<LocaleId, LandingCopy> = {
       {
         title: 'npm',
         cmd: 'npm i -g harness-score',
-        note: 'v1.2.0 npmjs.org पर',
+        note: 'npmjs.org पर नवीनतम रिलीज़',
         href: 'https://www.npmjs.com/package/harness-score',
         external: true,
         primary: false,
       },
       {
-        title: 'Cursor प्लगइन',
-        cmd: '/harness-audit',
-        note: 'रिपॉज़िटरी में — Marketplace जल्द',
-        href: 'https://github.com/paladini/harness-score/tree/main/plugins/cursor',
-        external: true,
-        primary: false,
-      },
-      {
         title: 'GitHub Action',
-        cmd: 'paladini/harness-score/action',
-        note: 'CI gate + README बैज',
-        href: 'https://github.com/paladini/harness-score/tree/main/action',
+        cmd: 'uses: paladini/harness-score@v1',
+        note: 'CI gate, PR कमेंट और README बैज',
+        href: 'https://github.com/marketplace/actions/harness-score',
         external: true,
         primary: false,
       },
@@ -662,6 +801,48 @@ export const LANDING: Record<LocaleId, LandingCopy> = {
       title: 'AI एजेंट की विश्वसनीयता उसके harness पर निर्भर करती है।',
       lede: 'दो रिपॉज़िटरी एक ही मॉडल चला सकती हैं — परिणाम बिल्कुल अलग। एक में feedforward guides, sensors जो काम verify करते हैं, और guardrails जो नुकसान रोकते हैं; दूसरे में कुछ नहीं। Harness Score किसी भी AI टूल के लिए harness को सेकंडों में मापता है और अगला सुधार स्पष्ट बताता है।',
     },
+    audience: {
+      eyebrow: 'किसके लिए',
+      title: 'AI एजेंट्स के साथ सॉफ़्टवेयर बनाने वालों के लिए',
+      items: [
+        {
+          who: 'डेवलपर और AI इंजीनियर',
+          title: 'एजेंट की वही गलतियाँ बार-बार ठीक करना बंद करें',
+          body: 'समझें कि एजेंट आपकी रिपॉज़िटरी में क्यों अटकता है और सबसे बड़ी कमी मिनटों में ठीक करें। हर फ़ेल चेक फ़ाइल का नाम और एक रेसिपी देता है।',
+        },
+        {
+          who: 'टेक लीड, सीनियर और स्टाफ़ इंजीनियर',
+          title: 'हर रिपॉज़िटरी के लिए एक मानक तय करें',
+          body: 'एक लक्ष्य लेवल तय करें, CI में उससे नीचे के pull request रोकें, और हर PR पर स्कोर दिखाएँ ताकि वह सिर्फ़ ऊपर जाए।',
+        },
+        {
+          who: 'इंजीनियरिंग मैनेजर और IT लीडर',
+          title: 'पूरी टीम एक नज़र में देखें',
+          body: 'सभी रिपॉज़िटरी एक साथ स्कैन करें: लेवल का वितरण, कहाँ कौन-से AI टूल सेट हैं, और वे सुधार जो सबसे ज़्यादा रिपॉज़िटरी की मदद करते हैं।',
+        },
+      ],
+    },
+    team: {
+      eyebrow: 'टीम मोड',
+      title: 'आपकी हर रिपॉज़िटरी के लिए एक कमांड',
+      lede: 'इसे रिपॉज़िटरी वाले फ़ोल्डर पर चलाएँ और एक रिपोर्ट पाएँ: हर रिपॉज़िटरी का लेवल, औसत, और सबसे व्यापक असर वाले सुधार। बाकी सब की तरह मुफ़्त और लोकल: न अकाउंट, न अपलोड।',
+      cta: 'टीम मोड गाइड →',
+      ariaLabel: 'टीम मोड आउटपुट का उदाहरण',
+    },
+    teamPath: '/hi-IN/guide/measure-and-improve#team-mode',
+    proof: {
+      eyebrow: 'खुले में परखा गया',
+      title: 'हज़ारों असली रिपॉज़िटरी पर जाँचा गया',
+      lede: 'हर रिलीज़ खास commits पर पिन किए गए ओपन-सोर्स प्रोजेक्ट्स के एक सार्वजनिक कॉर्पस पर चलती है, और एक नमूने को ब्लाइंड मानवीय समीक्षा से मिलाया गया। सभी रिपोर्ट सार्वजनिक हैं: देखें कि आप जैसे प्रोजेक्ट कैसा स्कोर करते हैं।',
+      stats: [
+        { value: '5,900+', label: 'सार्वजनिक रिपॉज़िटरी स्कोर की गईं' },
+        { value: '11', label: 'AI कोडिंग टूल पहचाने जाते हैं' },
+        { value: '36', label: 'चेक, 6 आयामों में' },
+        { value: '0', label: 'LLM कॉल, नेटवर्क रिक्वेस्ट या साइन-अप' },
+      ],
+      showcase: 'शोकेस देखें →',
+      analysis: 'विश्लेषण पढ़ें →',
+    },
     steps: {
       eyebrow: 'कैसे काम करता है',
       items: [
@@ -675,14 +856,14 @@ export const LANDING: Record<LocaleId, LandingCopy> = {
         },
         {
           title: 'सुधार',
-          body: 'हर fail हुआ check गाइड में remediation recipe से जुड़ा है — या प्लगइन का /harness-audit command चलाकर सुधार लागू करें।',
+          body: 'हर fail हुआ check गाइड में remediation recipe से जुड़ा है।',
         },
       ],
     },
     terminal: {
       eyebrow: 'नमूना output',
       title: 'निदान, अनुमान नहीं',
-      lede: 'निश्चित: same commit, same score — laptop या CI में। Merge gate के लिए --min-level 3 — परिपक्वता सिर्फ़ ऊपर जाए।',
+      lede: 'स्कैन सिर्फ़ आपकी फ़ाइलें पढ़ता है और कभी AI से नहीं पूछता, इसलिए नतीजा दोहराने योग्य है: आपका लैपटॉप और CI हमेशा एक जैसा बताते हैं। --min-level 3 से merge gate करें ताकि परिपक्वता सिर्फ़ ऊपर जाए।',
       cta: 'स्कैनर चलाएँ →',
       ariaLabel: 'harness-score नमूना output',
     },
@@ -712,7 +893,7 @@ export const LANDING: Record<LocaleId, LandingCopy> = {
       items: [
         {
           title: 'गाइड',
-          body: '8 chapters — AI coding agents के लिए harness engineering: feedforward, sensors, guardrails.',
+          body: '10 chapters — AI coding agents के लिए harness engineering: feedforward, sensors, guardrails.',
           href: '/hi-IN/guide/what-is-harness-engineering',
         },
         {
@@ -721,15 +902,14 @@ export const LANDING: Record<LocaleId, LandingCopy> = {
           href: '/hi-IN/guide/measure-and-improve',
         },
         {
-          title: 'Cursor प्लगइन',
-          body: '/harness-audit command + skill — scan में मिली हर कमी को सुधारें।',
-          href: 'https://github.com/paladini/harness-score/tree/main/plugins/cursor',
-          external: true,
+          title: 'टीम मोड',
+          body: 'किसी फ़ोल्डर की हर रिपॉज़िटरी स्कैन करें और एक रिपोर्ट पाएँ: लेवल, औसत, और सबसे ज़्यादा रिपॉज़िटरी की मदद करने वाले सुधार।',
+          href: '/hi-IN/guide/measure-and-improve#team-mode',
         },
         {
           title: 'GitHub Action',
           body: 'हर push पर scan, badge emit, --min-level से नीचे fail।',
-          href: 'https://github.com/paladini/harness-score/tree/main/action',
+          href: 'https://github.com/marketplace/actions/harness-score',
           external: true,
         },
       ],
@@ -744,6 +924,34 @@ export const LANDING: Record<LocaleId, LandingCopy> = {
   },
 };
 
-export const SUPPORTED_TOOLS = ['Cursor', 'Claude Code', 'Windsurf', 'Cline', 'Continue', 'Codex'] as const;
+export const SUPPORTED_TOOLS = [
+  'Claude Code',
+  'Cursor',
+  'GitHub Copilot',
+  'Codex',
+  'Windsurf',
+  'Cline',
+  'Continue',
+  'OpenCode',
+  'Devin',
+  'Antigravity',
+  'Zed',
+] as const;
 
-export { terminalSample };
+const teamSample = `  $ npx harness-score --repos ~/work
+
+  harness-score team · 4 repositories · gate: maturity
+
+  Repository   Level  Score            Tools
+  api          L3     88/105 (84%)     Claude Code, Cursor
+  web          L2     61/108 (56%)     Cursor
+  mobile       L1     22/105 (21%)     -
+  infra        L4     108/108 (100%)   Codex
+
+  Levels: L0 0 · L1 1 · L2 1 · L3 1 · L4 1 · average 65%
+
+  Fixes with the widest reach
+  HKS-03  fails in 3/4 · Gate hook guards risky operations
+  CI-04   fails in 3/4 · Pre-commit checks installed`;
+
+export { teamSample, terminalSample };
