@@ -17,7 +17,7 @@ Harness Score 把这一点说清楚了：测量一次，任意工具受益。你
 扫描器对工具特定工件使用 **OR 语义**。每项 check 问的是「*任意*已识别工具是否提供此项？」— 而非「Cursor 是否提供？」。例如：
 
 - `.cursor/rules/*.mdc` **或** `.kiro/steering/*.md` **或** `.grok/rules/*.md` **或** `.windsurf/rules/*.md` **或** `.clinerules/*.md` **或** `.claude/rules/**/*.md` **或** 代码子目录中嵌套的 `AGENTS.md` / `CLAUDE.md` → 计入 **rules**
-- `.cursor/hooks.json` **或** `.gemini/settings.json` (`hooks`) **或** `.kiro/hooks/*.json` **或** `.github/hooks/*.json` **或** `.codex/hooks.json` **或** 带 `hooks` 节的 `.claude/settings.json` **或** `.devin/hooks.v1.json` **或** 带 `hooks` 节的 `.devin/config.json` **或** `.agents/hooks.json`（Antigravity）**或** Cline 的 `hooks/` 脚本 → 计入 **hooks**
+- `.cursor/hooks.json` **或** `.gemini/settings.json` (`hooks`) **或** `.kiro/hooks/*.json` **或** `.windsurf/hooks.json` **或** `.github/hooks/*.json` **或** `.codex/hooks.json` **或** 带 `hooks` 节的 `.claude/settings.json` **或** `.devin/hooks.v1.json` **或** 带 `hooks` 节的 `.devin/config.json` **或** `.agents/hooks.json`（Antigravity）**或** Cline 的 `hooks/` 脚本 → 计入 **hooks**
 - `.cursor/skills/<name>/SKILL.md` **或** `.gemini/skills/<name>/SKILL.md` **或** `.kiro/skills/<name>/SKILL.md` **或** `.github/skills/<name>/SKILL.md` **或** `.agents/skills/<name>/SKILL.md` **或** `.claude/skills/<name>/SKILL.md` **或** `.devin/skills/<name>/SKILL.md` → 计入 **skills**
 - `.cursor/agents/*.md` **或** `.gemini/agents/*.md` **或** `.kiro/agents/*.md` **或** `.claude/agents/*.md` **或** `.opencode/agents/*.md` **或** `.codex/agents/*.toml` → 计入 **subagents**
 - 根目录 `AGENTS.md` **或** `CLAUDE.md` **或** `GEMINI.md` **或** `.claude/CLAUDE.md` **或** `.claude/AGENTS.md` → 计入 **context guides**
@@ -32,7 +32,7 @@ Harness Score 识别以下工件（精确模式见扫描器 harness registry —
 | 工具 | Rules | Skills | Commands / workflows | Subagents | Hooks | MCP | 厂商文档（核对日期） |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | **Cursor / Grok Build** | `.cursor/rules/**/*.mdc` | `.cursor/skills/*/SKILL.md` | `.cursor/commands/*.md` | `.cursor/agents/*.md` | `.cursor/hooks.json` | `.cursor/mcp.json` | [1](https://cursor.com/docs/rules) [2](https://cursor.com/docs/skills) [3](https://cursor.com/docs/customize-cursor) [4](https://cursor.com/docs/subagents) [5](https://cursor.com/docs/agent/hooks) [6](https://cursor.com/docs/cli/mcp) · 2026-12-16 |
-| **Windsurf / Cascade（旧版，现为 Devin Desktop）** | `.windsurf/rules/*.md`, `.windsurfrules`, `.windsurf/global_rules.md` | — | `.windsurf/workflows/*.md` | — | — | — | [1](https://docs.windsurf.com/windsurf/cascade/memories) [2](https://docs.windsurf.com/windsurf/cascade/workflows) · 2026-12-16 |
+| **Windsurf / Cascade（旧版，现为 Devin Desktop）** | `.windsurf/rules/*.md`, `.windsurfrules`, `.windsurf/global_rules.md` | — | `.windsurf/workflows/*.md` | — | `.windsurf/hooks.json` (旧版) | — | [1](https://docs.windsurf.com/windsurf/cascade/memories) [2](https://docs.windsurf.com/windsurf/cascade/workflows) [3](https://docs.devin.ai/zh/desktop/cascade/hooks) · 2026-12-16 |
 | **Cline** | `.clinerules/*.md`, `.clinerules` (旧版), `.cline/rules/*.md` | `.cline/skills/**/SKILL.md`, `.clinerules/skills/**/SKILL.md`, `.claude/skills/**/SKILL.md` (共享), `.agents/skills/**/SKILL.md` (共享) | `.cline/workflows/*.md`, `.clinerules/workflows/*.md` (旧版) | — | `.cline/hooks/<Event>`, `.clinerules/hooks/<Event>` (旧版) | — | [1](https://docs.cline.bot/customization/cline-rules) [2](https://docs.cline.bot/customization/overview) · 2026-12-16 |
 | **Continue** | `.continue/rules/*.md` | — | `.continue/prompts/*` | — | — | `.continue/mcpServers/**/*.{json,yaml,yml}` | [1](https://docs.continue.dev/customize/rules) [2](https://docs.continue.dev/reference) · 2026-12-16 |
 | **GitHub Copilot** | `.github/instructions/*.instructions.md`, `.github/copilot-instructions.md` | `.github/skills/**/SKILL.md`, `.agents/skills/**/SKILL.md`, `.claude/skills/**/SKILL.md` (共享) | `.github/prompts/*.prompt.md` | `.github/agents/*.md` (仅检测，不计分) | `.github/hooks/*.json` | `.vscode/mcp.json` | [1](https://docs.github.com/en/copilot/reference/customization-cheat-sheet) · 2026-12-16 |
@@ -70,7 +70,7 @@ Harness Score 会跳过整个 `.devbox/` 目录（包括符号链接），因此
 而最重要的工件**本就与工具无关**：测试、CI 流水线、linter、类型检查器、`.gitignore`、锁文件与 `SECURITY.md`，无论使用哪种工具，得分方式相同。
 
 ::: tip 某工具列较稀疏并非扣分
-Hooks 只是六个维度之一。如果仓库所用工具没有扫描器可读取的 hook 格式（目前为 Windsurf/Cascade、Continue、OpenCode、Zed，以及 Grok Build 的 `.grok/` 目录），只要 rules、传感器和 CI 足够强，仍可达到 L3。L4 需要 gate hooks，目前可以来自 Cursor、Claude Code、Copilot、Codex、Devin、Antigravity、Cline、Gemini CLI 或 Kiro 的配置。
+Hooks 只是六个维度之一。如果仓库所用工具没有扫描器可读取的 hook 格式（目前为 Continue、OpenCode、Zed，以及 Grok Build 的 `.grok/` 目录），只要 rules、传感器和 CI 足够强，仍可达到 L3。L4 需要 gate hooks，目前可以来自 Cursor、Claude Code、Copilot、Codex、Devin、Antigravity、Cline、Gemini CLI、Kiro 或 Windsurf 的配置。
 :::
 
 ## 一次构建 harness
@@ -106,7 +106,7 @@ Hooks 只是六个维度之一。如果仓库所用工具没有扫描器可读�
 |---|---|---|
 | **Cursor / Grok Build** | `~/.cursor/{skills,commands,agents,rules}`、`~/.cursor/mcp.json` | 仅 UI 中的 User Rules 仍不可见 |
 | **Claude Code** | `~/.claude/{skills,commands,agents}`、`~/.claude/settings.json`、`~/.mcp.json`、来自 `~/.claude/plugins/installed_plugins.json` 的 user-scoped plugins | User plugins count toward effective score only |
-| **Windsurf / Cascade** | `~/.codeium/windsurf/memories/global_rules.md` → `.windsurf/rules/…`、`~/.windsurf/{rules,workflows}/`、`~/.codeium/windsurf/global_workflows/` | Cascade 旧版路径；不识别未文档化的 MCP/hooks 别名 |
+| **Windsurf / Cascade** | `~/.codeium/windsurf/memories/global_rules.md` → `.windsurf/rules/…`、`~/.windsurf/{rules,workflows}/`、`~/.codeium/windsurf/global_workflows/`、`~/.codeium/windsurf/hooks.json` → `.windsurf/hooks.json` | Cascade 旧版路径；不识别未文档化的 MCP 别名 |
 | **Cline** | `~/Documents/Cline/Rules/*.md`、`~/.cline/rules/`、`~/.cline/skills/`, `~/.cline/hooks/`, `~/Documents/Cline/Hooks/` | 规则回退：`~/Cline/Rules` |
 | **Continue** | `~/.continue/{rules,prompts,mcpServers}/` | `config.yaml` 内联 rules 未解析（v1） |
 | **Codex / Antigravity** | `~/.agents/{skills,rules,workflows}/`、`~/.agent/…`、`~/.gemini/rules/`, `~/.gemini/config/hooks.json`、`~/.codex/{skills,hooks.json,config.toml}`、`~/.agents/AGENTS.md` | |

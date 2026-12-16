@@ -17,7 +17,7 @@ Harness Score lo hace explícito: mides una vez, cualquier herramienta se benefi
 El escáner usa **semántica OR** para artefactos específicos de herramienta. Cada check pregunta "¿alguna herramienta reconocida provee esto?" — no "¿Cursor lo provee?". Por ejemplo:
 
 - `.cursor/rules/*.mdc` **o** `.kiro/steering/*.md` **o** `.grok/rules/*.md` **o** `.windsurf/rules/*.md` **o** `.clinerules/*.md` **o** `.claude/rules/**/*.md` **o** `AGENTS.md` / `CLAUDE.md` anidados en subdirectorio de código → cuenta para **rules**
-- `.cursor/hooks.json` **o** `.gemini/settings.json` (`hooks`) **o** `.kiro/hooks/*.json` **o** `.github/hooks/*.json` **o** `.codex/hooks.json` **o** `.claude/settings.json` con sección `hooks` **o** `.devin/hooks.v1.json` **o** `.devin/config.json` con sección `hooks` **o** `.agents/hooks.json` (Antigravity) **o** scripts en `hooks/` de Cline → cuenta para **hooks**
+- `.cursor/hooks.json` **o** `.gemini/settings.json` (`hooks`) **o** `.kiro/hooks/*.json` **o** `.windsurf/hooks.json` **o** `.github/hooks/*.json` **o** `.codex/hooks.json` **o** `.claude/settings.json` con sección `hooks` **o** `.devin/hooks.v1.json` **o** `.devin/config.json` con sección `hooks` **o** `.agents/hooks.json` (Antigravity) **o** scripts en `hooks/` de Cline → cuenta para **hooks**
 - `.cursor/skills/<name>/SKILL.md` **o** `.gemini/skills/<name>/SKILL.md` **o** `.kiro/skills/<name>/SKILL.md` **o** `.github/skills/<name>/SKILL.md` **o** `.agents/skills/<name>/SKILL.md` **o** `.claude/skills/<name>/SKILL.md` **o** `.devin/skills/<name>/SKILL.md` → cuenta para **skills**
 - `.cursor/agents/*.md` **o** `.gemini/agents/*.md` **o** `.kiro/agents/*.md` **o** `.claude/agents/*.md` **o** `.opencode/agents/*.md` **o** `.codex/agents/*.toml` → cuenta para **subagents**
 - `AGENTS.md` en raíz **o** `CLAUDE.md` **o** `GEMINI.md` **o** `.claude/CLAUDE.md` **o** `.claude/AGENTS.md` → cuenta para **guías de contexto**
@@ -33,7 +33,7 @@ Harness Score reconoce estos artefactos (patrones exactos en el registry del esc
 | Herramienta | Rules | Skills | Commands / workflows | Subagents | Hooks | MCP | Docs del proveedor (verificadas) |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | **Cursor / Grok Build** | `.cursor/rules/**/*.mdc` | `.cursor/skills/*/SKILL.md` | `.cursor/commands/*.md` | `.cursor/agents/*.md` | `.cursor/hooks.json` | `.cursor/mcp.json` | [1](https://cursor.com/docs/rules) [2](https://cursor.com/docs/skills) [3](https://cursor.com/docs/customize-cursor) [4](https://cursor.com/docs/subagents) [5](https://cursor.com/docs/agent/hooks) [6](https://cursor.com/docs/cli/mcp) · 2026-12-16 |
-| **Windsurf / Cascade (legacy, ahora Devin Desktop)** | `.windsurf/rules/*.md`, `.windsurfrules`, `.windsurf/global_rules.md` | — | `.windsurf/workflows/*.md` | — | — | — | [1](https://docs.windsurf.com/windsurf/cascade/memories) [2](https://docs.windsurf.com/windsurf/cascade/workflows) · 2026-12-16 |
+| **Windsurf / Cascade (legacy, ahora Devin Desktop)** | `.windsurf/rules/*.md`, `.windsurfrules`, `.windsurf/global_rules.md` | — | `.windsurf/workflows/*.md` | — | `.windsurf/hooks.json` (legacy) | — | [1](https://docs.windsurf.com/windsurf/cascade/memories) [2](https://docs.windsurf.com/windsurf/cascade/workflows) [3](https://docs.devin.ai/zh/desktop/cascade/hooks) · 2026-12-16 |
 | **Cline** | `.clinerules/*.md`, `.clinerules` (legacy), `.cline/rules/*.md` | `.cline/skills/**/SKILL.md`, `.clinerules/skills/**/SKILL.md`, `.claude/skills/**/SKILL.md` (compartido), `.agents/skills/**/SKILL.md` (compartido) | `.cline/workflows/*.md`, `.clinerules/workflows/*.md` (legacy) | — | `.cline/hooks/<Event>`, `.clinerules/hooks/<Event>` (legacy) | — | [1](https://docs.cline.bot/customization/cline-rules) [2](https://docs.cline.bot/customization/overview) · 2026-12-16 |
 | **Continue** | `.continue/rules/*.md` | — | `.continue/prompts/*` | — | — | `.continue/mcpServers/**/*.{json,yaml,yml}` | [1](https://docs.continue.dev/customize/rules) [2](https://docs.continue.dev/reference) · 2026-12-16 |
 | **GitHub Copilot** | `.github/instructions/*.instructions.md`, `.github/copilot-instructions.md` | `.github/skills/**/SKILL.md`, `.agents/skills/**/SKILL.md`, `.claude/skills/**/SKILL.md` (compartido) | `.github/prompts/*.prompt.md` | `.github/agents/*.md` (detectado, no puntúa) | `.github/hooks/*.json` | `.vscode/mcp.json` | [1](https://docs.github.com/en/copilot/reference/customization-cheat-sheet) · 2026-12-16 |
@@ -110,7 +110,7 @@ Archivos de contexto en raíz (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`) cuentan pa
 Y los artefactos más importantes son **agnósticos de herramienta**: tests, CI, linters, type checkers, `.gitignore`, lockfiles y `SECURITY.md` puntúan igual sin importar la herramienta.
 
 ::: tip Columna escasa de una herramienta no es penalización
-Los hooks son solo una dimensión de seis. Un repositorio cuyas herramientas no tienen un formato de hook que el escáner lea (hoy Windsurf/Cascade, Continue, OpenCode, Zed y la carpeta `.grok/` de Grok Build) aún sube a L3 con rules, sensores y CI fuertes. L4 requiere gate hooks, que hoy pueden venir de configuraciones de Cursor, Claude Code, Copilot, Codex, Devin, Antigravity, Cline, Gemini CLI o Kiro.
+Los hooks son solo una dimensión de seis. Un repositorio cuyas herramientas no tienen un formato de hook que el escáner lea (hoy Continue, OpenCode, Zed y la carpeta `.grok/` de Grok Build) aún sube a L3 con rules, sensores y CI fuertes. L4 requiere gate hooks, que hoy pueden venir de configuraciones de Cursor, Claude Code, Copilot, Codex, Devin, Antigravity, Cline, Gemini CLI, Kiro o Windsurf.
 :::
 
 ## Construyendo el harness una vez
@@ -147,7 +147,7 @@ del registry para que los checks se comporten como archivos del repo.
 |---|---|---|
 | **Cursor / Grok Build** | `~/.cursor/{skills,commands,agents,rules}`, `~/.cursor/mcp.json` | User Rules solo en UI siguen invisibles |
 | **Claude Code** | `~/.claude/{skills,commands,agents}`, `~/.claude/settings.json`, `~/.mcp.json`, user-scoped plugins from `~/.claude/plugins/installed_plugins.json` | User plugins count toward effective score only |
-| **Windsurf / Cascade** | `~/.codeium/windsurf/memories/global_rules.md` → `.windsurf/rules/…`, `~/.windsurf/{rules,workflows}/`, `~/.codeium/windsurf/global_workflows/` | Rutas legacy de Cascade; sin aliases MCP/hooks no documentados |
+| **Windsurf / Cascade** | `~/.codeium/windsurf/memories/global_rules.md` → `.windsurf/rules/…`, `~/.windsurf/{rules,workflows}/`, `~/.codeium/windsurf/global_workflows/`, `~/.codeium/windsurf/hooks.json` → `.windsurf/hooks.json` | Rutas legacy de Cascade; sin alias MCP no documentado |
 | **Cline** | `~/Documents/Cline/Rules/*.md`, `~/.cline/rules/`, `~/.cline/skills/`, `~/.cline/hooks/`, `~/Documents/Cline/Hooks/` | Fallback de reglas: `~/Cline/Rules` |
 | **Continue** | `~/.continue/{rules,prompts,mcpServers}/` | Las reglas inline de `config.yaml` no se analizan (v1) |
 | **Codex / Antigravity** | `~/.agents/{skills,rules,workflows}/`, `~/.agent/…`, `~/.gemini/rules/`, `~/.gemini/config/hooks.json`, `~/.codex/{skills,hooks.json,config.toml}`, `~/.agents/AGENTS.md` | |
