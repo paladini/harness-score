@@ -40,15 +40,27 @@ O Harness Score reconhece estes artefatos (padrões exatos no registry do scanne
 | **Claude Code** | `.claude/rules/**/*.md`, `CLAUDE.md` (aninhado) | `.claude/skills/*/SKILL.md` | `.claude/commands/*.md` | `.claude/agents/*.md` | `.claude/settings.json` (`hooks`) | `.mcp.json` | [1](https://code.claude.com/docs/en/claude-directory) [2](https://code.claude.com/docs/en/settings) · 2026-12-16 |
 | **Devin Local** | `.devin/rules/*.md`, `.devin/global_rules.md`, `AGENT.md`, `AGENTS.md`, `AGENTS.local.md` (aninhado) | `.devin/skills/**/SKILL.md`, `.agents/skills/**/SKILL.md` (compartilhado) | `.devin/workflows/*.md` | `.devin/agents/*.md`, `.devin/agents/*/AGENT.md` | `.devin/hooks.v1.json`, `.devin/config.json` (legado) | `.devin/mcp_config.json` | [1](https://docs.devin.ai/desktop/devin-local/customizations) · 2026-12-16 |
 | **Codex** | `AGENTS.md` (aninhado) | `.agents/skills/*/SKILL.md` | — | — | `.codex/hooks.json`, `.codex/config.toml` (`[[hooks.*]]`) | `.codex/config.toml` (`[mcp_servers.*]`) | [1](https://agents.md) [2](https://learn.chatgpt.com/docs/build-skills) [3](https://learn.chatgpt.com/docs/hooks) [4](https://learn.chatgpt.com/docs/config-file/config-advanced) · 2026-12-16 |
-| **OpenCode** | — | `.opencode/skills/*.md`, `.opencode/skills/**/SKILL.md`, `.claude/skills/**/SKILL.md`, `.agents/skills/**/SKILL.md` (compartilhado) | `.opencode/commands/**/*.md` | `.opencode/agents/*.md` | — | `opencode.json`, `opencode.jsonc` | [1](https://opencode.ai/docs/commands) [2](https://opencode.ai/docs/agents/) [3](https://opencode.ai/docs/mcp-servers) · 2026-12-16 |
+| **OpenCode** | `AGENTS.md` (compartilhado) | `.opencode/skills/*.md`, `.opencode/skills/**/SKILL.md`, `.claude/skills/**/SKILL.md`, `.agents/skills/**/SKILL.md` (compartilhado) | `.opencode/commands/**/*.md` | `.opencode/agents/*.md` | — | `opencode.json`, `opencode.jsonc` | [1](https://opencode.ai/docs/commands) [2](https://opencode.ai/docs/agents/) [3](https://opencode.ai/docs/mcp-servers) · 2026-12-16 |
 | **Antigravity** | `.agents/rules/*`, `.agent/rules/*` (legado), `.gemini/rules/*` (não documentado, ainda lido), `GEMINI.md` (aninhado) | `.agents/skills/*/SKILL.md` | `.agents/workflows/*`, `.agent/workflows/*` (legado) | — | Ainda não escaneado: `.agents/hooks.json` ([#178](https://github.com/paladini/harness-score/issues/178)) | `.agents/mcp_config.json`, `.agent/mcp_config.json` (legado) | [1](https://antigravity.google/docs/rules) [2](https://antigravity.google/docs/mcp) · 2026-12-16 |
-| **Zed** | `.rules` (legado) | `.agents/skills/**/SKILL.md` (compartilhado) | `.zed/commands/*.md` (não documentado, ainda lido) | — | — | — | [1](https://zed.dev/docs/ai/instructions) · 2026-12-16 |
+| **Zed** | `.rules` (legado), `AGENTS.md` (compartilhado) | `.agents/skills/**/SKILL.md` (compartilhado) | `.zed/commands/*.md` (não documentado, ainda lido) | — | — | — | [1](https://zed.dev/docs/ai/instructions) · 2026-12-16 |
 <!-- tool-matrix:end -->
 
-Os caminhos refletem a documentação oficial atual. Consulte as referências de
+Nesta tabela, **—** significa que o scanner não lê nada desse tipo para a ferramenta.
+**Ainda não escaneado** marca caminhos que o fornecedor documenta mas o scanner ainda
+não lê; a issue linkada acompanha cada um. **Não documentado, ainda lido** marca
+caminhos que a documentação atual não lista mais; o scanner continua lendo para que
+repositórios existentes não percam pontos.
+**Aninhado** quer dizer que o arquivo conta também em subpastas, **compartilhado**
+que o caminho é lido por várias ferramentas e pontua uma vez só, **legado** marca um
+local antigo que a ferramenta ainda lê, e arquivos **detectado, não pontua**
+identificam a ferramenta mas não somam pontos.
+
+Os caminhos refletem a documentação oficial de dezembro de 2026. Consulte as referências de
 [personalização e hooks do Copilot](https://docs.github.com/en/copilot/reference/customization-cheat-sheet),
 [comandos e skills do OpenCode](https://opencode.ai/docs/commands),
-[regras e skills do Cline](https://docs.cline.bot/customization/cline-rules),
+[regras e skills do Cline](https://docs.cline.bot/customization/cline-rules)
+(e a [visão geral de personalização](https://docs.cline.bot/customization/overview)),
+[regras](https://antigravity.google/docs/rules) e [hooks](https://antigravity.google/docs/hooks) do Antigravity,
 [instruções e skills do Zed](https://zed.dev/docs/ai/instructions) e
 [personalizações do Devin Local](https://docs.devin.ai/desktop/devin-local/customizations).
 Os hooks TOML do Codex estão na [documentação de hooks](https://learn.chatgpt.com/docs/hooks)
@@ -90,7 +102,7 @@ Arquivos de contexto na raiz (`AGENTS.md`, `AGENT.md`, `AGENTS.local.md`, `CLAUD
 E os artefatos mais importantes são **agnósticos de ferramenta**: testes, CI, linters, type checkers, `.gitignore`, lockfiles e `SECURITY.md` pontuam igual independente da ferramenta.
 
 ::: tip Coluna esparça de uma ferramenta não é penalidade
-Windsurf não tem sistema de hooks de ciclo de vida reconhecido pelo scanner — mas hooks são só uma dimensão de seis. Repositório só Windsurf com rules, sensores e CI fortes ainda sobe a L3. L4 exige gate hooks, que podem vir de configurações do Cursor, Claude Code, Copilot, Codex ou Devin.
+Hooks são só uma dimensão de seis. Um repositório cujas ferramentas não têm formato de hook lido pelo scanner (hoje Windsurf/Cascade, Cline, Antigravity, Continue, OpenCode e Zed) ainda sobe a L3 com rules, sensores e CI fortes. L4 exige gate hooks, que hoje podem vir de configurações do Cursor, Claude Code, Copilot, Codex ou Devin.
 :::
 
 ## Construindo o harness uma vez

@@ -21,14 +21,51 @@ export const LOCALES = ['en', 'pt-BR', 'es', 'zh-CN', 'hi-IN'];
 const KINDS = ['rules', 'skills', 'commands', 'subagents', 'hooks', 'mcp'];
 
 /**
- * Paths the vendor documents but the scanner does not read yet. Remove an entry
- * in the same PR that adds its path spec to the registry.
+ * Root context guides (CTX-01 reads them for every tool) that a tool uses as
+ * its main rules file. Shown so the table does not suggest the tool gets no
+ * rules at all.
+ */
+export const ROOT_GUIDES = [
+  { toolId: 'opencode', kind: 'rules', label: '`AGENTS.md`' },
+  { toolId: 'zed', kind: 'rules', label: '`AGENTS.md`' },
+];
+
+/**
+ * Paths the vendor documents but the scanner does not read yet, as
+ * { toolId, kind, label, example, issue }. Remove an entry in the same PR that
+ * adds its path spec to the registry; a test fails while both exist.
  */
 export const PENDING = [
-  { toolId: 'cline', kind: 'commands', label: '`.cline/workflows/*.md`', issue: 179 },
-  { toolId: 'cline', kind: 'hooks', label: '`.cline/hooks/`', issue: 178 },
-  { toolId: 'antigravity', kind: 'hooks', label: '`.agents/hooks.json`', issue: 178 },
+  {
+    toolId: 'cline',
+    kind: 'commands',
+    label: '`.cline/workflows/*.md`',
+    example: '.cline/workflows/release.md',
+    issue: 179,
+  },
+  {
+    toolId: 'cline',
+    kind: 'hooks',
+    label: '`.cline/hooks/`',
+    example: '.cline/hooks/PreToolUse',
+    issue: 178,
+  },
+  {
+    toolId: 'antigravity',
+    kind: 'hooks',
+    label: '`.agents/hooks.json`',
+    example: '.agents/hooks.json',
+    issue: 178,
+  },
 ];
+
+/**
+ * Detection-only paths that have no column in the matrix (they identify a tool
+ * but are not a rules/skills/commands/subagents/hooks/MCP artifact), as
+ * { toolId, example, why }. Listed so the drift test knows they are left out
+ * on purpose.
+ */
+export const UNLISTED_DETECTION = [];
 
 /**
  * Detection-only paths (TOOL_DETECTION_PATHS in the registry): files that
@@ -167,6 +204,9 @@ export function renderToolMatrix({ specs, displayNames, locale }) {
         .map((s) => (s.doc.note ? `${s.doc.label} (${t[s.doc.note]})` : s.doc.label));
       for (const d of DETECTED.filter((e) => e.toolId === toolId && e.kind === kind)) {
         labels.push(`${d.label} (${t[d.note]})`);
+      }
+      for (const r of ROOT_GUIDES.filter((e) => e.toolId === toolId && e.kind === kind)) {
+        labels.push(`${r.label} (${t.shared})`);
       }
       for (const p of PENDING.filter((e) => e.toolId === toolId && e.kind === kind)) {
         labels.push(`${t.pending}: ${p.label} ([#${p.issue}](${ISSUES}/${p.issue}))`);

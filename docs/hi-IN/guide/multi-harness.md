@@ -39,10 +39,12 @@ Harness Score ये artifacts पहचानता है (exact patterns scan
 | **Claude Code** | `.claude/rules/**/*.md`, `CLAUDE.md` (nested) | `.claude/skills/*/SKILL.md` | `.claude/commands/*.md` | `.claude/agents/*.md` | `.claude/settings.json` (`hooks`) | `.mcp.json` | [1](https://code.claude.com/docs/en/claude-directory) [2](https://code.claude.com/docs/en/settings) · 2026-12-16 |
 | **Devin Local** | `.devin/rules/*.md`, `.devin/global_rules.md`, `AGENT.md`, `AGENTS.md`, `AGENTS.local.md` (nested) | `.devin/skills/**/SKILL.md`, `.agents/skills/**/SKILL.md` (shared) | `.devin/workflows/*.md` | `.devin/agents/*.md`, `.devin/agents/*/AGENT.md` | `.devin/hooks.v1.json`, `.devin/config.json` (legacy) | `.devin/mcp_config.json` | [1](https://docs.devin.ai/desktop/devin-local/customizations) · 2026-12-16 |
 | **Codex** | `AGENTS.md` (nested) | `.agents/skills/*/SKILL.md` | — | — | `.codex/hooks.json`, `.codex/config.toml` (`[[hooks.*]]`) | `.codex/config.toml` (`[mcp_servers.*]`) | [1](https://agents.md) [2](https://learn.chatgpt.com/docs/build-skills) [3](https://learn.chatgpt.com/docs/hooks) [4](https://learn.chatgpt.com/docs/config-file/config-advanced) · 2026-12-16 |
-| **OpenCode** | — | `.opencode/skills/*.md`, `.opencode/skills/**/SKILL.md`, `.claude/skills/**/SKILL.md`, `.agents/skills/**/SKILL.md` (shared) | `.opencode/commands/**/*.md` | `.opencode/agents/*.md` | — | `opencode.json`, `opencode.jsonc` | [1](https://opencode.ai/docs/commands) [2](https://opencode.ai/docs/agents/) [3](https://opencode.ai/docs/mcp-servers) · 2026-12-16 |
+| **OpenCode** | `AGENTS.md` (shared) | `.opencode/skills/*.md`, `.opencode/skills/**/SKILL.md`, `.claude/skills/**/SKILL.md`, `.agents/skills/**/SKILL.md` (shared) | `.opencode/commands/**/*.md` | `.opencode/agents/*.md` | — | `opencode.json`, `opencode.jsonc` | [1](https://opencode.ai/docs/commands) [2](https://opencode.ai/docs/agents/) [3](https://opencode.ai/docs/mcp-servers) · 2026-12-16 |
 | **Antigravity** | `.agents/rules/*`, `.agent/rules/*` (legacy), `.gemini/rules/*` (undocumented, फिर भी पढ़ा जाता है), `GEMINI.md` (nested) | `.agents/skills/*/SKILL.md` | `.agents/workflows/*`, `.agent/workflows/*` (legacy) | — | अभी scan नहीं होता: `.agents/hooks.json` ([#178](https://github.com/paladini/harness-score/issues/178)) | `.agents/mcp_config.json`, `.agent/mcp_config.json` (legacy) | [1](https://antigravity.google/docs/rules) [2](https://antigravity.google/docs/mcp) · 2026-12-16 |
-| **Zed** | `.rules` (legacy) | `.agents/skills/**/SKILL.md` (shared) | `.zed/commands/*.md` (undocumented, फिर भी पढ़ा जाता है) | — | — | — | [1](https://zed.dev/docs/ai/instructions) · 2026-12-16 |
+| **Zed** | `.rules` (legacy), `AGENTS.md` (shared) | `.agents/skills/**/SKILL.md` (shared) | `.zed/commands/*.md` (undocumented, फिर भी पढ़ा जाता है) | — | — | — | [1](https://zed.dev/docs/ai/instructions) · 2026-12-16 |
 <!-- tool-matrix:end -->
+
+इस table में **—** का मतलब है कि scanner उस tool के लिए उस तरह का कुछ नहीं पढ़ता। **nested** का मतलब है कि file subfolders में भी गिनी जाती है, **shared** का मतलब है कि path कई tools पढ़ते हैं और score एक ही बार होता है, **legacy** पुरानी location है जिसे tool अब भी पढ़ता है, और **detect होता है, score नहीं** वाली files tool को पहचानती हैं पर points नहीं देतीं।
 
 ### Devbox environment compatibility
 
@@ -64,7 +66,7 @@ Root context files (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`) हर tool के �
 और सबसे महत्वपूर्ण artifacts **tool-agnostic** हैं: tests, CI pipelines, linters, type checkers, `.gitignore`, lockfiles, और `SECURITY.md` — कौन सा tool उपयोग करें, score समान।
 
 ::: tip किसी tool का column sparse होना penalty नहीं है
-Scanner अब Cursor, Claude Code, Copilot, Codex और Devin के documented lifecycle hooks पहचानता है। Windsurf-only repository भी rules, sensors और CI से L3 तक पहुँच सकती है; L4 के लिए gate hook किसी supported tool की config में हो सकता है।
+Hooks छह में से सिर्फ़ एक dimension हैं। जिस repository के tools का hook format scanner नहीं पढ़ता (आज Windsurf/Cascade, Cline, Antigravity, Continue, OpenCode और Zed), वह भी मज़बूत rules, sensors और CI से L3 तक पहुँच सकती है। L4 के लिए gate hooks चाहिए, जो आज Cursor, Claude Code, Copilot, Codex या Devin configurations से आ सकते हैं।
 :::
 
 ## अपना harness एक बार बनाएँ

@@ -10,7 +10,7 @@
   "scripts": {
     "build": "npm run build -w harness-score",
     "test": "npm run test -w harness-score && npm run test:release",
-    "test:release": "node --test scripts/release.test.mjs",
+    "test:release": "node --test scripts/release.test.mjs scripts/vendor-docs.test.mjs",
     "test:coverage": "npm run test:coverage -w harness-score",
     "scan": "node packages/cli/dist/cli.js .",
     "devin:verify": "node scripts/devin-harness-verify.mjs",

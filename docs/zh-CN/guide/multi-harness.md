@@ -39,10 +39,12 @@ Harness Score 识别以下工件（精确模式见扫描器 harness registry —
 | **Claude Code** | `.claude/rules/**/*.md`, `CLAUDE.md` (嵌套) | `.claude/skills/*/SKILL.md` | `.claude/commands/*.md` | `.claude/agents/*.md` | `.claude/settings.json` (`hooks`) | `.mcp.json` | [1](https://code.claude.com/docs/en/claude-directory) [2](https://code.claude.com/docs/en/settings) · 2026-12-16 |
 | **Devin Local** | `.devin/rules/*.md`, `.devin/global_rules.md`, `AGENT.md`, `AGENTS.md`, `AGENTS.local.md` (嵌套) | `.devin/skills/**/SKILL.md`, `.agents/skills/**/SKILL.md` (共享) | `.devin/workflows/*.md` | `.devin/agents/*.md`, `.devin/agents/*/AGENT.md` | `.devin/hooks.v1.json`, `.devin/config.json` (旧版) | `.devin/mcp_config.json` | [1](https://docs.devin.ai/desktop/devin-local/customizations) · 2026-12-16 |
 | **Codex** | `AGENTS.md` (嵌套) | `.agents/skills/*/SKILL.md` | — | — | `.codex/hooks.json`, `.codex/config.toml` (`[[hooks.*]]`) | `.codex/config.toml` (`[mcp_servers.*]`) | [1](https://agents.md) [2](https://learn.chatgpt.com/docs/build-skills) [3](https://learn.chatgpt.com/docs/hooks) [4](https://learn.chatgpt.com/docs/config-file/config-advanced) · 2026-12-16 |
-| **OpenCode** | — | `.opencode/skills/*.md`, `.opencode/skills/**/SKILL.md`, `.claude/skills/**/SKILL.md`, `.agents/skills/**/SKILL.md` (共享) | `.opencode/commands/**/*.md` | `.opencode/agents/*.md` | — | `opencode.json`, `opencode.jsonc` | [1](https://opencode.ai/docs/commands) [2](https://opencode.ai/docs/agents/) [3](https://opencode.ai/docs/mcp-servers) · 2026-12-16 |
+| **OpenCode** | `AGENTS.md` (共享) | `.opencode/skills/*.md`, `.opencode/skills/**/SKILL.md`, `.claude/skills/**/SKILL.md`, `.agents/skills/**/SKILL.md` (共享) | `.opencode/commands/**/*.md` | `.opencode/agents/*.md` | — | `opencode.json`, `opencode.jsonc` | [1](https://opencode.ai/docs/commands) [2](https://opencode.ai/docs/agents/) [3](https://opencode.ai/docs/mcp-servers) · 2026-12-16 |
 | **Antigravity** | `.agents/rules/*`, `.agent/rules/*` (旧版), `.gemini/rules/*` (未文档化，仍会读取), `GEMINI.md` (嵌套) | `.agents/skills/*/SKILL.md` | `.agents/workflows/*`, `.agent/workflows/*` (旧版) | — | 尚未扫描: `.agents/hooks.json` ([#178](https://github.com/paladini/harness-score/issues/178)) | `.agents/mcp_config.json`, `.agent/mcp_config.json` (旧版) | [1](https://antigravity.google/docs/rules) [2](https://antigravity.google/docs/mcp) · 2026-12-16 |
-| **Zed** | `.rules` (旧版) | `.agents/skills/**/SKILL.md` (共享) | `.zed/commands/*.md` (未文档化，仍会读取) | — | — | — | [1](https://zed.dev/docs/ai/instructions) · 2026-12-16 |
+| **Zed** | `.rules` (旧版), `AGENTS.md` (共享) | `.agents/skills/**/SKILL.md` (共享) | `.zed/commands/*.md` (未文档化，仍会读取) | — | — | — | [1](https://zed.dev/docs/ai/instructions) · 2026-12-16 |
 <!-- tool-matrix:end -->
+
+表中 **—** 表示扫描器不读取该工具这一类的任何文件。**嵌套** 表示子目录中的同名文件也会计入，**共享** 表示多个工具读取同一路径、只计分一次，**旧版** 表示工具仍会读取的旧位置，**仅检测，不计分** 的文件只用于识别工具，不加分。
 
 ### Devbox 环境兼容性
 
@@ -63,7 +65,7 @@ Harness Score 会跳过整个 `.devbox/` 目录（包括符号链接），因此
 而最重要的工件**本就与工具无关**：测试、CI 流水线、linter、类型检查器、`.gitignore`、锁文件与 `SECURITY.md`，无论使用哪种工具，得分方式相同。
 
 ::: tip 某工具列较稀疏并非扣分
-扫描器现在识别 Cursor、Claude Code、Copilot、Codex 和 Devin 文档化的生命周期 hooks。仅使用 Windsurf 的仓库仍可凭 rules、传感器和 CI 达到 L3；L4 所需的 gate hook 可以来自任一受支持工具的配置。
+Hooks 只是六个维度之一。如果仓库所用工具没有扫描器可读取的 hook 格式（目前为 Windsurf/Cascade、Cline、Antigravity、Continue、OpenCode 和 Zed），只要 rules、传感器和 CI 足够强，仍可达到 L3。L4 需要 gate hooks，目前可以来自 Cursor、Claude Code、Copilot、Codex 或 Devin 的配置。
 :::
 
 ## 一次构建 harness

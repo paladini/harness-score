@@ -75,11 +75,29 @@ describe('detection-only paths in the matrix', () => {
         if ([...rootGuides].some((file) => re.test(file))) continue; // root context guides, CTX-01
         const scored = PATH_SPECS.some((spec) => spec.toolId === toolId && re.test(spec.doc.example));
         if (scored) continue; // already shown through the tool's own path spec
+        const unlisted = (matrix.UNLISTED_DETECTION as { toolId: string; example: string }[]).some(
+          (e) => e.toolId === toolId && re.test(e.example),
+        );
+        if (unlisted) continue; // identifies the tool but has no matrix column
         expect(
           detected.some((e) => e.toolId === toolId && re.test(e.example)),
           `${toolId}: ${re}`,
         ).toBe(true);
       }
+    }
+  });
+});
+
+describe('pending matrix entries', () => {
+  test('every PENDING path is still not scanned', () => {
+    type PendingEntry = { toolId: string; kind: string; example: string; issue: number };
+    for (const entry of matrix.PENDING as PendingEntry[]) {
+      expect(typeof entry.example, `${entry.toolId} #${entry.issue} needs an example`).toBe('string');
+      const scanned = PATH_SPECS.some(
+        (spec) =>
+          spec.toolId === entry.toolId && spec.kind === entry.kind && spec.pathRegex.test(entry.example),
+      );
+      expect(scanned, `${entry.example} is scanned now: remove it from PENDING`).toBe(false);
     }
   });
 });
