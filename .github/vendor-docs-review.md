@@ -36,10 +36,10 @@ The CLI itself stays offline and deterministic: this review is a maintenance pro
 - [ ] Zed (`zed`): [instructions](https://zed.dev/docs/ai/instructions.md), [skills](https://zed.dev/docs/ai/skills.md)
 - [ ] Antigravity (`antigravity`): [rules](https://antigravity.google/docs/rules.md), [skills](https://www.antigravity.google/docs/skills), [hooks](https://antigravity.google/docs/hooks?tab=ide)
 - [ ] Cline (`cline`): [customization overview](https://docs.cline.bot/customization/overview), [rules](https://docs.cline.bot/customization/cline-rules)
+- [ ] Gemini CLI (`gemini-cli`): [hooks](https://geminicli.com/docs/hooks/), [subagents](https://www.geminicli.com/docs/core/subagents), [skills](https://geminicli.com/docs/cli/skills/), [custom commands](https://geminicli.com/docs/cli/custom-commands/), [GEMINI.md](https://geminicli.com/docs/cli/gemini-md)
 
 ## Tracked, not yet supported
 
-- [ ] Gemini CLI (`gemini-cli`): [hooks](https://geminicli.com/docs/hooks/), [subagents](https://www.geminicli.com/docs/core/subagents), [skills](https://geminicli.com/docs/cli/skills/), [custom commands](https://geminicli.com/docs/cli/custom-commands/)
 - [ ] Kiro (`kiro`): [configuration](https://kiro.dev/docs/configuration/)
 
 When a tool here becomes supported, move it up and add its registry id in backticks. A dead link is a finding too: replace it with the vendor's current page.
