@@ -11,8 +11,11 @@ Runs locally in seconds: no AI, no network, no sign-up.
 `harness-score` measures how well a repository is set up for reliable
 AI-assisted development: `AGENTS.md`, rules, skills, commands, subagents,
 hooks, tests/linters/types, CI, and secret hygiene. It recognizes Claude Code,
-Cursor, GitHub Copilot, Codex, Windsurf, Cline, Continue, OpenCode, Devin Local,
-Antigravity, and Zed. It scores 36 checks
+Cursor / Grok Build, GitHub Copilot, Codex, Devin Local (including legacy
+Windsurf files), Cline, Continue, OpenCode, Antigravity, and Zed, and its
+tool-agnostic checks help any tool that reads `AGENTS.md`. Per-tool coverage is
+in the [support matrix](https://paladini.github.io/harness-score/guide/multi-harness#supported-tools).
+It scores 36 checks
 across 6 dimensions and reports a maturity level from **L0 (Unharnessed)**
 to **L4 (Self-correcting)**.
 
