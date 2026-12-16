@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useData, withBase } from 'vitepress';
 import { computed } from 'vue';
-import { LANDING, SUPPORTED_TOOLS, terminalSample } from '../i18n/landing';
+import { LANDING, SUPPORTED_TOOLS, teamSample, terminalSample } from '../i18n/landing';
 import { localeFromRelativePath } from '../i18n/localePath';
 
 const { page } = useData();
@@ -25,6 +25,18 @@ const supportedTools = computed(() =>
       <p class="hs-landing__lede">{{ copy.pitch.lede }}</p>
     </section>
 
+    <section class="hs-landing__audience">
+      <p class="hs-landing__eyebrow">{{ copy.audience.eyebrow }}</p>
+      <h2 class="hs-landing__title">{{ copy.audience.title }}</h2>
+      <div class="hs-landing__audience-grid">
+        <article v-for="item in copy.audience.items" :key="item.who" class="hs-landing__audience-card">
+          <span class="hs-landing__audience-who">{{ item.who }}</span>
+          <h3>{{ item.title }}</h3>
+          <p>{{ item.body }}</p>
+        </article>
+      </div>
+    </section>
+
     <section class="hs-landing__steps">
       <p class="hs-landing__eyebrow">{{ copy.steps.eyebrow }}</p>
       <div class="hs-landing__step-grid">
@@ -44,6 +56,16 @@ const supportedTools = computed(() =>
         <a class="hs-landing__cta" :href="withBase(copy.guidePath)">{{ copy.terminal.cta }}</a>
       </div>
       <pre class="hs-landing__terminal-pre" :aria-label="copy.terminal.ariaLabel"><code>{{ terminalSample }}</code></pre>
+    </section>
+
+    <section class="hs-landing__terminal hs-landing__team">
+      <pre class="hs-landing__terminal-pre" :aria-label="copy.team.ariaLabel"><code>{{ teamSample }}</code></pre>
+      <div class="hs-landing__terminal-copy">
+        <p class="hs-landing__eyebrow hs-landing__eyebrow--team">{{ copy.team.eyebrow }}</p>
+        <h2 class="hs-landing__title">{{ copy.team.title }}</h2>
+        <p class="hs-landing__lede">{{ copy.team.lede }}</p>
+        <a class="hs-landing__cta hs-landing__cta--team" :href="withBase(copy.teamPath)">{{ copy.team.cta }}</a>
+      </div>
     </section>
 
     <section class="hs-landing__install">

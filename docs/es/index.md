@@ -3,8 +3,12 @@ layout: home
 
 hero:
   name: Harness Score
-  text: ¿Qué tan bien preparado está tu repositorio?
-  tagline: Un comando determinista mide tu harness de código con IA — funciona con Cursor, Claude Code, Devin, Windsurf y otras herramientas. Escanea AGENTS.md, rules, hooks, tests, CI. Sin IA en el escaneo. Sin red. Misma puntuación siempre.
+  text: "¿Qué tan preparado para agentes de IA está tu repositorio?"
+  headline:
+    before: "¿Qué tan preparado para agentes de IA está tu "
+    words: ["repositorio", "equipo"]
+    after: "?"
+  tagline: "CLI gratuita y open source que evalúa qué tan listo está tu código para agentes de IA, de un repositorio a todo tu equipo, y te dice qué corregir primero. Corre localmente en segundos: sin IA, sin red, sin registro."
   image:
     src: /logo.svg
     alt: Harness Score

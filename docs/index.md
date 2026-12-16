@@ -3,8 +3,12 @@ layout: home
 
 hero:
   name: Harness Score
-  text: How well-harnessed is your repository?
-  tagline: One deterministic command measures your AI coding harness — works with Cursor, Claude Code, Devin, Windsurf, and other tools. Scans AGENTS.md, rules, hooks, tests, CI. No AI in the scan. No network. Same score every time.
+  text: "How well-harnessed is your repository?"
+  headline:
+    before: "How well-harnessed is your "
+    words: ["repository", "team"]
+    after: "?"
+  tagline: "Free, open-source CLI that grades how ready your code is for AI coding agents, from one repo to your whole team, and tells you what to fix next. Runs locally in seconds: no AI, no network, no sign-up."
   image:
     src: /logo.svg
     alt: Harness Score

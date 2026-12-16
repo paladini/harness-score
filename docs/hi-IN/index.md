@@ -3,8 +3,12 @@ layout: home
 
 hero:
   name: Harness Score
-  text: आपका AI कोडिंग harness कितना परिपक्व है?
-  tagline: Cursor, Claude Code, Devin, Windsurf जैसे टूल के लिए harness परिपक्वता मापने वाला एक निश्चित (deterministic) स्कैनर। AGENTS.md, rules, hooks, tests और CI की जाँच करता है — बिना LLM कॉल, बिना नेटवर्क; एक ही commit पर हमेशा वही स्कोर।
+  text: "आपकी रिपॉज़िटरी AI कोडिंग एजेंट्स के लिए कितनी तैयार है?"
+  headline:
+    before: "आपकी "
+    words: ["रिपॉज़िटरी", "टीम"]
+    after: " AI कोडिंग एजेंट्स के लिए कितनी तैयार है?"
+  tagline: "मुफ़्त, ओपन-सोर्स CLI जो आँकता है कि आपका कोड AI कोडिंग एजेंट्स के लिए कितना तैयार है, एक रिपॉज़िटरी से पूरी टीम तक, और बताता है कि पहले क्या सुधारें। लोकल चलता है, सेकंडों में: न AI, न नेटवर्क, न साइन-अप।"
   image:
     src: /logo.svg
     alt: Harness Score
