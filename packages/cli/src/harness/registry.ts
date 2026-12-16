@@ -15,7 +15,8 @@ export type ToolId =
   | 'codex'
   | 'opencode'
   | 'antigravity'
-  | 'zed';
+  | 'zed'
+  | 'commandcode';
 
 export type HarnessKind = 'rules' | 'skills' | 'commands' | 'subagents' | 'hooks' | 'mcp';
 
@@ -32,6 +33,7 @@ export const TOOL_DISPLAY_NAMES: Record<ToolId, string> = {
   opencode: 'OpenCode',
   antigravity: 'Antigravity',
   zed: 'Zed',
+  commandcode: 'Command Code',
 };
 
 /** Display name for a detected tool id; unknown ids pass through as-is. */
@@ -105,10 +107,15 @@ export const CONTEXT_ROOT_FILES = [
   'GEMINI.md',
   '.claude/CLAUDE.md',
   '.claude/AGENTS.md',
+  '.commandcode/AGENTS.md',
 ] as const;
 
-/** Claude Code session-start instructions — never CTX-03..06 rule artifacts. */
-export const CLAUDE_PROJECT_GUIDE_PATHS = new Set<string>(['.claude/CLAUDE.md', '.claude/AGENTS.md']);
+/** Project guides checked as CTX-01/02, not as CTX-03..06 scoped rules. */
+export const PROJECT_GUIDE_PATHS = new Set<string>([
+  '.claude/CLAUDE.md',
+  '.claude/AGENTS.md',
+  '.commandcode/AGENTS.md',
+]);
 
 export const PATH_SPECS: PathSpec[] = [
   // Rules
@@ -202,8 +209,13 @@ export const PATH_SPECS: PathSpec[] = [
   // Nested context files (root ones are CTX-01's job) — directory-scoped
   // guidance loaded automatically by Codex/Cursor (AGENTS.md), Claude Code
   // (CLAUDE.md), and Gemini/Antigravity (GEMINI.md).
-  { toolId: 'codex', kind: 'rules', pathRegex: /.\/AGENTS\.md$/ },
-  { toolId: 'devin', kind: 'rules', pathRegex: /.\/(?:AGENT|AGENTS|AGENTS\.local)\.md$/ },
+  { toolId: 'commandcode', kind: 'rules', pathRegex: /(^|\/)\.commandcode\/AGENTS\.md$/ },
+  { toolId: 'codex', kind: 'rules', pathRegex: /^(?!.*\.commandcode\/AGENTS\.md$).+\/AGENTS\.md$/ },
+  {
+    toolId: 'devin',
+    kind: 'rules',
+    pathRegex: /^(?!.*(?:^|\/)\.commandcode\/AGENTS\.md$).+\/(?:AGENT|AGENTS|AGENTS\.local)\.md$/,
+  },
   { toolId: 'claude-code', kind: 'rules', pathRegex: /.\/CLAUDE\.md$/ },
   { toolId: 'antigravity', kind: 'rules', pathRegex: /.\/GEMINI\.md$/ },
 
@@ -219,6 +231,12 @@ export const PATH_SPECS: PathSpec[] = [
     kind: 'skills',
     pathRegex: /(^|\/)\.claude\/skills\/[^/]+\/SKILL\.md$/,
     nativeRoot: '.claude',
+  },
+  {
+    toolId: 'commandcode',
+    kind: 'skills',
+    pathRegex: /(^|\/)\.commandcode\/skills\/.+\/SKILL\.md$/,
+    nativeRoot: '.commandcode',
   },
   {
     toolId: 'devin',
@@ -283,6 +301,12 @@ export const PATH_SPECS: PathSpec[] = [
     nativeRoot: '.claude',
   },
   {
+    toolId: 'commandcode',
+    kind: 'commands',
+    pathRegex: /(^|\/)\.commandcode\/commands\/.+\.md$/,
+    nativeRoot: '.commandcode',
+  },
+  {
     toolId: 'windsurf',
     kind: 'commands',
     pathRegex: /(^|\/)\.windsurf\/workflows\/[^/]+\.md$/,
@@ -345,6 +369,12 @@ export const PATH_SPECS: PathSpec[] = [
     nativeRoot: '.claude',
   },
   {
+    toolId: 'commandcode',
+    kind: 'subagents',
+    pathRegex: /(^|\/)\.commandcode\/agents\/[^/]+\.md$/,
+    nativeRoot: '.commandcode',
+  },
+  {
     toolId: 'opencode',
     kind: 'subagents',
     pathRegex: /(^|\/)\.opencode\/agents\/[^/]+\.md$/,
@@ -369,6 +399,12 @@ export const PATH_SPECS: PathSpec[] = [
     kind: 'hooks',
     pathRegex: /(^|\/)\.claude\/settings\.json$/,
     nativeRoot: '.claude',
+  },
+  {
+    toolId: 'commandcode',
+    kind: 'hooks',
+    pathRegex: /(^|\/)\.commandcode\/settings\.json$/,
+    nativeRoot: '.commandcode',
   },
   {
     toolId: 'devin',
