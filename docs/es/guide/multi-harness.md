@@ -17,7 +17,7 @@ Harness Score lo hace explícito: mides una vez, cualquier herramienta se benefi
 El escáner usa **semántica OR** para artefactos específicos de herramienta. Cada check pregunta "¿alguna herramienta reconocida provee esto?" — no "¿Cursor lo provee?". Por ejemplo:
 
 - `.cursor/rules/*.mdc` **o** `.kiro/steering/*.md` **o** `.grok/rules/*.md` **o** `.windsurf/rules/*.md` **o** `.clinerules/*.md` **o** `.claude/rules/**/*.md` **o** `AGENTS.md` / `CLAUDE.md` anidados en subdirectorio de código → cuenta para **rules**
-- `.cursor/hooks.json` **o** `.gemini/settings.json` (`hooks`) **o** `.kiro/hooks/*.json` **o** `.github/hooks/*.json` **o** `.codex/hooks.json` **o** `.claude/settings.json` con sección `hooks` **o** `.devin/hooks.v1.json` **o** `.devin/config.json` con sección `hooks` **o** `.agents/hooks.json` (Antigravity) **o** scripts en `hooks/` de Cline → cuenta para **hooks**
+- `.cursor/hooks.json` **o** `.gemini/settings.json` (`hooks`) **o** `.kiro/hooks/*.json` **o** `.windsurf/hooks.json` **o** `.github/hooks/*.json` **o** `.codex/hooks.json` **o** `.claude/settings.json` con sección `hooks` **o** `.devin/hooks.v1.json` **o** `.devin/config.json` con sección `hooks` **o** `.agents/hooks.json` (Antigravity) **o** scripts en `hooks/` de Cline → cuenta para **hooks**
 - `.cursor/skills/<name>/SKILL.md` **o** `.gemini/skills/<name>/SKILL.md` **o** `.kiro/skills/<name>/SKILL.md` **o** `.github/skills/<name>/SKILL.md` **o** `.agents/skills/<name>/SKILL.md` **o** `.claude/skills/<name>/SKILL.md` **o** `.devin/skills/<name>/SKILL.md` → cuenta para **skills**
 - `.cursor/agents/*.md` **o** `.gemini/agents/*.md` **o** `.kiro/agents/*.md` **o** `.claude/agents/*.md` **o** `.opencode/agents/*.md` **o** `.codex/agents/*.toml` → cuenta para **subagents**
 - `AGENTS.md` en raíz **o** `CLAUDE.md` **o** `GEMINI.md` **o** `.claude/CLAUDE.md` **o** `.claude/AGENTS.md` → cuenta para **guías de contexto**
@@ -110,7 +110,7 @@ Archivos de contexto en raíz (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`) cuentan pa
 Y los artefactos más importantes son **agnósticos de herramienta**: tests, CI, linters, type checkers, `.gitignore`, lockfiles y `SECURITY.md` puntúan igual sin importar la herramienta.
 
 ::: tip Columna escasa de una herramienta no es penalización
-Los hooks son solo una dimensión de seis. Un repositorio cuyas herramientas no tienen un formato de hook que el escáner lea (hoy Windsurf/Cascade, Continue, OpenCode, Zed y la carpeta `.grok/` de Grok Build) aún sube a L3 con rules, sensores y CI fuertes. L4 requiere gate hooks, que hoy pueden venir de configuraciones de Cursor, Claude Code, Copilot, Codex, Devin, Antigravity, Cline, Gemini CLI o Kiro.
+Los hooks son solo una dimensión de seis. Un repositorio cuyas herramientas no tienen un formato de hook que el escáner lea (hoy Continue, OpenCode, Zed y la carpeta `.grok/` de Grok Build) aún sube a L3 con rules, sensores y CI fuertes. L4 requiere gate hooks, que hoy pueden venir de configuraciones de Cursor, Claude Code, Copilot, Codex, Devin, Antigravity, Cline, Gemini CLI, Kiro o Windsurf.
 :::
 
 ## Construyendo el harness una vez

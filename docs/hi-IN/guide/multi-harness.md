@@ -17,7 +17,7 @@ Harness Score इसे स्पष्ट करता है: एक बार
 Scanner tool-specific artifacts के लिए **OR semantics** उपयोग करता है। हर check पूछता है "क्या *कोई* recognized tool यह provide करता है?" — "क्या Cursor provide करता है?" नहीं। उदाहरण:
 
 - `.cursor/rules/*.mdc` **या** `.kiro/steering/*.md` **या** `.grok/rules/*.md` **या** `.windsurf/rules/*.md` **या** `.clinerules/*.md` **या** `.claude/rules/**/*.md` **या** code subdirectory में nested `AGENTS.md` / `CLAUDE.md` → **rules** में गिनता है
-- `.cursor/hooks.json` **या** `.gemini/settings.json` (`hooks`) **या** `.kiro/hooks/*.json` **या** `.github/hooks/*.json` **या** `.codex/hooks.json` **या** `hooks` section वाला `.claude/settings.json` **या** `.devin/hooks.v1.json` **या** `hooks` section वाला `.devin/config.json` **या** `.agents/hooks.json` (Antigravity) **या** Cline की `hooks/` scripts → **hooks** में गिनता है
+- `.cursor/hooks.json` **या** `.gemini/settings.json` (`hooks`) **या** `.kiro/hooks/*.json` **या** `.windsurf/hooks.json` **या** `.github/hooks/*.json` **या** `.codex/hooks.json` **या** `hooks` section वाला `.claude/settings.json` **या** `.devin/hooks.v1.json` **या** `hooks` section वाला `.devin/config.json` **या** `.agents/hooks.json` (Antigravity) **या** Cline की `hooks/` scripts → **hooks** में गिनता है
 - `.cursor/skills/<name>/SKILL.md` **या** `.gemini/skills/<name>/SKILL.md` **या** `.kiro/skills/<name>/SKILL.md` **या** `.github/skills/<name>/SKILL.md` **या** `.agents/skills/<name>/SKILL.md` **या** `.claude/skills/<name>/SKILL.md` **या** `.devin/skills/<name>/SKILL.md` → **skills** में गिनता है
 - `.cursor/agents/*.md` **या** `.gemini/agents/*.md` **या** `.kiro/agents/*.md` **या** `.claude/agents/*.md` **या** `.opencode/agents/*.md` **या** `.codex/agents/*.toml` → **subagents** में गिनता है
 - root `AGENTS.md` **या** `CLAUDE.md` **या** `GEMINI.md` **या** `.claude/CLAUDE.md` **या** `.claude/AGENTS.md` → **context guides** में गिनता है
@@ -71,7 +71,7 @@ Root context files (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`) हर tool के �
 और सबसे महत्वपूर्ण artifacts **tool-agnostic** हैं: tests, CI pipelines, linters, type checkers, `.gitignore`, lockfiles, और `SECURITY.md` — कौन सा tool उपयोग करें, score समान।
 
 ::: tip किसी tool का column sparse होना penalty नहीं है
-Hooks छह में से सिर्फ़ एक dimension हैं। जिस repository के tools का hook format scanner नहीं पढ़ता (आज Windsurf/Cascade, Continue, OpenCode, Zed और Grok Build का `.grok/` folder), वह भी मज़बूत rules, sensors और CI से L3 तक पहुँच सकती है। L4 के लिए gate hooks चाहिए, जो आज Cursor, Claude Code, Copilot, Codex, Devin, Antigravity, Cline, Gemini CLI या Kiro configurations से आ सकते हैं।
+Hooks छह में से सिर्फ़ एक dimension हैं। जिस repository के tools का hook format scanner नहीं पढ़ता (आज Continue, OpenCode, Zed और Grok Build का `.grok/` folder), वह भी मज़बूत rules, sensors और CI से L3 तक पहुँच सकती है। L4 के लिए gate hooks चाहिए, जो आज Cursor, Claude Code, Copilot, Codex, Devin, Antigravity, Cline, Gemini CLI, Kiro या Windsurf configurations से आ सकते हैं।
 :::
 
 ## अपना harness एक बार बनाएँ

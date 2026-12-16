@@ -17,7 +17,7 @@ Harness Score 把这一点说清楚了：测量一次，任意工具受益。你
 扫描器对工具特定工件使用 **OR 语义**。每项 check 问的是「*任意*已识别工具是否提供此项？」— 而非「Cursor 是否提供？」。例如：
 
 - `.cursor/rules/*.mdc` **或** `.kiro/steering/*.md` **或** `.grok/rules/*.md` **或** `.windsurf/rules/*.md` **或** `.clinerules/*.md` **或** `.claude/rules/**/*.md` **或** 代码子目录中嵌套的 `AGENTS.md` / `CLAUDE.md` → 计入 **rules**
-- `.cursor/hooks.json` **或** `.gemini/settings.json` (`hooks`) **或** `.kiro/hooks/*.json` **或** `.github/hooks/*.json` **或** `.codex/hooks.json` **或** 带 `hooks` 节的 `.claude/settings.json` **或** `.devin/hooks.v1.json` **或** 带 `hooks` 节的 `.devin/config.json` **或** `.agents/hooks.json`（Antigravity）**或** Cline 的 `hooks/` 脚本 → 计入 **hooks**
+- `.cursor/hooks.json` **或** `.gemini/settings.json` (`hooks`) **或** `.kiro/hooks/*.json` **或** `.windsurf/hooks.json` **或** `.github/hooks/*.json` **或** `.codex/hooks.json` **或** 带 `hooks` 节的 `.claude/settings.json` **或** `.devin/hooks.v1.json` **或** 带 `hooks` 节的 `.devin/config.json` **或** `.agents/hooks.json`（Antigravity）**或** Cline 的 `hooks/` 脚本 → 计入 **hooks**
 - `.cursor/skills/<name>/SKILL.md` **或** `.gemini/skills/<name>/SKILL.md` **或** `.kiro/skills/<name>/SKILL.md` **或** `.github/skills/<name>/SKILL.md` **或** `.agents/skills/<name>/SKILL.md` **或** `.claude/skills/<name>/SKILL.md` **或** `.devin/skills/<name>/SKILL.md` → 计入 **skills**
 - `.cursor/agents/*.md` **或** `.gemini/agents/*.md` **或** `.kiro/agents/*.md` **或** `.claude/agents/*.md` **或** `.opencode/agents/*.md` **或** `.codex/agents/*.toml` → 计入 **subagents**
 - 根目录 `AGENTS.md` **或** `CLAUDE.md` **或** `GEMINI.md` **或** `.claude/CLAUDE.md` **或** `.claude/AGENTS.md` → 计入 **context guides**
@@ -70,7 +70,7 @@ Harness Score 会跳过整个 `.devbox/` 目录（包括符号链接），因此
 而最重要的工件**本就与工具无关**：测试、CI 流水线、linter、类型检查器、`.gitignore`、锁文件与 `SECURITY.md`，无论使用哪种工具，得分方式相同。
 
 ::: tip 某工具列较稀疏并非扣分
-Hooks 只是六个维度之一。如果仓库所用工具没有扫描器可读取的 hook 格式（目前为 Windsurf/Cascade、Continue、OpenCode、Zed，以及 Grok Build 的 `.grok/` 目录），只要 rules、传感器和 CI 足够强，仍可达到 L3。L4 需要 gate hooks，目前可以来自 Cursor、Claude Code、Copilot、Codex、Devin、Antigravity、Cline、Gemini CLI 或 Kiro 的配置。
+Hooks 只是六个维度之一。如果仓库所用工具没有扫描器可读取的 hook 格式（目前为 Continue、OpenCode、Zed，以及 Grok Build 的 `.grok/` 目录），只要 rules、传感器和 CI 足够强，仍可达到 L3。L4 需要 gate hooks，目前可以来自 Cursor、Claude Code、Copilot、Codex、Devin、Antigravity、Cline、Gemini CLI、Kiro 或 Windsurf 的配置。
 :::
 
 ## 一次构建 harness

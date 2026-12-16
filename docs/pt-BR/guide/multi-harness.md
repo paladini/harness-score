@@ -17,7 +17,7 @@ O Harness Score torna isso explícito: você mede uma vez, qualquer ferramenta s
 O scanner usa **semântica OR** para artefatos específicos de ferramenta. Cada check pergunta "alguma ferramenta reconhecida fornece isso?" — não "o Cursor fornece?". Por exemplo:
 
 - `.cursor/rules/*.mdc`, `.kiro/steering/*.md`, `.grok/rules/*.md`, `.cline/rules/*.md`, `.devin/rules/*.md`, `.github/copilot-instructions.md`, `.github/instructions/*.instructions.md` ou `AGENTS.md` / `CLAUDE.md` aninhados → conta para **rules**
-- `.cursor/hooks.json`, `.gemini/settings.json` (`hooks`), `.kiro/hooks/*.json`, `.github/hooks/*.json`, `.codex/hooks.json`, `.agents/hooks.json` (Antigravity), `.claude/settings.json`, scripts em `hooks/` do Cline ou hooks do Devin → conta para **hooks**
+- `.cursor/hooks.json`, `.gemini/settings.json` (`hooks`), `.kiro/hooks/*.json`, `.windsurf/hooks.json`, `.github/hooks/*.json`, `.codex/hooks.json`, `.agents/hooks.json` (Antigravity), `.claude/settings.json`, scripts em `hooks/` do Cline ou hooks do Devin → conta para **hooks**
 - `.cursor/skills/<name>/SKILL.md`, `.gemini/skills/<name>/SKILL.md`, `.kiro/skills/<name>/SKILL.md`, `.cline/skills/<name>/SKILL.md`, `.github/skills/<name>/SKILL.md` ou `.agents/skills/<name>/SKILL.md` compartilhado → conta para **skills**
 - `.cursor/agents/*.md`, `.claude/agents/*.md`, `.gemini/agents/*.md`, `.kiro/agents/*.md`, `.opencode/agents/*.md`, `.devin/agents/*.md` ou `.codex/agents/*.toml` → conta para **subagents**
 - `AGENTS.md`, `AGENT.md`, `AGENTS.local.md`, `CLAUDE.md` ou `GEMINI.md` na raiz, ou `.claude/CLAUDE.md` / `.claude/AGENTS.md` → conta para **guias de contexto**
@@ -109,7 +109,7 @@ Arquivos de contexto na raiz (`AGENTS.md`, `AGENT.md`, `AGENTS.local.md`, `CLAUD
 E os artefatos mais importantes são **agnósticos de ferramenta**: testes, CI, linters, type checkers, `.gitignore`, lockfiles e `SECURITY.md` pontuam igual independente da ferramenta.
 
 ::: tip Coluna esparça de uma ferramenta não é penalidade
-Hooks são só uma dimensão de seis. Um repositório cujas ferramentas não têm formato de hook lido pelo scanner (hoje Windsurf/Cascade, Continue, OpenCode, Zed e a pasta `.grok/` do Grok Build) ainda sobe a L3 com rules, sensores e CI fortes. L4 exige gate hooks, que hoje podem vir de configurações de Cursor, Claude Code, Copilot, Codex, Devin, Antigravity, Cline, Gemini CLI ou Kiro.
+Hooks são só uma dimensão de seis. Um repositório cujas ferramentas não têm formato de hook lido pelo scanner (hoje Continue, OpenCode, Zed e a pasta `.grok/` do Grok Build) ainda sobe a L3 com rules, sensores e CI fortes. L4 exige gate hooks, que hoje podem vir de configurações de Cursor, Claude Code, Copilot, Codex, Devin, Antigravity, Cline, Gemini CLI, Kiro ou Windsurf.
 :::
 
 ## Construindo o harness uma vez

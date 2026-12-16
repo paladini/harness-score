@@ -52,7 +52,7 @@ Official level names **maturity** पर लागू, जब तक `gate: effe
 |---|---|---|---|
 | `context` | Context & Guides | 20 | AGENTS.md, scoped rules, README |
 | `skills` | Skills & Commands | 17 | Skills, commands/workflows, subagents |
-| `hooks` | Hooks & Guardrails | 14 | Cursor, Claude Code, Copilot, Codex, Devin, Antigravity, Cline, Gemini CLI, और Kiro hook configurations |
+| `hooks` | Hooks & Guardrails | 14 | Cursor, Claude Code, Copilot, Codex, Devin, Antigravity, Cline, Gemini CLI, Kiro, और Windsurf hook configurations |
 | `sensors` | Sensors & Feedback | 20 | Tests, linter, types, formatter |
 | `ci` | CI Feedback | 14 | Pipeline, pre-commit |
 | `hygiene` | Hygiene & Safety | 23 | .gitignore, secrets, lockfile, license, MCP hygiene |
