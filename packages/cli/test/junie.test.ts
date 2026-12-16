@@ -10,11 +10,21 @@ import {
 import { check, fakeContext } from './helpers.js';
 
 describe('JetBrains Junie', () => {
-  it('counts .junie/AGENTS.md as a context guide and keeps it as a rule, as in 1.15', async () => {
+  it('counts .junie/AGENTS.md as a nested rule only, as in 1.15', async () => {
     const ctx = fakeContext({ '.junie/AGENTS.md': '# Project\n\nBuild with npm test.\n' });
-    expect((await (await check('CTX-01')).run(ctx)).passed).toBe(true);
+    expect((await (await check('CTX-01')).run(ctx)).passed).toBe(false);
     expect(collectRules(ctx).map((a) => a.path)).toEqual(['.junie/AGENTS.md']);
     expect(detectHarnesses(ctx)).toContain('junie');
+  });
+
+  it('takes CTX-01 from a root AGENTS.md and a rule from .junie/AGENTS.md', async () => {
+    const ctx = fakeContext({
+      'AGENTS.md': '# Project\n',
+      '.junie/AGENTS.md': '# Junie\n\nBuild with npm test.\n',
+    });
+    const result = await (await check('CTX-01')).run(ctx);
+    expect(result.evidence).toBe('Found AGENTS.md at repository root.');
+    expect(collectRules(ctx).map((a) => a.path)).toEqual(['.junie/AGENTS.md']);
   });
 
   it('counts the legacy .junie/guidelines.md as a context guide', async () => {

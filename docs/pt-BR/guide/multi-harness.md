@@ -20,7 +20,7 @@ O scanner usa **semântica OR** para artefatos específicos de ferramenta. Cada 
 - `.cursor/hooks.json`, `.gemini/settings.json` (`hooks`), `.kiro/hooks/*.json`, `.windsurf/hooks.json`, `.github/hooks/*.json`, `.codex/hooks.json`, `.agents/hooks.json` (Antigravity), `.claude/settings.json`, scripts em `hooks/` do Cline ou hooks do Devin → conta para **hooks**
 - `.cursor/skills/<name>/SKILL.md`, `.gemini/skills/<name>/SKILL.md`, `.junie/skills/<name>/SKILL.md`, `.kilo/skills/<name>/SKILL.md`, `.kiro/skills/<name>/SKILL.md`, `.cline/skills/<name>/SKILL.md`, `.github/skills/<name>/SKILL.md` ou `.agents/skills/<name>/SKILL.md` compartilhado → conta para **skills**
 - `.cursor/agents/*.md`, `.claude/agents/*.md`, `.gemini/agents/*.md`, `.junie/agents/*.md`, `.kilo/agents/*.md`, `.kiro/agents/*.md`, `.opencode/agents/*.md`, `.devin/agents/*.md` ou `.codex/agents/*.toml` → conta para **subagents**
-- `AGENTS.md`, `AGENT.md`, `AGENTS.local.md`, `CLAUDE.md` ou `GEMINI.md` na raiz, ou `.claude/CLAUDE.md` / `.claude/AGENTS.md`, ou `.junie/AGENTS.md` / `.junie/guidelines.md` do Junie → conta para **guias de contexto**
+- `AGENTS.md`, `AGENT.md`, `AGENTS.local.md`, `CLAUDE.md` ou `GEMINI.md` na raiz, ou `.claude/CLAUDE.md` / `.claude/AGENTS.md`, ou o `.junie/guidelines.md` legado do Junie → conta para **guias de contexto**
 
 Você não precisa configurar todos — um basta. Desde v0.5.0, adicionar segunda ferramenta nunca *abaixa* sua pontuação: quando várias configs de hooks existem, vence a mais próxima que cobre um gate e um hook de feedback, depois a com mais eventos registrados.
 

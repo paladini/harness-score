@@ -134,15 +134,16 @@ export const CONTEXT_ROOT_FILES = [
   'GEMINI.md',
   '.claude/CLAUDE.md',
   '.claude/AGENTS.md',
-  // JetBrains Junie reads .junie/AGENTS.md first, then the legacy .junie/guidelines.md.
-  '.junie/AGENTS.md',
+  // JetBrains Junie's legacy .junie/guidelines.md. Its main .junie/AGENTS.md is not
+  // a guide here: it counts as a nested AGENTS.md rule, as before Junie was a tool,
+  // so making it a guide too would score the same file twice.
   '.junie/guidelines.md',
 ] as const;
 
 /**
  * Project guides kept inside a tool folder (Claude Code session-start
  * instructions) — context guides for CTX-01/02, never CTX-03..06 rule
- * artifacts. JetBrains Junie's `.junie/AGENTS.md` is deliberately not listed:
+ * artifacts. JetBrains Junie's `.junie/AGENTS.md` is deliberately not a guide:
  * it counted as a nested AGENTS.md rule before Junie was a tool, and dropping
  * it from the rules would lower existing scores.
  */
@@ -912,7 +913,7 @@ export const PATH_SPECS: PathSpec[] = [
     },
   },
 
-  // JetBrains Junie (.junie/AGENTS.md and .junie/guidelines.md are context guides, see CONTEXT_ROOT_FILES)
+  // JetBrains Junie (.junie/guidelines.md is a context guide, see CONTEXT_ROOT_FILES; .junie/AGENTS.md is a nested AGENTS.md rule)
   {
     toolId: 'junie',
     kind: 'rules',

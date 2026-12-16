@@ -67,7 +67,7 @@ IDs estáveis — vinculados à remediação em [Medir e melhorar](./measure-and
 
 | ID | Pts | Analisa exatamente | Remediação |
 |---|---|---|---|
-| CTX-01 | 4 | Root `AGENTS.md`, `CLAUDE.md`, ou `GEMINI.md`, ou `.claude/CLAUDE.md` / `.claude/AGENTS.md`, ou Junie `.junie/AGENTS.md` / `.junie/guidelines.md` | [ctx-01](./measure-and-improve#ctx-01) |
+| CTX-01 | 4 | Root `AGENTS.md`, `CLAUDE.md`, ou `GEMINI.md`, ou `.claude/CLAUDE.md` / `.claude/AGENTS.md`, ou o `.junie/guidelines.md` legado do Junie | [ctx-01](./measure-and-improve#ctx-01) |
 | CTX-02 | 3 | Arquivo de contexto tem ≥20 linhas significativas e ≥2 headings | [ctx-02](./measure-and-improve#ctx-02) |
 | CTX-03 | 4 | Pelo menos um arquivo de rule com escopo (qualquer ferramenta), `.claude/rules/**/*.md`, ou contexto aninhado em subdiretório de código | [ctx-03](./measure-and-improve#ctx-03) |
 | CTX-04 | 3 | Toda rule declara metadados de ativação no frontmatter | [ctx-04](./measure-and-improve#ctx-04) |

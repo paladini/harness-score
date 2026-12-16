@@ -434,7 +434,7 @@ image:{BADGE_URL}[Harness Score L4,link={LINK},height=20]
 
 #### CTX-01 · Agent context file present — 4 pts {#ctx-01}
 存在项目 guide：根目录 `AGENTS.md`、`AGENT.md`、`AGENTS.local.md`、`CLAUDE.md` 或 `GEMINI.md`，或 Claude Code
-在 `.claude/CLAUDE.md` / `.claude/AGENTS.md` 的 session-start 说明（非 scoped rules），或 JetBrains Junie 的 `.junie/AGENTS.md` 或旧版 `.junie/guidelines.md`。
+在 `.claude/CLAUDE.md` / `.claude/AGENTS.md` 的 session-start 说明（非 scoped rules），或 JetBrains Junie 旧版的 `.junie/guidelines.md`。Junie 的 `.junie/AGENTS.md` 作为嵌套 `AGENTS.md` 规则计入 CTX-03..06，与 Junie 成为受支持工具之前相同。
 **修复：** 创建 `AGENTS.md`，回答：项目是什么、如何构建与测试、有哪些约定、哪些地方绝对不能动。方案见
 [第 3 章](./guides-feedforward#writing-an-agents-md-that-works)。
 
