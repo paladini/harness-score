@@ -145,6 +145,25 @@ const CODEX_FEEDBACK_EVENTS = new Set([
   'AfterAgent',
 ]);
 
+/** Gemini CLI hook events documented at geminicli.com/docs/hooks/reference on 2026-12-16. */
+const GEMINI_KNOWN_EVENTS = new Set([
+  'SessionStart',
+  'SessionEnd',
+  'BeforeAgent',
+  'AfterAgent',
+  'BeforeModel',
+  'AfterModel',
+  'BeforeToolSelection',
+  'BeforeTool',
+  'AfterTool',
+  'PreCompress',
+  'Notification',
+]);
+// Only BeforeTool can block a tool call; BeforeAgent/BeforeModel block a turn, not an operation.
+const GEMINI_GATE_EVENTS = new Set(['BeforeTool']);
+// AfterAgent can reject a response and force a retry, like Claude Code's Stop.
+const GEMINI_FEEDBACK_EVENTS = new Set(['AfterTool', 'AfterAgent']);
+
 type HookToolId = HarnessArtifact['toolId'];
 type VersionRequirement = 'present' | 'not-required' | 'missing';
 
@@ -357,6 +376,50 @@ function normalizeClaude(
   for (const [event, groups] of Object.entries(hooks as Record<string, unknown>)) {
     if (event.length === 0) normalized.structuralErrors.push('Hook event names must not be empty.');
     validateMatcherGroups(event, groups, normalized, validateClaudeHandler);
+  }
+  return normalized;
+}
+
+function validateGeminiHandler(
+  event: string,
+  value: Record<string, unknown>,
+  normalized: NormalizedHooks,
+): void {
+  if (value.type !== 'command') {
+    normalized.structuralErrors.push(`${event} contains a handler with an unknown or missing type.`);
+    return;
+  }
+  if (typeof value.command !== 'string' || value.command.trim().length === 0) {
+    normalized.structuralErrors.push(`${event} contains an invalid command handler.`);
+    return;
+  }
+  normalized.commands.push({ command: value.command, args: [] });
+  normalized.handlerCount += 1;
+}
+
+/** Gemini CLI: `hooks` key of .gemini/settings.json, matcher groups like Claude Code. */
+function normalizeGemini(artifact: HarnessArtifact, content: string): NormalizedHooks | null {
+  const parsed = safeJsonParse(content);
+  if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
+  const hooks = (parsed as Record<string, unknown>).hooks;
+  const hasEventMap = hooks !== null && typeof hooks === 'object' && !Array.isArray(hooks);
+  const events = hasEventMap ? Object.keys(hooks as Record<string, unknown>) : [];
+  const normalized: NormalizedHooks = {
+    ...baseNormalized(artifact, 'gemini-cli'),
+    hasEventMap,
+    versionRequirement: 'not-required',
+    events,
+    gateEvents: events.filter((event) => GEMINI_GATE_EVENTS.has(event)),
+    feedbackEvents: events.filter((event) => GEMINI_FEEDBACK_EVENTS.has(event)),
+    eventWarnings: unknownEventWarnings(artifact.path, events, GEMINI_KNOWN_EVENTS),
+  };
+  if (!hasEventMap) {
+    normalized.structuralErrors.push('hooks must be an object.');
+    return normalized;
+  }
+  for (const [event, groups] of Object.entries(hooks as Record<string, unknown>)) {
+    if (event.length === 0) normalized.structuralErrors.push('Hook event names must not be empty.');
+    validateMatcherGroups(event, groups, normalized, validateGeminiHandler);
   }
   return normalized;
 }
@@ -589,6 +652,7 @@ function normalizeArtifact(artifact: HarnessArtifact, content: string): Normaliz
       : normalizeClaude(artifact, content, 'codex');
   }
   if (artifact.toolId === 'copilot') return normalizeCopilot(artifact, content);
+  if (artifact.toolId === 'gemini-cli') return normalizeGemini(artifact, content);
   if (artifact.toolId === 'devin') {
     return isDevinConfigJson(artifact)
       ? normalizeDevinConfig(artifact, content)
@@ -602,7 +666,9 @@ function unusableArtifact(artifact: HarnessArtifact, problem: string): Normalize
     ...baseNormalized(artifact, artifact.toolId),
     hasEventMap: false,
     versionRequirement:
-      artifact.toolId === 'claude-code' || artifact.toolId === 'devin' ? 'not-required' : 'missing',
+      artifact.toolId === 'claude-code' || artifact.toolId === 'devin' || artifact.toolId === 'gemini-cli'
+        ? 'not-required'
+        : 'missing',
     events: [],
     gateEvents: [],
     feedbackEvents: [],
@@ -739,8 +805,8 @@ function pathValue(token: string): string {
 function isRepositoryPath(token: string): boolean {
   if (/^[a-z][a-z0-9+.-]*:\/\//i.test(token)) return false;
   if (/^[A-Za-z]:\//.test(token) || token.startsWith('/')) return false;
-  if (/^\$\{(?!(?:CLAUDE|DEVIN)_PROJECT_DIR\})[^}]+\}\//.test(token)) return false;
-  if (/^\$(?!(?:CLAUDE|DEVIN)_PROJECT_DIR\/)[A-Za-z_][A-Za-z0-9_]*\//.test(token)) return false;
+  if (/^\$\{(?!(?:CLAUDE|DEVIN|GEMINI)_PROJECT_DIR\})[^}]+\}\//.test(token)) return false;
+  if (/^\$(?!(?:CLAUDE|DEVIN|GEMINI)_PROJECT_DIR\/)[A-Za-z_][A-Za-z0-9_]*\//.test(token)) return false;
   return (
     token.startsWith('./') ||
     token.startsWith('../') ||
@@ -748,6 +814,8 @@ function isRepositoryPath(token: string): boolean {
     token.startsWith('$CLAUDE_PROJECT_DIR/') ||
     token.startsWith('${DEVIN_PROJECT_DIR}/') ||
     token.startsWith('$DEVIN_PROJECT_DIR/') ||
+    token.startsWith('${GEMINI_PROJECT_DIR}/') ||
+    token.startsWith('$GEMINI_PROJECT_DIR/') ||
     token.includes('/')
   );
 }
@@ -757,8 +825,8 @@ function resolvesPathToken(token: string, ctx: ScanContext): boolean | null {
   if (!isRepositoryPath(value)) return null;
   const normalized = value.replace(/^\.\//, '');
   const stripped = normalized
-    .replace(/^\$\{(?:CLAUDE|DEVIN)_PROJECT_DIR\}\//, '')
-    .replace(/^\$(?:CLAUDE|DEVIN)_PROJECT_DIR\//, '')
+    .replace(/^\$\{(?:CLAUDE|DEVIN|GEMINI)_PROJECT_DIR\}\//, '')
+    .replace(/^\$(?:CLAUDE|DEVIN|GEMINI)_PROJECT_DIR\//, '')
     .replace(/^\.\//, '');
   if (/(^|\/)node_modules\/\.bin\//.test(stripped)) return true;
 

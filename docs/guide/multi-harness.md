@@ -1,6 +1,6 @@
 # Multi-Harness Support
 
-Starting from **v0.4.0**, Harness Score measures the maturity of your AI coding harness across tools, not just Cursor. It reads the native config of **10 tools**: Claude Code, Cursor / Grok Build, GitHub Copilot, Codex, Devin Local (including legacy Windsurf files), Cline, Continue, OpenCode, Antigravity, and Zed. Any other tool that reads shared files like `AGENTS.md` benefits from the tool-agnostic checks. The same 108-point scoring model applies to all of them, but coverage differs per tool: the [support matrix](#supported-tools) below shows exactly what each one gets.
+Starting from **v0.4.0**, Harness Score measures the maturity of your AI coding harness across tools, not just Cursor. It reads the native config of **11 tools**: Claude Code, Cursor / Grok Build, GitHub Copilot, Codex, Devin Local (including legacy Windsurf files), Cline, Continue, OpenCode, Antigravity, Gemini CLI, and Zed. Any other tool that reads shared files like `AGENTS.md` benefits from the tool-agnostic checks. The same 108-point scoring model applies to all of them, but coverage differs per tool: the [support matrix](#supported-tools) below shows exactly what each one gets.
 
 ::: info Tool names as of 2026-12-16
 Cursor was renamed **Grok Build** on 2026-11-30, and its desktop app still reads `.cursor/`. Windsurf became **Devin Desktop** on 2026-06-02 (legacy Cascade ran until 2026-07-01), so `.windsurf/` files are listed as legacy, next to Devin Local.
@@ -38,6 +38,7 @@ harness registry — [`registry.ts`](https://github.com/paladini/harness-score/b
 | **Cline** | `.clinerules/*.md`, `.cline/rules/*.md`, legacy `.clinerules` | `.cline/skills/*/SKILL.md` | — | — | — | — |
 | **Continue** | `.continue/rules/*.md` | — | `.continue/prompts/*` | — | — | `.continue/mcpServers/*.{json,yaml,yml}` |
 | **GitHub Copilot** | `.github/copilot-instructions.md`, `.github/instructions/*.instructions.md` | `.github/skills/*/SKILL.md` | `.github/prompts/*.prompt.md` | Custom agents in `.github/agents/*.md` are detected but not counted as delegable subagents | `.github/hooks/*.json` | `.vscode/mcp.json` |
+| **Gemini CLI** | nested `GEMINI.md` | `.gemini/skills/*/SKILL.md` | `.gemini/commands/**/*.toml` (namespaced subfolders) | `.gemini/agents/*.md` | `.gemini/settings.json` (`hooks` key; `BeforeTool` gates) | `mcpServers` in `.gemini/settings.json` |
 | **Codex** | nested `AGENTS.md` files | `.agents/skills/*/SKILL.md` | — | — | `.codex/hooks.json`, inline `[[hooks.*]]` in `.codex/config.toml` | `[mcp_servers.*]` in `.codex/config.toml` |
 | **Gemini / Antigravity** | `.agents/rules/`, `.agent/rules/`, `.gemini/rules/`, nested `GEMINI.md` | `.agents/skills/*/SKILL.md` | `.agents/workflows/`, `.agent/workflows/` | — | — | `.agents/mcp_config.json`, `.agent/mcp_config.json` |
 | **OpenCode** | shared `AGENTS.md` instructions | `.opencode/skills/*/SKILL.md` and root `*.md` | `.opencode/commands/**/*.md` | `.opencode/agents/*.md` | — | `opencode.json[c]` |
@@ -136,6 +137,7 @@ full list.
 | **Windsurf / Cascade** | `~/.codeium/windsurf/memories/global_rules.md` → `.windsurf/rules/…`, `~/.windsurf/{rules,workflows}/`, `~/.codeium/windsurf/global_workflows/` | Cascade legacy locations; no unsupported MCP/hooks aliases |
 | **Cline** | `~/Documents/Cline/Rules/*.md`, `~/.cline/rules/`, `~/.cline/skills/` | Fallback rules: `~/Cline/Rules` |
 | **Continue** | `~/.continue/{rules,prompts,mcpServers}/` | Inline rules in `config.yaml` not parsed (v1) |
+| **Gemini CLI** | `~/.gemini/{skills,commands,agents}/`, `~/.gemini/settings.json`, `~/.gemini/GEMINI.md` | Hooks in `~/.gemini/settings.json` count toward effective score only |
 | **Codex / Antigravity** | `~/.agents/{skills,rules,workflows}/`, `~/.agent/…`, `~/.gemini/rules/`, `~/.codex/{skills,hooks.json,config.toml}`, `~/.agents/AGENTS.md` | |
 | **OpenCode** | `$XDG_CONFIG_HOME/opencode/{agents,commands,skills}/`, `opencode.json[c]` | |
 | **Zed** | `~/.agents/skills/`, `~/.config/zed/AGENTS.md` or `%APPDATA%\Zed\AGENTS.md`, `~/.zed/commands/` | Personal instructions are mapped to the shared context guide |

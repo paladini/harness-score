@@ -1,6 +1,6 @@
 # Soporte multi-harness
 
-Desde **v0.4.0**, Harness Score mide la madurez del harness de código con IA en varias herramientas, no solo en Cursor. Lee la config nativa de **10 herramientas**: Claude Code, Cursor / Grok Build, GitHub Copilot, Codex, Devin Local (incluidos los archivos legados de Windsurf), Cline, Continue, OpenCode, Antigravity y Zed. Cualquier otra herramienta que lea archivos compartidos como `AGENTS.md` aprovecha las verificaciones agnósticas. El mismo modelo de 108 puntos vale para todas, pero la cobertura cambia por herramienta: la [matriz de soporte](#herramientas-soportadas) de abajo muestra lo que recibe cada una.
+Desde **v0.4.0**, Harness Score mide la madurez del harness de código con IA en varias herramientas, no solo en Cursor. Lee la config nativa de **11 herramientas**: Claude Code, Cursor / Grok Build, GitHub Copilot, Codex, Devin Local (incluidos los archivos legados de Windsurf), Cline, Continue, OpenCode, Antigravity, Gemini CLI y Zed. Cualquier otra herramienta que lea archivos compartidos como `AGENTS.md` aprovecha las verificaciones agnósticas. El mismo modelo de 108 puntos vale para todas, pero la cobertura cambia por herramienta: la [matriz de soporte](#herramientas-soportadas) de abajo muestra lo que recibe cada una.
 
 ::: info Nombres de las herramientas a 2026-12-16
 Cursor pasó a llamarse **Grok Build** el 2026-11-30, y su app de escritorio sigue leyendo `.cursor/`. Windsurf se convirtió en **Devin Desktop** el 2026-06-02 (el Cascade legado funcionó hasta el 2026-07-01), así que los archivos `.windsurf/` figuran como legado, junto a Devin Local.
@@ -38,6 +38,7 @@ Harness Score reconoce estos artefactos (patrones exactos en el registry del esc
 | **Cline** | `.clinerules/*.md`, `.cline/rules/*.md`, `.clinerules` legacy | `.cline/skills/*/SKILL.md` | — | — | — | — |
 | **Continue** | `.continue/rules/*.md` | — | `.continue/prompts/*` | — | — | `.continue/mcpServers/*.{json,yaml,yml}` |
 | **GitHub Copilot** | `.github/copilot-instructions.md`, `.github/instructions/*.instructions.md` | `.github/skills/*/SKILL.md` | `.github/prompts/*.prompt.md` | Custom agents in `.github/agents/*.md` are detected, but not counted as delegable subagents | `.github/hooks/*.json` | `.vscode/mcp.json` |
+| **Gemini CLI** | `GEMINI.md` anidados | `.gemini/skills/*/SKILL.md` | `.gemini/commands/**/*.toml` (subcarpetas como espacios de nombres) | `.gemini/agents/*.md` | `.gemini/settings.json` (clave `hooks`; `BeforeTool` bloquea) | `mcpServers` en `.gemini/settings.json` |
 | **Codex** | nested `AGENTS.md` | `.agents/skills/*/SKILL.md` | — | — | `.codex/hooks.json`, `[[hooks.*]]` in `.codex/config.toml` | `[mcp_servers.*]` in `.codex/config.toml` |
 | **Gemini / Antigravity** | `.agents/rules/`, `.agent/rules/`, `.gemini/rules/`, `GEMINI.md` anidados | `.agents/skills/*/SKILL.md` | `.agents/workflows/`, `.agent/workflows/` | — | — | `.agents/mcp_config.json`, `.agent/mcp_config.json` |
 | **OpenCode** | shared `AGENTS.md` instructions | `.opencode/skills/*/SKILL.md` and root `*.md` | `.opencode/commands/**/*.md` | `.opencode/agents/*.md` | — | `opencode.json[c]` |
@@ -129,6 +130,7 @@ del registry para que los checks se comporten como archivos del repo.
 | **Windsurf / Cascade** | `~/.codeium/windsurf/memories/global_rules.md` → `.windsurf/rules/…`, `~/.windsurf/{rules,workflows}/`, `~/.codeium/windsurf/global_workflows/` | Rutas legacy de Cascade; sin aliases MCP/hooks no documentados |
 | **Cline** | `~/Documents/Cline/Rules/*.md`, `~/.cline/rules/`, `~/.cline/skills/` | Fallback de reglas: `~/Cline/Rules` |
 | **Continue** | `~/.continue/{rules,prompts,mcpServers}/` | Las reglas inline de `config.yaml` no se analizan (v1) |
+| **Gemini CLI** | `~/.gemini/{skills,commands,agents}/`, `~/.gemini/settings.json`, `~/.gemini/GEMINI.md` | Los hooks de `~/.gemini/settings.json` solo cuentan para el score efectivo |
 | **Codex / Antigravity** | `~/.agents/{skills,rules,workflows}/`, `~/.agent/…`, `~/.gemini/rules/`, `~/.codex/{skills,hooks.json,config.toml}`, `~/.agents/AGENTS.md` | |
 | **OpenCode** | `$XDG_CONFIG_HOME/opencode/{agents,commands,skills}/`, `opencode.json[c]` | |
 | **Zed** | `~/.agents/skills/`, `~/.config/zed/AGENTS.md` o `%APPDATA%\Zed\AGENTS.md`, `~/.zed/commands/` | Instrucciones personales se mapean a la guía compartida |

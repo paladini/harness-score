@@ -15,6 +15,7 @@ export type ToolId =
   | 'codex'
   | 'opencode'
   | 'antigravity'
+  | 'gemini-cli'
   | 'zed';
 
 export type HarnessKind = 'rules' | 'skills' | 'commands' | 'subagents' | 'hooks' | 'mcp';
@@ -31,6 +32,7 @@ export const TOOL_DISPLAY_NAMES: Record<ToolId, string> = {
   codex: 'Codex',
   opencode: 'OpenCode',
   antigravity: 'Antigravity',
+  'gemini-cli': 'Gemini CLI',
   zed: 'Zed',
 };
 
@@ -201,11 +203,11 @@ export const PATH_SPECS: PathSpec[] = [
   },
   // Nested context files (root ones are CTX-01's job) — directory-scoped
   // guidance loaded automatically by Codex/Cursor (AGENTS.md), Claude Code
-  // (CLAUDE.md), and Gemini/Antigravity (GEMINI.md).
+  // (CLAUDE.md), and Gemini CLI (GEMINI.md).
   { toolId: 'codex', kind: 'rules', pathRegex: /.\/AGENTS\.md$/ },
   { toolId: 'devin', kind: 'rules', pathRegex: /.\/(?:AGENT|AGENTS|AGENTS\.local)\.md$/ },
   { toolId: 'claude-code', kind: 'rules', pathRegex: /.\/CLAUDE\.md$/ },
-  { toolId: 'antigravity', kind: 'rules', pathRegex: /.\/GEMINI\.md$/ },
+  { toolId: 'gemini-cli', kind: 'rules', pathRegex: /.\/GEMINI\.md$/ },
 
   // Skills
   {
@@ -267,6 +269,12 @@ export const PATH_SPECS: PathSpec[] = [
     kind: 'skills',
     pathRegex: /(^|\/)\.opencode\/skills\/(?:[^/]+\.md|.+\/SKILL\.md)$/,
     nativeRoot: '.opencode',
+  },
+  {
+    toolId: 'gemini-cli',
+    kind: 'skills',
+    pathRegex: /(^|\/)\.gemini\/skills\/[^/]+\/SKILL\.md$/,
+    nativeRoot: '.gemini',
   },
 
   // Commands / workflows
@@ -330,6 +338,12 @@ export const PATH_SPECS: PathSpec[] = [
     pathRegex: /(^|\/)\.agent\/workflows\/[^/]+$/,
     nativeRoot: '.agent',
   },
+  {
+    toolId: 'gemini-cli',
+    kind: 'commands',
+    pathRegex: /(^|\/)\.gemini\/commands\/.+\.toml$/,
+    nativeRoot: '.gemini',
+  },
 
   // Subagents
   {
@@ -355,6 +369,12 @@ export const PATH_SPECS: PathSpec[] = [
     kind: 'subagents',
     pathRegex: /(^|\/)\.devin\/agents\/(?:[^/]+\.md|[^/]+\/AGENT\.md)$/,
     nativeRoot: '.devin',
+  },
+  {
+    toolId: 'gemini-cli',
+    kind: 'subagents',
+    pathRegex: /(^|\/)\.gemini\/agents\/[^/]+\.md$/,
+    nativeRoot: '.gemini',
   },
 
   // Hooks (config file paths — payload parsed separately)
@@ -399,6 +419,12 @@ export const PATH_SPECS: PathSpec[] = [
     kind: 'hooks',
     pathRegex: /(^|\/)\.devin\/config\.json$/,
     nativeRoot: '.devin',
+  },
+  {
+    toolId: 'gemini-cli',
+    kind: 'hooks',
+    pathRegex: /(^|\/)\.gemini\/settings\.json$/,
+    nativeRoot: '.gemini',
   },
 
   // MCP
@@ -448,6 +474,12 @@ export const PATH_SPECS: PathSpec[] = [
     kind: 'mcp',
     pathRegex: /(^|\/)\.codex\/config\.toml$/,
     nativeRoot: '.codex',
+  },
+  {
+    toolId: 'gemini-cli',
+    kind: 'mcp',
+    pathRegex: /(^|\/)\.gemini\/settings\.json$/,
+    nativeRoot: '.gemini',
   },
 ];
 

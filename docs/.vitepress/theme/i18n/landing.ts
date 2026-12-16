@@ -200,8 +200,8 @@ export const LANDING: Record<LocaleId, LandingCopy> = {
     },
     tools: {
       eyebrow: 'Works with',
-      title: '10 AI coding tools, plus AGENTS.md',
-      lede: 'One harness, one maturity model, many tools. Harness Score reads the native config of the 10 tools below (Devin Local includes legacy Windsurf files), and any tool that reads AGENTS.md benefits from the tool-agnostic checks.',
+      title: '11 AI coding tools, plus AGENTS.md',
+      lede: 'One harness, one maturity model, many tools. Harness Score reads the native config of the 11 tools below (Devin Local includes legacy Windsurf files), and any tool that reads AGENTS.md benefits from the tool-agnostic checks.',
       cta: 'Learn about multi-harness support →',
     },
     showcase: {
@@ -369,8 +369,8 @@ export const LANDING: Record<LocaleId, LandingCopy> = {
     },
     tools: {
       eyebrow: 'Funciona com',
-      title: '10 ferramentas de código com IA, e mais o AGENTS.md',
-      lede: 'Um harness, um modelo de maturidade, várias ferramentas. O Harness Score lê a config nativa das 10 ferramentas abaixo (Devin Local inclui os arquivos legados do Windsurf), e qualquer ferramenta que lê AGENTS.md aproveita as verificações agnósticas.',
+      title: '11 ferramentas de código com IA, e mais o AGENTS.md',
+      lede: 'Um harness, um modelo de maturidade, várias ferramentas. O Harness Score lê a config nativa das 11 ferramentas abaixo (Devin Local inclui os arquivos legados do Windsurf), e qualquer ferramenta que lê AGENTS.md aproveita as verificações agnósticas.',
       cta: 'Saiba mais sobre multi-harness →',
     },
     showcase: {
@@ -538,8 +538,8 @@ export const LANDING: Record<LocaleId, LandingCopy> = {
     },
     tools: {
       eyebrow: 'Funciona con',
-      title: '10 herramientas de código con IA, más AGENTS.md',
-      lede: 'Un harness, un modelo de madurez, muchas herramientas. Harness Score lee la config nativa de las 10 herramientas de abajo (Devin Local incluye los archivos legados de Windsurf), y cualquier herramienta que lea AGENTS.md aprovecha las verificaciones agnósticas.',
+      title: '11 herramientas de código con IA, más AGENTS.md',
+      lede: 'Un harness, un modelo de madurez, muchas herramientas. Harness Score lee la config nativa de las 11 herramientas de abajo (Devin Local incluye los archivos legados de Windsurf), y cualquier herramienta que lea AGENTS.md aprovecha las verificaciones agnósticas.',
       cta: 'Más sobre multi-harness →',
     },
     showcase: {
@@ -707,8 +707,8 @@ export const LANDING: Record<LocaleId, LandingCopy> = {
     },
     tools: {
       eyebrow: '兼容',
-      title: '10 种 AI 编码工具，外加 AGENTS.md',
-      lede: '一个 harness、一个成熟度模型、多种工具。Harness Score 读取下方 10 种工具的原生配置（Devin Local 包含旧版 Windsurf 文件），任何读取 AGENTS.md 的工具也能受益于与工具无关的检查。',
+      title: '11 种 AI 编码工具，外加 AGENTS.md',
+      lede: '一个 harness、一个成熟度模型、多种工具。Harness Score 读取下方 11 种工具的原生配置（Devin Local 包含旧版 Windsurf 文件），任何读取 AGENTS.md 的工具也能受益于与工具无关的检查。',
       cta: '了解多 harness 支持 →',
     },
     showcase: {
@@ -876,8 +876,8 @@ export const LANDING: Record<LocaleId, LandingCopy> = {
     },
     tools: {
       eyebrow: 'संगत',
-      title: '10 AI coding tools, साथ में AGENTS.md',
-      lede: 'एक harness, एक परिपक्वता मॉडल, कई tools। Harness Score नीचे दिए 10 tools का native config पढ़ता है (Devin Local में legacy Windsurf files शामिल हैं), और AGENTS.md पढ़ने वाला कोई भी tool tool-agnostic checks का लाभ उठाता है।',
+      title: '11 AI coding tools, साथ में AGENTS.md',
+      lede: 'एक harness, एक परिपक्वता मॉडल, कई tools। Harness Score नीचे दिए 11 tools का native config पढ़ता है (Devin Local में legacy Windsurf files शामिल हैं), और AGENTS.md पढ़ने वाला कोई भी tool tool-agnostic checks का लाभ उठाता है।',
       cta: 'Multi-harness समर्थन →',
     },
     showcase: {
@@ -934,6 +934,7 @@ export const SUPPORTED_TOOLS = [
   'OpenCode',
   'Devin Local',
   'Antigravity',
+  'Gemini CLI',
   'Zed',
 ] as const;
 
