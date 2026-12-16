@@ -12,6 +12,7 @@ import {
   detectHarnesses,
 } from '../src/harness/collectors.js';
 import { readNormalizedHooks } from '../src/harness/hooks.js';
+import { mcpConfigPaths } from '../src/harness/mcp.js';
 import { matchPathSpec, PATH_SPECS } from '../src/harness/registry.js';
 import { createScanContext } from '../src/scan.js';
 import type { ScanContext } from '../src/types.js';
@@ -57,6 +58,7 @@ const canonicalExamples = [
   '.opencode/skills/example/SKILL.md',
   '.opencode/skills/example.md',
   '.agents/skills/example/SKILL.md',
+  '.windsurf/skills/example/SKILL.md',
   '.cursor/commands/example.md',
   '.claude/commands/example.md',
   '.windsurf/workflows/example.md',
@@ -65,18 +67,24 @@ const canonicalExamples = [
   '.opencode/commands/example.md',
   '.devin/workflows/example.md',
   '.zed/commands/example.md',
+  '.cline/workflows/example.md',
+  '.clinerules/workflows/example.md',
   '.agents/workflows/example',
   '.agent/workflows/example',
   '.cursor/agents/example.md',
   '.claude/agents/example.md',
   '.opencode/agents/example.md',
   '.devin/agents/example.md',
+  '.codex/agents/example.toml',
   '.cursor/hooks.json',
   '.claude/settings.json',
   '.devin/hooks.v1.json',
   '.devin/config.json',
   '.github/hooks/example.json',
   '.codex/hooks.json',
+  '.agents/hooks.json',
+  '.cline/hooks/PreToolUse',
+  '.clinerules/hooks/PostToolUse.ps1',
   '.cursor/mcp.json',
   '.agents/mcp_config.json',
   '.agent/mcp_config.json',
@@ -85,6 +93,10 @@ const canonicalExamples = [
   '.devin/mcp_config.json',
   '.codex/config.toml',
   'opencode.json',
+  '.gemini/skills/example/SKILL.md',
+  '.gemini/commands/git/example.toml',
+  '.gemini/agents/example.md',
+  '.gemini/settings.json',
   '.kiro/steering/example.md',
   '.kiro/skills/example/SKILL.md',
   '.kiro/workflows/example.json',
@@ -473,6 +485,82 @@ const claudeEvents = [
   'ElicitationResult',
 ] as const;
 
+describe('Gemini CLI', () => {
+  const settings = JSON.stringify({
+    mcpServers: { github: { command: 'npx', args: ['-y', 'github-mcp'], env: { TOKEN: '$GITHUB_TOKEN' } } },
+    hooks: {
+      BeforeTool: [
+        {
+          matcher: 'run_shell_command',
+          hooks: [{ type: 'command', command: '$GEMINI_PROJECT_DIR/.gemini/hooks/guard.sh', name: 'guard' }],
+        },
+      ],
+      AfterTool: [{ matcher: 'write_file|replace', hooks: [{ type: 'command', command: 'npm run lint' }] }],
+      SessionStart: [{ hooks: [{ type: 'command', command: 'echo hi' }] }],
+    },
+  });
+
+  test('collects documented project paths as gemini-cli artifacts', () => {
+    const ctx = fakeContext({
+      'GEMINI.md': '# Project',
+      'packages/api/GEMINI.md': '# API',
+      '.gemini/settings.json': settings,
+      '.gemini/hooks/guard.sh': '#!/bin/sh',
+      '.gemini/agents/security-auditor.md': '---\nname: security-auditor\ndescription: Audits code\n---',
+      '.gemini/commands/git/commit.toml': 'prompt = "Write a commit message"',
+      '.gemini/skills/release/SKILL.md': '---\nname: release\ndescription: Release\n---',
+    });
+    expect(detectHarnesses(ctx)).toEqual(['antigravity', 'gemini-cli']);
+    expect(collectRules(ctx).map((a) => [a.path, a.toolId])).toEqual([
+      ['packages/api/GEMINI.md', 'gemini-cli'],
+    ]);
+    expect(collectSubagents(ctx).map((a) => a.toolId)).toEqual(['gemini-cli']);
+    expect(collectCommands(ctx).map((a) => a.path)).toEqual(['.gemini/commands/git/commit.toml']);
+    expect(collectSkills(ctx).map((a) => a.toolId)).toEqual(['gemini-cli']);
+    expect(collectMcpConfigs(ctx).map((a) => a.path)).toEqual(['.gemini/settings.json']);
+  });
+
+  test('normalizes hooks: BeforeTool gates, AfterTool gives feedback, $GEMINI_PROJECT_DIR resolves', async () => {
+    const ctx = fakeContext({ '.gemini/settings.json': settings, '.gemini/hooks/guard.sh': '#!/bin/sh' });
+    expect(readNormalizedHooks(ctx)).toMatchObject({
+      toolId: 'gemini-cli',
+      versionRequirement: 'not-required',
+      events: ['BeforeTool', 'AfterTool', 'SessionStart'],
+      gateEvents: ['BeforeTool'],
+      feedbackEvents: ['AfterTool'],
+      handlerCount: 3,
+      structuralErrors: [],
+      eventWarnings: [],
+    });
+    expect(await checkOutcomes(ctx, ['HKS-01', 'HKS-02', 'HKS-03', 'HKS-04', 'HKS-05'])).toEqual([
+      true,
+      true,
+      true,
+      true,
+      true,
+    ]);
+  });
+
+  test('ignores settings.json without hooks or MCP servers, but still detects the tool', () => {
+    const ctx = fakeContext({ '.gemini/settings.json': JSON.stringify({ model: { name: 'gemini-3-pro' } }) });
+    expect(collectHookConfigs(ctx)).toEqual([]);
+    expect(readNormalizedHooks(ctx)).toBeNull();
+    expect(mcpConfigPaths(ctx)).toEqual([]);
+    expect(detectHarnesses(ctx)).toEqual(['gemini-cli']);
+  });
+
+  test('rejects handler types Gemini CLI does not support', () => {
+    const ctx = fakeContext({
+      '.gemini/settings.json': JSON.stringify({
+        hooks: { BeforeTool: [{ hooks: [{ type: 'http', url: 'https://example.test' }] }] },
+      }),
+    });
+    expect(readNormalizedHooks(ctx)?.structuralErrors).toEqual([
+      'BeforeTool contains a handler with an unknown or missing type.',
+    ]);
+  });
+});
+
 describe('modern hook contract', () => {
   test('normalizes Copilot and Codex hook schemas with gate and feedback events', async () => {
     const copilot = fakeContext({
@@ -830,5 +918,62 @@ describe('modern hook contract', () => {
     const outcome = (await check('HKS-05')).run(ctx);
     expect(outcome.passed).toBe(true);
     expect(outcome.evidence).toContain('nothing to resolve');
+  });
+});
+
+describe('vendor path coverage (#179)', () => {
+  test('nested Cursor rule folders count as rules', () => {
+    const ctx = fakeContext({
+      '.cursor/rules/root.mdc': '---\ndescription: root\n---\n',
+      '.cursor/rules/frontend/components.mdc': '---\ndescription: ui\n---\n',
+      '.cursor/rules/frontend/notes.md': 'not a rule',
+    });
+    expect(collectRules(ctx).map((a) => [a.path, a.toolId])).toEqual([
+      ['.cursor/rules/frontend/components.mdc', 'cursor'],
+      ['.cursor/rules/root.mdc', 'cursor'],
+    ]);
+  });
+
+  test('nested OpenCode agents count as subagents', () => {
+    const ctx = fakeContext({ '.opencode/agents/team/reviewer.md': '# Reviewer' });
+    expect(collectSubagents(ctx).map((a) => [a.path, a.toolId])).toEqual([
+      ['.opencode/agents/team/reviewer.md', 'opencode'],
+    ]);
+  });
+
+  test('Cline workflows count as commands, not rules', () => {
+    const ctx = fakeContext({
+      '.cline/workflows/release.md': '# Release',
+      '.clinerules/workflows/deploy.md': '# Deploy',
+      '.clinerules/style.md': '# Style',
+    });
+    expect(collectCommands(ctx).map((a) => [a.path, a.toolId])).toEqual([
+      ['.cline/workflows/release.md', 'cline'],
+      ['.clinerules/workflows/deploy.md', 'cline'],
+    ]);
+    expect(collectRules(ctx).map((a) => a.path)).toEqual(['.clinerules/style.md']);
+  });
+
+  test('shared .agents/skills is attributed to Cline too', () => {
+    const tools = detectHarnesses(fakeContext({ '.agents/skills/review/SKILL.md': '# Review' }));
+    expect(tools).toContain('cline');
+  });
+
+  test('legacy .windsurf/skills counts as a Devin Local skill', () => {
+    const ctx = fakeContext({ '.windsurf/skills/review/SKILL.md': '# Review' });
+    expect(collectSkills(ctx).map((a) => [a.path, a.toolId])).toEqual([
+      ['.windsurf/skills/review/SKILL.md', 'devin'],
+    ]);
+    expect(detectHarnesses(ctx)).toEqual(['devin']);
+  });
+
+  test('Continue PR checks identify Continue without counting as artifacts', () => {
+    for (const file of ['.continue/checks/security.md', '.agents/checks/security.md']) {
+      const ctx = fakeContext({ [file]: '---\nname: Security\ndescription: x\n---\n' });
+      expect(detectHarnesses(ctx)).toEqual(['continue']);
+      expect(collectCommands(ctx)).toEqual([]);
+      expect(collectRules(ctx)).toEqual([]);
+    }
+    expect(detectHarnesses(fakeContext({ '.continue/checks/nested/x.md': '' }))).toEqual([]);
   });
 });

@@ -513,13 +513,13 @@ Descriptions ≥40 characters।
 to deploy or release; covers tagging, pipeline, rollback, smoke tests.»
 
 #### AGT-01 · Custom subagent defined — 3 pts {#agt-01}
-`.cursor/agents/`, `.claude/agents/`, `.opencode/agents/`, `.devin/agents/`, या scan root पर plugin `agents/` के अंतर्गत delegable subagent फ़ाइल। Copilot custom agents tool पहचानते हैं, लेकिन subagents नहीं गिने जाते।
+`.cursor/agents/`, `.claude/agents/`, `.opencode/agents/`, `.devin/agents/`, `.codex/agents/*.toml`, या scan root पर plugin `agents/` के अंतर्गत delegable subagent फ़ाइल। Copilot custom agents tool पहचानते हैं, लेकिन subagents नहीं गिने जाते।
 **सुधार:** primary agent को delegate करने वाले काम (planning, review, release) के लिए purpose-built subagent package करें — देखें
 [Subagents](./cursor-harness-surface#subagents-purpose-built-delegates)
 अध्याय 2 में।
 
 #### AGT-02 · Subagents declare name and description — 2 pts {#agt-02}
-हर subagent definition पर frontmatter में `name:` और `description:`।
+हर subagent definition में `name` और `description`: Markdown agents में frontmatter, Codex `.codex/agents/*.toml` agents में top-level keys।
 **सुधार:** parent agent केवल इन दो fields से decide करता है कि delegate करना है या नहीं;
 इनके बिना subagent कभी invoke नहीं होता।
 
@@ -533,6 +533,14 @@ Harness artifacts repository root से canonical path द्वारा औ�
 या `.cursor-plugin/plugin.json`) default `skills/`, `commands/`, `agents/`, और `hooks/hooks.json` को tool-canonical
 equivalents के रूप में पहचाना जाता है; tree में कहीं और nested plugin manifest इस aliasing को enable नहीं करते। किसी अन्य नाम वाली generic root पर यह नियम लागू नहीं होता। Evidence हमेशा पढ़े गए
 physical path का उपयोग करता है।
+
+**Antigravity, Cline और OpenCode.** Antigravity का `.agents/hooks.json` named hooks का map है;
+हर enabled hook के events जोड़े जाते हैं, `PreToolUse` gate (HKS-03) और `PostToolUse` या `Stop`
+feedback (HKS-04) गिना जाता है। `"enabled": false` वाले hooks कुछ register नहीं करते। Cline hooks
+`.cline/hooks/` या `.clinerules/hooks/` में हर event के लिए एक script हैं, जिनका नाम event पर होता है
+(`PreToolUse`, या Windows पर `PreToolUse.ps1`); `PreToolUse` gate है, `PostToolUse` या `TaskComplete`
+feedback, और folder की बाकी files ignore होती हैं। Executable bit check नहीं होता। `.opencode/plugins/*.{ts,js}`
+में OpenCode plugins code हैं: वे OpenCode को पहचानते हैं, पर इस dimension में नहीं गिने जाते।
 
 #### HKS-01 · Hooks configuration present and valid JSON — 4 pts {#hks-01}
 `.cursor/hooks.json`, `.claude/settings.json` (`hooks` key), `.github/hooks/*.json`, `.codex/hooks.json` या `.codex/config.toml` में inline `[[hooks.*]]`, scan root पर plugin `hooks/hooks.json`, `.devin/hooks.v1.json` (standalone

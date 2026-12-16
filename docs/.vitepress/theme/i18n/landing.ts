@@ -160,7 +160,7 @@ export const LANDING: Record<LocaleId, LandingCopy> = {
       lede: 'Every release is run on a public corpus of open-source projects pinned to exact commits, and a sample was checked against a blind human review. All reports are public, so you can see how projects like yours score.',
       stats: [
         { value: '5,900+', label: 'public repositories scored' },
-        { value: '11', label: 'AI coding tools recognized' },
+        { value: '12', label: 'AI coding tools recognized' },
         { value: '36', label: 'checks across 6 dimensions' },
         { value: '0', label: 'LLM calls, network requests or sign-ups' },
       ],
@@ -200,8 +200,8 @@ export const LANDING: Record<LocaleId, LandingCopy> = {
     },
     tools: {
       eyebrow: 'Works with',
-      title: '11 AI coding tools, plus AGENTS.md',
-      lede: 'One harness, one maturity model, many tools. Harness Score reads the native config of the 11 tools below (Devin Local includes legacy Windsurf files), and any tool that reads AGENTS.md benefits from the tool-agnostic checks.',
+      title: '12 AI coding tools, plus AGENTS.md',
+      lede: 'One harness, one maturity model, many tools. Harness Score reads the native config of the 12 tools below (Devin Local includes legacy Windsurf files), and any tool that reads AGENTS.md benefits from the tool-agnostic checks.',
       cta: 'Learn about multi-harness support →',
     },
     showcase: {
@@ -329,7 +329,7 @@ export const LANDING: Record<LocaleId, LandingCopy> = {
       lede: 'Cada versão roda num corpus público de projetos open-source fixados em commits exatos, e uma amostra foi conferida por uma revisão humana às cegas. Todos os relatórios são públicos: veja como projetos parecidos com o seu pontuam.',
       stats: [
         { value: '5.900+', label: 'repositórios públicos avaliados' },
-        { value: '11', label: 'ferramentas de IA reconhecidas' },
+        { value: '12', label: 'ferramentas de IA reconhecidas' },
         { value: '36', label: 'verificações em 6 dimensões' },
         { value: '0', label: 'chamadas a LLM, requisições de rede ou cadastros' },
       ],
@@ -369,8 +369,8 @@ export const LANDING: Record<LocaleId, LandingCopy> = {
     },
     tools: {
       eyebrow: 'Funciona com',
-      title: '11 ferramentas de código com IA, e mais o AGENTS.md',
-      lede: 'Um harness, um modelo de maturidade, várias ferramentas. O Harness Score lê a config nativa das 11 ferramentas abaixo (Devin Local inclui os arquivos legados do Windsurf), e qualquer ferramenta que lê AGENTS.md aproveita as verificações agnósticas.',
+      title: '12 ferramentas de código com IA, e mais o AGENTS.md',
+      lede: 'Um harness, um modelo de maturidade, várias ferramentas. O Harness Score lê a config nativa das 12 ferramentas abaixo (Devin Local inclui os arquivos legados do Windsurf), e qualquer ferramenta que lê AGENTS.md aproveita as verificações agnósticas.',
       cta: 'Saiba mais sobre multi-harness →',
     },
     showcase: {
@@ -498,7 +498,7 @@ export const LANDING: Record<LocaleId, LandingCopy> = {
       lede: 'Cada versión se ejecuta sobre un corpus público de proyectos open source fijados en commits exactos, y una muestra se contrastó con una revisión humana a ciegas. Todos los informes son públicos: mira cómo puntúan proyectos como el tuyo.',
       stats: [
         { value: '5.900+', label: 'repositorios públicos evaluados' },
-        { value: '11', label: 'herramientas de IA reconocidas' },
+        { value: '12', label: 'herramientas de IA reconocidas' },
         { value: '36', label: 'checks en 6 dimensiones' },
         { value: '0', label: 'llamadas a LLM, peticiones de red o registros' },
       ],
@@ -538,8 +538,8 @@ export const LANDING: Record<LocaleId, LandingCopy> = {
     },
     tools: {
       eyebrow: 'Funciona con',
-      title: '11 herramientas de código con IA, más AGENTS.md',
-      lede: 'Un harness, un modelo de madurez, muchas herramientas. Harness Score lee la config nativa de las 11 herramientas de abajo (Devin Local incluye los archivos legados de Windsurf), y cualquier herramienta que lea AGENTS.md aprovecha las verificaciones agnósticas.',
+      title: '12 herramientas de código con IA, más AGENTS.md',
+      lede: 'Un harness, un modelo de madurez, muchas herramientas. Harness Score lee la config nativa de las 12 herramientas de abajo (Devin Local incluye los archivos legados de Windsurf), y cualquier herramienta que lea AGENTS.md aprovecha las verificaciones agnósticas.',
       cta: 'Más sobre multi-harness →',
     },
     showcase: {
@@ -667,7 +667,7 @@ export const LANDING: Record<LocaleId, LandingCopy> = {
       lede: '每个版本都会在固定到具体 commit 的公开开源项目语料上运行，并抽样与盲评人工审查进行了对照。所有报告公开可查，你可以看到与你相似的项目得分如何。',
       stats: [
         { value: '5,900+', label: '个公开仓库已评分' },
-        { value: '11', label: '种 AI 编码工具可识别' },
+        { value: '12', label: '种 AI 编码工具可识别' },
         { value: '36', label: '项检查，覆盖 6 个维度' },
         { value: '0', label: '次 LLM 调用、网络请求或注册' },
       ],
@@ -707,8 +707,8 @@ export const LANDING: Record<LocaleId, LandingCopy> = {
     },
     tools: {
       eyebrow: '兼容',
-      title: '11 种 AI 编码工具，外加 AGENTS.md',
-      lede: '一个 harness、一个成熟度模型、多种工具。Harness Score 读取下方 11 种工具的原生配置（Devin Local 包含旧版 Windsurf 文件），任何读取 AGENTS.md 的工具也能受益于与工具无关的检查。',
+      title: '12 种 AI 编码工具，外加 AGENTS.md',
+      lede: '一个 harness、一个成熟度模型、多种工具。Harness Score 读取下方 12 种工具的原生配置（Devin Local 包含旧版 Windsurf 文件），任何读取 AGENTS.md 的工具也能受益于与工具无关的检查。',
       cta: '了解多 harness 支持 →',
     },
     showcase: {
@@ -836,7 +836,7 @@ export const LANDING: Record<LocaleId, LandingCopy> = {
       lede: 'हर रिलीज़ खास commits पर पिन किए गए ओपन-सोर्स प्रोजेक्ट्स के एक सार्वजनिक कॉर्पस पर चलती है, और एक नमूने को ब्लाइंड मानवीय समीक्षा से मिलाया गया। सभी रिपोर्ट सार्वजनिक हैं: देखें कि आप जैसे प्रोजेक्ट कैसा स्कोर करते हैं।',
       stats: [
         { value: '5,900+', label: 'सार्वजनिक रिपॉज़िटरी स्कोर की गईं' },
-        { value: '11', label: 'AI कोडिंग टूल पहचाने जाते हैं' },
+        { value: '12', label: 'AI कोडिंग टूल पहचाने जाते हैं' },
         { value: '36', label: 'चेक, 6 आयामों में' },
         { value: '0', label: 'LLM कॉल, नेटवर्क रिक्वेस्ट या साइन-अप' },
       ],
@@ -876,8 +876,8 @@ export const LANDING: Record<LocaleId, LandingCopy> = {
     },
     tools: {
       eyebrow: 'संगत',
-      title: '11 AI coding tools, साथ में AGENTS.md',
-      lede: 'एक harness, एक परिपक्वता मॉडल, कई tools। Harness Score नीचे दिए 11 tools का native config पढ़ता है (Devin Local में legacy Windsurf files शामिल हैं), और AGENTS.md पढ़ने वाला कोई भी tool tool-agnostic checks का लाभ उठाता है।',
+      title: '12 AI coding tools, साथ में AGENTS.md',
+      lede: 'एक harness, एक परिपक्वता मॉडल, कई tools। Harness Score नीचे दिए 12 tools का native config पढ़ता है (Devin Local में legacy Windsurf files शामिल हैं), और AGENTS.md पढ़ने वाला कोई भी tool tool-agnostic checks का लाभ उठाता है।',
       cta: 'Multi-harness समर्थन →',
     },
     showcase: {
@@ -934,6 +934,7 @@ export const SUPPORTED_TOOLS = [
   'OpenCode',
   'Devin Local',
   'Antigravity',
+  'Gemini CLI',
   'Kiro',
   'Zed',
 ] as const;

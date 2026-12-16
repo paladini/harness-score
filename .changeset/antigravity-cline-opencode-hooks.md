@@ -1,0 +1,5 @@
+---
+"harness-score": minor
+---
+
+**Hooks: recognize Antigravity and Cline hooks, detect OpenCode plugins.** HKS-01..05 now read Antigravity's `.agents/hooks.json` (named hooks with an optional `enabled` flag; `PreToolUse` is a gate, `PostToolUse` and `Stop` are feedback) and Cline's file-per-event hooks in `.cline/hooks/` and `.clinerules/hooks/` (`PreToolUse`, or `PreToolUse.ps1` on Windows; `PreToolUse` is a gate, `PostToolUse` and `TaskComplete` are feedback). User scope adds `~/.gemini/config/hooks.json`, `~/.cline/hooks/` and `~/Documents/Cline/Hooks/`. OpenCode plugins in `.opencode/plugins/*.{ts,js}` (and `~/.config/opencode/plugins/`) now identify OpenCode, but are not scored as hooks because they are code with no declarative contract. Repositories that only had these hooks can score higher on the Hooks & Guardrails dimension; nothing else changes. Fixes [#178](https://github.com/paladini/harness-score/issues/178), part of [#44](https://github.com/paladini/harness-score/issues/44).

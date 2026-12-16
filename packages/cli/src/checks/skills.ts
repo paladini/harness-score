@@ -53,7 +53,7 @@ export const skillChecks: Check[] = [
     title: 'Explicit workflows/commands defined',
     points: 3,
     remediation:
-      'Add explicit workflow/command entry points (.cursor/commands/, .windsurf/workflows/, .claude/commands/, .continue/prompts/, .github/prompts/, .opencode/commands/, .devin/workflows/, …) for workflows you trigger intentionally.',
+      'Add explicit workflow/command entry points (.cursor/commands/, .windsurf/workflows/, .claude/commands/, .continue/prompts/, .github/prompts/, .opencode/commands/, .devin/workflows/, .gemini/commands/, …) for workflows you trigger intentionally.',
     run(ctx) {
       const commands = collectCommands(ctx);
       return commands.length > 0
@@ -61,7 +61,7 @@ export const skillChecks: Check[] = [
         : {
             passed: false,
             evidence:
-              'No command/workflow files found (.cursor/commands, .windsurf/workflows, .claude/commands, .continue/prompts, .github/prompts, .opencode/commands, .devin/workflows, plugin commands/, …).',
+              'No command/workflow files found (.cursor/commands, .windsurf/workflows, .claude/commands, .continue/prompts, .github/prompts, .opencode/commands, .devin/workflows, .gemini/commands, plugin commands/, …).',
           };
     },
   },

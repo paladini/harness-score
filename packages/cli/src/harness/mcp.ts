@@ -11,6 +11,9 @@ export function mcpConfigPaths(ctx: ScanContext): string[] {
       if (/opencode\.jsonc?$/.test(artifact.canonicalPath)) {
         return /["']mcp["']\s*:/.test(content);
       }
+      if (/\.gemini\/settings\.json$/.test(artifact.canonicalPath)) {
+        return /"mcpServers"\s*:/.test(content);
+      }
       return true;
     })
     .map((artifact) => artifact.path);

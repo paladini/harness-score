@@ -12,7 +12,7 @@ Runs locally in seconds: no AI, no network, no sign-up.
 AI-assisted development: `AGENTS.md`, rules, skills, commands, subagents,
 hooks, tests/linters/types, CI, and secret hygiene. It recognizes Claude Code,
 Cursor / Grok Build, GitHub Copilot, Codex, Devin Local (including legacy
-Windsurf files), Cline, Continue, OpenCode, Antigravity, Kiro, and Zed, and its
+Windsurf files), Cline, Continue, OpenCode, Antigravity, Gemini CLI, Kiro, and Zed, and its
 tool-agnostic checks help any tool that reads `AGENTS.md`. Per-tool coverage is
 in the [support matrix](https://paladini.github.io/harness-score/guide/multi-harness#supported-tools).
 It scores 36 checks
