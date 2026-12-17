@@ -658,6 +658,10 @@ describe('hook checks', () => {
       expect((await run({ '.codex/rules/default.rules': rule('prompt') })).passed).toBe(true);
       expect((await run({ '.codex/rules/default.rules': rule('allow') })).passed).toBe(false);
       expect((await run({ '.codex/rules/default.rules': '# decision = "forbidden"\n' })).passed).toBe(false);
+      const trailing = 'prefix_rule(pattern = ["ls"], decision = "allow")  # was decision = "forbidden"\n';
+      expect((await run({ '.codex/rules/default.rules': trailing })).passed).toBe(false);
+      const hashInString = 'prefix_rule(pattern = ["echo", "#x"], decision = "forbidden")\n';
+      expect((await run({ '.codex/rules/default.rules': hashInString })).passed).toBe(true);
     });
 
     test('passes on OpenCode V2 permissions and V1 permission, including JSONC and agents', async () => {
