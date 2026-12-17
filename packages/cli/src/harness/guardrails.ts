@@ -1,5 +1,6 @@
 import type { ScanContext } from '../types.js';
 import { compareLexically, safeJsonParse } from '../util.js';
+import { CODEX_RULES_PATH } from './registry.js';
 
 /**
  * A declarative guardrail: a committed permission or sandbox rule that a tool
@@ -69,12 +70,23 @@ function detectClaude(content: string): string | null {
   return found.length > 0 ? found.join(', ') : null;
 }
 
+/** Drop a `#` comment that is outside a string literal (Starlark). */
+function stripStarlarkComment(line: string): string {
+  let quote: string | null = null;
+  for (let i = 0; i < line.length; i += 1) {
+    const ch = line[i]!;
+    if (quote) {
+      if (ch === '\\') i += 1;
+      else if (ch === quote) quote = null;
+    } else if (ch === '"' || ch === "'") quote = ch;
+    else if (ch === '#') return line.slice(0, i);
+  }
+  return line;
+}
+
 /** Codex: a `prefix_rule(...)` whose decision is `forbidden` or `prompt`. */
 function detectCodexRules(content: string): string | null {
-  const code = content
-    .split(/\r?\n/)
-    .map((line) => line.replace(/^\s*#.*$/, ''))
-    .join('\n');
+  const code = content.split(/\r?\n/).map(stripStarlarkComment).join('\n');
   const decisions = [...code.matchAll(/\bdecision\s*=\s*["'](forbidden|prompt)["']/g)].map((m) => m[1]!);
   if (decisions.length === 0 || !/\bprefix_rule\s*\(/.test(code)) return null;
   return `${decisions.length} prefix_rule decision(s): ${[...new Set(decisions)].sort().join(', ')}`;
@@ -122,7 +134,7 @@ function detectKiroSandbox(content: string): string | null {
  */
 const GUARDRAIL_SPECS: GuardrailSpec[] = [
   { pathRegex: /(^|\/)\.claude\/settings\.json$/, detect: detectClaude },
-  { pathRegex: /(^|\/)\.codex\/rules\/[^/]+\.rules$/, detect: detectCodexRules },
+  { pathRegex: CODEX_RULES_PATH, detect: detectCodexRules },
   { pathRegex: /(^|\/)opencode\.jsonc?$/, detect: detectOpencode },
   { pathRegex: /(^|\/)\.kiro\/settings\/sandbox\.json$/, detect: detectKiroSandbox },
 ];
