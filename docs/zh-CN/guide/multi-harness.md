@@ -72,7 +72,7 @@ Harness Score 会跳过整个 `.devbox/` 目录（包括符号链接），因此
 而最重要的工件**本就与工具无关**：测试、CI 流水线、linter、类型检查器、`.gitignore`、锁文件与 `SECURITY.md`，无论使用哪种工具，得分方式相同。
 
 ::: tip 某工具列较稀疏并非扣分
-Hooks 只是六个维度之一。如果仓库所用工具没有扫描器可读取的 hook 格式（目前为 Continue、OpenCode、Zed、JetBrains Junie、Kilo Code、Windsurf 旧版的 `.windsurf/hooks.json`，以及 Grok Build 的 `.grok/` 目录），只要 rules、传感器和 CI 足够强，仍可达到 L3。L4 需要 gate hooks，目前可以来自 Cursor、Claude Code、Copilot、Codex、Devin、Antigravity、Cline、Gemini CLI、Kiro 或 Windsurf 的配置。
+Hooks 只是六个维度之一。如果仓库所用工具没有扫描器可读取的 hook 格式（目前为 Continue、OpenCode、Zed、JetBrains Junie、Kilo Code、Windsurf 旧版的 `.windsurf/hooks.json`，以及 Grok Build 的 `.grok/` 目录），只要 rules、传感器和 CI 足够强，仍可达到 L3。L4 需要 gate hooks，目前可以来自 Cursor、Claude Code、Copilot、Codex、Devin、Antigravity、Cline、Gemini CLI 或 Kiro 的配置。
 :::
 
 ## 一次构建 harness

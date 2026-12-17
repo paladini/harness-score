@@ -73,7 +73,7 @@ Root context files (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`) हर tool के �
 और सबसे महत्वपूर्ण artifacts **tool-agnostic** हैं: tests, CI pipelines, linters, type checkers, `.gitignore`, lockfiles, और `SECURITY.md` — कौन सा tool उपयोग करें, score समान।
 
 ::: tip किसी tool का column sparse होना penalty नहीं है
-Hooks छह में से सिर्फ़ एक dimension हैं। जिस repository के tools का hook format scanner नहीं पढ़ता (आज Continue, OpenCode, Zed, JetBrains Junie, Kilo Code, Windsurf का legacy `.windsurf/hooks.json` और Grok Build का `.grok/` folder), वह भी मज़बूत rules, sensors और CI से L3 तक पहुँच सकती है। L4 के लिए gate hooks चाहिए, जो आज Cursor, Claude Code, Copilot, Codex, Devin, Antigravity, Cline, Gemini CLI, Kiro या Windsurf configurations से आ सकते हैं।
+Hooks छह में से सिर्फ़ एक dimension हैं। जिस repository के tools का hook format scanner नहीं पढ़ता (आज Continue, OpenCode, Zed, JetBrains Junie, Kilo Code, Windsurf का legacy `.windsurf/hooks.json` और Grok Build का `.grok/` folder), वह भी मज़बूत rules, sensors और CI से L3 तक पहुँच सकती है। L4 के लिए gate hooks चाहिए, जो आज Cursor, Claude Code, Copilot, Codex, Devin, Antigravity, Cline, Gemini CLI या Kiro configurations से आ सकते हैं।
 :::
 
 ## अपना harness एक बार बनाएँ

@@ -115,7 +115,7 @@ Root context files (`AGENTS.md`, `AGENT.md`, `AGENTS.local.md`, `CLAUDE.md`, `GE
 And the most important artifacts are **tool-agnostic** anyway: tests, CI pipelines, linters, type checkers, `.gitignore`, lockfiles, and `SECURITY.md` score the same no matter which tool you use.
 
 ::: tip A tool's column being sparse is not a penalty
-Hooks are only one dimension of six. A repository whose tools have no hook format the scanner reads (today Continue, OpenCode, Zed, JetBrains Junie, Kilo Code, Windsurf's legacy `.windsurf/hooks.json`, and Grok Build's `.grok/` folder) still climbs to L3 with strong rules, sensors, and CI. L4 requires gate hooks, which today can come from Cursor, Claude Code, Copilot, Codex, Devin, Antigravity, Cline, Gemini CLI, Kiro, or Windsurf configurations.
+Hooks are only one dimension of six. A repository whose tools have no hook format the scanner reads (today Continue, OpenCode, Zed, JetBrains Junie, Kilo Code, Windsurf's legacy `.windsurf/hooks.json`, and Grok Build's `.grok/` folder) still climbs to L3 with strong rules, sensors, and CI. L4 requires gate hooks, which today can come from Cursor, Claude Code, Copilot, Codex, Devin, Antigravity, Cline, Gemini CLI, or Kiro configurations.
 :::
 
 ## Building your harness once

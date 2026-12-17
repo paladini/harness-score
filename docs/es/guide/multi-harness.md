@@ -112,7 +112,7 @@ Archivos de contexto en raíz (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`) cuentan pa
 Y los artefactos más importantes son **agnósticos de herramienta**: tests, CI, linters, type checkers, `.gitignore`, lockfiles y `SECURITY.md` puntúan igual sin importar la herramienta.
 
 ::: tip Columna escasa de una herramienta no es penalización
-Los hooks son solo una dimensión de seis. Un repositorio cuyas herramientas no tienen un formato de hook que el escáner lea (hoy Continue, OpenCode, Zed, JetBrains Junie, Kilo Code, el `.windsurf/hooks.json` legacy de Windsurf y la carpeta `.grok/` de Grok Build) aún sube a L3 con rules, sensores y CI fuertes. L4 requiere gate hooks, que hoy pueden venir de configuraciones de Cursor, Claude Code, Copilot, Codex, Devin, Antigravity, Cline, Gemini CLI, Kiro o Windsurf.
+Los hooks son solo una dimensión de seis. Un repositorio cuyas herramientas no tienen un formato de hook que el escáner lea (hoy Continue, OpenCode, Zed, JetBrains Junie, Kilo Code, el `.windsurf/hooks.json` legacy de Windsurf y la carpeta `.grok/` de Grok Build) aún sube a L3 con rules, sensores y CI fuertes. L4 requiere gate hooks, que hoy pueden venir de configuraciones de Cursor, Claude Code, Copilot, Codex, Devin, Antigravity, Cline, Gemini CLI o Kiro.
 :::
 
 ## Construyendo el harness una vez

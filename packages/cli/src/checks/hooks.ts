@@ -1,3 +1,4 @@
+import { findDeclarativeGuardrails } from '../harness/guardrails.js';
 import { hookCommandPathsResolve, readNormalizedHooks } from '../harness/hooks.js';
 import type { Check } from '../types.js';
 
@@ -65,21 +66,30 @@ export const hookChecks: Check[] = [
   {
     id: 'HKS-03',
     dimension: 'hooks',
-    title: 'Gate hook guards risky operations',
+    title: 'Risky operations are gated',
     points: 4,
     remediation:
-      'Register a gate hook (Cursor: beforeShellExecution / beforeMCPExecution / preToolUse / beforeReadFile; Claude Code, Codex, Devin, or Copilot: PreToolUse / PermissionRequest / preToolUse; Antigravity or Cline: PreToolUse; Gemini CLI: BeforeTool; Kiro: PreToolUse / PermissionRequest) that guards destructive operations.',
+      'Register a gate hook (Cursor: beforeShellExecution / beforeMCPExecution / preToolUse / beforeReadFile; Claude Code, Codex, Devin, or Copilot: PreToolUse / PermissionRequest / preToolUse; Antigravity or Cline: PreToolUse; Gemini CLI: BeforeTool; Kiro: PreToolUse / PermissionRequest), or commit a declarative guardrail: Claude Code permissions.deny / permissions.ask or sandbox.enabled in .claude/settings.json, Codex .codex/rules/*.rules with decision "forbidden" or "prompt", OpenCode ask/deny permission rules in opencode.json, or Kiro .kiro/settings/sandbox.json with "enabled": true.',
     run(ctx) {
       const hooks = readNormalizedHooks(ctx);
-      if (!hooks) {
-        return { passed: false, evidence: 'No parseable hooks configuration.' };
+      if (hooks && hooks.gateEvents.length > 0) {
+        return { passed: true, evidence: `Gate hook(s) registered on: ${hooks.gateEvents.join(', ')}.` };
       }
-      return hooks.gateEvents.length > 0
-        ? { passed: true, evidence: `Gate hook(s) registered on: ${hooks.gateEvents.join(', ')}.` }
-        : {
-            passed: false,
-            evidence: `No gate hooks registered in ${hooks.source}.`,
-          };
+      const guardrails = findDeclarativeGuardrails(ctx);
+      if (guardrails.length > 0) {
+        const first = guardrails[0]!;
+        const more = guardrails.length > 1 ? ` (+${guardrails.length - 1} more file(s))` : '';
+        return {
+          passed: true,
+          evidence: `Declarative guardrail in ${first.source}: ${first.detail}${more}.`,
+        };
+      }
+      return {
+        passed: false,
+        evidence: hooks
+          ? `No gate hooks registered in ${hooks.source}, and no declarative permission or sandbox rules found.`
+          : 'No gate hooks, and no declarative permission or sandbox rules found.',
+      };
     },
   },
   {
