@@ -572,7 +572,7 @@ Claude Code/Codex：`PostToolUse`；Devin：`PostToolUse` 或 `Stop`；Copilot�
 ### Sensors & Feedback (20 pts)
 
 #### SNS-01 · Test runner configured — 6 pts {#sns-01}
-存在真实的测试脚本/配置（vitest、jest、pytest、go test、cargo test、
+存在真实的测试脚本/配置（vitest、jest、pytest、go test、cargo test、根目录 `pubspec.yaml` 中的 `flutter_test` 或 Dart `test` 包、
 文件加载 `node:test` 时的 `node --test`、phpunit.xml、pest.php 等），或在 Composer 中声明的测试包
 （`phpunit/phpunit`、`pestphp/pest` 等）。
 对于根目录包含 `Cargo.toml` 的 Cargo 项目，`src/**/*.rs` 中由 `#[test]` 标记的
@@ -584,7 +584,7 @@ Rust 函数会被视为静态测试证据。它们可以位于 `#[cfg(test)]` �
 测试是智能体验证自身工作的方式。
 
 #### SNS-02 · Linter configured — 5 pts {#sns-02}
-eslint/biome、ruff、golangci-lint、rubocop、phpcs/rector 或等价工具。
+eslint/biome、ruff、golangci-lint、rubocop、phpcs/rector、含 `include:` 或 `linter:` 的 Dart `analysis_options.yaml` 或等价工具。
 在 `build.gradle.kts` 中应用 Checkstyle、ktlint 或 detekt 插件也可通过此检查。
 **修复：** 能用 lint rule 表达的约定就不再需要文字说明。
 
@@ -595,7 +595,7 @@ tsconfig（理想情况下 `strict: true`）、mypy/pyright/ty、phpstan/psalm�
 [第 4 章](./sensors-feedback#type-checking-the-free-sensor)。
 
 #### SNS-04 · Formatter configured — 3 pts {#sns-04}
-prettier/biome/oxfmt、black/ruff-format、gofmt/rustfmt、pint 或 php-cs-fixer
+prettier/biome/oxfmt、black/ruff-format、gofmt/rustfmt/dart format、pint 或 php-cs-fixer
 （无配置文件时，`composer.json` 中的 `laravel/pint` 也算）。
 在 `build.gradle.kts` 中应用 Spotless 插件也可通过此检查。Gradle 传感器检查覆盖根项目以及通过字面量 `include(...)` 声明的子项目，包括用 `projectDir = file("...")` 映射的目录。检查可解析 `gradle/libs.versions.toml` 中的 `libs.plugins` 别名，以及 `testImplementation(...)` 所用的 JUnit 或 Kotlin Test 别名。
 **修复：** diff 中的格式噪音会掩盖审查中的真实错误。
@@ -654,7 +654,7 @@ AGENTS.md、rules 与 hooks 配置中无 token 特征。
 **修复：** 这些文件每次会话都会加载进模型上下文 — 其中的 key 按设计会被泄露。
 
 #### HYG-07 · Lockfile committed — 3 pts {#hyg-07}
-package-lock.json、uv.lock、Cargo.lock、go.sum、pdm.lock、pylock.toml 或等价 lockfile。
+package-lock.json、uv.lock、Cargo.lock、go.sum、pubspec.lock、pdm.lock、pylock.toml 或等价 lockfile。
 npm-shrinkwrap.json 也计入，但 npm v12 起不再读取它，因此只在 npm 11 及更早版本中锁定安装。
 **修复：** 可复现安装意味着传感器在各处测试同一依赖树。
 

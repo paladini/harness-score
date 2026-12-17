@@ -970,6 +970,32 @@ describe('ci checks', () => {
     expect((await check('CI-03')).run(ctx).passed).toBe(true);
   });
 
+  test.each([
+    ['flutter test --coverage', 'flutter analyze'],
+    ['dart test', 'dart analyze --fatal-infos'],
+  ])('CI-02 and CI-03 recognize Dart and Flutter sensors (%s, %s)', async (testCmd, lintCmd) => {
+    const ctx = fakeContext({
+      '.github/workflows/ci.yml': `jobs:\n  check:\n    steps:\n      - run: ${lintCmd}\n      - run: ${testCmd}`,
+    });
+    expect((await check('CI-02')).run(ctx).passed).toBe(true);
+    expect((await check('CI-03')).run(ctx).passed).toBe(true);
+  });
+
+  test.each([
+    'run: npm run analyze-bundle',
+    'run: dart run tool/check.dart analyze',
+    'run: ./scripts/run-flutter analyze',
+  ])('CI-03 does not treat other analyze commands as Dart lint: %s', async (workflow) => {
+    const ctx = fakeContext({ '.github/workflows/ci.yml': workflow });
+    expect((await check('CI-03')).run(ctx).passed).toBe(false);
+  });
+
+  test('CI-02 does not credit a Dart file path followed by "test" as dart test', async () => {
+    const ctx = fakeContext({ '.github/workflows/ci.yml': 'run: dart run tool/check.dart test' });
+    // The generic \btest\b alternative still matches; the evidence must not claim `dart test`.
+    expect((await check('CI-02')).run(ctx).evidence).not.toContain('dart test');
+  });
+
   test('CI-02 and CI-03 ignore workflow labels and inspect only executed commands', async () => {
     const testLabel = fakeContext({
       '.github/workflows/ci.yml':
@@ -1649,9 +1675,16 @@ describe('hygiene checks', () => {
     ['npm-shrinkwrap.json', 'package.json', JSON.stringify({ name: 'x' })],
     ['pdm.lock', 'pyproject.toml', '[project]\nname = "x"\n'],
     ['pylock.toml', 'pyproject.toml', '[project]\nname = "x"\n'],
+    ['pubspec.lock', 'pubspec.yaml', 'name: x\n'],
   ])('HYG-07 accepts %s as the lockfile for %s', async (lockfile, manifest, content) => {
     const ctx = fakeContext({ [manifest]: content, [lockfile]: '' });
     expect((await check('HYG-07')).run(ctx)).toMatchObject({ passed: true, evidence: `Found ${lockfile}.` });
+  });
+
+  test('HYG-07 expects pubspec.lock for a Dart package', async () => {
+    const outcome = (await check('HYG-07')).run(fakeContext({ 'pubspec.yaml': 'name: app\n' }));
+    expect(outcome.passed).toBe(false);
+    expect(outcome.evidence).toContain('pubspec.lock');
   });
 });
 
@@ -1735,6 +1768,89 @@ describe('sensor checks', () => {
     const outcome = (await check('SNS-03')).run(ctx);
     expect(outcome.passed).toBe(true);
     expect(outcome.evidence).toContain('go');
+  });
+
+  describe('Dart and Flutter', () => {
+    const flutterPubspec = [
+      'name: app',
+      'environment:',
+      '  sdk: ">=3.1.0 <4.0.0"',
+      'dependencies:',
+      '  flutter:',
+      '    sdk: flutter',
+      '  # test: ^1.0.0 (commented out)',
+      'dev_dependencies:',
+      '  flutter_test:',
+      '    sdk: flutter',
+      '  flutter_lints: ^6.0.0',
+      'flutter:',
+      '  uses-material-design: true',
+    ].join('\n');
+
+    test('detects the dart ecosystem from a root pubspec.yaml', () => {
+      expect(detectEcosystems(fakeContext({ 'pubspec.yaml': 'name: app\n' }))).toEqual(['dart']);
+    });
+
+    test('SNS-01 recognizes flutter_test in dev_dependencies', async () => {
+      const outcome = (await check('SNS-01')).run(fakeContext({ 'pubspec.yaml': flutterPubspec }));
+      expect(outcome.passed).toBe(true);
+      expect(outcome.evidence).toContain('flutter_test in pubspec.yaml (flutter test)');
+    });
+
+    test('SNS-01 recognizes the test package for pure Dart', async () => {
+      const ctx = fakeContext({
+        'pubspec.yaml': 'name: cli\ndev_dependencies:\n  lints: ^6.0.0\n  test: ^1.25.0\n',
+      });
+      const outcome = (await check('SNS-01')).run(ctx);
+      expect(outcome.passed).toBe(true);
+      expect(outcome.evidence).toContain('test package in pubspec.yaml (dart test)');
+    });
+
+    test.each([
+      ['a commented-out entry', 'name: app\ndev_dependencies:\n  # test: ^1.25.0\n  lints: ^6.0.0\n'],
+      ['dependency_overrides', 'name: app\ndependency_overrides:\n  test: ^1.25.0\n'],
+      ['a nested key', 'name: app\ndev_dependencies:\n  build_runner:\n    test: true\n'],
+      ['a top-level key', 'name: app\ntest: true\n'],
+    ])('SNS-01 ignores test in %s', async (_label, pubspec) => {
+      expect((await check('SNS-01')).run(fakeContext({ 'pubspec.yaml': pubspec })).passed).toBe(false);
+    });
+
+    test('SNS-01 does not read pubspec.yaml files below the root', async () => {
+      const ctx = fakeContext({ 'packages/a/pubspec.yaml': flutterPubspec });
+      expect((await check('SNS-01')).run(ctx).passed).toBe(false);
+    });
+
+    test.each([
+      ['include', 'include: package:flutter_lints/flutter.yaml\n'],
+      ['linter rules', 'linter:\n  rules:\n    - prefer_single_quotes\n'],
+    ])('SNS-02 recognizes analysis_options.yaml with %s', async (_label, options) => {
+      const ctx = fakeContext({ 'pubspec.yaml': 'name: app\n', 'analysis_options.yaml': options });
+      const outcome = (await check('SNS-02')).run(ctx);
+      expect(outcome.passed).toBe(true);
+      expect(outcome.evidence).toContain('analysis_options.yaml (Dart analyzer lints)');
+    });
+
+    test('SNS-02 ignores analysis_options.yaml with only analyzer settings', async () => {
+      const ctx = fakeContext({
+        'pubspec.yaml': 'name: app\n',
+        'analysis_options.yaml': 'analyzer:\n  exclude:\n    - build/**\n',
+      });
+      expect((await check('SNS-02')).run(ctx).passed).toBe(false);
+    });
+
+    test('SNS-03 and SNS-04 treat Dart as compiler-enforced with a built-in formatter', async () => {
+      const ctx = fakeContext({ 'pubspec.yaml': 'name: app\n' });
+      expect((await check('SNS-03')).run(ctx).evidence).toContain('dart');
+      expect((await check('SNS-04')).run(ctx).evidence).toContain('dart format (built into Dart SDK)');
+    });
+
+    test('SNS-05 counts *_test.dart files outside a test/ directory', async () => {
+      const ctx = fakeContext({
+        'pubspec.yaml': 'name: app\n',
+        'lib/src/parser_test.dart': 'void main() {}',
+      });
+      expect((await check('SNS-05')).run(ctx).passed).toBe(true);
+    });
   });
 
   test('Gradle Kotlin DSL supplies test, lint, and formatter evidence at the root', async () => {

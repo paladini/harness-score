@@ -591,7 +591,7 @@ Leading shell `NAME=value` assignments और recognized output options जै�
 ### Sensors & Feedback (20 pts)
 
 #### SNS-01 · Test runner configured — 6 pts {#sns-01}
-वास्तविक test script/config (vitest, jest, pytest, go test, cargo test,
+वास्तविक test script/config (vitest, jest, pytest, go test, cargo test, `flutter_test` or the Dart `test` package in the root `pubspec.yaml`,
 `node:test` load होने पर `node --test`, phpunit.xml, pest.php, …) या Composer में declared test package
 (`phpunit/phpunit`, `pestphp/pest`, …)।
 Root `Cargo.toml` वाले Cargo projects में `src/**/*.rs` के Rust `#[test]` से चिह्नित
@@ -604,7 +604,7 @@ Gradle Kotlin DSL में स्कैनर `build.gradle.kts` में स�
 tests वह तरीका हैं जिससे एजेंट अपना काम verify करता है।
 
 #### SNS-02 · Linter configured — 5 pts {#sns-02}
-eslint/biome, ruff, golangci-lint, rubocop, phpcs/rector, या equivalent।
+eslint/biome, ruff, golangci-lint, rubocop, phpcs/rector, a Dart `analysis_options.yaml` with `include:` or `linter:`, या equivalent।
 `build.gradle.kts` में लागू Checkstyle, ktlint या detekt प्लगइन भी इस चेक में गिना जाता है।
 **सुधार:** हर convention जो lint rule के रूप में express हो सकती है, prose की ज़रूरत नहीं रहती।
 
@@ -616,7 +616,7 @@ language।
 मुफ़्त review करता है — [अध्याय 4](./sensors-feedback#type-checking-the-free-sensor)।
 
 #### SNS-04 · Formatter configured — 3 pts {#sns-04}
-prettier/biome/oxfmt, black/ruff-format, gofmt/rustfmt, pint, या php-cs-fixer
+prettier/biome/oxfmt, black/ruff-format, gofmt/rustfmt/dart format, pint, या php-cs-fixer
 (जब config file न हो तो `composer.json` में `laravel/pint` भी गिनता है)।
 `build.gradle.kts` में लागू Spotless प्लगइन भी गिना जाता है। Gradle के सेंसर चेक रूट बिल्ड और लिटरल `include(...)` में दर्ज सबप्रोजेक्ट की फ़ाइलें पढ़ते हैं। इसमें `projectDir = file("...")` से मैप की गई डायरेक्टरी भी शामिल हैं। चेक `gradle/libs.versions.toml` से `libs.plugins` एलियस और `testImplementation(...)` में इस्तेमाल किए गए JUnit या Kotlin Test एलियस पहचानते हैं।
 **सुधार:** diffs में formatting noise review में real mistakes छिपा देता है।
@@ -688,7 +688,7 @@ AGENTS.md, rules, और hooks config token signatures से clean हैं।
 design से exfiltrate होती है।
 
 #### HYG-07 · Lockfile committed — 3 pts {#hyg-07}
-package-lock.json, uv.lock, Cargo.lock, go.sum, pdm.lock, pylock.toml, या equivalent।
+package-lock.json, uv.lock, Cargo.lock, go.sum, pubspec.lock, pdm.lock, pylock.toml, या equivalent।
 npm-shrinkwrap.json भी गिना जाता है, लेकिन npm v12 इसे नहीं पढ़ता, इसलिए यह सिर्फ़
 npm 11 या पुराने versions पर installs lock करता है।
 **सुधार:** reproducible installs का मतलब sensors हर जगह same dependency
