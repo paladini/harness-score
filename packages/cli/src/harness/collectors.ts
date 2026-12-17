@@ -68,8 +68,9 @@ export function contextRootFile(ctx: ScanContext): string | null {
   return null;
 }
 
-/** Tools with at least one harness artifact anywhere in the tree. */
 const JUNIE_AGENTS_FILE = /(^|\/)\.junie\/AGENTS\.md$/;
+
+/** Tools with at least one harness artifact anywhere in the tree. */
 
 export function detectHarnesses(ctx: ScanContext): ToolId[] {
   const tools = new Set<ToolId>();
@@ -80,7 +81,8 @@ export function detectHarnesses(ctx: ScanContext): ToolId[] {
   if (ctx.has('CLAUDE.md') || ctx.has('.claude/CLAUDE.md') || ctx.has('.claude/AGENTS.md')) {
     tools.add('claude-code');
   }
-  if (ctx.has('.junie/AGENTS.md') || ctx.has('.junie/guidelines.md')) tools.add('junie');
+  if (ctx.files.some((file) => JUNIE_AGENTS_FILE.test(file)) || ctx.has('.junie/guidelines.md'))
+    tools.add('junie');
   for (const kind of ['rules', 'skills', 'commands', 'subagents', 'hooks', 'mcp'] as HarnessKind[]) {
     for (const spec of specsForKind(kind)) {
       let matches = matchPathSpec(ctx, spec);

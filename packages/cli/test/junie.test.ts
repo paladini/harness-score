@@ -17,6 +17,11 @@ describe('JetBrains Junie', () => {
     expect(detectHarnesses(ctx)).toEqual(['junie']);
   });
 
+  it('detects Junie from a nested .junie/AGENTS.md, never leaving no tool detected', () => {
+    const ctx = fakeContext({ 'pkg/.junie/AGENTS.md': '# Junie\n' });
+    expect(detectHarnesses(ctx)).toEqual(['junie']);
+  });
+
   it('still detects Codex and Devin from a nested AGENTS.md outside .junie/', () => {
     const ctx = fakeContext({ '.junie/AGENTS.md': '# Junie\n', 'src/AGENTS.md': '# Src\n' });
     expect(detectHarnesses(ctx)).toEqual(expect.arrayContaining(['codex', 'devin', 'junie']));
