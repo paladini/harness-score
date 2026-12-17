@@ -633,7 +633,7 @@ não são tratados como scripts de entrada.
 ### Sensors & Feedback (20 pts)
 
 #### SNS-01 · Test runner configured — 6 pts {#sns-01}
-A real test script/config (vitest, jest, pytest, go test, cargo test,
+A real test script/config (vitest, jest, pytest, go test, cargo test, `flutter_test` or the Dart `test` package in the root `pubspec.yaml`,
 `node --test` when a file loads `node:test`, phpunit.xml, pest.php, …) or a declared Composer test package
 (`phpunit/phpunit`, `pestphp/pest`, …).
 Em projetos Cargo com um `Cargo.toml` na raiz, funções Rust marcadas com `#[test]`
@@ -646,7 +646,7 @@ No Gradle Kotlin DSL, o scanner reconhece declarações explícitas de JUnit ou 
 AGENTS.md — tests are how the agent verifies its own work.
 
 #### SNS-02 · Linter configured — 5 pts {#sns-02}
-eslint/biome, ruff, golangci-lint, rubocop, phpcs/rector, or equivalent.
+eslint/biome, ruff, golangci-lint, rubocop, phpcs/rector, a Dart `analysis_options.yaml` with `include:` or `linter:`, or equivalent.
 Plugins Checkstyle, ktlint ou detekt aplicados em `build.gradle.kts` também contam.
 **Correção:** every convention expressible as a lint rule stops needing prose.
 
@@ -658,7 +658,7 @@ Um plugin JVM ou Android aplicado em um subprojeto Gradle Kotlin também conta q
 for free — [capítulo 4](./sensors-feedback#type-checking-the-free-sensor).
 
 #### SNS-04 · Formatter configured — 3 pts {#sns-04}
-prettier/biome/oxfmt, black/ruff-format, gofmt/rustfmt, pint, or php-cs-fixer
+prettier/biome/oxfmt, black/ruff-format, gofmt/rustfmt/dart format, pint, or php-cs-fixer
 (including `laravel/pint` in `composer.json` when no config file exists).
 O plugin Spotless aplicado em `build.gradle.kts` também conta. Os checks de sensores do Gradle leem o build da raiz e os subprojetos declarados em `include(...)` literais, incluindo diretórios mapeados com `projectDir = file("...")`. Os checks resolvem aliases `libs.plugins` e aliases de JUnit ou Kotlin Test usados em `testImplementation(...)` a partir de `gradle/libs.versions.toml`.
 **Correção:** formatting noise in diffs hides real mistakes from review.
@@ -734,7 +734,7 @@ AGENTS.md, rules, and hooks config are clean of token signatures.
 there is exfiltrated by design.
 
 #### HYG-07 · Lockfile committed — 3 pts {#hyg-07}
-package-lock.json, uv.lock, Cargo.lock, go.sum, pdm.lock, pylock.toml, or
+package-lock.json, uv.lock, Cargo.lock, go.sum, pubspec.lock, pdm.lock, pylock.toml, or
 equivalent. npm-shrinkwrap.json also counts, but npm v12 no longer reads it,
 so it only locks installs on npm 11 and earlier.
 **Correção:** reproducible installs mean your sensors test the same dependency

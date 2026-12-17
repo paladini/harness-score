@@ -3,7 +3,7 @@ import { safeJsonParse } from '../util.js';
 import { hasComposerPackage } from './composer.js';
 import { gradleKotlinEvidence } from './gradle.js';
 
-type Ecosystem = 'node' | 'python' | 'go' | 'rust' | 'java' | 'ruby' | 'php' | 'dotnet';
+type Ecosystem = 'node' | 'python' | 'go' | 'rust' | 'java' | 'ruby' | 'php' | 'dotnet' | 'dart';
 
 export function detectEcosystems(ctx: ScanContext): Ecosystem[] {
   const found: Ecosystem[] = [];
@@ -22,7 +22,50 @@ export function detectEcosystems(ctx: ScanContext): Ecosystem[] {
   if (ctx.has('Gemfile')) found.push('ruby');
   if (ctx.has('composer.json')) found.push('php');
   if (ctx.matching(/\.(csproj|sln)$/).length > 0) found.push('dotnet');
+  if (ctx.has('pubspec.yaml')) found.push('dart');
   return found;
+}
+
+const PUBSPEC_DEPENDENCY_SECTIONS = new Set(['dependencies', 'dev_dependencies']);
+
+/**
+ * Package names declared under the root `pubspec.yaml` `dependencies:` and
+ * `dev_dependencies:` maps (not `dependency_overrides:`). Line-based: a
+ * section is a top-level key, and its packages are the keys at the first
+ * indentation level below it.
+ */
+function pubspecDependencies(ctx: ScanContext): Set<string> {
+  const names = new Set<string>();
+  const content = ctx.read('pubspec.yaml');
+  if (!content) return names;
+  let section: string | null = null;
+  let childIndent: number | null = null;
+  for (const line of content.split(/\r?\n/)) {
+    if (line.trim() === '' || line.trimStart().startsWith('#')) continue;
+    const indent = line.length - line.trimStart().length;
+    if (indent === 0) {
+      section = /^([A-Za-z_][\w-]*)\s*:/.exec(line)?.[1] ?? null;
+      childIndent = null;
+      continue;
+    }
+    if (section === null || !PUBSPEC_DEPENDENCY_SECTIONS.has(section)) continue;
+    childIndent ??= indent;
+    if (indent !== childIndent) continue;
+    const name = /^\s+([A-Za-z_]\w*)\s*:/.exec(line)?.[1];
+    if (name) names.add(name);
+  }
+  return names;
+}
+
+/** `include:` (a lint set such as `package:lints/recommended.yaml`) or `linter:` rules. */
+const DART_LINT_CONFIG_RE = /^(?:include|linter)\s*:/m;
+
+function dartLintEvidence(ctx: ScanContext): string | null {
+  for (const path of ctx.matching(/(^|\/)analysis_options\.yaml$/)) {
+    const content = ctx.read(path) ?? '';
+    if (DART_LINT_CONFIG_RE.test(content)) return `${path} (Dart analyzer lints)`;
+  }
+  return null;
 }
 
 function rootPackageJson(ctx: ScanContext): Record<string, any> | null {
@@ -62,7 +105,7 @@ function phpstanConfigEvidence(ctx: ScanContext): string | null {
 }
 
 const TEST_FILE_RE =
-  /(\.(test|spec)\.[jt]sx?$)|(_test\.go$)|((^|\/)test_[^/]+\.py$)|([^/]+_test\.py$)|(Test\.java$)|(_spec\.rb$)|((^|\/)tests?\/[^/]+)/;
+  /(\.(test|spec)\.[jt]sx?$)|(_test\.go$)|((^|\/)test_[^/]+\.py$)|([^/]+_test\.py$)|(Test\.java$)|(_spec\.rb$)|(_test\.dart$)|((^|\/)tests?\/[^/]+)/;
 
 const JS_SOURCE_EXT = '(?:js|mjs|cjs|ts|mts|cts|jsx|tsx)';
 
@@ -179,6 +222,9 @@ export const sensorChecks: Check[] = [
         }
       }
       if (ctx.has('pom.xml')) evidence.push('Maven test lifecycle');
+      const dartDeps = pubspecDependencies(ctx);
+      if (dartDeps.has('flutter_test')) evidence.push('flutter_test in pubspec.yaml (flutter test)');
+      if (dartDeps.has('test')) evidence.push('test package in pubspec.yaml (dart test)');
       const gradleTest = gradleKotlinEvidence(ctx, 'test');
       if (gradleTest) evidence.push(gradleTest);
       for (const f of [
@@ -237,6 +283,8 @@ export const sensorChecks: Check[] = [
         ...ctx.matching(/(^|\/)rector\.php$/),
       ];
       if (pyprojectHas(ctx, '[tool.ruff')) configs.push('pyproject.toml [tool.ruff]');
+      const dartLint = dartLintEvidence(ctx);
+      if (dartLint) configs.push(dartLint);
       const gradleLinter = gradleKotlinEvidence(ctx, 'lint');
       if (gradleLinter) configs.push(gradleLinter);
       for (const pkg of ['squizlabs/php_codesniffer', 'symplify/easy-coding-standard', 'rector/rector']) {
@@ -260,7 +308,7 @@ export const sensorChecks: Check[] = [
       'Enable static type checking (tsconfig.json with strict: true, mypy/pyright/ty for Python) — typed code is dramatically more harnessable: the compiler catches agent mistakes for free.',
     run(ctx) {
       const ecosystems = detectEcosystems(ctx);
-      const staticLangs = ecosystems.filter((e) => ['go', 'rust', 'java', 'dotnet'].includes(e));
+      const staticLangs = ecosystems.filter((e) => ['go', 'rust', 'java', 'dotnet', 'dart'].includes(e));
       const evidence: string[] = [];
       const tsconfigs = ctx.matching(/(^|\/)tsconfig(\..+)?\.json$/);
       if (tsconfigs.length > 0) {
@@ -327,6 +375,7 @@ export const sensorChecks: Check[] = [
       }
       if (ecosystems.includes('go')) evidence.push('gofmt (built into Go toolchain)');
       if (ecosystems.includes('rust')) evidence.push('rustfmt (built into Rust toolchain)');
+      if (ecosystems.includes('dart')) evidence.push('dart format (built into Dart SDK)');
       if (
         ctx.has('pom.xml') &&
         ctx.read('pom.xml')?.includes('<artifactId>spotless-maven-plugin</artifactId>')

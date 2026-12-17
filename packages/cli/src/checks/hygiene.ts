@@ -236,6 +236,7 @@ const LOCKFILES: Array<{ file: string; ecosystems: string[] }> = [
   { file: 'Cargo.lock', ecosystems: ['rust'] },
   { file: 'composer.lock', ecosystems: ['php'] },
   { file: 'Gemfile.lock', ecosystems: ['ruby'] },
+  { file: 'pubspec.lock', ecosystems: ['dart'] },
 ];
 
 export const hygieneChecks: Check[] = [
