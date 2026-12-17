@@ -606,10 +606,11 @@ standalone map documents `PreToolUse`, `PostToolUse`, `PermissionRequest`, `User
 **Forward compatibility:** an unknown but structurally valid event keeps its points and emits an
 `unknown-hook-event` warning. Empty or malformed events still fail.
 
-#### HKS-03 · Gate hook guards risky operations — 4 pts {#hks-03}
+#### HKS-03 · Risky operations are gated — 4 pts {#hks-03}
 A gate hook registered (Cursor: `beforeShellExecution`, `beforeMCPExecution`,
 `preToolUse`, or `beforeReadFile`; Claude Code, Codex, or Devin: `PreToolUse` or
 `PermissionRequest`; Copilot: `preToolUse` or `permissionRequest`; Antigravity, Cline: `PreToolUse`; Gemini CLI: `BeforeTool`; Kiro: `PreToolUse` or `PermissionRequest`; Windsurf: `pre_run_command`, `pre_write_code`, `pre_read_code` or `pre_mcp_tool_use`).
+Or a committed declarative guardrail, which the tool enforces without running repository code: `.claude/settings.json` (`permissions.deny`, `permissions.ask` or `sandbox.enabled: true`), `.codex/rules/*.rules` (`prefix_rule` with `decision = "forbidden"` or `"prompt"`), `opencode.json(c)` (`ask`/`deny` permission rules, global or per agent), `.kiro/settings/sandbox.json` (`"enabled": true`). Rules kept outside the repository (Kiro `permissions.yaml`, user-level Grok Build rules) are not read.
 **Fix:** add the destructive-command deny gate from chapter 5 — prose rules
 are requests; gates are facts.
 

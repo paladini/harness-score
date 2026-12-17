@@ -954,7 +954,7 @@ const teamSample = `  $ npx harness-score --repos ~/work
   Levels: L0 0 · L1 1 · L2 1 · L3 1 · L4 1 · average 65%
 
   Fixes with the widest reach
-  HKS-03  fails in 3/4 · Gate hook guards risky operations
+  HKS-03  fails in 3/4 · Risky operations are gated
   CI-04   fails in 3/4 · Pre-commit checks installed`;
 
 export { teamSample, terminalSample };

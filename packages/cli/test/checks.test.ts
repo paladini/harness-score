@@ -614,6 +614,102 @@ describe('hook checks', () => {
     expect((await check('HKS-03')).run(ctx).passed).toBe(true);
   });
 
+  describe('HKS-03 declarative guardrails (#181)', () => {
+    const run = async (files: Record<string, string>) => (await check('HKS-03')).run(fakeContext(files));
+
+    test('passes on Claude Code permissions.deny without any hooks', async () => {
+      const result = await run({
+        '.claude/settings.json': JSON.stringify({
+          permissions: { deny: ['Bash(rm -rf *)', 'Read(./.env)'] },
+        }),
+      });
+      expect(result.passed).toBe(true);
+      expect(result.evidence).toContain('.claude/settings.json: 2 permissions.deny rule(s)');
+    });
+
+    test('passes on Claude Code permissions.ask and on sandbox.enabled', async () => {
+      expect(
+        (await run({ '.claude/settings.json': '{"permissions":{"ask":["Bash(git push *)"]}}' })).passed,
+      ).toBe(true);
+      expect((await run({ '.claude/settings.json': '{"sandbox":{"enabled":true}}' })).passed).toBe(true);
+    });
+
+    test('ignores allow-only rules, empty lists and a disabled sandbox', async () => {
+      const result = await run({
+        '.claude/settings.json': JSON.stringify({
+          permissions: { allow: ['Bash(npm test)'], deny: [], ask: [''] },
+          sandbox: { enabled: false },
+        }),
+      });
+      expect(result.passed).toBe(false);
+      expect(result.evidence).toContain('no declarative permission or sandbox rules found');
+    });
+
+    test('ignores settings.local.json, which is personal and untracked', async () => {
+      expect(
+        (await run({ '.claude/settings.local.json': '{"permissions":{"deny":["Bash(rm *)"]}}' })).passed,
+      ).toBe(false);
+    });
+
+    test('passes on a Codex forbidden or prompt prefix_rule, not on allow', async () => {
+      const rule = (decision: string) =>
+        `# guard\nprefix_rule(\n    pattern = ["git", "push"],\n    decision = "${decision}",\n)\n`;
+      expect((await run({ '.codex/rules/default.rules': rule('forbidden') })).passed).toBe(true);
+      expect((await run({ '.codex/rules/default.rules': rule('prompt') })).passed).toBe(true);
+      expect((await run({ '.codex/rules/default.rules': rule('allow') })).passed).toBe(false);
+      expect((await run({ '.codex/rules/default.rules': '# decision = "forbidden"\n' })).passed).toBe(false);
+    });
+
+    test('passes on OpenCode V2 permissions and V1 permission, including JSONC and agents', async () => {
+      expect(
+        (
+          await run({
+            'opencode.json': '{"permissions":[{"action":"shell","resource":"git push *","effect":"deny"}]}',
+          })
+        ).passed,
+      ).toBe(true);
+      expect(
+        (
+          await run({
+            'opencode.jsonc':
+              '{\n  // team rules\n  "permission": { "bash": { "rm *": "ask", "*": "allow" } },\n}',
+          })
+        ).passed,
+      ).toBe(true);
+      expect(
+        (
+          await run({
+            'opencode.json':
+              '{"agents":{"review":{"permissions":[{"action":"edit","resource":"*","effect":"deny"}]}}}',
+          })
+        ).passed,
+      ).toBe(true);
+      expect((await run({ 'opencode.json': '{"permission":{"edit":"allow"},"mcp":{}}' })).passed).toBe(false);
+    });
+
+    test('passes on Kiro project sandbox only when enabled', async () => {
+      expect((await run({ '.kiro/settings/sandbox.json': '{"enabled":true}' })).passed).toBe(true);
+      expect(
+        (await run({ '.kiro/settings/sandbox.json': '{"networkAccess":"DEFAULT_BLOCKED"}' })).passed,
+      ).toBe(false);
+    });
+
+    test('a gate hook wins the evidence; guardrails fill in when hooks have no gate', async () => {
+      const hooks = JSON.stringify({ version: 1, hooks: { afterFileEdit: [{ command: 'x' }] } });
+      const result = await run({
+        '.cursor/hooks.json': hooks,
+        '.claude/settings.json': '{"permissions":{"deny":["Bash(rm *)"]}}',
+      });
+      expect(result.passed).toBe(true);
+      expect(result.evidence).toMatch(/^Declarative guardrail in \.claude\/settings\.json/);
+    });
+
+    test('malformed files never pass', async () => {
+      expect((await run({ '.claude/settings.json': '{"permissions":{"deny":["x"]' })).passed).toBe(false);
+      expect((await run({ 'opencode.json': 'not json' })).passed).toBe(false);
+    });
+  });
+
   test('HKS-04 fails with no feedback hook registered', async () => {
     const ctx = fakeContext({
       '.cursor/hooks.json': JSON.stringify({

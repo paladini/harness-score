@@ -93,7 +93,7 @@ IDs estáveis — vinculados à remediação em [Medir e melhorar](./measure-and
 |---|---|---|---|
 | HKS-01 | 4 | Config de hooks de qualquer ferramenta suportada (ex.: Cursor, Claude Code, Copilot, Codex, Gemini CLI, Kiro) existe e parseia | [hks-01](./measure-and-improve#hks-01) |
 | HKS-02 | 2 | Eventos e handlers tipados são estruturalmente válidos; evento válido desconhecido gera warning | [hks-02](./measure-and-improve#hks-02) |
-| HKS-03 | 4 | Hook classe gate registrado (shell/MCP/read/tool gate) | [hks-03](./measure-and-improve#hks-03) |
+| HKS-03 | 4 | Hook classe gate ou regra declarativa deny/ask/sandbox | [hks-03](./measure-and-improve#hks-03) |
 | HKS-04 | 2 | Hook classe feedback registrado (post-edit/tool) | [hks-04](./measure-and-improve#hks-04) |
 | HKS-05 | 2 | Scripts e caminhos de entrada em executáveis e args existem; prefixos de ambiente e opções de saída reconhecidas são excluídos | [hks-05](./measure-and-improve#hks-05) |
 

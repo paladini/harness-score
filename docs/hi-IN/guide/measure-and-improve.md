@@ -564,9 +564,10 @@ standalone map `PreToolUse`, `PostToolUse`, `PermissionRequest`, `UserPromptSubm
 **Forward compatibility:** कोई unknown लेकिन structurally valid event points बनाए रखता है और
 `unknown-hook-event` warning देता है। Empty या malformed events अभी भी fail होते हैं।
 
-#### HKS-03 · Gate hook guards risky operations — 4 pts {#hks-03}
+#### HKS-03 · Risky operations are gated — 4 pts {#hks-03}
 gate hook registered (Cursor: `beforeShellExecution`, `beforeMCPExecution`,
 `preToolUse`, या `beforeReadFile`; Claude Code, Codex या Devin: `PreToolUse` या `PermissionRequest`; Copilot: `preToolUse` या `permissionRequest`; Antigravity, Cline: `PreToolUse`; Gemini CLI: `BeforeTool`; Kiro: `PreToolUse` या `PermissionRequest`; Windsurf: `pre_run_command`, `pre_write_code`, `pre_read_code` या `pre_mcp_tool_use`)।
+या एक committed declarative guardrail, जिसे tool repository code चलाए बिना लागू करता है: `.claude/settings.json` (`permissions.deny`, `permissions.ask` or `sandbox.enabled: true`), `.codex/rules/*.rules` (`prefix_rule` with `decision = "forbidden"` or `"prompt"`), `opencode.json(c)` (`ask`/`deny` permission rules, global or per agent), `.kiro/settings/sandbox.json` (`"enabled": true`)। Repository के बाहर रखे rules (Kiro `permissions.yaml`, user-level Grok Build rules) नहीं पढ़े जाते।
 **सुधार:** अध्याय 5 का destructive-command deny gate जोड़ें — prose rules
 अनुरोध हैं; gates तथ्य हैं।
 

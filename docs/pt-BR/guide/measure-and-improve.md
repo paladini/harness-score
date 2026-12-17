@@ -605,9 +605,10 @@ obrigatórios. O catálogo inclui os 31 eventos documentados do Claude Code: `Se
 **Compatibilidade futura:** um evento desconhecido, mas estruturalmente válido, preserva os pontos
 e emite o warning `unknown-hook-event`. Eventos vazios ou malformados continuam reprovando.
 
-#### HKS-03 · Gate hook guards risky operations — 4 pts {#hks-03}
+#### HKS-03 · Risky operations are gated — 4 pts {#hks-03}
 A gate hook registered (Cursor: `beforeShellExecution`, `beforeMCPExecution`,
 `preToolUse`, or `beforeReadFile`; Claude Code, Codex ou Devin: `PreToolUse` ou `PermissionRequest`; Copilot: `preToolUse` ou `permissionRequest`; Antigravity, Cline: `PreToolUse`; Gemini CLI: `BeforeTool`; Kiro: `PreToolUse` ou `PermissionRequest`; Windsurf: `pre_run_command`, `pre_write_code`, `pre_read_code` ou `pre_mcp_tool_use`).
+Ou um guardrail declarativo commitado, que a ferramenta aplica sem rodar código do repositório: `.claude/settings.json` (`permissions.deny`, `permissions.ask` or `sandbox.enabled: true`), `.codex/rules/*.rules` (`prefix_rule` with `decision = "forbidden"` or `"prompt"`), `opencode.json(c)` (`ask`/`deny` permission rules, global or per agent), `.kiro/settings/sandbox.json` (`"enabled": true`). Regras guardadas fora do repositório (`permissions.yaml` do Kiro, regras de usuário do Grok Build) não são lidas.
 **Correção:** gate de deny de comandos destrutivos do capítulo 5 — rules em prosa são
 pedidos; gates são fatos.
 
