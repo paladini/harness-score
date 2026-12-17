@@ -403,10 +403,11 @@ describe('deterministic hook normalization', () => {
       '.claude/settings.json': JSON.stringify({
         hooks: { PreToolUse: [{ matcher: 'Bash', hooks: [{ type: 'command', command: 'echo gate' }] }] },
       }),
-      '.windsurf/hooks.json': JSON.stringify({
+      '.cursor/hooks.json': JSON.stringify({
+        version: 1,
         hooks: {
-          post_write_code: [{ command: 'echo fmt' }],
-          post_run_command: [{ command: 'echo log' }],
+          afterFileEdit: [{ command: 'echo fmt' }],
+          afterShellExecution: [{ command: 'echo log' }],
         },
       }),
     });
@@ -424,11 +425,12 @@ describe('deterministic hook normalization', () => {
         },
       }),
       '.claude/hooks/g.sh': 'exit 0\n',
-      '.windsurf/hooks.json': JSON.stringify({
+      '.cursor/hooks.json': JSON.stringify({
+        version: 1,
         hooks: {
-          pre_run_command: [{ command: 'python3 .windsurf/hooks/guard.py' }],
-          pre_read_code: [{ command: 'python3 .windsurf/hooks/guard.py' }],
-          post_write_code: [{ command: 'python3 .windsurf/hooks/fmt.py' }],
+          beforeShellExecution: [{ command: 'python3 .cursor/hooks/guard.py' }],
+          beforeReadFile: [{ command: 'python3 .cursor/hooks/guard.py' }],
+          afterFileEdit: [{ command: 'python3 .cursor/hooks/fmt.py' }],
         },
       }),
     });

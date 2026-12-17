@@ -579,7 +579,7 @@ ejecución. Los plugins de OpenCode en `.opencode/plugins/*.{ts,js}` son código
 pero no cuentan para esta dimensión.
 
 #### HKS-01 · Hooks configuration present and valid JSON — 4 pts {#hks-01}
-`.cursor/hooks.json`, `.claude/settings.json` (clave `hooks`), `.github/hooks/*.json`, `.gemini/settings.json` (clave `hooks`), `.agents/hooks.json` (Antigravity), `.kiro/hooks/*.json`, `.windsurf/hooks.json`, `.cline/hooks/<Event>` / `.clinerules/hooks/<Event>`, `.codex/hooks.json` o `[[hooks.*]]` inline en `.codex/config.toml`, plugin `hooks/hooks.json` en la raíz del
+`.cursor/hooks.json`, `.claude/settings.json` (clave `hooks`), `.github/hooks/*.json`, `.gemini/settings.json` (clave `hooks`), `.agents/hooks.json` (Antigravity), `.kiro/hooks/*.json`, `.cline/hooks/<Event>` / `.clinerules/hooks/<Event>`, `.codex/hooks.json` o `[[hooks.*]]` inline en `.codex/config.toml`, plugin `hooks/hooks.json` en la raíz del
 scan, `.devin/hooks.v1.json` (mapa
 standalone de eventos) o `.devin/config.json` (clave `hooks`) existe y se parsea como JSON. Cuando existen varias configuraciones,
 gana una válida y no vacía; la profundidad de la raíz nativa, la cobertura de gate y feedback (un gate cuenta más que feedback), que los scripts de hooks existan,
@@ -605,14 +605,14 @@ y emite el warning `unknown-hook-event`. Los eventos vacíos o mal formados sigu
 
 #### HKS-03 · Risky operations are gated — 4 pts {#hks-03}
 A gate hook registered (Cursor: `beforeShellExecution`, `beforeMCPExecution`,
-`preToolUse`, or `beforeReadFile`; Claude Code, Codex o Devin: `PreToolUse` o `PermissionRequest`; Copilot: `preToolUse` o `permissionRequest`; Antigravity, Cline: `PreToolUse`; Gemini CLI: `BeforeTool`; Kiro: `PreToolUse` o `PermissionRequest`; Windsurf: `pre_run_command`, `pre_write_code`, `pre_read_code` o `pre_mcp_tool_use`).
+`preToolUse`, or `beforeReadFile`; Claude Code, Codex o Devin: `PreToolUse` o `PermissionRequest`; Copilot: `preToolUse` o `permissionRequest`; Antigravity, Cline: `PreToolUse`; Gemini CLI: `BeforeTool`; Kiro: `PreToolUse` o `PermissionRequest`).
 O un guardrail declarativo commiteado, que la herramienta aplica sin ejecutar código del repositorio: `.claude/settings.json` (`permissions.deny`, `permissions.ask` or `sandbox.enabled: true`), `.codex/rules/*.rules` (`prefix_rule` with `decision = "forbidden"` or `"prompt"`), `opencode.json(c)` (`ask`/`deny` permission rules, global or per agent), `.kiro/settings/sandbox.json` (`"enabled": true`). Las reglas guardadas fuera del repositorio (`permissions.yaml` de Kiro, reglas de usuario de Grok Build) no se leen.
 **Corrección:** gate de deny de comandos destructivos del capítulo 5 — rules en prosa son
 pedidos; gates son hechos.
 
 #### HKS-04 · Feedback hook observes output — 2 pts {#hks-04}
 A feedback hook registered (Cursor: `afterFileEdit`, `postToolUse`, …;
-Claude Code/Codex: `PostToolUse`; Devin: `PostToolUse` o `Stop`; Copilot: `postToolUse`, `postToolUseFailure` o `agentStop`; Antigravity: `PostToolUse` o `Stop`; Cline: `PostToolUse` o `TaskComplete`; Gemini CLI: `AfterTool` o `AfterAgent`; Kiro: `PostToolUse`, `PostFileSave`, `Stop` o `SubagentStop`; Windsurf: `post_write_code`, `post_run_command` o `post_cascade_response`).
+Claude Code/Codex: `PostToolUse`; Devin: `PostToolUse` o `Stop`; Copilot: `postToolUse`, `postToolUseFailure` o `agentStop`; Antigravity: `PostToolUse` o `Stop`; Cline: `PostToolUse` o `TaskComplete`; Gemini CLI: `AfterTool` o `AfterAgent`; Kiro: `PostToolUse`, `PostFileSave`, `Stop` o `SubagentStop`).
 **Corrección:** format-and-lint on edit gives the agent instant feedback inside the
 session.
 

@@ -205,9 +205,6 @@ const DOCS = {
   opencodeAgents: 'https://opencode.ai/docs/agents/',
   opencodeCommands: 'https://opencode.ai/docs/commands',
   opencodeMcp: 'https://opencode.ai/docs/mcp-servers',
-  // docs.windsurf.com/windsurf/cascade/hooks now redirects to Devin Local; the
-  // legacy Cascade hooks contract is still published in the localized pages.
-  windsurfHooks: 'https://docs.devin.ai/zh/desktop/cascade/hooks',
   windsurfRules: 'https://docs.windsurf.com/windsurf/cascade/memories',
   windsurfWorkflows: 'https://docs.windsurf.com/windsurf/cascade/workflows',
   zed: 'https://zed.dev/docs/ai/instructions',
@@ -1162,19 +1159,6 @@ export const PATH_SPECS: PathSpec[] = [
     },
   },
   {
-    toolId: 'windsurf',
-    kind: 'hooks',
-    pathRegex: /(^|\/)\.windsurf\/hooks\.json$/,
-    nativeRoot: '.windsurf',
-    doc: {
-      label: '`.windsurf/hooks.json`',
-      example: '.windsurf/hooks.json',
-      source: DOCS.windsurfHooks,
-      verifiedOn: VERIFIED,
-      note: 'legacy',
-    },
-  },
-  {
     toolId: 'antigravity',
     kind: 'hooks',
     pathRegex: /(^|\/)\.agents\/hooks\.json$/,
@@ -1398,6 +1382,10 @@ export const TOOL_DETECTION_PATHS: Partial<Record<ToolId, RegExp[]>> = {
   // Starlark execpolicy rules: command permissions, not prose guidance, so detection-only.
   codex: [CODEX_RULES_PATH],
   devin: [/\.agents\/skills\/.+\/SKILL\.md$/, /^AGENT\.md$/],
+  // Windsurf's legacy Cascade hooks file. Cascade was removed from Devin Desktop,
+  // whose Devin Local agent runs .devin/hooks.v1.json, so these hooks may never
+  // run: the file identifies the tool but is not scored (HKS-01..05).
+  windsurf: [/(^|\/)\.windsurf\/hooks\.json$/],
   opencode: [
     /\.claude\/skills\/.+\/SKILL\.md$/,
     /\.agents\/skills\/.+\/SKILL\.md$/,
