@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { readNormalizedHooks } from '../src/harness/index.js';
+import { detectHarnesses, readNormalizedHooks } from '../src/harness/index.js';
 import { check, fakeContext } from './helpers.js';
 
 const claudeGate = JSON.stringify({
@@ -80,50 +80,24 @@ describe('Kiro one-hook-per-file layout', () => {
 const windsurfHooks = (hooks: Record<string, unknown>) => JSON.stringify({ hooks });
 
 describe('Windsurf (legacy Cascade) .windsurf/hooks.json', () => {
-  it('reads pre_* gates and post_* feedback hooks', async () => {
+  it('identifies Windsurf but is not scored, since the Cascade agent reached end of life', async () => {
     const ctx = fakeContext({
       '.windsurf/hooks.json': windsurfHooks({
         pre_run_command: [{ command: 'scripts/guard.sh', show_output: true }],
-        post_write_code: [{ command: 'npm run lint', powershell: 'npm run lint' }],
+        post_write_code: [{ command: 'npm run lint' }],
       }),
       'scripts/guard.sh': '#!/bin/sh\n',
     });
-    const hooks = readNormalizedHooks(ctx);
-    expect(hooks?.toolId).toBe('windsurf');
-    expect(hooks?.structuralErrors).toEqual([]);
-    expect(hooks?.gateEvents).toEqual(['pre_run_command']);
-    expect(hooks?.feedbackEvents).toEqual(['post_write_code']);
-    expect((await (await check('HKS-01')).run(ctx)).passed).toBe(true);
-    expect((await (await check('HKS-03')).run(ctx)).passed).toBe(true);
+    expect(readNormalizedHooks(ctx)).toBeNull();
+    expect((await (await check('HKS-01')).run(ctx)).passed).toBe(false);
+    expect(detectHarnesses(ctx)).toContain('windsurf');
   });
 
-  it('accepts a powershell-only handler and does not treat pre_user_prompt as a gate', () => {
-    const ctx = fakeContext({
-      '.windsurf/hooks.json': windsurfHooks({ pre_user_prompt: [{ powershell: 'Write-Output ok' }] }),
-    });
-    const hooks = readNormalizedHooks(ctx);
-    expect(hooks?.structuralErrors).toEqual([]);
-    expect(hooks?.gateEvents).toEqual([]);
-  });
-
-  it('flags a handler with neither command nor powershell', () => {
-    const ctx = fakeContext({
-      '.windsurf/hooks.json': windsurfHooks({ pre_read_code: [{ show_output: true }] }),
-    });
-    expect(readNormalizedHooks(ctx)?.structuralErrors).toEqual([
-      'pre_read_code contains a handler without command or powershell.',
-    ]);
-  });
-
-  it('never drops a Claude Code gate when Windsurf hooks sit beside it', async () => {
+  it('does not replace or weaken another tool hooks config', async () => {
     const ctx = fakeContext({
       '.claude/settings.json': claudeGate,
-      '.windsurf/hooks.json': windsurfHooks({
-        post_read_code: [{ command: 'true' }],
-        post_mcp_tool_use: [{ command: 'true' }],
-        post_setup_worktree: [{ command: 'true' }],
-      }),
       'scripts/guard.sh': '#!/bin/sh\n',
+      '.windsurf/hooks.json': windsurfHooks({ post_write_code: [{ command: 'missing.sh' }] }),
     });
     expect(readNormalizedHooks(ctx)?.toolId).toBe('claude-code');
     expect((await (await check('HKS-03')).run(ctx)).passed).toBe(true);

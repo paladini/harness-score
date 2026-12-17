@@ -583,7 +583,7 @@ and other files in the folder are ignored. The executable bit is not checked. Op
 `.opencode/plugins/*.{ts,js}` are code, so they identify OpenCode but do not count toward this dimension.
 
 #### HKS-01 · Hooks configuration present and valid JSON — 4 pts {#hks-01}
-`.cursor/hooks.json`, `.claude/settings.json` (`hooks` key), `.github/hooks/*.json`, `.gemini/settings.json` (`hooks` key), `.agents/hooks.json` (Antigravity), `.kiro/hooks/*.json`, `.windsurf/hooks.json`, `.cline/hooks/<Event>` / `.clinerules/hooks/<Event>`,
+`.cursor/hooks.json`, `.claude/settings.json` (`hooks` key), `.github/hooks/*.json`, `.gemini/settings.json` (`hooks` key), `.agents/hooks.json` (Antigravity), `.kiro/hooks/*.json`, `.cline/hooks/<Event>` / `.clinerules/hooks/<Event>`,
 `.codex/hooks.json` or inline `[[hooks.*]]` in `.codex/config.toml`, plugin `hooks/hooks.json` at the scan root, `.devin/hooks.v1.json` (standalone
 event map), or `.devin/config.json` (`hooks` key) exists and parses as JSON. When several configs
 exist, a valid non-empty config wins; native-root depth, gate and feedback coverage (a gate counts more than feedback), hook scripts
@@ -609,14 +609,14 @@ standalone map documents `PreToolUse`, `PostToolUse`, `PermissionRequest`, `User
 #### HKS-03 · Gate hook guards risky operations — 4 pts {#hks-03}
 A gate hook registered (Cursor: `beforeShellExecution`, `beforeMCPExecution`,
 `preToolUse`, or `beforeReadFile`; Claude Code, Codex, or Devin: `PreToolUse` or
-`PermissionRequest`; Copilot: `preToolUse` or `permissionRequest`; Antigravity, Cline: `PreToolUse`; Gemini CLI: `BeforeTool`; Kiro: `PreToolUse` or `PermissionRequest`; Windsurf: `pre_run_command`, `pre_write_code`, `pre_read_code` or `pre_mcp_tool_use`).
+`PermissionRequest`; Copilot: `preToolUse` or `permissionRequest`; Antigravity, Cline: `PreToolUse`; Gemini CLI: `BeforeTool`; Kiro: `PreToolUse` or `PermissionRequest`).
 **Fix:** add the destructive-command deny gate from chapter 5 — prose rules
 are requests; gates are facts.
 
 #### HKS-04 · Feedback hook observes output — 2 pts {#hks-04}
 A feedback hook registered (Cursor: `afterFileEdit`, `postToolUse`, …;
 Claude Code/Codex: `PostToolUse`; Devin: `PostToolUse` or `Stop`; Copilot:
-`postToolUse`, `postToolUseFailure`, or `agentStop`; Antigravity: `PostToolUse` or `Stop`; Cline: `PostToolUse` or `TaskComplete`; Gemini CLI: `AfterTool` or `AfterAgent`; Kiro: `PostToolUse`, `PostFileSave`, `Stop` or `SubagentStop`; Windsurf: `post_write_code`, `post_run_command` or `post_cascade_response`).
+`postToolUse`, `postToolUseFailure`, or `agentStop`; Antigravity: `PostToolUse` or `Stop`; Cline: `PostToolUse` or `TaskComplete`; Gemini CLI: `AfterTool` or `AfterAgent`; Kiro: `PostToolUse`, `PostFileSave`, `Stop` or `SubagentStop`).
 **Fix:** format-and-lint on edit gives the agent instant feedback inside the
 session.
 

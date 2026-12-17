@@ -17,7 +17,7 @@ Harness Score makes this explicit: you measure once, any tool benefits. You don'
 The scanner uses **OR semantics** for tool-specific artifacts. Each check asks "does *any* recognized tool provide this?" — not "does Cursor provide this?". For example:
 
 - `.cursor/rules/*.mdc`, `.junie/rules/*.md`, `.kilo/rules/*.md`, `.kiro/steering/*.md`, `.grok/rules/*.md`, `.cline/rules/*.md`, `.devin/rules/*.md`, `.github/instructions/*.instructions.md`, or a nested `AGENTS.md` / `CLAUDE.md` → counts toward **rules**
-- `.cursor/hooks.json`, `.gemini/settings.json` (`hooks`), `.kiro/hooks/*.json`, `.windsurf/hooks.json`, `.github/hooks/*.json`, `.codex/hooks.json`, `.agents/hooks.json` (Antigravity), `.claude/settings.json`, Cline `hooks/` scripts, or Devin hook files → counts toward **hooks**
+- `.cursor/hooks.json`, `.gemini/settings.json` (`hooks`), `.kiro/hooks/*.json`, `.github/hooks/*.json`, `.codex/hooks.json`, `.agents/hooks.json` (Antigravity), `.claude/settings.json`, Cline `hooks/` scripts, or Devin hook files → counts toward **hooks**
 - `.cursor/skills/<name>/SKILL.md`, `.gemini/skills/<name>/SKILL.md`, `.junie/skills/<name>/SKILL.md`, `.kilo/skills/<name>/SKILL.md`, `.kiro/skills/<name>/SKILL.md`, `.cline/skills/<name>/SKILL.md`, `.github/skills/<name>/SKILL.md`, or shared `.agents/skills/<name>/SKILL.md` → counts toward **skills**
 - `.cursor/agents/*.md`, `.claude/agents/*.md`, `.gemini/agents/*.md`, `.junie/agents/*.md`, `.kilo/agents/*.md`, `.kiro/agents/*.md`, `.opencode/agents/*.md`, `.devin/agents/*.md`, or `.codex/agents/*.toml` → counts toward **subagents**
 - A root `AGENTS.md`, `AGENT.md`, `AGENTS.local.md`, `CLAUDE.md`, or `GEMINI.md`, or `.claude/CLAUDE.md` / `.claude/AGENTS.md`, or Junie's legacy `.junie/guidelines.md` → counts toward **context guides**
@@ -33,7 +33,7 @@ harness registry — [`registry.ts`](https://github.com/paladini/harness-score/b
 | Tool | Rules | Skills | Commands / workflows | Subagents | Hooks | MCP | Vendor docs (checked) |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | **Cursor / Grok Build** | `.cursor/rules/**/*.mdc` | `.cursor/skills/*/SKILL.md` | `.cursor/commands/*.md` | `.cursor/agents/*.md` | `.cursor/hooks.json` | `.cursor/mcp.json` | [1](https://cursor.com/docs/rules) [2](https://cursor.com/docs/skills) [3](https://cursor.com/docs/customize-cursor) [4](https://cursor.com/docs/subagents) [5](https://cursor.com/docs/agent/hooks) [6](https://cursor.com/docs/cli/mcp) · 2026-12-16 |
-| **Windsurf / Cascade (legacy, now Devin Desktop)** | `.windsurf/rules/*.md`, `.windsurfrules`, `.windsurf/global_rules.md` | — | `.windsurf/workflows/*.md` | — | `.windsurf/hooks.json` (legacy) | — | [1](https://docs.windsurf.com/windsurf/cascade/memories) [2](https://docs.windsurf.com/windsurf/cascade/workflows) [3](https://docs.devin.ai/zh/desktop/cascade/hooks) · 2026-12-16 |
+| **Windsurf / Cascade (legacy, now Devin Desktop)** | `.windsurf/rules/*.md`, `.windsurfrules`, `.windsurf/global_rules.md` | — | `.windsurf/workflows/*.md` | — | `.windsurf/hooks.json` (detected, not scored) | — | [1](https://docs.windsurf.com/windsurf/cascade/memories) [2](https://docs.windsurf.com/windsurf/cascade/workflows) · 2026-12-16 |
 | **Cline** | `.clinerules/*.md`, `.clinerules` (legacy), `.cline/rules/*.md` | `.cline/skills/**/SKILL.md`, `.clinerules/skills/**/SKILL.md`, `.claude/skills/**/SKILL.md` (shared), `.agents/skills/**/SKILL.md` (shared) | `.cline/workflows/*.md`, `.clinerules/workflows/*.md` (legacy) | — | `.cline/hooks/<Event>`, `.clinerules/hooks/<Event>` (legacy) | — | [1](https://docs.cline.bot/customization/cline-rules) [2](https://docs.cline.bot/customization/overview) · 2026-12-16 |
 | **Continue** | `.continue/rules/*.md` | — | `.continue/prompts/*` | — | — | `.continue/mcpServers/**/*.{json,yaml,yml}` | [1](https://docs.continue.dev/customize/rules) [2](https://docs.continue.dev/reference) · 2026-12-16 |
 | **GitHub Copilot** | `.github/instructions/*.instructions.md`, `.github/copilot-instructions.md` | `.github/skills/**/SKILL.md`, `.agents/skills/**/SKILL.md`, `.claude/skills/**/SKILL.md` (shared) | `.github/prompts/*.prompt.md` | `.github/agents/*.md` (detected, not scored) | `.github/hooks/*.json` | `.vscode/mcp.json` | [1](https://docs.github.com/en/copilot/reference/customization-cheat-sheet) · 2026-12-16 |
@@ -115,7 +115,7 @@ Root context files (`AGENTS.md`, `AGENT.md`, `AGENTS.local.md`, `CLAUDE.md`, `GE
 And the most important artifacts are **tool-agnostic** anyway: tests, CI pipelines, linters, type checkers, `.gitignore`, lockfiles, and `SECURITY.md` score the same no matter which tool you use.
 
 ::: tip A tool's column being sparse is not a penalty
-Hooks are only one dimension of six. A repository whose tools have no hook format the scanner reads (today Continue, OpenCode, Zed, JetBrains Junie, Kilo Code, and Grok Build's `.grok/` folder) still climbs to L3 with strong rules, sensors, and CI. L4 requires gate hooks, which today can come from Cursor, Claude Code, Copilot, Codex, Devin, Antigravity, Cline, Gemini CLI, Kiro, or Windsurf configurations.
+Hooks are only one dimension of six. A repository whose tools have no hook format the scanner reads (today Continue, OpenCode, Zed, JetBrains Junie, Kilo Code, Windsurf's legacy `.windsurf/hooks.json`, and Grok Build's `.grok/` folder) still climbs to L3 with strong rules, sensors, and CI. L4 requires gate hooks, which today can come from Cursor, Claude Code, Copilot, Codex, Devin, Antigravity, Cline, Gemini CLI, Kiro, or Windsurf configurations.
 :::
 
 ## Building your harness once
@@ -155,7 +155,7 @@ full list.
 |---|---|---|
 | **Cursor / Grok Build** | `~/.cursor/{skills,commands,agents,rules}`, `~/.cursor/mcp.json` | IDE-only User Rules still invisible |
 | **Claude Code** | `~/.claude/{skills,commands,agents}`, `~/.claude/settings.json`, `~/.mcp.json`, user-scoped plugins from `~/.claude/plugins/installed_plugins.json` | User plugins count toward effective score only |
-| **Windsurf / Cascade** | `~/.codeium/windsurf/memories/global_rules.md` → `.windsurf/rules/…`, `~/.windsurf/{rules,workflows}/`, `~/.codeium/windsurf/global_workflows/`, `~/.codeium/windsurf/hooks.json` → `.windsurf/hooks.json` | Cascade legacy locations; no undocumented MCP alias |
+| **Windsurf / Cascade** | `~/.codeium/windsurf/memories/global_rules.md` → `.windsurf/rules/…`, `~/.windsurf/{rules,workflows}/`, `~/.codeium/windsurf/global_workflows/` | Cascade legacy locations; no undocumented MCP alias |
 | **Cline** | `~/Documents/Cline/Rules/*.md`, `~/.cline/rules/`, `~/.cline/skills/`, `~/.cline/hooks/`, `~/Documents/Cline/Hooks/` | Fallback rules: `~/Cline/Rules` |
 | **Continue** | `~/.continue/{rules,prompts,mcpServers}/` | Inline rules in `config.yaml` not parsed (v1) |
 | **Codex / Antigravity** | `~/.agents/{skills,rules,workflows}/`, `~/.agent/…`, `~/.gemini/rules/`, `~/.gemini/config/hooks.json`, `~/.codex/{skills,hooks.json,config.toml}`, `~/.agents/AGENTS.md` | |

@@ -120,6 +120,13 @@ export const DETECTED = [
     note: 'shared',
   },
   {
+    toolId: 'windsurf',
+    kind: 'hooks',
+    label: '`.windsurf/hooks.json`',
+    example: '.windsurf/hooks.json',
+    note: 'detectedOnly',
+  },
+  {
     toolId: 'grok-build',
     kind: 'hooks',
     label: '`.grok/hooks/*`',
