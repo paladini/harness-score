@@ -50,6 +50,8 @@ export function collectSubagents(ctx: ScanContext): HarnessArtifact[] {
 
 export function collectHookConfigs(ctx: ScanContext): HarnessArtifact[] {
   return collectByKind(ctx, 'hooks').filter((artifact) => {
+    // Gemini CLI keeps hooks inside a general settings.json; only count it when it registers hooks.
+    if (artifact.toolId === 'gemini-cli') return /"hooks"\s*:/.test(ctx.read(artifact.path) ?? '');
     if (artifact.toolId !== 'codex' || !artifact.canonicalPath.endsWith('/config.toml')) return true;
     return /^\s*\[\[hooks\.[A-Za-z][\w]*\]\]/m.test(ctx.read(artifact.path) ?? '');
   });
@@ -69,10 +71,14 @@ export function contextRootFile(ctx: ScanContext): string | null {
 /** Tools with at least one harness artifact anywhere in the tree. */
 export function detectHarnesses(ctx: ScanContext): ToolId[] {
   const tools = new Set<ToolId>();
-  if (ctx.has('GEMINI.md')) tools.add('antigravity');
+  if (ctx.has('GEMINI.md')) {
+    tools.add('gemini-cli');
+    tools.add('antigravity');
+  }
   if (ctx.has('CLAUDE.md') || ctx.has('.claude/CLAUDE.md') || ctx.has('.claude/AGENTS.md')) {
     tools.add('claude-code');
   }
+  if (ctx.has('.junie/AGENTS.md') || ctx.has('.junie/guidelines.md')) tools.add('junie');
   for (const kind of ['rules', 'skills', 'commands', 'subagents', 'hooks', 'mcp'] as HarnessKind[]) {
     for (const spec of specsForKind(kind)) {
       if (matchPathSpec(ctx, spec).length > 0) tools.add(spec.toolId);

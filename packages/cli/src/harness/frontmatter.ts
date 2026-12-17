@@ -27,6 +27,14 @@ function autoLoadsWithoutFrontmatter(path: string, toolId: ToolId, content: stri
   )
     return true;
   if (toolId === 'copilot' && path === '.github/copilot-instructions.md') return true;
+  // Kiro steering defaults to `inclusion: always` without front matter; Grok Build
+  // strips rule front matter and loads every .grok/rules/*.md file.
+  if (toolId === 'kiro' && !parseFrontmatter(content ?? '')) return true;
+  if (toolId === 'grok-build') return true;
+  // Junie loads every .junie/rules/*.md and legacy .junie/guidelines/ file; no front matter contract.
+  if (toolId === 'junie') return true;
+  // Kilo Code rules are plain Markdown loaded from .kilo/rules/ (and legacy .kilocode/rules/).
+  if (toolId === 'kilo') return true;
   return /\/(AGENT|AGENTS|AGENTS\.local|CLAUDE|GEMINI)\.md$/.test(path);
 }
 
@@ -79,6 +87,8 @@ export function ruleHasValidFrontmatter(path: string, toolId: ToolId, content: s
       return fm.trigger !== undefined || fm.globs !== undefined || fm.description !== undefined;
     case 'continue':
       return true;
+    case 'kiro':
+      return fm.inclusion !== undefined || fm.description !== undefined;
     case 'antigravity':
       return fm.description !== undefined || fm.trigger !== undefined || fm.globs !== undefined;
     default:
@@ -128,7 +138,12 @@ export function ruleIsScoped(
       return Boolean(fm?.globs || (fm?.trigger && isGlobLike(fm.trigger)));
     case 'devin':
       return Boolean(fm?.trigger === 'glob' || (fm?.globs && isGlobLike(fm.globs)));
+    case 'kiro':
+      return fm?.inclusion === 'fileMatch' && fm.fileMatchPattern !== undefined;
     case 'zed':
+    case 'grok-build':
+    case 'junie':
+    case 'kilo':
       return false;
     default:
       return false;
@@ -144,7 +159,13 @@ export function countRuleScopes(rules: HarnessArtifact[], read: (p: string) => s
     if (!fm) {
       if (ruleIsScoped(rule.path, rule.toolId, content, rules) || rule.toolId === 'continue') {
         scoped += 1;
-      } else if (claudeRuleIsAlwaysOn(rule.path, content)) {
+      } else if (
+        claudeRuleIsAlwaysOn(rule.path, content) ||
+        rule.toolId === 'kiro' ||
+        rule.toolId === 'grok-build' ||
+        rule.toolId === 'junie' ||
+        rule.toolId === 'kilo'
+      ) {
         alwaysOn += 1;
       }
       continue;
@@ -154,6 +175,10 @@ export function countRuleScopes(rules: HarnessArtifact[], read: (p: string) => s
     } else if (
       (rule.toolId === 'cursor' && (fm.alwaysApply ?? '').toLowerCase() === 'true') ||
       (rule.toolId === 'windsurf' && fm.trigger && ALWAYS_ON_TRIGGERS.has(fm.trigger.trim().toLowerCase())) ||
+      (rule.toolId === 'kiro' && (fm.inclusion ?? 'always') === 'always') ||
+      rule.toolId === 'grok-build' ||
+      rule.toolId === 'junie' ||
+      rule.toolId === 'kilo' ||
       claudeRuleIsAlwaysOn(rule.path, content)
     ) {
       alwaysOn += 1;

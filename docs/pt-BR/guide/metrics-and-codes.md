@@ -52,7 +52,7 @@ Narrativa completa: [O modelo de maturidade](./maturity-model).
 |---|---|---|---|
 | `context` | Context & Guides | 20 | AGENTS.md, rules com escopo, README |
 | `skills` | Skills & Commands | 17 | Skills, commands/workflows, subagents |
-| `hooks` | Hooks & Guardrails | 14 | Configurações de hooks do Cursor, Claude Code e Devin |
+| `hooks` | Hooks & Guardrails | 14 | Configurações de hooks de Cursor, Claude Code, Copilot, Codex, Devin, Antigravity, Cline, Gemini CLI, Kiro e Windsurf |
 | `sensors` | Sensors & Feedback | 20 | Testes, linter, tipos, formatter |
 | `ci` | CI Feedback | 14 | Pipeline, pre-commit |
 | `hygiene` | Hygiene & Safety | 23 | .gitignore, segredos, lockfile, licença, higiene MCP |
@@ -67,7 +67,7 @@ IDs estáveis — vinculados à remediação em [Medir e melhorar](./measure-and
 
 | ID | Pts | Analisa exatamente | Remediação |
 |---|---|---|---|
-| CTX-01 | 4 | Root `AGENTS.md`, `CLAUDE.md`, ou `GEMINI.md`, ou `.claude/CLAUDE.md` / `.claude/AGENTS.md` | [ctx-01](./measure-and-improve#ctx-01) |
+| CTX-01 | 4 | Root `AGENTS.md`, `CLAUDE.md`, ou `GEMINI.md`, ou `.claude/CLAUDE.md` / `.claude/AGENTS.md`, ou o `.junie/guidelines.md` legado do Junie | [ctx-01](./measure-and-improve#ctx-01) |
 | CTX-02 | 3 | Arquivo de contexto tem ≥20 linhas significativas e ≥2 headings | [ctx-02](./measure-and-improve#ctx-02) |
 | CTX-03 | 4 | Pelo menos um arquivo de rule com escopo (qualquer ferramenta), `.claude/rules/**/*.md`, ou contexto aninhado em subdiretório de código | [ctx-03](./measure-and-improve#ctx-03) |
 | CTX-04 | 3 | Toda rule declara metadados de ativação no frontmatter | [ctx-04](./measure-and-improve#ctx-04) |
@@ -91,7 +91,7 @@ IDs estáveis — vinculados à remediação em [Medir e melhorar](./measure-and
 
 | ID | Pts | Analisa exatamente | Remediação |
 |---|---|---|---|
-| HKS-01 | 4 | Config de hooks do Cursor, Claude Code ou Devin existe e parseia como JSON | [hks-01](./measure-and-improve#hks-01) |
+| HKS-01 | 4 | Config de hooks de qualquer ferramenta suportada (ex.: Cursor, Claude Code, Copilot, Codex, Gemini CLI, Kiro) existe e parseia | [hks-01](./measure-and-improve#hks-01) |
 | HKS-02 | 2 | Eventos e handlers tipados são estruturalmente válidos; evento válido desconhecido gera warning | [hks-02](./measure-and-improve#hks-02) |
 | HKS-03 | 4 | Hook classe gate ou regra declarativa deny/ask/sandbox | [hks-03](./measure-and-improve#hks-03) |
 | HKS-04 | 2 | Hook classe feedback registrado (post-edit/tool) | [hks-04](./measure-and-improve#hks-04) |

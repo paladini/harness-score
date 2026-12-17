@@ -12,7 +12,7 @@ npx harness-score
   harness-score v1.0.0  /work/my-app
 
   Maturity: L2 · Guided   Score: 66/108 (61%)
-  Detected: Cursor, Claude Code
+  Detected: Cursor / Grok Build, Claude Code
 
   Context & Guides     ████████████████░░░░  80%
   Skills & Commands    █████████████░░░░░░░  67%
@@ -443,7 +443,7 @@ README hero, blog posts, या social previews के लिए बैनर (`
 
 #### CTX-01 · Agent context file present — 4 pts {#ctx-01}
 Project guide मौजूद है: root `AGENTS.md`, `AGENT.md`, `AGENTS.local.md`, `CLAUDE.md`, या `GEMINI.md`, या Claude Code
-`.claude/CLAUDE.md` / `.claude/AGENTS.md` पर session-start instructions (scoped rules नहीं)।
+`.claude/CLAUDE.md` / `.claude/AGENTS.md` पर session-start instructions (scoped rules नहीं), या JetBrains Junie का legacy `.junie/guidelines.md`। Junie की `.junie/AGENTS.md` nested `AGENTS.md` rule (CTX-03..06) के रूप में गिनी जाती है, जैसे Junie के supported tool बनने से पहले।
 **सुधार:** `AGENTS.md` बनाएँ जो इनका उत्तर दे: यह प्रोजेक्ट क्या है, build और test कैसे करें, कौन-सी conventions लागू हैं, क्या कभी न छुएँ। recipe
 [अध्याय 3](./guides-feedforward#writing-an-agents-md-that-works) में।
 
@@ -458,7 +458,7 @@ line नहीं गिनी जाती।
 #### CTX-03 · Scoped rules in use — 4 pts {#ctx-03}
 किसी भी supported tool के लिए कम से कम एक scoped rule फ़ाइल (जैसे `.cursor/rules/*.mdc`,
 `.windsurf/rules/*.md`, `.clinerules/*.md`, `.cline/rules/*.md`, `.devin/rules/*.md`, `.continue/rules/*.md`,
-`.github/copilot-instructions.md`, `.github/instructions/*.instructions.md`, `.rules`, `.agents/rules/*`, `.claude/rules/**/*.md`)। code subdirectories में nested context
+`.github/copilot-instructions.md`, `.github/instructions/*.instructions.md`, `.rules`, `.agents/rules/*`, `.claude/rules/**/*.md`, `.junie/rules/*.md`, `.kilo/rules/*.md`, `.kiro/steering/*.md`, `.grok/rules/*.md`)। code subdirectories में nested context
 फ़ाइलें (root के नीचे, `.claude/CLAUDE.md` या `.claude/AGENTS.md` को छोड़कर `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`) भी गिनती हैं — Claude
 Code और Codex जैसे टूल में ये directory-scoped rules हैं।
 **सुधार:** एक छोटी always-on rule से शुरू करें जिसमें अपरिहार्य नियम हों,
@@ -466,7 +466,7 @@ Code और Codex जैसे टूल में ये directory-scoped rules
 
 #### CTX-04 · Rules have valid frontmatter — 3 pts {#ctx-04}
 हर rule activation metadata declare करती है (`description`, `globs`/`trigger`/`paths`/`applyTo`, या `alwaysApply`)।
-टूल जो metadata के बिना auto-load करते हैं — `.continue/rules/*`, `.cline/rules/*`, `.clinerules/*`, `.rules`, `.github/copilot-instructions.md`, `.claude/rules/*` (optional `paths` only), और nested
+टूल जो metadata के बिना auto-load करते हैं — `.continue/rules/*`, `.cline/rules/*`, `.clinerules/*`, `.rules`, `.github/copilot-instructions.md`, `.junie/rules/*`, `.kilo/rules/*`, `.kiro/steering/*`, `.grok/rules/*`, `.claude/rules/*` (optional `paths` only), और nested
 context फ़ाइलें — construction से pass होती हैं।
 **सुधार:** frontmatter block जोड़ें; इसके बिना एजेंट decide नहीं कर सकता कि rule
 कब लागू हो।
@@ -474,7 +474,7 @@ context फ़ाइलें — construction से pass होती है�
 #### CTX-05 · Rules are scoped — 2 pts {#ctx-05}
 हर rule blanket always-on नहीं है। nested context फ़ाइलें scoped गिनती हैं —
 वे केवल अपने subtree पर लागू होती हैं। Claude Code `.claude/rules/*.md` बिना `paths` frontmatter always-on है; केवल एक rule पर `paths` छोड़ें, या `paths:` से scope करें।
-**सुधार:** rules को paths (`globs:`, `trigger:` glob, `paths:`, `applyTo:`) तक सीमित करें
+**सुधार:** rules को paths (`globs:`, `trigger:` glob, `paths:`, `applyTo:`, Kiro `inclusion: fileMatch`) तक सीमित करें
 ताकि relevant होने पर ही load हों — हर always-on rule हर request के context पर tax लगाती है।
 
 #### CTX-06 · No bloated rules — 2 pts {#ctx-06}
@@ -492,7 +492,7 @@ deprecated single-file फ़ॉर्मेट absent है (या modern sco
 ### Skills & Commands (17 pts)
 
 #### SKL-01 · At least one skill — 4 pts {#skl-01}
-`.cursor/skills/<name>/`, `.claude/skills/<name>/`, `.agents/skills/<name>/`, `.cline/skills/<name>/`, `.clinerules/skills/<name>/`, `.github/skills/<name>/` या `.opencode/skills/<name>/` के अंतर्गत `SKILL.md`; या जब scan root Claude Code / Cursor plugin repository हो — default plugin `skills/<name>/` के अंतर्गत (scan root पर `.claude-plugin/plugin.json` या `.cursor-plugin/plugin.json`)।
+`.cursor/skills/<name>/`, `.claude/skills/<name>/`, `.agents/skills/<name>/`, `.cline/skills/<name>/`, `.clinerules/skills/<name>/`, `.devin/skills/<name>/`, `.junie/skills/<name>/`, `.kilo/skills/<name>/`, `.kiro/skills/<name>/`, `.grok/skills/<name>/`, `.gemini/skills/<name>/`, `.github/skills/<name>/` या `.opencode/skills/<name>/` के अंतर्गत `SKILL.md`; या जब scan root Claude Code / Cursor plugin repository हो — default plugin `skills/<name>/` के अंतर्गत (scan root पर `.claude-plugin/plugin.json` या `.cursor-plugin/plugin.json`)।
 **सुधार:** अपनी सबसे बार-बार दोहराई procedure (deploy, release, migration)
 को skill के रूप में package करें — [अध्याय 3](./guides-feedforward#skills-the-procedural-layer)।
 
@@ -503,7 +503,7 @@ deprecated single-file फ़ॉर्मेट absent है (या modern sco
 
 #### SKL-03 · Explicit workflows/commands defined — 3 pts {#skl-03}
 Command या workflow फ़ाइलें (`.cursor/commands/`, `.windsurf/workflows/`,
-`.claude/commands/`, `.continue/prompts/`, `.zed/commands/`, `.agents/workflows/`, `.github/prompts/`, `.opencode/commands/`, `.devin/workflows/`, या scan root पर plugin `commands/`)।
+`.claude/commands/`, `.continue/prompts/`, `.zed/commands/`, `.agents/workflows/`, `.github/prompts/`, `.opencode/commands/`, `.devin/workflows/`, `.cline/workflows/`, `.clinerules/workflows/`, `.gemini/commands/`, `.junie/commands/`, `.kilo/commands/`, `.kiro/workflows/`, या scan root पर plugin `commands/`)।
 **सुधार:** workflows जिन्हें आप जानबूझकर trigger करते हैं (`/review`, `/release`)
 को command/workflow फ़ाइलों के रूप में encode करें।
 
@@ -513,13 +513,13 @@ Descriptions ≥40 characters।
 to deploy or release; covers tagging, pipeline, rollback, smoke tests.»
 
 #### AGT-01 · Custom subagent defined — 3 pts {#agt-01}
-`.cursor/agents/`, `.claude/agents/`, `.opencode/agents/`, `.devin/agents/`, या scan root पर plugin `agents/` के अंतर्गत delegable subagent फ़ाइल। Copilot custom agents tool पहचानते हैं, लेकिन subagents नहीं गिने जाते।
+`.cursor/agents/`, `.claude/agents/`, `.opencode/agents/`, `.devin/agents/`, `.codex/agents/*.toml`, `.gemini/agents/`, `.junie/agents/`, `.kilo/agents/`, `.kiro/agents/`, या scan root पर plugin `agents/` के अंतर्गत delegable subagent फ़ाइल। Copilot custom agents tool पहचानते हैं, लेकिन subagents नहीं गिने जाते।
 **सुधार:** primary agent को delegate करने वाले काम (planning, review, release) के लिए purpose-built subagent package करें — देखें
 [Subagents](./cursor-harness-surface#subagents-purpose-built-delegates)
 अध्याय 2 में।
 
 #### AGT-02 · Subagents declare name and description — 2 pts {#agt-02}
-हर subagent definition पर frontmatter में `name:` और `description:`।
+हर subagent definition में `name` और `description`: Markdown agents में frontmatter, Codex `.codex/agents/*.toml` agents में top-level keys।
 **सुधार:** parent agent केवल इन दो fields से decide करता है कि delegate करना है या नहीं;
 इनके बिना subagent कभी invoke नहीं होता।
 
@@ -534,10 +534,18 @@ Harness artifacts repository root से canonical path द्वारा औ�
 equivalents के रूप में पहचाना जाता है; tree में कहीं और nested plugin manifest इस aliasing को enable नहीं करते। किसी अन्य नाम वाली generic root पर यह नियम लागू नहीं होता। Evidence हमेशा पढ़े गए
 physical path का उपयोग करता है।
 
+**Antigravity, Cline और OpenCode.** Antigravity का `.agents/hooks.json` named hooks का map है;
+हर enabled hook के events जोड़े जाते हैं, `PreToolUse` gate (HKS-03) और `PostToolUse` या `Stop`
+feedback (HKS-04) गिना जाता है। `"enabled": false` वाले hooks कुछ register नहीं करते। Cline hooks
+`.cline/hooks/` या `.clinerules/hooks/` में हर event के लिए एक script हैं, जिनका नाम event पर होता है
+(`PreToolUse`, या Windows पर `PreToolUse.ps1`); `PreToolUse` gate है, `PostToolUse` या `TaskComplete`
+feedback, और folder की बाकी files ignore होती हैं। Executable bit check नहीं होता। `.opencode/plugins/*.{ts,js}`
+में OpenCode plugins code हैं: वे OpenCode को पहचानते हैं, पर इस dimension में नहीं गिने जाते।
+
 #### HKS-01 · Hooks configuration present and valid JSON — 4 pts {#hks-01}
-`.cursor/hooks.json`, `.claude/settings.json` (`hooks` key), `.github/hooks/*.json`, `.codex/hooks.json` या `.codex/config.toml` में inline `[[hooks.*]]`, scan root पर plugin `hooks/hooks.json`, `.devin/hooks.v1.json` (standalone
+`.cursor/hooks.json`, `.claude/settings.json` (`hooks` key), `.github/hooks/*.json`, `.gemini/settings.json` (`hooks` key), `.agents/hooks.json` (Antigravity), `.kiro/hooks/*.json`, `.windsurf/hooks.json`, `.cline/hooks/<Event>` / `.clinerules/hooks/<Event>`, `.codex/hooks.json` या `.codex/config.toml` में inline `[[hooks.*]]`, scan root पर plugin `hooks/hooks.json`, `.devin/hooks.v1.json` (standalone
 event map), या `.devin/config.json` (`hooks` key) मौजूद है और JSON के रूप में parse होता है। कई configs होने पर valid non-empty config जीतता है; native-root depth,
-event count, और lexical path deterministic tie-breakers हैं। Gitignored `.devin/config.local.json` scan नहीं होता।
+gate और feedback coverage (gate का वज़न feedback से ज़्यादा), मौजूद hook scripts, event count, और lexical path deterministic tie-breakers हैं। Gitignored `.devin/config.local.json` scan नहीं होता।
 **सुधार:** hooks config बनाएँ और
 [अध्याय 5](./guardrails-and-safety#gate-hooks) की recipes से बढ़ाएँ।
 
@@ -558,14 +566,14 @@ standalone map `PreToolUse`, `PostToolUse`, `PermissionRequest`, `UserPromptSubm
 
 #### HKS-03 · Risky operations are gated — 4 pts {#hks-03}
 gate hook registered (Cursor: `beforeShellExecution`, `beforeMCPExecution`,
-`preToolUse`, या `beforeReadFile`; Claude Code, Codex या Devin: `PreToolUse` या `PermissionRequest`; Copilot: `preToolUse` या `permissionRequest`)।
+`preToolUse`, या `beforeReadFile`; Claude Code, Codex या Devin: `PreToolUse` या `PermissionRequest`; Copilot: `preToolUse` या `permissionRequest`; Antigravity, Cline: `PreToolUse`; Gemini CLI: `BeforeTool`; Kiro: `PreToolUse` या `PermissionRequest`; Windsurf: `pre_run_command`, `pre_write_code`, `pre_read_code` या `pre_mcp_tool_use`)।
 या एक committed declarative guardrail, जिसे tool repository code चलाए बिना लागू करता है: `.claude/settings.json` (`permissions.deny`, `permissions.ask` or `sandbox.enabled: true`), `.codex/rules/*.rules` (`prefix_rule` with `decision = "forbidden"` or `"prompt"`), `opencode.json(c)` (`ask`/`deny` permission rules, global or per agent), `.kiro/settings/sandbox.json` (`"enabled": true`)। Repository के बाहर रखे rules (Kiro `permissions.yaml`, user-level Grok Build rules) नहीं पढ़े जाते।
 **सुधार:** अध्याय 5 का destructive-command deny gate जोड़ें — prose rules
 अनुरोध हैं; gates तथ्य हैं।
 
 #### HKS-04 · Feedback hook observes output — 2 pts {#hks-04}
 feedback hook registered (Cursor: `afterFileEdit`, `postToolUse`, …;
-Claude Code/Codex: `PostToolUse`; Devin: `PostToolUse` या `Stop`; Copilot: `postToolUse`, `postToolUseFailure`, या `agentStop`)।
+Claude Code/Codex: `PostToolUse`; Devin: `PostToolUse` या `Stop`; Copilot: `postToolUse`, `postToolUseFailure`, या `agentStop`; Antigravity: `PostToolUse` या `Stop`; Cline: `PostToolUse` या `TaskComplete`; Gemini CLI: `AfterTool` या `AfterAgent`; Kiro: `PostToolUse`, `PostFileSave`, `Stop` या `SubagentStop`; Windsurf: `post_write_code`, `post_run_command` या `post_cascade_response`)।
 **सुधार:** edit पर format-and-lint एजेंट को session के अंदर instant feedback देता है।
 
 #### HKS-05 · Hook scripts present — 2 pts {#hks-05}
@@ -661,7 +669,7 @@ committed env फ़ाइल fail होती है, भले ही `.gitig
 variables document करने के लिए।
 
 #### HYG-04 · MCP config free of credentials — 4 pts {#hyg-04}
-MCP config (`.cursor/mcp.json`, `.mcp.json`, `.agents/mcp_config.json`, `.continue/mcpServers/`, `.vscode/mcp.json`, `opencode.json[c]`, `.codex/config.toml`, या Devin MCP config) में credential signatures नहीं।
+MCP config (`.cursor/mcp.json`, `.mcp.json`, `.agents/mcp_config.json`, `.continue/mcpServers/`, `.vscode/mcp.json`, `opencode.json[c]`, `.codex/config.toml`, `.gemini/settings.json`, `.junie/mcp/mcp.json`, `kilo.jsonc`, `.kiro/settings/mcp.json`, `.grok/config.toml`, या Devin MCP config) में credential signatures नहीं।
 **सुधार:** `${ENV_VAR}` interpolation उपयोग करें — MCP config में inlined key
 हर clone को publish किया secret है।
 

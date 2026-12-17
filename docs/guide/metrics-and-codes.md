@@ -52,7 +52,7 @@ Full narrative: [The Maturity Model](./maturity-model).
 |---|---|---|---|
 | `context` | Context & Guides | 20 | AGENTS.md, scoped rules, README |
 | `skills` | Skills & Commands | 17 | Skills, commands/workflows, subagents |
-| `hooks` | Hooks & Guardrails | 14 | Cursor, Claude Code, and Devin hook configurations |
+| `hooks` | Hooks & Guardrails | 14 | Hook configurations of Cursor, Claude Code, Copilot, Codex, Devin, Antigravity, Cline, Gemini CLI, Kiro, and Windsurf |
 | `sensors` | Sensors & Feedback | 20 | Tests, linter, types, formatter |
 | `ci` | CI Feedback | 14 | Pipeline, pre-commit |
 | `hygiene` | Hygiene & Safety | 23 | .gitignore, secrets, lockfile, license, MCP hygiene |
@@ -67,7 +67,7 @@ Stable IDs — linked to remediation in [Measure & Improve](./measure-and-improv
 
 | ID | Pts | Analyzes exactly | Remediation |
 |---|---|---|---|
-| CTX-01 | 4 | Root `AGENTS.md`, `CLAUDE.md`, or `GEMINI.md`, or `.claude/CLAUDE.md` / `.claude/AGENTS.md` | [ctx-01](./measure-and-improve#ctx-01) |
+| CTX-01 | 4 | Root `AGENTS.md`, `CLAUDE.md`, or `GEMINI.md`, or `.claude/CLAUDE.md` / `.claude/AGENTS.md`, or Junie's legacy `.junie/guidelines.md` | [ctx-01](./measure-and-improve#ctx-01) |
 | CTX-02 | 3 | Context file has ≥20 meaningful lines and ≥2 headings | [ctx-02](./measure-and-improve#ctx-02) |
 | CTX-03 | 4 | At least one scoped rule file (any supported tool), `.claude/rules/**/*.md`, or nested context file in a code subdirectory | [ctx-03](./measure-and-improve#ctx-03) |
 | CTX-04 | 3 | Every rule declares activation metadata in frontmatter | [ctx-04](./measure-and-improve#ctx-04) |
@@ -91,7 +91,7 @@ Stable IDs — linked to remediation in [Measure & Improve](./measure-and-improv
 
 | ID | Pts | Analyzes exactly | Remediation |
 |---|---|---|---|
-| HKS-01 | 4 | A Cursor, Claude Code, or Devin hooks config exists and parses as JSON | [hks-01](./measure-and-improve#hks-01) |
+| HKS-01 | 4 | A hooks config from any supported tool (e.g. Cursor, Claude Code, Copilot, Codex, Gemini CLI, Kiro) exists and parses | [hks-01](./measure-and-improve#hks-01) |
 | HKS-02 | 2 | Hook events and typed handlers are structurally valid; unknown valid events warn | [hks-02](./measure-and-improve#hks-02) |
 | HKS-03 | 4 | A gate-class hook or a declarative deny/ask/sandbox rule | [hks-03](./measure-and-improve#hks-03) |
 | HKS-04 | 2 | A feedback-class hook is registered (post-edit/tool) | [hks-04](./measure-and-improve#hks-04) |

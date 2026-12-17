@@ -52,7 +52,7 @@ Official level names **maturity** पर लागू, जब तक `gate: effe
 |---|---|---|---|
 | `context` | Context & Guides | 20 | AGENTS.md, scoped rules, README |
 | `skills` | Skills & Commands | 17 | Skills, commands/workflows, subagents |
-| `hooks` | Hooks & Guardrails | 14 | Cursor, Claude Code, और Devin hook configurations |
+| `hooks` | Hooks & Guardrails | 14 | Cursor, Claude Code, Copilot, Codex, Devin, Antigravity, Cline, Gemini CLI, Kiro, और Windsurf hook configurations |
 | `sensors` | Sensors & Feedback | 20 | Tests, linter, types, formatter |
 | `ci` | CI Feedback | 14 | Pipeline, pre-commit |
 | `hygiene` | Hygiene & Safety | 23 | .gitignore, secrets, lockfile, license, MCP hygiene |
@@ -67,7 +67,7 @@ Stable IDs — remediation से linked [मापन और सुधार](.
 
 | ID | Pts | Analyzes exactly | Remediation |
 |---|---|---|---|
-| CTX-01 | 4 | Root `AGENTS.md`, `CLAUDE.md`, या `GEMINI.md`, या `.claude/CLAUDE.md` / `.claude/AGENTS.md` | [ctx-01](./measure-and-improve#ctx-01) |
+| CTX-01 | 4 | Root `AGENTS.md`, `CLAUDE.md`, या `GEMINI.md`, या `.claude/CLAUDE.md` / `.claude/AGENTS.md`, या Junie का legacy `.junie/guidelines.md` | [ctx-01](./measure-and-improve#ctx-01) |
 | CTX-02 | 3 | Context file में ≥20 meaningful lines और ≥2 headings | [ctx-02](./measure-and-improve#ctx-02) |
 | CTX-03 | 4 | कम से कम एक scoped rule (कोई supported tool), `.claude/rules/**/*.md`, या code subdirectory में nested context | [ctx-03](./measure-and-improve#ctx-03) |
 | CTX-04 | 3 | हर rule frontmatter में activation metadata declare करती है | [ctx-04](./measure-and-improve#ctx-04) |
@@ -91,7 +91,7 @@ Stable IDs — remediation से linked [मापन और सुधार](.
 
 | ID | Pts | Analyzes exactly | Remediation |
 |---|---|---|---|
-| HKS-01 | 4 | Cursor, Claude Code, या Devin hooks config exists और JSON के रूप में parse होता है | [hks-01](./measure-and-improve#hks-01) |
+| HKS-01 | 4 | किसी भी supported tool (जैसे Cursor, Claude Code, Copilot, Codex, Gemini CLI, Kiro) का hooks config exists और parse होता है | [hks-01](./measure-and-improve#hks-01) |
 | HKS-02 | 2 | Events और typed handlers structurally valid हैं; unknown valid event warning देता है | [hks-02](./measure-and-improve#hks-02) |
 | HKS-03 | 4 | Gate-class hook or declarative deny/ask/sandbox rule | [hks-03](./measure-and-improve#hks-03) |
 | HKS-04 | 2 | Feedback-class hook registered (post-edit/tool) | [hks-04](./measure-and-improve#hks-04) |

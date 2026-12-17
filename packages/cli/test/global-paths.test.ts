@@ -52,6 +52,25 @@ describe('buildUserOverlay', () => {
     });
   });
 
+  test('maps ~/.codex agents and rules to their project shapes', () => {
+    withTempHome((home) => {
+      fs.mkdirSync(path.join(home, '.codex', 'agents'), { recursive: true });
+      fs.mkdirSync(path.join(home, '.codex', 'rules'), { recursive: true });
+      fs.writeFileSync(path.join(home, '.codex', 'agents', 'reviewer.toml'), 'name = "r"\n', 'utf8');
+      fs.writeFileSync(
+        path.join(home, '.codex', 'rules', 'default.rules'),
+        'prefix_rule(pattern = ["ls"])\n',
+        'utf8',
+      );
+      fs.writeFileSync(path.join(home, '.codex', 'rules', 'notes.md'), '# not a rule\n', 'utf8');
+
+      const overlay = buildUserOverlay();
+      expect(overlay?.files.has('.codex/agents/reviewer.toml')).toBe(true);
+      expect(overlay?.files.has('.codex/rules/default.rules')).toBe(true);
+      expect(overlay?.files.has('.codex/rules/notes.md')).toBe(false);
+    });
+  });
+
   test('uses XDG_CONFIG_HOME for opencode agents', () => {
     withTempHome((home) => {
       const xdg = path.join(home, 'xdg-config');
@@ -161,6 +180,33 @@ describe('buildUserOverlay', () => {
         else process.env.XDG_CONFIG_HOME = prevXdg;
         if (prevAppData === undefined) delete process.env.APPDATA;
         else process.env.APPDATA = prevAppData;
+      }
+    });
+  });
+
+  test('maps Antigravity, Cline, and OpenCode global hook locations (#178)', () => {
+    withTempHome((home) => {
+      const xdg = path.join(home, 'xdg-config');
+      const prevXdg = process.env.XDG_CONFIG_HOME;
+      process.env.XDG_CONFIG_HOME = xdg;
+      try {
+        for (const [file, content] of [
+          [path.join(home, '.gemini', 'config', 'hooks.json'), '{}'],
+          [path.join(home, '.cline', 'hooks', 'PreToolUse'), '#!/bin/sh\n'],
+          [path.join(home, 'Documents', 'Cline', 'Hooks', 'PostToolUse.ps1'), 'exit 0\n'],
+          [path.join(xdg, 'opencode', 'plugins', 'guard.ts'), 'export {}\n'],
+        ] as const) {
+          fs.mkdirSync(path.dirname(file), { recursive: true });
+          fs.writeFileSync(file, content, 'utf8');
+        }
+        const overlay = buildUserOverlay();
+        expect(overlay?.files.has('.agents/hooks.json')).toBe(true);
+        expect(overlay?.files.has('.cline/hooks/PreToolUse')).toBe(true);
+        expect(overlay?.files.has('.cline/hooks/PostToolUse.ps1')).toBe(true);
+        expect(overlay?.files.has('.opencode/plugins/guard.ts')).toBe(true);
+      } finally {
+        if (prevXdg === undefined) delete process.env.XDG_CONFIG_HOME;
+        else process.env.XDG_CONFIG_HOME = prevXdg;
       }
     });
   });

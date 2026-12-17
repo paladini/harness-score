@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { ALL_CHECKS } from '../src/checks/index.js';
 import { detectEcosystems } from '../src/checks/sensors.js';
-import type { HarnessArtifact } from '../src/harness/collectors.js';
+import { detectHarnesses, type HarnessArtifact } from '../src/harness/collectors.js';
 import { countRuleScopes, ruleHasValidFrontmatter, ruleIsScoped } from '../src/harness/frontmatter.js';
 import { readNormalizedHooks } from '../src/harness/hooks.js';
 import type { ToolId } from '../src/harness/registry.js';
@@ -755,6 +755,112 @@ describe('hook checks', () => {
       }),
     });
     expect((await check('HKS-04')).run(ctx).passed).toBe(true);
+  });
+});
+
+describe('Antigravity, Cline and OpenCode hooks (#178)', () => {
+  const runAll = async (ctx: ReturnType<typeof fakeContext>) =>
+    Object.fromEntries(
+      await Promise.all(
+        ['HKS-01', 'HKS-02', 'HKS-03', 'HKS-04', 'HKS-05'].map(async (id) => [
+          id,
+          (await check(id)).run(ctx).passed,
+        ]),
+      ),
+    );
+
+  test('Antigravity named hooks score gate, feedback and scripts', async () => {
+    const ctx = fakeContext({
+      '.agents/hooks.json': JSON.stringify({
+        'guard-shell': {
+          PreToolUse: [
+            {
+              matcher: 'run_command',
+              hooks: [{ type: 'command', command: './scripts/guard.sh', timeout: 10 }],
+            },
+          ],
+        },
+        'lint-after': {
+          enabled: true,
+          PostToolUse: [{ matcher: '*', hooks: [{ command: './scripts/lint.sh' }] }],
+          Stop: [{ command: './scripts/lint.sh' }],
+        },
+      }),
+      'scripts/guard.sh': '#!/bin/sh',
+      'scripts/lint.sh': '#!/bin/sh',
+    });
+    expect(await runAll(ctx)).toEqual({
+      'HKS-01': true,
+      'HKS-02': true,
+      'HKS-03': true,
+      'HKS-04': true,
+      'HKS-05': true,
+    });
+    const hooks = readNormalizedHooks(ctx);
+    expect(hooks?.toolId).toBe('antigravity');
+    expect(hooks?.gateEvents).toEqual(['PreToolUse']);
+    expect(hooks?.feedbackEvents).toEqual(['PostToolUse', 'Stop']);
+  });
+
+  test('Antigravity disabled hooks register no events', async () => {
+    const ctx = fakeContext({
+      '.agents/hooks.json': JSON.stringify({
+        off: { enabled: false, PreToolUse: [{ matcher: '', hooks: [{ command: 'echo' }] }] },
+      }),
+    });
+    expect((await check('HKS-01')).run(ctx).passed).toBe(true);
+    expect((await check('HKS-02')).run(ctx).passed).toBe(false);
+    expect((await check('HKS-03')).run(ctx).passed).toBe(false);
+  });
+
+  test('Antigravity requires matcher groups on tool events, rejects bad handlers and warns on unknown events', () => {
+    const wrapped = readNormalizedHooks(
+      fakeContext({ '.agents/hooks.json': JSON.stringify({ g: { PreToolUse: [{ command: 'x' }] } }) }),
+    );
+    expect(wrapped?.structuralErrors.length).toBeGreaterThan(0);
+    const badType = readNormalizedHooks(
+      fakeContext({ '.agents/hooks.json': JSON.stringify({ g: { Stop: [{ type: 'http', url: 'x' }] } }) }),
+    );
+    expect(badType?.structuralErrors).toEqual(['Stop contains a handler with an unsupported type.']);
+    const future = readNormalizedHooks(
+      fakeContext({ '.agents/hooks.json': JSON.stringify({ g: { FutureEvent: [{ command: 'x' }] } }) }),
+    );
+    expect(future?.eventWarnings.map((warning) => warning.code)).toEqual(['unknown-hook-event']);
+  });
+
+  test('Cline hook files are events named after the file, in either hooks directory', async () => {
+    for (const root of ['.cline', '.clinerules']) {
+      const ctx = fakeContext({
+        [`${root}/hooks/PreToolUse`]: '#!/bin/sh',
+        [`${root}/hooks/PreToolUse.ps1`]: 'exit 0',
+        [`${root}/hooks/TaskComplete`]: '#!/bin/sh',
+        [`${root}/hooks/helper.sh`]: '#!/bin/sh',
+      });
+      expect(await runAll(ctx)).toEqual({
+        'HKS-01': true,
+        'HKS-02': true,
+        'HKS-03': true,
+        'HKS-04': true,
+        'HKS-05': true,
+      });
+      const hooks = readNormalizedHooks(ctx);
+      expect(hooks?.toolId).toBe('cline');
+      expect(hooks?.source).toBe(`${root}/hooks/`);
+      expect(hooks?.events).toEqual(['PreToolUse', 'TaskComplete']);
+    }
+  });
+
+  test('Cline helper scripts alone are not hooks', () => {
+    expect(readNormalizedHooks(fakeContext({ '.cline/hooks/README.md': '# hooks' }))).toBeNull();
+  });
+
+  test('OpenCode plugins identify OpenCode without scoring hooks', async () => {
+    const ctx = fakeContext({
+      '.opencode/plugins/guard.ts':
+        'export const Guard = async () => ({ "tool.execute.before": async () => {} })',
+    });
+    expect(detectHarnesses(ctx)).toContain('opencode');
+    expect((await check('HKS-01')).run(ctx).passed).toBe(false);
   });
 });
 

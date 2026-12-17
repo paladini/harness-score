@@ -47,7 +47,7 @@
 |---|---|---|---|
 | `context` | Context & Guides | 20 | AGENTS.md、scoped rules、README |
 | `skills` | Skills & Commands | 17 | Skills、commands/workflows、subagents |
-| `hooks` | Hooks & Guardrails | 14 | Cursor、Claude Code 与 Devin 的 hooks 配置 |
+| `hooks` | Hooks & Guardrails | 14 | Cursor、Claude Code、Copilot、Codex、Devin、Antigravity、Cline、Gemini CLI、Kiro 与 Windsurf 的 hooks 配置 |
 | `sensors` | Sensors & Feedback | 20 | 测试、linter、类型、formatter |
 | `ci` | CI Feedback | 14 | Pipeline、pre-commit |
 | `hygiene` | Hygiene & Safety | 23 | .gitignore、secrets、lockfile、license、MCP 卫生 |
@@ -62,7 +62,7 @@
 
 | ID | 分 | 精确分析 | 修复 |
 |---|---|---|---|
-| CTX-01 | 4 | 根目录 `AGENTS.md`、`CLAUDE.md` 或 `GEMINI.md`，或 `.claude/CLAUDE.md` / `.claude/AGENTS.md` | [ctx-01](./measure-and-improve#ctx-01) |
+| CTX-01 | 4 | 根目录 `AGENTS.md`、`CLAUDE.md` 或 `GEMINI.md`，或 `.claude/CLAUDE.md` / `.claude/AGENTS.md`，或 Junie 旧版的 `.junie/guidelines.md` | [ctx-01](./measure-and-improve#ctx-01) |
 | CTX-02 | 3 | 上下文文件 ≥20 行有意义内容且 ≥2 个 heading | [ctx-02](./measure-and-improve#ctx-02) |
 | CTX-03 | 4 | 至少一个 scoped rule 文件（任意支持工具）、`.claude/rules/**/*.md`，或代码子目录中的嵌套上下文文件 | [ctx-03](./measure-and-improve#ctx-03) |
 | CTX-04 | 3 | 每条 rule 在 frontmatter 中声明激活元数据 | [ctx-04](./measure-and-improve#ctx-04) |
@@ -86,7 +86,7 @@
 
 | ID | 分 | 精确分析 | 修复 |
 |---|---|---|---|
-| HKS-01 | 4 | 存在 Cursor、Claude Code 或 Devin 的 hooks 配置且可解析为 JSON | [hks-01](./measure-and-improve#hks-01) |
+| HKS-01 | 4 | 存在任一受支持工具（如 Cursor、Claude Code、Copilot、Codex、Gemini CLI、Kiro）的 hooks 配置且可解析 | [hks-01](./measure-and-improve#hks-01) |
 | HKS-02 | 2 | Event 与 typed handler 结构有效；未知但有效的 event 产生 warning | [hks-02](./measure-and-improve#hks-02) |
 | HKS-03 | 4 | gate 类 hook 或声明式 deny/ask/sandbox 规则 | [hks-03](./measure-and-improve#hks-03) |
 | HKS-04 | 2 | 注册了 feedback 类 hook（post-edit/tool） | [hks-04](./measure-and-improve#hks-04) |

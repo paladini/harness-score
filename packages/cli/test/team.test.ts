@@ -100,7 +100,7 @@ describe('team mode', () => {
     }));
     const text = renderTeamTerminal(buildTeamReport(entries));
     expect(text).toContain('2 repositories');
-    expect(text).toContain('Tools: Cursor 2');
+    expect(text).toContain('Tools: Cursor / Grok Build 2');
     expect(text).toContain('Fixes with the widest reach');
   });
 

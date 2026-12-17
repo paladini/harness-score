@@ -49,6 +49,28 @@ test('renders polished notes and promotes contributor credit', () => {
   assert.match(notes, /paladini\/harness-score@v1/);
 });
 
+test('names each credited change in full, by its bold lead when it has one', () => {
+  const section = `### Minor Changes
+
+- abc1234: **A very long feature title that would not fit in ninety characters of summary text.** Details follow here.
+
+  Thanks to [@a](https://github.com/a) for reporting this in [#1](https://github.com/o/r/issues/1).
+- def5678: A plain first sentence that is also quite long and runs past ninety characters on purpose. More.
+
+  Thanks to [@a](https://github.com/a) for reporting this in [#2](https://github.com/o/r/issues/2).`;
+  const notes = generateReleaseNotes({ version: '1.2.3', section, summary: 'x' });
+  const contributors = notes.slice(notes.indexOf('### Contributors'));
+  assert.doesNotMatch(contributors, /…/);
+  assert.match(
+    contributors,
+    /\[#1\]\(https:\/\/github\.com\/o\/r\/issues\/1\): A very long feature title that would not fit in ninety characters of summary text\.\n/,
+  );
+  assert.match(
+    contributors,
+    /\[#2\]\(https:\/\/github\.com\/o\/r\/issues\/2\): A plain first sentence that is also quite long and runs past ninety characters on purpose\.\n/,
+  );
+});
+
 test('deduplicates contributor handles', () => {
   const contributors = extractContributors(`Thanks to [@person](https://github.com/person) for one fix.
 
@@ -87,7 +109,7 @@ test('keeps PR and issue links and groups several contributions per person', () 
   const notes = generateReleaseNotes({ version: '1.2.3', section, summary: 'x' });
   assert.match(
     notes,
-    /- \[@ana\]\(https:\/\/github\.com\/ana\) for:\n {2}- reporting this in \[#46\]\(https:\/\/github\.com\/paladini\/harness-score\/issues\/46\): Detect PHP projects\.\n {2}- reporting a Buildkite gap: Detect Buildkite pipelines\./,
+    /- \[@ana\]\(https:\/\/github\.com\/ana\) for:\n {2}- reporting \[#46\]\(https:\/\/github\.com\/paladini\/harness-score\/issues\/46\): Detect PHP projects\.\n {2}- reporting a Buildkite gap: Detect Buildkite pipelines\./,
   );
   assert.deepEqual(
     extractContributors(section).map(({ handle }) => handle),

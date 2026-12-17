@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import { useData } from 'vitepress';
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 
 /**
  * Home hero title with a rotating word ("repository" ↔ "team"). The words
  * come from the page frontmatter (hero.headline), so every locale sets its
- * own. Without JavaScript, or with reduced motion, the first word is shown or
- * swapped without the scramble.
+ * own. The old word fades out with a small upward slide and the new one fades
+ * in from below. The box around the word eases to the new word's width, so
+ * the rest of the line glides instead of jumping. Without JavaScript the
+ * first word is shown; with reduced motion the words swap with no animation.
  */
 interface Headline {
   before: string;
@@ -18,62 +20,48 @@ const { frontmatter } = useData();
 const hero = computed(() => frontmatter.value.hero ?? {});
 const headline = computed<Headline | null>(() => hero.value.headline ?? null);
 
-const SCRAMBLE = 'abcdefghijklmnopqrstuvwxyz';
 const index = ref(0);
-const shown = ref('');
+const width = ref<number | null>(null);
+const measures = ref<HTMLElement[]>([]);
 let rotateTimer: ReturnType<typeof setInterval> | undefined;
-let frameTimer: ReturnType<typeof setInterval> | undefined;
 
 const words = computed(() => headline.value?.words ?? []);
 const current = computed(() => words.value[index.value] ?? '');
 
-function settle() {
-  shown.value = current.value;
+function widthOf(i: number): number | null {
+  const el = measures.value[i];
+  return el ? el.getBoundingClientRect().width : null;
 }
 
-function scrambleTo(target: string) {
-  if (frameTimer) clearInterval(frameTimer);
-  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if (reduce) {
-    shown.value = target;
-    return;
-  }
-  const chars = [...target];
-  const steps = 14;
-  let step = 0;
-  frameTimer = setInterval(() => {
-    step += 1;
-    const fixed = Math.floor((step / steps) * chars.length);
-    shown.value = chars
-      .map((ch, i) => {
-        if (i < fixed || ch === ' ') return ch;
-        return SCRAMBLE[Math.floor(Math.random() * SCRAMBLE.length)];
-      })
-      .join('');
-    if (step >= steps) {
-      clearInterval(frameTimer);
-      shown.value = target;
-    }
-  }, 38);
+function fitWidth() {
+  width.value = widthOf(index.value);
+}
+
+/** While the old word fades out, make room for the new one if it is wider. */
+function next() {
+  const from = widthOf(index.value) ?? 0;
+  index.value = (index.value + 1) % words.value.length;
+  const to = widthOf(index.value) ?? 0;
+  width.value = Math.max(from, to);
 }
 
 onMounted(() => {
-  settle();
+  fitWidth();
+  document.fonts?.ready.then(fitWidth);
+  window.addEventListener('resize', fitWidth);
   if (words.value.length < 2) return;
-  rotateTimer = setInterval(() => {
-    index.value = (index.value + 1) % words.value.length;
-    scrambleTo(current.value);
-  }, 2800);
+  rotateTimer = setInterval(next, 2800);
 });
 
 onBeforeUnmount(() => {
   if (rotateTimer) clearInterval(rotateTimer);
-  if (frameTimer) clearInterval(frameTimer);
+  window.removeEventListener('resize', fitWidth);
 });
 
-watch(words, () => {
+watch(words, async () => {
   index.value = 0;
-  settle();
+  await nextTick();
+  fitWidth();
 });
 </script>
 
@@ -82,9 +70,26 @@ watch(words, () => {
     <span v-if="hero.name" class="hs-hero-name">{{ hero.name }}</span>
     <span v-if="headline" class="hs-hero-text">
       {{ headline.before
-      }}<span class="hs-rotator" :class="`is-word-${index}`" aria-hidden="true"
-        ><span class="hs-rotator__word">{{ shown || words[0] }}</span></span
-      ><span class="hs-sr-only">{{ words.join(' / ') }}</span>{{ headline.after }}
+      }}<span
+        class="hs-rotator"
+        :style="width ? { width: `${width}px` } : undefined"
+        aria-hidden="true"
+        ><Transition name="hs-word" mode="out-in" @before-enter="fitWidth"
+          ><span
+            :key="index"
+            class="hs-rotator__word"
+            :class="`is-word-${index}`"
+            >{{ current || words[0] }}</span
+          ></Transition
+        ><span
+          v-for="(word, i) in words"
+          :key="`m-${i}`"
+          ref="measures"
+          class="hs-rotator__word hs-rotator__measure"
+          >{{ word }}</span
+        ></span
+      ><span class="hs-sr-only">{{ words.join(" / ") }}</span
+      >{{ headline.after }}
     </span>
     <span v-else-if="hero.text" class="hs-hero-text" v-html="hero.text"></span>
   </h1>

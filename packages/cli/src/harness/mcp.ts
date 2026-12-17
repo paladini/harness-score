@@ -5,11 +5,14 @@ export function mcpConfigPaths(ctx: ScanContext): string[] {
   return collectMcpConfigs(ctx)
     .filter((artifact) => {
       const content = ctx.read(artifact.path) ?? '';
-      if (/\.codex\/config\.toml$/.test(artifact.canonicalPath)) {
+      if (/\.(?:codex|grok)\/config\.toml$/.test(artifact.canonicalPath)) {
         return /^\s*\[mcp_servers(?:\.|\])/m.test(content);
       }
-      if (/opencode\.jsonc?$/.test(artifact.canonicalPath)) {
+      if (/(?:opencode|kilo)\.jsonc?$/.test(artifact.canonicalPath)) {
         return /["']mcp["']\s*:/.test(content);
+      }
+      if (/\.gemini\/settings\.json$/.test(artifact.canonicalPath)) {
+        return /"mcpServers"\s*:/.test(content);
       }
       return true;
     })

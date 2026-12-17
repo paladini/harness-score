@@ -185,6 +185,8 @@ function userHarnessDirs(home: string, xdg: string): Array<[string, string]> {
     // Cline / Devin Local
     [path.join(home, '.cline', 'skills'), '.cline/skills'],
     [path.join(home, '.cline', 'rules'), '.cline/rules'],
+    [path.join(home, '.cline', 'hooks'), '.cline/hooks'],
+    [path.join(documentsPath(home), 'Cline', 'Hooks'), '.cline/hooks'],
     [path.join(xdg, 'devin', 'rules'), '.devin/rules'],
     [path.join(xdg, 'devin', 'skills'), '.devin/skills'],
     [path.join(xdg, 'devin', 'agents'), '.devin/agents'],
@@ -195,12 +197,18 @@ function userHarnessDirs(home: string, xdg: string): Array<[string, string]> {
     [path.join(home, '.claude', 'agents'), '.claude/agents'],
     // Codex / Antigravity skills (shared .agents/skills layout)
     [path.join(home, '.codex', 'skills'), '.agents/skills'],
+    [path.join(home, '.codex', 'agents'), '.codex/agents'],
+    [path.join(home, '.codex', 'rules'), '.codex/rules'],
     [path.join(home, '.agents', 'skills'), '.agents/skills'],
     [path.join(home, '.agents', 'rules'), '.agents/rules'],
     [path.join(home, '.agent', 'rules'), '.agent/rules'],
     [path.join(home, '.gemini', 'rules'), '.gemini/rules'],
     [path.join(home, '.agents', 'workflows'), '.agents/workflows'],
     [path.join(home, '.agent', 'workflows'), '.agent/workflows'],
+    // Gemini CLI
+    [path.join(home, '.gemini', 'skills'), '.gemini/skills'],
+    [path.join(home, '.gemini', 'commands'), '.gemini/commands'],
+    [path.join(home, '.gemini', 'agents'), '.gemini/agents'],
     // Windsurf (repo-layout under home when present)
     [path.join(home, '.windsurf', 'rules'), '.windsurf/rules'],
     [path.join(home, '.windsurf', 'workflows'), '.windsurf/workflows'],
@@ -211,10 +219,24 @@ function userHarnessDirs(home: string, xdg: string): Array<[string, string]> {
     [path.join(home, '.continue', 'mcpServers'), '.continue/mcpServers'],
     // Zed
     [path.join(home, '.zed', 'commands'), '.zed/commands'],
+    // Kiro
+    [path.join(home, '.kiro', 'steering'), '.kiro/steering'],
+    [path.join(home, '.kiro', 'skills'), '.kiro/skills'],
+    [path.join(home, '.kiro', 'agents'), '.kiro/agents'],
+    [path.join(home, '.kiro', 'workflows'), '.kiro/workflows'],
+    // JetBrains Junie
+    [path.join(home, '.junie', 'skills'), '.junie/skills'],
+    [path.join(home, '.junie', 'commands'), '.junie/commands'],
+    [path.join(home, '.junie', 'agents'), '.junie/agents'],
+    // Kilo Code
+    [path.join(home, '.kilo', 'skills'), '.kilo/skills'],
+    [path.join(xdg, 'kilo', 'commands'), '.kilo/commands'],
+    [path.join(xdg, 'kilo', 'agents'), '.kilo/agents'],
     // OpenCode
     [path.join(xdg, 'opencode', 'agents'), '.opencode/agents'],
     [path.join(xdg, 'opencode', 'commands'), '.opencode/commands'],
     [path.join(xdg, 'opencode', 'skills'), '.opencode/skills'],
+    [path.join(xdg, 'opencode', 'plugins'), '.opencode/plugins'],
   ];
 }
 
@@ -228,13 +250,21 @@ function userHarnessFileAliases(home: string, xdg: string): Array<[string, strin
     [path.join(home, '.claude', 'settings.json'), '.claude/settings.json'],
     [path.join(home, '.mcp.json'), '.mcp.json'],
     [path.join(home, '.junie', 'AGENTS.md'), 'AGENTS.md'],
+    [path.join(home, '.junie', 'mcp', 'mcp.json'), '.junie/mcp/mcp.json'],
     [path.join(home, '.agents', 'AGENTS.md'), 'AGENTS.md'],
     [path.join(home, '.codex', 'AGENTS.md'), 'AGENTS.md'],
     [path.join(home, '.codex', 'hooks.json'), '.codex/hooks.json'],
     [path.join(home, '.codex', 'config.toml'), '.codex/config.toml'],
+    [path.join(home, '.gemini', 'config', 'hooks.json'), '.agents/hooks.json'],
+    [path.join(home, '.gemini', 'GEMINI.md'), 'GEMINI.md'],
+    [path.join(home, '.gemini', 'settings.json'), '.gemini/settings.json'],
+    [path.join(home, '.kiro', 'settings', 'mcp.json'), '.kiro/settings/mcp.json'],
     [path.join(xdg, 'devin', 'AGENTS.md'), 'AGENTS.md'],
     [path.join(xdg, 'devin', 'hooks.v1.json'), '.devin/hooks.v1.json'],
+    [path.join(home, '.codeium', 'windsurf', 'hooks.json'), '.windsurf/hooks.json'],
     [path.join(xdg, 'devin', 'mcp_config.json'), '.devin/mcp_config.json'],
+    [path.join(xdg, 'kilo', 'kilo.json'), 'kilo.json'],
+    [path.join(xdg, 'kilo', 'kilo.jsonc'), 'kilo.jsonc'],
     [path.join(xdg, 'opencode', 'opencode.json'), 'opencode.json'],
     [path.join(xdg, 'opencode', 'opencode.jsonc'), 'opencode.jsonc'],
     [path.join(xdg, 'zed', 'AGENTS.md'), 'AGENTS.md'],

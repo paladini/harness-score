@@ -19,9 +19,8 @@ Objetivos de diseño:
   máquina del desarrollador probablemente expone al agente — ver
   [Métricas y códigos](./metrics-and-codes#scores-maturity-vs-effective).
 - **Agnóstico de herramienta, Cursor como ejemplo principal.** Rules, skills,
-  hooks y commands de cualquier herramienta de IA soportada (Cursor, Windsurf,
-  Claude Code, Codex/Antigravity `.agents/`, OpenCode, Cline, Continue,
-  instrucciones Copilot, Zed) puntúan con semántica OR — basta una herramienta
+  hooks y commands de cualquier herramienta de IA soportada (las 14 de la
+  [matriz de soporte](./multi-harness#herramientas-soportadas): Cursor / Grok Build, Claude Code, GitHub Copilot, Codex, Devin Local (incluido el legado de Windsurf), Cline, Continue, OpenCode, Antigravity, Gemini CLI, JetBrains Junie, Kilo Code, Kiro, Zed) puntúan con semántica OR — basta una herramienta
   configurada. Infraestructura universal (tests, linters, tipos, CI) forma el
   mismo sistema de control sin importar el IDE.
 - **Una escalera, no una calificación.** Los niveles exigen la *forma* del

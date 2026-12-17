@@ -14,11 +14,14 @@ export const contextChecks: Check[] = [
     run(ctx) {
       const file = contextRootFile(ctx);
       return file
-        ? { passed: true, evidence: `Found ${file} at repository root.` }
+        ? {
+            passed: true,
+            evidence: file.includes('/') ? `Found ${file}.` : `Found ${file} at repository root.`,
+          }
         : {
             passed: false,
             evidence:
-              'No AGENTS.md, AGENT.md, AGENTS.local.md, CLAUDE.md, or GEMINI.md at repository root, and no .claude/CLAUDE.md or .claude/AGENTS.md project instructions.',
+              'No AGENTS.md, AGENT.md, AGENTS.local.md, CLAUDE.md, or GEMINI.md at repository root, and no .claude/CLAUDE.md, .claude/AGENTS.md or .junie/guidelines.md project instructions.',
           };
     },
   },
@@ -50,7 +53,7 @@ export const contextChecks: Check[] = [
     title: 'Scoped rules in use',
     points: 4,
     remediation:
-      'Add at least one rule file for your AI tool (e.g. .cursor/rules/*.mdc, .windsurf/rules/*.md, .cline/rules/*.md, .devin/rules/*.md, .github/instructions/*.instructions.md, or .rules) or a nested AGENTS.md/CLAUDE.md in a subdirectory, stating the project non-negotiables.',
+      'Add at least one rule file for your AI tool (e.g. .cursor/rules/*.mdc, .windsurf/rules/*.md, .cline/rules/*.md, .devin/rules/*.md, .github/instructions/*.instructions.md, .kiro/steering/*.md, .grok/rules/*.md, .junie/rules/*.md, .kilo/rules/*.md, or .rules) or a nested AGENTS.md/CLAUDE.md in a subdirectory, stating the project non-negotiables.',
     run(ctx) {
       const rules = collectRules(ctx);
       return rules.length > 0
@@ -58,7 +61,7 @@ export const contextChecks: Check[] = [
         : {
             passed: false,
             evidence:
-              'No scoped rule files found (.cursor/rules, .windsurf/rules, .clinerules, .cline/rules, .continue/rules, .github/instructions, .agents/rules, .devin/rules, .claude/rules, nested AGENTS.md/CLAUDE.md, …).',
+              'No scoped rule files found (.cursor/rules, .windsurf/rules, .clinerules, .cline/rules, .continue/rules, .github/instructions, .agents/rules, .devin/rules, .claude/rules, .junie/rules, .kilo/rules, nested AGENTS.md/CLAUDE.md, …).',
           };
     },
   },

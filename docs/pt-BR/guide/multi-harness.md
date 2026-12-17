@@ -1,6 +1,6 @@
 # Suporte multi-harness
 
-A partir da **v0.4.0**, o Harness Score mede a maturidade do harness de código com IA em várias ferramentas, não só no Cursor. Ele lê a config nativa de **10 ferramentas**: Claude Code, Cursor / Grok Build, GitHub Copilot, Codex, Devin Local (incluindo os arquivos legados do Windsurf), Cline, Continue, OpenCode, Antigravity e Zed. Qualquer outra ferramenta que lê arquivos compartilhados como `AGENTS.md` aproveita as verificações agnósticas. O mesmo modelo de 108 pontos vale para todas, mas a cobertura muda por ferramenta: a [matriz de suporte](#ferramentas-suportadas) abaixo mostra o que cada uma recebe.
+A partir da **v0.4.0**, o Harness Score mede a maturidade do harness de código com IA em várias ferramentas, não só no Cursor. Ele lê a config nativa de **14 ferramentas**: Claude Code, Cursor / Grok Build, GitHub Copilot, Codex, Devin Local (incluindo os arquivos legados do Windsurf), Cline, Continue, OpenCode, Antigravity, Gemini CLI, JetBrains Junie, Kilo Code, Kiro e Zed. Qualquer outra ferramenta que lê arquivos compartilhados como `AGENTS.md` aproveita as verificações agnósticas. O mesmo modelo de 108 pontos vale para todas, mas a cobertura muda por ferramenta: a [matriz de suporte](#ferramentas-suportadas) abaixo mostra o que cada uma recebe.
 
 ::: info Nomes das ferramentas em 2026-12-16
 O Cursor passou a se chamar **Grok Build** em 2026-11-30, e o app desktop continua lendo `.cursor/`. O Windsurf virou **Devin Desktop** em 2026-06-02 (o Cascade legado funcionou até 2026-07-01), então os arquivos `.windsurf/` aparecem como legado, junto do Devin Local.
@@ -16,41 +16,64 @@ O Harness Score torna isso explícito: você mede uma vez, qualquer ferramenta s
 
 O scanner usa **semântica OR** para artefatos específicos de ferramenta. Cada check pergunta "alguma ferramenta reconhecida fornece isso?" — não "o Cursor fornece?". Por exemplo:
 
-- `.cursor/rules/*.mdc`, `.cline/rules/*.md`, `.devin/rules/*.md`, `.github/copilot-instructions.md`, `.github/instructions/*.instructions.md` ou `AGENTS.md` / `CLAUDE.md` aninhados → conta para **rules**
-- `.cursor/hooks.json`, `.github/hooks/*.json`, `.codex/hooks.json`, `.claude/settings.json` ou hooks do Devin → conta para **hooks**
-- `.cursor/skills/<name>/SKILL.md`, `.cline/skills/<name>/SKILL.md`, `.github/skills/<name>/SKILL.md` ou `.agents/skills/<name>/SKILL.md` compartilhado → conta para **skills**
-- `.cursor/agents/*.md`, `.claude/agents/*.md`, `.opencode/agents/*.md` ou `.devin/agents/*.md` → conta para **subagents**
-- `AGENTS.md`, `AGENT.md`, `AGENTS.local.md`, `CLAUDE.md` ou `GEMINI.md` na raiz, ou `.claude/CLAUDE.md` / `.claude/AGENTS.md` → conta para **guias de contexto**
+- `.cursor/rules/*.mdc`, `.junie/rules/*.md`, `.kilo/rules/*.md`, `.kiro/steering/*.md`, `.grok/rules/*.md`, `.cline/rules/*.md`, `.devin/rules/*.md`, `.github/copilot-instructions.md`, `.github/instructions/*.instructions.md` ou `AGENTS.md` / `CLAUDE.md` aninhados → conta para **rules**
+- `.cursor/hooks.json`, `.gemini/settings.json` (`hooks`), `.kiro/hooks/*.json`, `.windsurf/hooks.json`, `.github/hooks/*.json`, `.codex/hooks.json`, `.agents/hooks.json` (Antigravity), `.claude/settings.json`, scripts em `hooks/` do Cline ou hooks do Devin → conta para **hooks**
+- `.cursor/skills/<name>/SKILL.md`, `.gemini/skills/<name>/SKILL.md`, `.junie/skills/<name>/SKILL.md`, `.kilo/skills/<name>/SKILL.md`, `.kiro/skills/<name>/SKILL.md`, `.cline/skills/<name>/SKILL.md`, `.github/skills/<name>/SKILL.md` ou `.agents/skills/<name>/SKILL.md` compartilhado → conta para **skills**
+- `.cursor/agents/*.md`, `.claude/agents/*.md`, `.gemini/agents/*.md`, `.junie/agents/*.md`, `.kilo/agents/*.md`, `.kiro/agents/*.md`, `.opencode/agents/*.md`, `.devin/agents/*.md` ou `.codex/agents/*.toml` → conta para **subagents**
+- `AGENTS.md`, `AGENT.md`, `AGENTS.local.md`, `CLAUDE.md` ou `GEMINI.md` na raiz, ou `.claude/CLAUDE.md` / `.claude/AGENTS.md`, ou o `.junie/guidelines.md` legado do Junie → conta para **guias de contexto**
 
-Você não precisa configurar todos — um basta. Desde v0.5.0, adicionar segunda ferramenta nunca *abaixa* sua pontuação: quando várias configs de hooks existem, vence a com mais eventos registrados.
+Você não precisa configurar todos — um basta. Desde v0.5.0, adicionar segunda ferramenta nunca *abaixa* sua pontuação: quando várias configs de hooks existem, vence a mais próxima que cobre um gate e um hook de feedback (só gate vence só feedback), depois a que tem todos os scripts de hooks presentes, depois a com mais eventos registrados.
 
 ## Ferramentas suportadas
 
 O Harness Score reconhece estes artefatos (padrões exatos no registry do scanner —
 [`registry.ts`](https://github.com/paladini/harness-score/blob/main/packages/cli/src/harness/registry.ts)):
 
-| Ferramenta | Rules | Skills | Commands / workflows | Subagents | Hooks | MCP |
-|---|---|---|---|---|---|---|
-| **Cursor** | `.cursor/rules/*.mdc` | `.cursor/skills/*/SKILL.md` | `.cursor/commands/*.md` | `.cursor/agents/*.md` | `.cursor/hooks.json` | `.cursor/mcp.json` |
-| **Claude Code** | `.claude/rules/**/*.md`, `AGENTS.md` / `CLAUDE.md` aninhados em dirs de código | `.claude/skills/*/SKILL.md` | `.claude/commands/*.md` | `.claude/agents/*.md` | `.claude/settings.json` (`hooks`) | `.mcp.json` |
-| **Devin Local** | `.devin/rules/*.md`, `.devin/global_rules.md`, `AGENT*.md` aninhados | `.devin/skills/*/SKILL.md` | `.devin/workflows/*.md` | `.devin/agents/*.md` ou `<name>/AGENT.md` | `.devin/hooks.v1.json`, legado `.devin/config.json` | `.devin/mcp_config.json` |
-| **Windsurf / Cascade (legado)** | `.windsurf/rules/*.md`, `.windsurf/global_rules.md`, `.windsurfrules` | — | `.windsurf/workflows/*.md` (Cascade) | — | — | — |
-| **Cline** | `.clinerules/*.md`, `.cline/rules/*.md`, `.clinerules` legado | `.cline/skills/*/SKILL.md` | — | — | — | — |
-| **Continue** | `.continue/rules/*.md` | — | `.continue/prompts/*` | — | — | `.continue/mcpServers/*.{json,yaml,yml}` |
-| **GitHub Copilot** | `.github/copilot-instructions.md`, `.github/instructions/*.instructions.md` | `.github/skills/*/SKILL.md` | `.github/prompts/*.prompt.md` | Agentes personalizados em `.github/agents/*.md` são detectados, mas não contam como subagents delegáveis | `.github/hooks/*.json` | `.vscode/mcp.json` |
-| **Codex** | `AGENTS.md` aninhados | `.agents/skills/*/SKILL.md` | — | — | `.codex/hooks.json`, `[[hooks.*]]` em `.codex/config.toml` | `[mcp_servers.*]` em `.codex/config.toml` |
-| **Gemini / Antigravity** | `.agents/rules/`, `.agent/rules/`, `.gemini/rules/`, `GEMINI.md` aninhados | `.agents/skills/*/SKILL.md` | `.agents/workflows/`, `.agent/workflows/` | — | — | `.agents/mcp_config.json`, `.agent/mcp_config.json` |
-| **OpenCode** | instruções compartilhadas `AGENTS.md` | `.opencode/skills/*/SKILL.md` e `*.md` na raiz | `.opencode/commands/**/*.md` | `.opencode/agents/*.md` | — | `opencode.json[c]` |
-| **Zed** | `.rules` (legado); `AGENTS.md` compartilhado | `.agents/skills/*/SKILL.md` | `.zed/commands/*.md` (formato existente) | — | — | — |
+<!-- tool-matrix:start — generated by `npm run docs:matrix` from registry.ts; do not edit -->
+| Ferramenta | Rules | Skills | Commands / workflows | Subagents | Hooks | MCP | Docs do fornecedor (verificadas) |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| **Cursor / Grok Build** | `.cursor/rules/**/*.mdc` | `.cursor/skills/*/SKILL.md` | `.cursor/commands/*.md` | `.cursor/agents/*.md` | `.cursor/hooks.json` | `.cursor/mcp.json` | [1](https://cursor.com/docs/rules) [2](https://cursor.com/docs/skills) [3](https://cursor.com/docs/customize-cursor) [4](https://cursor.com/docs/subagents) [5](https://cursor.com/docs/agent/hooks) [6](https://cursor.com/docs/cli/mcp) · 2026-12-16 |
+| **Windsurf / Cascade (legado, agora Devin Desktop)** | `.windsurf/rules/*.md`, `.windsurfrules`, `.windsurf/global_rules.md` | — | `.windsurf/workflows/*.md` | — | `.windsurf/hooks.json` (legado) | — | [1](https://docs.windsurf.com/windsurf/cascade/memories) [2](https://docs.windsurf.com/windsurf/cascade/workflows) [3](https://docs.devin.ai/zh/desktop/cascade/hooks) · 2026-12-16 |
+| **Cline** | `.clinerules/*.md`, `.clinerules` (legado), `.cline/rules/*.md` | `.cline/skills/**/SKILL.md`, `.clinerules/skills/**/SKILL.md`, `.claude/skills/**/SKILL.md` (compartilhado), `.agents/skills/**/SKILL.md` (compartilhado) | `.cline/workflows/*.md`, `.clinerules/workflows/*.md` (legado) | — | `.cline/hooks/<Event>`, `.clinerules/hooks/<Event>` (legado) | — | [1](https://docs.cline.bot/customization/cline-rules) [2](https://docs.cline.bot/customization/overview) · 2026-12-16 |
+| **Continue** | `.continue/rules/*.md` | — | `.continue/prompts/*` | — | — | `.continue/mcpServers/**/*.{json,yaml,yml}` | [1](https://docs.continue.dev/customize/rules) [2](https://docs.continue.dev/reference) · 2026-12-16 |
+| **GitHub Copilot** | `.github/instructions/*.instructions.md`, `.github/copilot-instructions.md` | `.github/skills/**/SKILL.md`, `.agents/skills/**/SKILL.md`, `.claude/skills/**/SKILL.md` (compartilhado) | `.github/prompts/*.prompt.md` | `.github/agents/*.md` (detectado, não pontua) | `.github/hooks/*.json` | `.vscode/mcp.json` | [1](https://docs.github.com/en/copilot/reference/customization-cheat-sheet) · 2026-12-16 |
+| **Claude Code** | `.claude/rules/**/*.md`, `CLAUDE.md` (aninhado) | `.claude/skills/*/SKILL.md` | `.claude/commands/*.md` | `.claude/agents/*.md` | `.claude/settings.json` (`hooks`) | `.mcp.json` | [1](https://code.claude.com/docs/en/claude-directory) [2](https://code.claude.com/docs/en/settings) · 2026-12-16 |
+| **Devin Local** | `.devin/rules/*.md`, `.devin/global_rules.md`, `AGENT.md`, `AGENTS.md`, `AGENTS.local.md` (aninhado) | `.devin/skills/**/SKILL.md`, `.windsurf/skills/**/SKILL.md` (legado), `.agents/skills/**/SKILL.md` (compartilhado) | `.devin/workflows/*.md` | `.devin/agents/*.md`, `.devin/agents/*/AGENT.md` | `.devin/hooks.v1.json`, `.devin/config.json` (legado) | `.devin/mcp_config.json` | [1](https://docs.devin.ai/desktop/devin-local/customizations) · 2026-12-16 |
+| **Codex** | `AGENTS.md` (aninhado), `.codex/rules/*.rules` (detectado, não pontua) | `.agents/skills/*/SKILL.md` | — | `.codex/agents/*.toml` | `.codex/hooks.json`, `.codex/config.toml` (`[[hooks.*]]`) | `.codex/config.toml` (`[mcp_servers.*]`) | [1](https://agents.md) [2](https://learn.chatgpt.com/docs/build-skills) [3](https://learn.chatgpt.com/docs/agent-configuration/subagents) [4](https://learn.chatgpt.com/docs/hooks) [5](https://learn.chatgpt.com/docs/config-file/config-advanced) · 2026-12-16 |
+| **OpenCode** | `AGENTS.md` (compartilhado) | `.opencode/skills/*.md`, `.opencode/skills/**/SKILL.md`, `.claude/skills/**/SKILL.md`, `.agents/skills/**/SKILL.md` (compartilhado) | `.opencode/commands/**/*.md` | `.opencode/agents/**/*.md` | `.opencode/plugins/*.{ts,js}` (detectado, não pontua) | `opencode.json`, `opencode.jsonc` | [1](https://opencode.ai/docs/commands) [2](https://opencode.ai/docs/agents/) [3](https://opencode.ai/docs/mcp-servers) · 2026-12-16 |
+| **Antigravity** | `.agents/rules/*`, `.agent/rules/*` (legado), `.gemini/rules/*` (não documentado, ainda lido) | `.agents/skills/*/SKILL.md` | `.agents/workflows/*`, `.agent/workflows/*` (legado) | — | `.agents/hooks.json` | `.agents/mcp_config.json`, `.agent/mcp_config.json` (legado) | [1](https://antigravity.google/docs/rules) [2](https://antigravity.google/docs/hooks) [3](https://antigravity.google/docs/mcp) · 2026-12-16 |
+| **Gemini CLI** | `GEMINI.md` (aninhado) | `.gemini/skills/*/SKILL.md` | `.gemini/commands/**/*.toml` | `.gemini/agents/*.md` | `.gemini/settings.json` (`hooks`) | `.gemini/settings.json` (`mcpServers`) | [1](https://geminicli.com/docs/cli/gemini-md) [2](https://geminicli.com/docs/cli/skills/) [3](https://geminicli.com/docs/cli/custom-commands/) [4](https://geminicli.com/docs/core/subagents) [5](https://geminicli.com/docs/hooks/reference) [6](https://geminicli.com/docs/tools/mcp-server) · 2026-12-16 |
+| **Zed** | `.rules` (legado), `AGENTS.md` (compartilhado) | `.agents/skills/**/SKILL.md` (compartilhado) | `.zed/commands/*.md` (não documentado, ainda lido) | — | — | — | [1](https://zed.dev/docs/ai/instructions) · 2026-12-16 |
+| **Kiro** | `.kiro/steering/*.md` | `.kiro/skills/*/SKILL.md`, `.agents/skills/**/SKILL.md` (compartilhado) | `.kiro/workflows/*.{json,yaml}` | `.kiro/agents/**/*.{md,json}` | `.kiro/hooks/*.json` | `.kiro/settings/mcp.json` | [1](https://kiro.dev/docs/steering/) [2](https://kiro.dev/docs/skills/) [3](https://kiro.dev/docs/workflows/) [4](https://kiro.dev/docs/custom-agents/) [5](https://kiro.dev/docs/hooks/) [6](https://kiro.dev/docs/configuration/) · 2026-12-16 |
+| **Grok Build (.grok/)** | `.grok/rules/*.md` | `.grok/skills/*/SKILL.md` | — | — | `.grok/hooks/*` (detectado, não pontua) | `.grok/config.toml` (`[mcp_servers]`) | [1](https://docs.grok.com/build/features/project-rules) [2](https://docs.grok.com/build/features/skills-plugins-marketplaces) [3](https://docs.grok.com/build/settings/reference) · 2026-12-16 |
+| **JetBrains Junie** | `.junie/rules/*.md`, `.junie/guidelines/**/*.md` (legado), `.junie/AGENTS.md`, `.junie/guidelines.md` (legado), `AGENTS.md` (compartilhado) | `.junie/skills/*/SKILL.md`, `.agents/skills/**/SKILL.md` (compartilhado) | `.junie/commands/*.md` | `.junie/agents/*.md` | — | `.junie/mcp/mcp.json` | [1](https://junie.jetbrains.com/docs/guidelines-and-memory.html) [2](https://junie.jetbrains.com/docs/agent-skills.html) [3](https://junie.jetbrains.com/docs/custom-slash-commands.html) [4](https://junie.jetbrains.com/docs/junie-cli-subagents.html) [5](https://junie.jetbrains.com/docs/junie-cli-mcp-configuration.html) · 2026-12-16 |
+| **Kilo Code** | `.kilo/rules/*.md`, `.kilocode/rules/*.md` (legado), `AGENTS.md` (compartilhado) | `.kilo/skills/*/SKILL.md`, `.agents/skills/**/SKILL.md` (compartilhado) | `.kilo/commands/*.md`, `.kilocode/workflows/*.md` (legado) | `.kilo/agents/*.md` | `.kilo/plugin/*.{ts,js}` (detectado, não pontua) | `kilo.json[c]`, `.kilo/kilo.json[c]` (`mcp`) | [1](https://kilo.ai/docs/customize/custom-rules) [2](https://kilo.ai/docs/customize/skills) [3](https://kilo.ai/docs/customize/workflows) [4](https://kilo.ai/docs/customize/custom-subagents) [5](https://kilo.ai/docs/automate/mcp/using-in-kilo-code) · 2026-12-16 |
+<!-- tool-matrix:end -->
 
-Os caminhos refletem a documentação oficial atual. Consulte as referências de
+Os caminhos do Kiro seguem a [referência de configuração](https://kiro.dev/docs/configuration/) e o [guia de hooks](https://kiro.dev/docs/hooks/); `.kiro/specs/` e `.kiro/settings/sandbox.json` identificam o Kiro, mas não pontuam. Os caminhos do Grok Build seguem a [referência de settings](https://docs.grok.com/build/settings/reference.md) e as [project rules](https://docs.grok.com/build/features/project-rules.md); `.grok/hooks/`, `.grok/plugins/` e `.grok/sandbox.toml` identificam o Grok Build, mas não pontuam, porque o formato dos hooks ainda não está documentado.
+
+Nesta tabela, **—** significa que o scanner não lê nada desse tipo para a ferramenta.
+**Ainda não escaneado** marca caminhos que o fornecedor documenta mas o scanner ainda
+não lê; a issue linkada acompanha cada um. **Não documentado, ainda lido** marca
+caminhos que a documentação atual não lista mais; o scanner continua lendo para que
+repositórios existentes não percam pontos.
+**Aninhado** quer dizer que o arquivo conta também em subpastas, **compartilhado**
+que o caminho é lido por várias ferramentas e pontua uma vez só, **legado** marca um
+local antigo que a ferramenta ainda lê, e arquivos **detectado, não pontua**
+identificam a ferramenta mas não somam pontos.
+
+Os caminhos refletem a documentação oficial de dezembro de 2026. Consulte as referências de
 [personalização e hooks do Copilot](https://docs.github.com/en/copilot/reference/customization-cheat-sheet),
 [comandos e skills do OpenCode](https://opencode.ai/docs/commands),
-[regras e skills do Cline](https://docs.cline.bot/customization/cline-rules),
+[regras e skills do Cline](https://docs.cline.bot/customization/cline-rules)
+(e a [visão geral de personalização](https://docs.cline.bot/customization/overview)),
+[regras](https://antigravity.google/docs/rules) e [hooks](https://antigravity.google/docs/hooks) do Antigravity,
 [instruções e skills do Zed](https://zed.dev/docs/ai/instructions) e
 [personalizações do Devin Local](https://docs.devin.ai/desktop/devin-local/customizations).
 Os hooks TOML do Codex estão na [documentação de hooks](https://learn.chatgpt.com/docs/hooks)
 e na [referência de configuração](https://learn.chatgpt.com/docs/config-file/config-advanced).
+Os [agentes personalizados](https://learn.chatgpt.com/docs/agent-configuration/subagents) e as
+[rules](https://learn.chatgpt.com/docs/agent-configuration/rules) do Codex têm documentação própria.
 Skills compartilhadas são detectadas para cada consumidor documentado, mas coletadas
 e pontuadas uma só vez. Agentes personalizados do Copilot identificam a ferramenta,
 mas não contam como subagents delegáveis.
@@ -88,7 +111,7 @@ Arquivos de contexto na raiz (`AGENTS.md`, `AGENT.md`, `AGENTS.local.md`, `CLAUD
 E os artefatos mais importantes são **agnósticos de ferramenta**: testes, CI, linters, type checkers, `.gitignore`, lockfiles e `SECURITY.md` pontuam igual independente da ferramenta.
 
 ::: tip Coluna esparça de uma ferramenta não é penalidade
-Windsurf não tem sistema de hooks de ciclo de vida reconhecido pelo scanner — mas hooks são só uma dimensão de seis. Repositório só Windsurf com rules, sensores e CI fortes ainda sobe a L3. L4 exige gate hooks, que podem vir de configurações do Cursor, Claude Code, Copilot, Codex ou Devin.
+Hooks são só uma dimensão de seis. Um repositório cujas ferramentas não têm formato de hook lido pelo scanner (hoje Continue, OpenCode, Zed, JetBrains Junie, Kilo Code e a pasta `.grok/` do Grok Build) ainda sobe a L3 com rules, sensores e CI fortes. L4 exige gate hooks, que hoje podem vir de configurações de Cursor, Claude Code, Copilot, Codex, Devin, Antigravity, Cline, Gemini CLI, Kiro ou Windsurf.
 :::
 
 ## Construindo o harness uma vez
@@ -123,14 +146,18 @@ repo-relative do registry, para checks se comportarem como arquivos do repo.
 
 | Ferramenta | Caminhos user-scope (exemplos) | Notas |
 |---|---|---|
-| **Cursor** | `~/.cursor/{skills,commands,agents,rules}`, `~/.cursor/mcp.json` | User Rules só na UI continuam invisíveis |
+| **Cursor / Grok Build** | `~/.cursor/{skills,commands,agents,rules}`, `~/.cursor/mcp.json` | User Rules só na UI continuam invisíveis |
 | **Claude Code** | `~/.claude/{skills,commands,agents}`, `~/.claude/settings.json`, `~/.mcp.json`, user-scoped plugins from `~/.claude/plugins/installed_plugins.json` | User plugins count toward effective score only |
-| **Windsurf / Cascade** | `~/.codeium/windsurf/memories/global_rules.md` → `.windsurf/rules/…`, `~/.windsurf/{rules,workflows}/`, `~/.codeium/windsurf/global_workflows/` | Caminhos legados do Cascade; sem aliases MCP/hooks não documentados |
-| **Cline** | `~/Documents/Cline/Rules/*.md`, `~/.cline/rules/`, `~/.cline/skills/` | Fallback das regras: `~/Cline/Rules` |
+| **Windsurf / Cascade** | `~/.codeium/windsurf/memories/global_rules.md` → `.windsurf/rules/…`, `~/.windsurf/{rules,workflows}/`, `~/.codeium/windsurf/global_workflows/`, `~/.codeium/windsurf/hooks.json` → `.windsurf/hooks.json` | Caminhos legados do Cascade; sem alias MCP não documentado |
+| **Cline** | `~/Documents/Cline/Rules/*.md`, `~/.cline/rules/`, `~/.cline/skills/`, `~/.cline/hooks/`, `~/Documents/Cline/Hooks/` | Fallback das regras: `~/Cline/Rules` |
 | **Continue** | `~/.continue/{rules,prompts,mcpServers}/` | Regras inline em `config.yaml` não parseadas (v1) |
-| **Codex / Antigravity** | `~/.agents/{skills,rules,workflows}/`, `~/.agent/…`, `~/.gemini/rules/`, `~/.codex/{skills,hooks.json,config.toml}`, `~/.agents/AGENTS.md` | |
-| **OpenCode** | `$XDG_CONFIG_HOME/opencode/{agents,commands,skills}/`, `opencode.json[c]` | |
+| **Codex / Antigravity** | `~/.agents/{skills,rules,workflows}/`, `~/.agent/…`, `~/.gemini/rules/`, `~/.gemini/config/hooks.json`, `~/.codex/{skills,hooks.json,config.toml}`, `~/.agents/AGENTS.md` | |
+| **OpenCode** | `$XDG_CONFIG_HOME/opencode/{agents,commands,skills,plugins}/`, `opencode.json[c]` | |
 | **Zed** | `~/.agents/skills/`, `~/.config/zed/AGENTS.md` ou `%APPDATA%\Zed\AGENTS.md`, `~/.zed/commands/` | Instruções pessoais mapeadas para o guia de contexto compartilhado |
+| **Gemini CLI** | `~/.gemini/{skills,commands,agents}/`, `~/.gemini/settings.json`, `~/.gemini/GEMINI.md` | Hooks e `mcpServers` nas configurações do usuário contam para o score efetivo |
+| **Kiro** | `~/.kiro/{steering,skills,agents,workflows}/`, `~/.kiro/settings/mcp.json` | Steering, skills, agentes e workflows globais |
+| **JetBrains Junie** | `~/.junie/{skills,commands,agents}/`, `~/.junie/mcp/mcp.json`, `~/.junie/AGENTS.md` → `AGENTS.md` | Os hooks ficam em `~/.junie/config.json` e não são lidos |
+| **Kilo Code** | `~/.kilo/skills/`, `$XDG_CONFIG_HOME/kilo/{commands,agents}/`, `$XDG_CONFIG_HOME/kilo/kilo.json[c]` | Plugins são código e só identificam a ferramenta |
 | **GitHub Copilot** | `~/.copilot/{skills,agents,hooks}/` | Hooks pessoais reconhecidos; instruções globais continuam gerenciadas pela UI/config |
 | **Devin Local** | `$XDG_CONFIG_HOME/devin/{rules,skills,agents,workflows,AGENTS.md,hooks.v1.json,mcp_config.json}` | Arquivos mapeados para equivalentes de projeto no effective |
 
