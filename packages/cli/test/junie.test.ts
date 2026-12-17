@@ -14,7 +14,17 @@ describe('JetBrains Junie', () => {
     const ctx = fakeContext({ '.junie/AGENTS.md': '# Project\n\nBuild with npm test.\n' });
     expect((await (await check('CTX-01')).run(ctx)).passed).toBe(false);
     expect(collectRules(ctx).map((a) => a.path)).toEqual(['.junie/AGENTS.md']);
-    expect(detectHarnesses(ctx)).toContain('junie');
+    expect(detectHarnesses(ctx)).toEqual(['junie']);
+  });
+
+  it('detects Junie from a nested .junie/AGENTS.md, never leaving no tool detected', () => {
+    const ctx = fakeContext({ 'pkg/.junie/AGENTS.md': '# Junie\n' });
+    expect(detectHarnesses(ctx)).toEqual(['junie']);
+  });
+
+  it('still detects Codex and Devin from a nested AGENTS.md outside .junie/', () => {
+    const ctx = fakeContext({ '.junie/AGENTS.md': '# Junie\n', 'src/AGENTS.md': '# Src\n' });
+    expect(detectHarnesses(ctx)).toEqual(expect.arrayContaining(['codex', 'devin', 'junie']));
   });
 
   it('takes CTX-01 from a root AGENTS.md and a rule from .junie/AGENTS.md', async () => {

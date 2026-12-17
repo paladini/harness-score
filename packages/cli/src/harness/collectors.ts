@@ -68,7 +68,10 @@ export function contextRootFile(ctx: ScanContext): string | null {
   return null;
 }
 
+const JUNIE_AGENTS_FILE = /(^|\/)\.junie\/AGENTS\.md$/;
+
 /** Tools with at least one harness artifact anywhere in the tree. */
+
 export function detectHarnesses(ctx: ScanContext): ToolId[] {
   const tools = new Set<ToolId>();
   if (ctx.has('GEMINI.md')) {
@@ -78,10 +81,17 @@ export function detectHarnesses(ctx: ScanContext): ToolId[] {
   if (ctx.has('CLAUDE.md') || ctx.has('.claude/CLAUDE.md') || ctx.has('.claude/AGENTS.md')) {
     tools.add('claude-code');
   }
-  if (ctx.has('.junie/AGENTS.md') || ctx.has('.junie/guidelines.md')) tools.add('junie');
+  if (ctx.files.some((file) => JUNIE_AGENTS_FILE.test(file)) || ctx.has('.junie/guidelines.md'))
+    tools.add('junie');
   for (const kind of ['rules', 'skills', 'commands', 'subagents', 'hooks', 'mcp'] as HarnessKind[]) {
     for (const spec of specsForKind(kind)) {
-      if (matchPathSpec(ctx, spec).length > 0) tools.add(spec.toolId);
+      let matches = matchPathSpec(ctx, spec);
+      // .junie/AGENTS.md is JetBrains Junie's own guide; it still counts as a
+      // nested AGENTS.md rule, but it does not mean Codex or Devin is in use.
+      if (kind === 'rules' && (spec.toolId === 'codex' || spec.toolId === 'devin')) {
+        matches = matches.filter((artifact) => !JUNIE_AGENTS_FILE.test(artifact.path));
+      }
+      if (matches.length > 0) tools.add(spec.toolId);
     }
   }
   for (const [toolId, patterns] of Object.entries(TOOL_DETECTION_PATHS) as Array<[ToolId, RegExp[]]>) {
