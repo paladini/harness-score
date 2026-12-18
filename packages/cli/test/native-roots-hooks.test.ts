@@ -395,6 +395,98 @@ describe('tool-native scan roots', () => {
     expect(await checkOutcomes(native, ids)).toEqual(await checkOutcomes(canonical, ids));
     expect(detectHarnesses(native)).toEqual(detectHarnesses(canonical));
   });
+
+  test('keeps rule frontmatter and scope outcomes invariant under native roots', async () => {
+    // Rules these tools auto-load without frontmatter must not start failing
+    // CTX-04 just because the tool directory itself is the scan root, and a
+    // path-scoped Claude rule must still count as scoped for CTX-05.
+    const cases: Array<[string, Record<string, string>]> = [
+      [
+        '.claude',
+        {
+          'rules/style.md': '# Style',
+          'rules/scoped.md': '---\npaths:\n  - src/**\n---\n# Scoped',
+        },
+      ],
+      ['.continue', { 'rules/review.md': '# Review' }],
+      ['.cline', { 'rules/style.md': '# Style' }],
+      ['.github', { 'copilot-instructions.md': '# Instructions' }],
+    ];
+    for (const [nativeRoot, files] of cases) {
+      const canonical = fakeContext(
+        Object.fromEntries(
+          Object.entries(files).map(([file, content]) => [`${nativeRoot}/${file}`, content]),
+        ),
+      );
+      const native = fakeContext(files, `/repo/${nativeRoot}`);
+      const ids = ['CTX-03', 'CTX-04', 'CTX-05'];
+      expect(await checkOutcomes(canonical, ids)).toEqual([true, true, true]);
+      expect(await checkOutcomes(native, ids)).toEqual(await checkOutcomes(canonical, ids));
+    }
+  });
+
+  test('does not let two always-on Claude rules pass CTX-05 under a native root', async () => {
+    const files = { 'rules/a.md': '# A', 'rules/b.md': '# B' };
+    const canonical = fakeContext({
+      '.claude/rules/a.md': '# A',
+      '.claude/rules/b.md': '# B',
+    });
+    const native = fakeContext(files, '/repo/.claude');
+    for (const ctx of [canonical, native]) {
+      expect(await checkOutcomes(ctx, ['CTX-04', 'CTX-05'])).toEqual([true, false]);
+      const ctx05 = await check('CTX-05');
+      expect(ctx05.run(ctx).evidence).toBe('2 rule(s): 0 path-scoped, 2 always-on.');
+    }
+  });
+
+  test('reports scoped and always-on counts identically under a native root', async () => {
+    const scoped = '---\npaths:\n  - src/**\n---\n# Scoped';
+    const canonical = fakeContext({
+      '.claude/rules/style.md': '# Style',
+      '.claude/rules/api.md': scoped,
+      '.claude/rules/ui.md': scoped,
+    });
+    const native = fakeContext(
+      { 'rules/style.md': '# Style', 'rules/api.md': scoped, 'rules/ui.md': scoped },
+      '/repo/.claude',
+    );
+    const ctx05 = await check('CTX-05');
+    expect(ctx05.run(canonical)).toEqual({
+      passed: true,
+      evidence: '3 rule(s): 2 path-scoped, 1 always-on.',
+    });
+    expect(ctx05.run(native)).toEqual(ctx05.run(canonical));
+  });
+
+  test('does not recognize rule shapes under ordinary or cross-tool roots', async () => {
+    const ordinary = fakeContext(
+      { 'rules/style.md': '# Style', 'copilot-instructions.md': '# Instructions' },
+      '/repo/plain',
+    );
+    expect(collectRules(ordinary)).toEqual([]);
+    expect(await checkOutcomes(ordinary, ['CTX-03', 'CTX-04', 'CTX-05'])).toEqual([false, false, false]);
+    // A Claude-shaped path under a .github root (and vice versa) is not a
+    // rule for either tool: canonicalization is keyed to the matching tool.
+    const crossTool = fakeContext({ 'rules/style.md': '# Style' }, '/repo/.github');
+    expect(collectRules(crossTool)).toEqual([]);
+    const crossTool2 = fakeContext({ 'copilot-instructions.md': '# Instructions' }, '/repo/.claude');
+    expect(collectRules(crossTool2)).toEqual([]);
+  });
+
+  test('CTX-04 evidence reports physical paths under a native root', async () => {
+    const native = fakeContext(
+      {
+        'copilot-instructions.md': '# Instructions',
+        'instructions/api.instructions.md': '# API',
+      },
+      '/repo/.github',
+    );
+    const ctx04 = await check('CTX-04');
+    const result = ctx04.run(native);
+    expect(result.passed).toBe(false);
+    expect(result.evidence).toContain('instructions/api.instructions.md');
+    expect(result.evidence).not.toContain('.github/instructions');
+  });
 });
 
 describe('deterministic hook normalization', () => {
