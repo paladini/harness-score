@@ -80,7 +80,7 @@ export const contextChecks: Check[] = [
       const invalid: string[] = [];
       for (const rule of rules) {
         const content = ctx.read(rule.path);
-        if (!ruleHasValidFrontmatter(rule.path, rule.toolId, content)) invalid.push(rule.path);
+        if (!ruleHasValidFrontmatter(rule.canonicalPath, rule.toolId, content)) invalid.push(rule.path);
       }
       return invalid.length === 0
         ? {
