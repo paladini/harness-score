@@ -1,5 +1,11 @@
 # harness-score
 
+## Unreleased
+
+### Maintenance (dev-only, no release needed)
+
+- Dev dependencies: `@changesets/cli` 3.1.0 → 3.2.0 and `@types/node` 26.6.11 → 26.6.12 (supersedes Dependabot #166). Build tooling and type definitions only; no change to the published package, runtime behavior or scores.
+
 ## 1.16.0
 
 ### Minor Changes
