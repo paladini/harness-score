@@ -1075,6 +1075,16 @@ describe('ci checks', () => {
     expect((await check('CI-03')).run(ctx).passed).toBe(true);
   });
 
+  test('CI-02 and CI-03 inspect Cloud Build configs nested below a sub-repository', async () => {
+    const ctx = fakeContext({
+      'backend/cloudbuild/test/test.yml':
+        'steps:\n  - args: ["run", "test"]\n    entrypoint: npm\n  - args: ["run", "lint"]\n    entrypoint: npm',
+    });
+    expect((await check('CI-01')).run(ctx).passed).toBe(true);
+    expect((await check('CI-02')).run(ctx).passed).toBe(true);
+    expect((await check('CI-03')).run(ctx).passed).toBe(true);
+  });
+
   test('CI-01 does not match a filename that merely ends with a CI file name', async () => {
     const ctx = fakeContext({ 'docs/not-a-Jenkinsfile': 'x', 'docs/Jenkinsfile.md': 'x' });
     expect((await check('CI-01')).run(ctx).passed).toBe(false);

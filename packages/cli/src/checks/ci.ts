@@ -8,6 +8,7 @@ import { expandCiWithComposerScripts } from './composer.js';
 // scored those repos 0/14 on CI while the harness itself was complete.
 const WORKFLOW_RE = /(^|\/)\.(github|forgejo)\/workflows\/[^/]+\.(yml|yaml)$/;
 const BUILDKITE_RES = [/(^|\/)\.?buildkite\/pipeline\.(yml|yaml)$/, /(^|\/)buildkite\.(yml|yaml)$/];
+const CLOUDBUILD_RE = /(^|\/)cloudbuild\/.+\.(yml|yaml)$/;
 /**
  * Main config names lefthook loads (https://lefthook.dev/configuration/):
  * `lefthook.<ext>` and `.lefthook.<ext>` at the root, and only the undotted
@@ -24,7 +25,7 @@ const OTHER_CI_RES = [
   /(^|\/)\.circleci\/config\.yml$/,
   /(^|\/)Jenkinsfile$/,
   /(^|\/)bitbucket-pipelines\.yml$/,
-  /(^|\/)cloudbuild\/.+\.(yml|yaml)$/,
+  CLOUDBUILD_RE,
   ...BUILDKITE_RES,
 ];
 
@@ -131,7 +132,7 @@ function ciCommandContent(ctx: ScanContext): string {
 
       const keys = BUILDKITE_RES.some((re) => re.test(file))
         ? CI_COMMAND_KEYS.buildkite
-        : file.startsWith('cloudbuild/')
+        : CLOUDBUILD_RE.test(file)
           ? CI_COMMAND_KEYS.cloudbuild
           : file.endsWith('.gitlab-ci.yml')
             ? CI_COMMAND_KEYS.gitlab
