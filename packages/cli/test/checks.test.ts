@@ -1075,6 +1075,51 @@ describe('ci checks', () => {
     expect((await check('CI-03')).run(ctx).passed).toBe(true);
   });
 
+  test('CI-02 and CI-03 inspect Cloud Build configs nested below a sub-repository', async () => {
+    const ctx = fakeContext({
+      'backend/cloudbuild/test/test.yml':
+        'steps:\n  - args: ["run", "test"]\n    entrypoint: npm\n  - args: ["run", "lint"]\n    entrypoint: npm',
+    });
+    expect((await check('CI-01')).run(ctx).passed).toBe(true);
+    expect((await check('CI-02')).run(ctx).passed).toBe(true);
+    expect((await check('CI-03')).run(ctx).passed).toBe(true);
+  });
+
+  // A project merely named "cloudbuild" must not shadow the provider-specific
+  // config inside it: the broad Cloud Build pattern also matches these paths,
+  // but their commands live under run/command/bash, not args/entrypoint.
+  test('CI-02 and CI-03 prefer provider-specific configs inside a cloudbuild directory', async () => {
+    const cases = [
+      [
+        'services/cloudbuild/.github/workflows/ci.yml',
+        'jobs:\n  check:\n    steps:\n      - run: npm test\n      - run: npm run lint',
+      ],
+      [
+        'services/cloudbuild/.circleci/config.yml',
+        'jobs:\n  test:\n    steps:\n      - run:\n          command: npm test\n      - run: npm run lint',
+      ],
+      ['services/cloudbuild/azure-pipelines.yml', 'steps:\n  - bash: npm test\n  - bash: npm run lint'],
+      [
+        'services/cloudbuild/.gitlab-ci.yml',
+        'test:\n  before_script:\n    - npm test\nlint:\n  after_script:\n    - npm run lint',
+      ],
+      [
+        'services/cloudbuild/bitbucket-pipelines.yml',
+        'pipelines:\n  default:\n    - step:\n        after-script:\n          - npm test\n          - npm run lint',
+      ],
+      [
+        'services/cloudbuild/.buildkite/pipeline.yml',
+        'steps:\n  - command: npm test\n  - command: npm run lint',
+      ],
+    ] as const;
+
+    for (const [file, content] of cases) {
+      const ctx = fakeContext({ [file]: content });
+      expect((await check('CI-02')).run(ctx).passed, file).toBe(true);
+      expect((await check('CI-03')).run(ctx).passed, file).toBe(true);
+    }
+  });
+
   test('CI-01 does not match a filename that merely ends with a CI file name', async () => {
     const ctx = fakeContext({ 'docs/not-a-Jenkinsfile': 'x', 'docs/Jenkinsfile.md': 'x' });
     expect((await check('CI-01')).run(ctx).passed).toBe(false);
