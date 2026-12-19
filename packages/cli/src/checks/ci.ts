@@ -130,10 +130,14 @@ function ciCommandContent(ctx: ScanContext): string {
       const content = ctx.read(file) ?? '';
       if (/(^|\/)Jenkinsfile$/.test(file)) return extractJenkinsCommands(content);
 
+      // Provider-specific paths first: CLOUDBUILD_RE is broad enough to also
+      // match another provider's config inside a project named "cloudbuild"
+      // (e.g. services/cloudbuild/.github/workflows/ci.yml), whose commands
+      // live under run/command/bash rather than args/entrypoint/script.
       const keys = BUILDKITE_RES.some((re) => re.test(file))
         ? CI_COMMAND_KEYS.buildkite
-        : CLOUDBUILD_RE.test(file)
-          ? CI_COMMAND_KEYS.cloudbuild
+        : WORKFLOW_RE.test(file)
+          ? CI_COMMAND_KEYS.workflow
           : file.endsWith('.gitlab-ci.yml')
             ? CI_COMMAND_KEYS.gitlab
             : file.endsWith('azure-pipelines.yml')
@@ -142,7 +146,9 @@ function ciCommandContent(ctx: ScanContext): string {
                 ? null
                 : file.endsWith('bitbucket-pipelines.yml')
                   ? CI_COMMAND_KEYS.bitbucket
-                  : CI_COMMAND_KEYS.workflow;
+                  : CLOUDBUILD_RE.test(file)
+                    ? CI_COMMAND_KEYS.cloudbuild
+                    : CI_COMMAND_KEYS.workflow;
 
       return keys === null ? extractCircleCiCommands(content) : extractYamlCommands(content, keys);
     })
