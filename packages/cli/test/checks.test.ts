@@ -986,6 +986,38 @@ describe('ci checks', () => {
     expect((await check('CI-03')).run(lintLabel).passed).toBe(false);
   });
 
+  test('CI-02 and CI-03 ignore commented-out commands', async () => {
+    const blockComment = fakeContext({
+      '.github/workflows/ci.yml':
+        'jobs:\n  check:\n    steps:\n      - run: |\n          # npm test\n          # npm run lint\n          echo building',
+    });
+    expect((await check('CI-02')).run(blockComment).passed).toBe(false);
+    expect((await check('CI-03')).run(blockComment).passed).toBe(false);
+
+    const trailingComment = fakeContext({
+      '.gitlab-ci.yml':
+        'build:\n  script:\n    - echo building # npm test\n    - echo checking # npm run lint',
+    });
+    expect((await check('CI-02')).run(trailingComment).passed).toBe(false);
+    expect((await check('CI-03')).run(trailingComment).passed).toBe(false);
+
+    const commentedComposer = fakeContext({
+      'composer.json': JSON.stringify({ scripts: { teste: 'vendor/bin/pest' } }),
+      '.github/workflows/ci.yml':
+        'jobs:\n  check:\n    steps:\n      - run: |\n          # composer teste\n          echo building',
+    });
+    expect((await check('CI-02')).run(commentedComposer).passed).toBe(false);
+  });
+
+  test('CI-02 and CI-03 still match real commands around comments and quoted #', async () => {
+    const ctx = fakeContext({
+      '.github/workflows/ci.yml':
+        'jobs:\n  check:\n    steps:\n      - run: echo "release #1" && npm test # test suite\n      - run: curl -fsSL https://example.com/#anchor && npm run lint',
+    });
+    expect((await check('CI-02')).run(ctx).passed).toBe(true);
+    expect((await check('CI-03')).run(ctx).passed).toBe(true);
+  });
+
   test('CI-02 and CI-03 continue to match executed commands across supported YAML providers', async () => {
     const cases = [
       ['.gitlab-ci.yml', 'test:\n  script:\n    - npm test\nlint:\n  script:\n    - npm run lint'],
