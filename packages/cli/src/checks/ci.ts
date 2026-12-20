@@ -235,13 +235,44 @@ function ciCommandContent(ctx: ScanContext): string {
     .join('\n');
 }
 
+/**
+ * Drop shell comments so a commented-out command earns no credit: a `#` at
+ * the start of a word (line start, or after whitespace or a command
+ * separator) comments out the rest of the line, unless it is quoted.
+ * A `#` glued to a word (`build#v1`, a URL fragment) is not a comment.
+ */
+function stripShellComments(content: string): string {
+  return content
+    .split('\n')
+    .map((line) => {
+      let quote: "'" | '"' | null = null;
+      for (let i = 0; i < line.length; i++) {
+        const char = line[i]!;
+        if (quote !== null) {
+          if (char === '\\' && quote === '"') i++;
+          else if (char === quote) quote = null;
+        } else if (char === "'" || char === '"') {
+          quote = char;
+        } else if (char === '\\') {
+          i++;
+        } else if (char === '#' && (i === 0 || /[\s;&|()]/.test(line[i - 1]!))) {
+          return line.slice(0, i);
+        }
+      }
+      return line;
+    })
+    .join('\n');
+}
+
 /** CI-02 and CI-03 read the same content; one context is scanned once. */
 const inspectable = new WeakMap<ScanContext, string>();
 
 function ciInspectableContent(ctx: ScanContext): string {
   let value = inspectable.get(ctx);
   if (value === undefined) {
-    value = expandCiWithComposerScripts(ciCommandContent(ctx), ctx);
+    // Strip before composer expansion too, so a commented-out
+    // `composer <script>` invocation does not pull the script body in.
+    value = stripShellComments(expandCiWithComposerScripts(stripShellComments(ciCommandContent(ctx)), ctx));
     inspectable.set(ctx, value);
   }
   return value;
