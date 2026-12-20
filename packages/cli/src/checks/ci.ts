@@ -76,23 +76,35 @@ const CI_COMMAND_KEYS = {
   buildkite: ['command', 'commands'],
 } as const;
 
-function extractYamlCommands(content: string, keys: readonly string[], emptyValueIsBlock = true): string {
+/**
+ * Extracted commands, one entry per independent command block: a block
+ * scalar's lines stay together (shell quotes may span them), while each
+ * single-line value is its own block.
+ */
+function extractYamlCommands(content: string, keys: readonly string[], emptyValueIsBlock = true): string[] {
   const commandKey = new RegExp(`^\\s*(?:-\\s*)?(?:${keys.join('|')})\\s*:\\s*(.*)$`, 'i');
   const commands: string[] = [];
   let blockIndent: number | null = null;
+  let blockLines: string[] = [];
+
+  const flushBlock = () => {
+    if (blockIndent !== null) commands.push(blockLines.join('\n'));
+    blockIndent = null;
+    blockLines = [];
+  };
 
   for (const line of content.split(/\r?\n/)) {
     const indent = line.match(/^\s*/)?.[0].length ?? 0;
     if (blockIndent !== null) {
       if (line.trim() === '') {
-        commands.push('');
+        blockLines.push('');
         continue;
       }
-      if (line.trim() !== '' && indent > blockIndent) {
-        commands.push(line.slice(blockIndent + 1));
+      if (indent > blockIndent) {
+        blockLines.push(line.slice(blockIndent + 1));
         continue;
       }
-      blockIndent = null;
+      flushBlock();
     }
 
     const match = commandKey.exec(line);
@@ -105,82 +117,126 @@ function extractYamlCommands(content: string, keys: readonly string[], emptyValu
       commands.push(value);
     }
   }
+  flushBlock();
 
-  return commands.join('\n');
+  return commands;
 }
 
-function extractJenkinsCommands(content: string): string {
+function extractJenkinsCommands(content: string): string[] {
   const commands: string[] = [];
   const shellStep =
     /\b(?:sh|bat|powershell|pwsh)\s*(?:\(\s*(?:[^)]*?\bscript\s*:\s*)?)?(?:'''([\s\S]*?)'''|"""([\s\S]*?)"""|'([^']*)'|"([^"]*)")/g;
   for (const match of content.matchAll(shellStep)) {
     commands.push(match[1] ?? match[2] ?? match[3] ?? match[4] ?? '');
   }
-  return commands.join('\n');
+  return commands;
 }
 
-function extractCircleCiCommands(content: string): string {
-  return [extractYamlCommands(content, ['command']), extractYamlCommands(content, ['run'], false)].join('\n');
+function extractCircleCiCommands(content: string): string[] {
+  return [...extractYamlCommands(content, ['command']), ...extractYamlCommands(content, ['run'], false)];
 }
 
-function ciCommandContent(ctx: ScanContext): string {
-  return ciFiles(ctx)
-    .map((file) => {
-      const content = ctx.read(file) ?? '';
-      if (/(^|\/)Jenkinsfile$/.test(file)) return extractJenkinsCommands(content);
+function ciCommandBlocks(ctx: ScanContext): string[] {
+  return ciFiles(ctx).flatMap((file) => {
+    const content = ctx.read(file) ?? '';
+    if (/(^|\/)Jenkinsfile$/.test(file)) return extractJenkinsCommands(content);
 
-      const keys = BUILDKITE_RES.some((re) => re.test(file))
-        ? CI_COMMAND_KEYS.buildkite
-        : file.startsWith('cloudbuild/')
-          ? CI_COMMAND_KEYS.cloudbuild
-          : file.endsWith('.gitlab-ci.yml')
-            ? CI_COMMAND_KEYS.gitlab
-            : file.endsWith('azure-pipelines.yml')
-              ? CI_COMMAND_KEYS.azure
-              : file.endsWith('.circleci/config.yml')
-                ? null
-                : file.endsWith('bitbucket-pipelines.yml')
-                  ? CI_COMMAND_KEYS.bitbucket
-                  : CI_COMMAND_KEYS.workflow;
+    const keys = BUILDKITE_RES.some((re) => re.test(file))
+      ? CI_COMMAND_KEYS.buildkite
+      : file.startsWith('cloudbuild/')
+        ? CI_COMMAND_KEYS.cloudbuild
+        : file.endsWith('.gitlab-ci.yml')
+          ? CI_COMMAND_KEYS.gitlab
+          : file.endsWith('azure-pipelines.yml')
+            ? CI_COMMAND_KEYS.azure
+            : file.endsWith('.circleci/config.yml')
+              ? null
+              : file.endsWith('bitbucket-pipelines.yml')
+                ? CI_COMMAND_KEYS.bitbucket
+                : CI_COMMAND_KEYS.workflow;
 
-      return keys === null ? extractCircleCiCommands(content) : extractYamlCommands(content, keys);
-    })
-    .join('\n');
+    return keys === null ? extractCircleCiCommands(content) : extractYamlCommands(content, keys);
+  });
 }
 
 /**
- * Drop shell comments so a commented-out command earns no credit: a `#` at
- * the start of a word (line start, or after whitespace or a command
- * separator) comments out the rest of the line, unless it is quoted.
- * A `#` glued to a word (`build#v1`, a URL fragment) is not a comment.
+ * Drop shell comments from one command block so a commented-out command
+ * earns no credit: a `#` at the start of a word (line start, or after
+ * whitespace or a command separator) comments out the rest of the line,
+ * unless it is quoted. Quote and parenthesis state carry across the
+ * block's lines, since shell quotes and substitutions can span them;
+ * callers strip each independent block separately so state never leaks
+ * from one step into the next. A `#` glued to a word (`build#v1`, a URL
+ * fragment, or `$(printf release)#v1`) is not a comment, while one glued
+ * to a standalone subshell (`(echo building)# npm test`) is.
  */
 function stripShellComments(content: string): string {
-  return content
-    .split('\n')
-    .map((line) => {
-      let quote: "'" | '"' | null = null;
-      for (let i = 0; i < line.length; i++) {
-        const char = line[i]!;
-        if (quote !== null) {
-          if (char === '\\' && quote === '"') i++;
-          else if (char === quote) quote = null;
-        } else if (char === "'" || char === '"') {
-          quote = char;
-        } else if (char === '\\') {
-          i++;
-        } else if (char === '#' && (i === 0 || /[\s;&|()]/.test(line[i - 1]!))) {
-          return line.slice(0, i);
-        }
+  let quote: "'" | '"' | null = null;
+  // One entry per open parenthesis: true when it opens a command or
+  // process substitution (`$(`, `>(`, `<(`), whose closing parenthesis
+  // continues the surrounding word.
+  const parenIsSubstitution: boolean[] = [];
+  let substitutionCloseIndex = -1;
+  let escapedIndex = -1;
+  let result = '';
+
+  for (let i = 0; i < content.length; i++) {
+    const char = content[i]!;
+    if (quote !== null) {
+      result += char;
+      if (char === '\\' && quote === '"' && i + 1 < content.length) {
+        i += 1;
+        result += content[i];
+      } else if (char === quote) {
+        quote = null;
       }
-      return line;
-    })
-    .join('\n');
+      continue;
+    }
+    if (char === "'" || char === '"') {
+      quote = char;
+      result += char;
+    } else if (char === '\\') {
+      result += char;
+      if (i + 1 < content.length) {
+        i += 1;
+        result += content[i];
+        escapedIndex = i;
+      }
+    } else if (char === '(') {
+      const prev = content[i - 1];
+      parenIsSubstitution.push(prev === '$' || prev === '>' || prev === '<');
+      result += char;
+    } else if (char === ')') {
+      if (parenIsSubstitution.pop()) substitutionCloseIndex = i;
+      result += char;
+    } else if (
+      char === '#' &&
+      i - 1 !== substitutionCloseIndex &&
+      i - 1 !== escapedIndex &&
+      (i === 0 || /[\s;&|()]/.test(content[i - 1]!))
+    ) {
+      while (i < content.length && content[i] !== '\n') i += 1;
+      if (i < content.length) result += '\n';
+    } else {
+      result += char;
+    }
+  }
+  return result;
 }
 
 function ciInspectableContent(ctx: ScanContext): string {
   // Strip before composer expansion too, so a commented-out
   // `composer <script>` invocation does not pull the script body in.
-  return stripShellComments(expandCiWithComposerScripts(stripShellComments(ciCommandContent(ctx)), ctx));
+  // Each block and each expanded script body is stripped on its own, so
+  // an unterminated quote in one cannot swallow comments in another.
+  const content = ciCommandBlocks(ctx).map(stripShellComments).join('\n');
+  const expanded = expandCiWithComposerScripts(content, ctx, '\u0000');
+  if (expanded === content) return content;
+  const scriptBodies = expanded
+    .slice(content.length)
+    .split('\u0000')
+    .filter((body) => body !== '');
+  return [content, ...scriptBodies.map(stripShellComments)].join('\n');
 }
 
 const TEST_CMD_RE =

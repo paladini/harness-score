@@ -1018,6 +1018,38 @@ describe('ci checks', () => {
     expect((await check('CI-03')).run(ctx).passed).toBe(true);
   });
 
+  test('CI-02 and CI-03 keep quote state across lines of a run block, resetting between steps', async () => {
+    const multilineQuote = fakeContext({
+      '.github/workflows/ci.yml':
+        'jobs:\n  check:\n    steps:\n      - run: |\n          echo "Release notes:\n          #1"; npm test; npm run lint',
+    });
+    expect((await check('CI-02')).run(multilineQuote).passed).toBe(true);
+    expect((await check('CI-03')).run(multilineQuote).passed).toBe(true);
+
+    const unterminatedQuote = fakeContext({
+      '.github/workflows/ci.yml':
+        'jobs:\n  check:\n    steps:\n      - run: echo "unterminated\n      - run: |\n          # npm test\n          # npm run lint\n          echo building',
+    });
+    expect((await check('CI-02')).run(unterminatedQuote).passed).toBe(false);
+    expect((await check('CI-03')).run(unterminatedQuote).passed).toBe(false);
+  });
+
+  test('CI-02 and CI-03 keep a hash glued to a command substitution, but not to a subshell', async () => {
+    const substitution = fakeContext({
+      '.github/workflows/ci.yml':
+        'jobs:\n  check:\n    steps:\n      - run: echo $(printf release)#v1 && npm test && npm run lint',
+    });
+    expect((await check('CI-02')).run(substitution).passed).toBe(true);
+    expect((await check('CI-03')).run(substitution).passed).toBe(true);
+
+    const subshell = fakeContext({
+      '.github/workflows/ci.yml':
+        'jobs:\n  check:\n    steps:\n      - run: (echo building)# npm test\n      - run: (echo checking)# npm run lint',
+    });
+    expect((await check('CI-02')).run(subshell).passed).toBe(false);
+    expect((await check('CI-03')).run(subshell).passed).toBe(false);
+  });
+
   test('CI-02 and CI-03 continue to match executed commands across supported YAML providers', async () => {
     const cases = [
       ['.gitlab-ci.yml', 'test:\n  script:\n    - npm test\nlint:\n  script:\n    - npm run lint'],

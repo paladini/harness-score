@@ -77,8 +77,12 @@ function mergedComposerScripts(ctx: ScanContext): Record<string, string> {
   return merged;
 }
 
-/** Append composer script bodies referenced in CI YAML/text so tool names inside scripts are visible. */
-export function expandCiWithComposerScripts(ciRaw: string, ctx: ScanContext): string {
+/**
+ * Append composer script bodies referenced in CI YAML/text so tool names
+ * inside scripts are visible. `separator` precedes each appended body;
+ * callers that process bodies independently can pass a sentinel.
+ */
+export function expandCiWithComposerScripts(ciRaw: string, ctx: ScanContext, separator = '\n'): string {
   const scripts = mergedComposerScripts(ctx);
   if (Object.keys(scripts).length === 0) return ciRaw;
 
@@ -96,7 +100,7 @@ export function expandCiWithComposerScripts(ciRaw: string, ctx: ScanContext): st
   let expanded = ciRaw;
   for (const name of names) {
     const body = scripts[name];
-    if (body) expanded += `\n${body}`;
+    if (body) expanded += `${separator}${body}`;
   }
   return expanded;
 }
