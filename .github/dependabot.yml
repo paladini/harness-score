@@ -13,6 +13,17 @@ updates:
         update-types:
           - minor
           - patch
+    ignore:
+      # tsup 9 needs Node >=22.18, but the CLI still supports Node 18 and CI
+      # builds on it (runtime-node-18). Revisit when the Node floor is raised.
+      - dependency-name: tsup
+        update-types:
+          - version-update:semver-major
+      # Keep @types/node on the major of the supported Node floor so the
+      # types never expose APIs missing from the oldest supported runtime.
+      - dependency-name: '@types/node'
+        update-types:
+          - version-update:semver-major
 
   - package-ecosystem: github-actions
     directory: /
