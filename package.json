@@ -36,12 +36,12 @@
     "@changesets/cli": "^3.1.0",
     "esbuild": "^0.28.2",
     "husky": "^9.1.7",
-    "tsup": "^8.5.1",
+    "tsup": "^9.0.0",
     "typescript": "npm:@typescript/typescript6@^6.0.2",
     "vitepress": "^1.6.0"
   },
   "engines": {
-    "node": ">=18"
+    "node": ">=22"
   },
   "license": "MIT",
   "repository": {
