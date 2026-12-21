@@ -5,6 +5,8 @@
 ### Maintenance (dev-only, no release needed)
 
 - Dependabot now ignores major updates of `tsup` and `@types/node`. tsup 9 needs Node 22.18 or newer, and the CLI keeps supporting Node 18, so the build and the Node 18 CI job stay as they are. No change to the published package.
+- Dev dependencies: `@changesets/cli` 3.1.0 → 3.2.0 and `@types/node` 26.6.11 → 26.6.12 (supersedes Dependabot #166). Build tooling and type definitions only; no change to the published package, runtime behavior or scores.
+- Update the dev-only `semver` dependency to 7.8.6 in the lockfile, which fixes a regular-expression denial of service in range parsing ([GHSA-rfgr-cjwv-66j6](https://github.com/advisories/GHSA-rfgr-cjwv-66j6)). `semver` is only reached through `@changesets/cli` and `@arethetypeswrong/cli`, so it is not part of the published package or its runtime dependencies and nothing changes for users.
 
 ## 1.16.0
 
