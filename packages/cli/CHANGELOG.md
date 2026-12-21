@@ -1,5 +1,11 @@
 # harness-score
 
+## Unreleased
+
+### Maintenance (dev-only, no release needed)
+
+- Pin the dev dependency `@types/node` to `^18.19.0`, the Node floor in `engines`, so type checking only sees APIs that exist on the oldest supported Node. No change to the published package.
+
 ## 1.16.0
 
 ### Minor Changes
