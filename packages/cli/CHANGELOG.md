@@ -1,5 +1,11 @@
 # harness-score
 
+## Unreleased
+
+### Maintenance (dev-only, no release needed)
+
+- Update the dev-only `semver` dependency to 7.8.6 in the lockfile, which fixes a regular-expression denial of service in range parsing ([GHSA-rfgr-cjwv-66j6](https://github.com/advisories/GHSA-rfgr-cjwv-66j6)). `semver` is only reached through `@changesets/cli` and `@arethetypeswrong/cli`, so it is not part of the published package or its runtime dependencies and nothing changes for users.
+
 ## 1.16.0
 
 ### Minor Changes
