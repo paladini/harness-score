@@ -1,5 +1,11 @@
 # harness-score
 
+## Unreleased
+
+### Maintenance (dev-only, no release needed)
+
+- Dependabot now ignores major updates of `tsup` and `@types/node`. tsup 9 needs Node 22.18 or newer, and the CLI keeps supporting Node 18, so the build and the Node 18 CI job stay as they are. No change to the published package.
+
 ## 1.16.0
 
 ### Minor Changes
