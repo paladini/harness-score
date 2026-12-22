@@ -1390,6 +1390,28 @@ describe('hygiene checks', () => {
     expect((await check('HYG-08')).run(ctx).passed).toBe(false);
   });
 
+  test.each([
+    ['userinfo password', 'https://svc:literal-password@api.example.com/mcp'],
+    ['credential query parameter', 'https://api.example.com/mcp?api_key=literal-value'],
+    ['access-token query parameter', 'https://api.example.com/mcp?access_token=literal-value'],
+  ])('HYG-08 fails on a literal credential embedded in a URL (%s)', async (_name, url) => {
+    const ctx = fakeContext({
+      '.mcp.json': JSON.stringify({ mcpServers: { svc: { type: 'http', url } } }),
+    });
+    expect((await check('HYG-08')).run(ctx).passed).toBe(false);
+  });
+
+  test.each([
+    'https://svc:${SVC_PASSWORD}@api.example.com/mcp',
+    'https://api.example.com/mcp?api_key=${SVC_API_KEY}',
+    'https://api.example.com/mcp?version=1',
+  ])('HYG-08 passes with a credential-free or interpolated URL (%s)', async (url) => {
+    const ctx = fakeContext({
+      '.mcp.json': JSON.stringify({ mcpServers: { svc: { type: 'http', url } } }),
+    });
+    expect((await check('HYG-08')).run(ctx).passed).toBe(true);
+  });
+
   test('HYG-08 passes when credential-shaped values use ${VAR} interpolation', async () => {
     const ctx = fakeContext({
       '.cursor/mcp.json': JSON.stringify({
