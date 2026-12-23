@@ -1,5 +1,5 @@
 import type { Check, ScanContext } from '../types.js';
-import { safeJsonParse } from '../util.js';
+import { gatingCommandSegments, safeJsonParse } from '../util.js';
 import { expandCiWithComposerScripts } from './composer.js';
 
 // Every provider is matched depth-independently: in a workspace layout the
@@ -149,18 +149,28 @@ function ciCommandContent(ctx: ScanContext): string {
 }
 
 function ciInspectableContent(ctx: ScanContext): string {
-  // A command with an unconditional success fallback cannot gate a change.
-  const commands = ciCommandContent(ctx)
-    .split(/\r?\n/)
-    .filter((line) => !/\|\|\s*(?:true|:|exit\s+0)\s*;?\s*['"]?\s*(?:#.*)?$/.test(line))
-    .join('\n');
-  return expandCiWithComposerScripts(commands, ctx);
+  return expandCiWithComposerScripts(ciCommandContent(ctx), ctx);
 }
 
 const TEST_CMD_RE =
   /((npm|pnpm|yarn|bun)\s+(run\s+)?test)|vitest|\bjest\b|pytest|go\s+test|cargo\s+test|mvn\s+(test|verify)|gradle\w*\s+(test|check)|rake\s+test|phpunit|\bpest\b|paratest|codeception|behat|dotnet\s+test|\btest\b/i;
 const LINT_CMD_RE =
   /\blint\b|eslint|biome|ruff|flake8|pylint|clippy|golangci|tsc\b|typecheck|type-check|mypy|pyright|(?:uv\s+run\s+|uvx\s+)?\bty(?:@\S+)?\s+check\b|rubocop|phpstan|psalm|\bphpcs\b|\bpint\b|php-cs-fixer|rector|\becs\b|checkstyle/i;
+
+/**
+ * First test/lint invocation that can actually fail CI. An invocation whose
+ * failure is swallowed (`npm test || true`) still runs the suite, but it is
+ * not a sensor: no change can merge red because of it, so it earns no points.
+ */
+function gatingMatch(content: string, re: RegExp): RegExpMatchArray | null {
+  for (const line of content.split(/\r?\n/)) {
+    for (const segment of gatingCommandSegments(line)) {
+      const match = segment.match(re);
+      if (match) return match;
+    }
+  }
+  return null;
+}
 
 export const ciChecks: Check[] = [
   {
@@ -191,7 +201,7 @@ export const ciChecks: Check[] = [
       if (ciFiles(ctx).length === 0) {
         return { passed: false, evidence: 'No CI configuration to inspect.' };
       }
-      const match = ciInspectableContent(ctx).match(TEST_CMD_RE);
+      const match = gatingMatch(ciInspectableContent(ctx), TEST_CMD_RE);
       return match
         ? { passed: true, evidence: `CI invokes tests ("${match[0]}").` }
         : { passed: false, evidence: 'CI configuration does not appear to run tests.' };
@@ -208,7 +218,7 @@ export const ciChecks: Check[] = [
       if (ciFiles(ctx).length === 0) {
         return { passed: false, evidence: 'No CI configuration to inspect.' };
       }
-      const match = ciInspectableContent(ctx).match(LINT_CMD_RE);
+      const match = gatingMatch(ciInspectableContent(ctx), LINT_CMD_RE);
       return match
         ? { passed: true, evidence: `CI invokes static checks ("${match[0]}").` }
         : { passed: false, evidence: 'CI configuration does not appear to run lint or type checks.' };

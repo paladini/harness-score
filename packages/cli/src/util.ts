@@ -241,3 +241,90 @@ export function parseTomlTopLevelStrings(content: string): Record<string, string
   }
   return result;
 }
+
+/**
+ * Split a shell command line into its top-level `;`-separated segments,
+ * dropping a trailing `# comment`. Quotes and parentheses are tracked so a
+ * `;` inside `echo "a;b"` or a subshell handler (`|| (echo failed; exit 1)`)
+ * does not split. Single linear scan: a regex such as /\s+#.*$/ backtracks
+ * quadratically over a long whitespace run with no comment after it.
+ */
+function shellCommandSegments(line: string): string[] {
+  const segments: string[] = [];
+  let start = 0;
+  let depth = 0;
+  let segmentHasContent = false;
+  let quote: "'" | '"' | null = null;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i]!;
+    if (quote !== null) {
+      if (ch === '\\' && quote === '"') i++;
+      else if (ch === quote) quote = null;
+      continue;
+    }
+    const hadContent = segmentHasContent;
+    if (!/\s/.test(ch)) segmentHasContent = true;
+    if (ch === '\\') {
+      i++;
+    } else if (ch === "'" || ch === '"') {
+      quote = ch;
+    } else if (ch === '(') {
+      depth++;
+    } else if (ch === ')') {
+      if (depth > 0) depth--;
+    } else if (ch === '#' && depth === 0 && (!hadContent || /\s/.test(line[i - 1]!))) {
+      segments.push(line.slice(start, i));
+      return segments;
+    } else if (ch === ';' && depth === 0) {
+      segments.push(line.slice(start, i));
+      start = i + 1;
+      segmentHasContent = false;
+    }
+  }
+  segments.push(line.slice(start));
+  return segments;
+}
+
+/** Segment text with surrounding whitespace and one YAML quote layer removed. */
+function unquotedSegment(segment: string): string {
+  const trimmed = segment.trim();
+  const last = trimmed.at(-1);
+  return last === "'" || last === '"' ? trimmed.slice(0, -1).trimEnd() : trimmed;
+}
+
+/**
+ * Whether one command segment discards its own failure: `cmd || true`,
+ * `cmd || :`, `cmd || exit 0`, or `cmd || echo …` (a handler that itself
+ * succeeds). A retry (`cmd || cmd`) and a handler that exits non-zero
+ * (`cmd || (echo failed; exit 1)`) do not swallow the failure. The patterns
+ * are anchored with a single whitespace run each, so they stay linear.
+ */
+function segmentFailureSwallowed(segment: string): boolean {
+  const text = unquotedSegment(segment);
+  return /\|\|\s*(?:true|:|exit\s+0)$/.test(text) || /\|\|\s*(?:echo|printf)\b[^;|&]*$/.test(text);
+}
+
+/**
+ * The segments of a shell command line whose failure can still fail CI.
+ * Filtering is per segment, not per line: in
+ * `npm test || exit 1; echo telemetry || true` only the telemetry segment is
+ * swallowed, so the test invocation still counts, while in
+ * `npm test || true; echo telemetry` it does not. A standalone `exit 0`
+ * segment masks the segment before it (`npm test; exit 0`) and ends the
+ * line, unless that segment already exits non-zero on failure
+ * (`npm test || exit 1; exit 0` never reaches the `exit 0`).
+ */
+export function gatingCommandSegments(line: string): string[] {
+  const gating: string[] = [];
+  for (const segment of shellCommandSegments(line)) {
+    if (/^exit\s+0$/.test(unquotedSegment(segment))) {
+      const previous = gating.at(-1);
+      if (previous !== undefined && !(previous.includes('||') && /\bexit\s+[1-9]\d*\b/.test(previous))) {
+        gating.pop();
+      }
+      break;
+    }
+    if (segment.trim() !== '' && !segmentFailureSwallowed(segment)) gating.push(segment);
+  }
+  return gating;
+}

@@ -1152,6 +1152,80 @@ describe('ci checks', () => {
     expect((await check('CI-03')).run(ctx).passed).toBe(false);
   });
 
+  test.each(['npm test || true', 'npm test || :', 'pytest || echo "tests failed"', 'npm test; exit 0'])(
+    'CI-02 does not pass when the test command cannot fail CI: %s',
+    async (run) => {
+      const ctx = fakeContext({ '.github/workflows/ci.yml': `run: ${run}` });
+      expect((await check('CI-02')).run(ctx).passed).toBe(false);
+    },
+  );
+
+  test('CI-03 does not pass when the lint command cannot fail CI', async () => {
+    const ctx = fakeContext({ '.github/workflows/ci.yml': 'run: npm run lint || true' });
+    expect((await check('CI-03')).run(ctx).passed).toBe(false);
+  });
+
+  test('CI-02 still passes when a swallowed invocation is followed by a real one', async () => {
+    const ctx = fakeContext({
+      '.github/workflows/ci.yml': 'steps:\n  - run: npm test || true\n  - run: npm test',
+    });
+    expect((await check('CI-02')).run(ctx).passed).toBe(true);
+  });
+
+  test('CI-02 still passes for a retry and for a failure handler that exits non-zero', async () => {
+    for (const run of ['npm test || npm test', 'npm test || (echo failed; exit 1)']) {
+      const ctx = fakeContext({ '.github/workflows/ci.yml': `run: ${run}` });
+      expect((await check('CI-02')).run(ctx).passed, run).toBe(true);
+    }
+  });
+
+  test('CI-02 does not expand a composer script whose failure is swallowed', async () => {
+    const ctx = fakeContext({
+      'composer.json': JSON.stringify({ scripts: { teste: 'vendor/bin/pest' } }),
+      '.github/workflows/ci.yml': 'run: composer teste || true',
+    });
+    expect((await check('CI-02')).run(ctx).passed).toBe(false);
+  });
+
+  test('CI-02/CI-03 keep a gating invocation next to a swallowed segment on the same line', async () => {
+    const testCtx = fakeContext({
+      '.github/workflows/ci.yml': 'run: npm test || exit 1; echo telemetry || true',
+    });
+    expect((await check('CI-02')).run(testCtx).passed).toBe(true);
+
+    const lintCtx = fakeContext({
+      '.github/workflows/ci.yml': 'run: npm run lint || exit 1; echo telemetry || true',
+    });
+    expect((await check('CI-03')).run(lintCtx).passed).toBe(true);
+
+    const reversedCtx = fakeContext({
+      '.github/workflows/ci.yml': 'run: echo telemetry || true; npm test',
+    });
+    expect((await check('CI-02')).run(reversedCtx).passed).toBe(true);
+  });
+
+  test('CI-02 does not pass when only the swallowed segment invokes tests', async () => {
+    const ctx = fakeContext({
+      '.github/workflows/ci.yml': 'run: npm test || true; echo telemetry',
+    });
+    expect((await check('CI-02')).run(ctx).passed).toBe(false);
+  });
+
+  test('CI-02 expands a composer script next to a swallowed segment on the same line', async () => {
+    const ctx = fakeContext({
+      'composer.json': JSON.stringify({ scripts: { teste: 'vendor/bin/pest' } }),
+      '.github/workflows/ci.yml': 'run: composer teste || exit 1; echo telemetry || true',
+    });
+    expect((await check('CI-02')).run(ctx).passed).toBe(true);
+  });
+
+  test('CI-02 classifies a line with a long whitespace run', async () => {
+    const ctx = fakeContext({
+      '.github/workflows/ci.yml': `run: echo${' '.repeat(5000)}done; npm test || true`,
+    });
+    expect((await check('CI-02')).run(ctx).passed).toBe(false);
+  });
+
   test('CI-04 fails with no pre-commit tooling', async () => {
     const ctx = fakeContext({ 'package.json': JSON.stringify({}) });
     expect((await check('CI-04')).run(ctx).passed).toBe(false);
@@ -2285,19 +2359,4 @@ describe('every check has a direct test', () => {
     const missing = ALL_CHECKS.map((c) => c.id).filter((id) => !self.includes(`check('${id}')`));
     expect(missing).toEqual([]);
   });
-});
-
-test('CI checks ignore commands whose failures are explicitly swallowed', async () => {
-  for (const fallback of ['true', ':', 'exit 0']) {
-    const ctx = fakeContext({
-      '.github/workflows/ci.yml': `steps:\n  - run: npm test || ${fallback}\n  - run: ruff check . || ${fallback}`,
-    });
-    expect((await check('CI-02')).run(ctx).passed).toBe(false);
-    expect((await check('CI-03')).run(ctx).passed).toBe(false);
-  }
-  const ctx = fakeContext({
-    '.github/workflows/ci.yml': 'run: |\n  npm test || true\n  pytest || exit 1\n  npm run lint',
-  });
-  expect((await check('CI-02')).run(ctx).passed).toBe(true);
-  expect((await check('CI-03')).run(ctx).passed).toBe(true);
 });
