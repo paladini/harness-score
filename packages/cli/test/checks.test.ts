@@ -1226,6 +1226,49 @@ describe('ci checks', () => {
     expect((await check('CI-02')).run(ctx).passed).toBe(false);
   });
 
+  test('CI-02/CI-03 keep a fail-fast invocation before a standalone exit 0', async () => {
+    const testCtx = fakeContext({
+      '.github/workflows/ci.yml': 'run: set -e; npm test; exit 0',
+    });
+    expect((await check('CI-02')).run(testCtx).passed).toBe(true);
+
+    const lintCtx = fakeContext({
+      '.github/workflows/ci.yml': 'run: set -euo pipefail; npm run lint; exit 0',
+    });
+    expect((await check('CI-03')).run(lintCtx).passed).toBe(true);
+
+    const disabledCtx = fakeContext({
+      '.github/workflows/ci.yml': 'run: set -e; set +e; npm test; exit 0',
+    });
+    expect((await check('CI-02')).run(disabledCtx).passed).toBe(false);
+  });
+
+  test('CI-02 ignores a quoted success fallback passed as an argument', async () => {
+    for (const run of ["npm test -- '|| true'", 'npm test -- "|| true"']) {
+      const ctx = fakeContext({ '.github/workflows/ci.yml': `run: ${run}` });
+      expect((await check('CI-02')).run(ctx).passed, run).toBe(true);
+    }
+
+    const yamlQuotedCtx = fakeContext({
+      '.github/workflows/ci.yml': "run: 'npm test || true'",
+    });
+    expect((await check('CI-02')).run(yamlQuotedCtx).passed).toBe(false);
+  });
+
+  test('CI-02 expands a composer script in a folded YAML command', async () => {
+    const ctx = fakeContext({
+      'composer.json': JSON.stringify({ scripts: { teste: 'vendor/bin/pest' } }),
+      '.github/workflows/ci.yml': 'steps:\n  - run: >-\n      composer run\n      teste',
+    });
+    expect((await check('CI-02')).run(ctx).passed).toBe(true);
+
+    const swallowedCtx = fakeContext({
+      'composer.json': JSON.stringify({ scripts: { teste: 'vendor/bin/pest' } }),
+      '.github/workflows/ci.yml': 'steps:\n  - run: >-\n      composer run\n      teste || true',
+    });
+    expect((await check('CI-02')).run(swallowedCtx).passed).toBe(false);
+  });
+
   test('CI-04 fails with no pre-commit tooling', async () => {
     const ctx = fakeContext({ 'package.json': JSON.stringify({}) });
     expect((await check('CI-04')).run(ctx).passed).toBe(false);

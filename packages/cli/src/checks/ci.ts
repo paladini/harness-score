@@ -80,18 +80,33 @@ function extractYamlCommands(content: string, keys: readonly string[], emptyValu
   const commandKey = new RegExp(`^\\s*(?:-\\s*)?(?:${keys.join('|')})\\s*:\\s*(.*)$`, 'i');
   const commands: string[] = [];
   let blockIndent: number | null = null;
+  // A folded block scalar (`run: >-`) joins its physical lines with spaces,
+  // so `composer run` / `teste` on separate lines is one command. Buffer
+  // those lines and emit the reconstructed command; literal blocks (`|`)
+  // and nested lists keep one command per line.
+  let foldedLines: string[] | null = null;
+  const flushFolded = () => {
+    if (foldedLines !== null && foldedLines.length > 0) commands.push(foldedLines.join(' '));
+    if (foldedLines !== null) foldedLines = [];
+  };
 
   for (const line of content.split(/\r?\n/)) {
     const indent = line.match(/^\s*/)?.[0].length ?? 0;
     if (blockIndent !== null) {
       if (line.trim() === '') {
+        // A blank line inside a folded block ends the paragraph; the block
+        // stays open for further folded lines.
+        flushFolded();
         commands.push('');
         continue;
       }
-      if (line.trim() !== '' && indent > blockIndent) {
-        commands.push(line.slice(blockIndent + 1));
+      if (indent > blockIndent) {
+        if (foldedLines !== null) foldedLines.push(line.trim());
+        else commands.push(line.slice(blockIndent + 1));
         continue;
       }
+      flushFolded();
+      foldedLines = null;
       blockIndent = null;
     }
 
@@ -99,12 +114,17 @@ function extractYamlCommands(content: string, keys: readonly string[], emptyValu
     if (!match) continue;
 
     const value = match[1]!.trim();
-    if (value === '' || /^[|>][+-]?$/.test(value)) {
-      if (value !== '' || emptyValueIsBlock) blockIndent = indent;
+    const blockHeader = /^([|>])(?:[+-]?\d*|\d+[+-]?)?(?:\s+#.*)?$/.exec(value);
+    if (value === '' || blockHeader) {
+      if (value !== '' || emptyValueIsBlock) {
+        blockIndent = indent;
+        foldedLines = blockHeader?.[1] === '>' ? [] : null;
+      }
     } else {
       commands.push(value);
     }
   }
+  flushFolded();
 
   return commands.join('\n');
 }
