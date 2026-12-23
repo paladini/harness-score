@@ -149,7 +149,12 @@ function ciCommandContent(ctx: ScanContext): string {
 }
 
 function ciInspectableContent(ctx: ScanContext): string {
-  return expandCiWithComposerScripts(ciCommandContent(ctx), ctx);
+  // A command with an unconditional success fallback cannot gate a change.
+  const commands = ciCommandContent(ctx)
+    .split(/\r?\n/)
+    .filter((line) => !/\|\|\s*(?:true|:|exit\s+0)\s*;?\s*['"]?\s*(?:#.*)?$/.test(line))
+    .join('\n');
+  return expandCiWithComposerScripts(commands, ctx);
 }
 
 const TEST_CMD_RE =

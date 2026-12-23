@@ -2286,3 +2286,18 @@ describe('every check has a direct test', () => {
     expect(missing).toEqual([]);
   });
 });
+
+test('CI checks ignore commands whose failures are explicitly swallowed', async () => {
+  for (const fallback of ['true', ':', 'exit 0']) {
+    const ctx = fakeContext({
+      '.github/workflows/ci.yml': `steps:\n  - run: npm test || ${fallback}\n  - run: ruff check . || ${fallback}`,
+    });
+    expect((await check('CI-02')).run(ctx).passed).toBe(false);
+    expect((await check('CI-03')).run(ctx).passed).toBe(false);
+  }
+  const ctx = fakeContext({
+    '.github/workflows/ci.yml': 'run: |\n  npm test || true\n  pytest || exit 1\n  npm run lint',
+  });
+  expect((await check('CI-02')).run(ctx).passed).toBe(true);
+  expect((await check('CI-03')).run(ctx).passed).toBe(true);
+});
