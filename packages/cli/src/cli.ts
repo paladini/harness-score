@@ -21,12 +21,13 @@ import { renderBadge, renderBadgeSnippet } from './report/badge.js';
 import { renderCard } from './report/card.js';
 import { renderMarkdown } from './report/markdown.js';
 import { renderTeamMarkdown, renderTeamTerminal } from './report/team.js';
+import { renderTeamHtml } from './report/team-html.js';
 import { renderTerminal } from './report/terminal.js';
 import { buildReport, TOOL_VERSION } from './score.js';
 import { buildTeamReport, discoverRepositories, type TeamReport } from './team.js';
 import { computeTeamDiff, looksLikeTeamReport, type TeamDiff } from './team-diff.js';
 import { groupTeamReport, readTeamsFile } from './team-groups.js';
-import { earlierSnapshots, saveSnapshot } from './team-history.js';
+import { earlierSnapshots, loadSnapshots, saveSnapshot } from './team-history.js';
 import type { Report } from './types.js';
 import {
   formatEnforcement,
@@ -61,6 +62,8 @@ Options:
                        the baseline is a previous team --json output: shows which repositories
                        improved or regressed and which fixes now reach fewer repositories
   --teams <file>       Team mode: group repositories by team from {"teams": {"Name": ["repo", ...]}}
+  --html <file>        Team mode: write one self-contained HTML report (works offline, easy to share);
+                       with --history it also draws the average score over the saved snapshots
   --history <dir>      Team mode: save this run as <dir>/<YYYY-MM-DD>.json (plain files you own) and,
                        without --diff, compare with the latest earlier snapshot in <dir>
   --config <file>      Load scan configuration from a JSON file
@@ -111,6 +114,7 @@ interface Args {
   conflicts: boolean;
   history: string | null;
   teams: string | null;
+  html: string | null;
 }
 
 /** `owner/repo` from .git/config origin, read locally; null when absent or not GitHub. */
@@ -147,6 +151,7 @@ function parseArgs(argv: string[]): Args {
     conflicts: false,
     history: null,
     teams: null,
+    html: null,
   };
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i]!;
@@ -211,6 +216,12 @@ function parseArgs(argv: string[]): Args {
         const value = argv[++i];
         if (!value) return fail('--teams requires a JSON file');
         args.teams = value;
+        break;
+      }
+      case '--html': {
+        const value = argv[++i];
+        if (!value) return fail('--html requires a file path');
+        args.html = value;
         break;
       }
       case '--history': {
@@ -403,6 +414,11 @@ function runTeam(args: Args): number {
   if (args.history !== null) {
     const saved = saveSnapshot(args.history, team, todayUtc());
     if (!args.quiet) process.stderr.write(`snapshot saved to ${saved}\n`);
+  }
+  if (args.html !== null) {
+    const trend = args.history !== null ? loadSnapshots(args.history) : [];
+    fs.writeFileSync(args.html, renderTeamHtml(team, teamDiff, trend), 'utf8');
+    if (!args.quiet) process.stderr.write(`HTML report written to ${args.html}\n`);
   }
   if (args.json) {
     const payload = teamDiff ? { current: team, baseline, diff: teamDiff } : team;

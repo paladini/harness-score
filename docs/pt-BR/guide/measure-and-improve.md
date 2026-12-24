@@ -156,6 +156,16 @@ pasta) e adiciona média, nível mais baixo e distribuição de níveis por time
 Repositórios que não aparecem em nenhum time ficam em "Unassigned"; um nome que
 não foi escaneado é sinalizado. A lista de times também pode ser escrita como `[{"name": "Pagamentos", "repos": ["api"]}]` quando a ordem exata importa (um objeto JSON sempre lista primeiro nomes numéricos como `2024`).
 
+**Uma página para compartilhar.** `--html relatorio.html` gera uma única página
+autocontida: distribuição de níveis, times, o que mudou desde a referência, as
+correções que ajudam mais repositórios e, com `--history`, a pontuação média ao
+longo do tempo. Não tem scripts e não carrega nada da internet, então dá para
+enviar por e-mail, anexar a um ticket ou abrir offline.
+
+```bash
+harness-score --repos ~/work --teams times.json --history ./harness-history --html relatorio.html
+```
+
 ### Acompanhar pontuação no tempo {#diff-mode}
 
 `--diff <file>` compara o scan atual contra relatório baseline salvo de
