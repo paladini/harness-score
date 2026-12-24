@@ -1,0 +1,240 @@
+import { spawnSync } from 'node:child_process';
+import * as fs from 'node:fs';
+import * as os from 'node:os';
+import * as path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import Ajv2020 from 'ajv/dist/2020.js';
+import { afterAll, beforeAll, describe, expect, test } from 'vitest';
+import { SCHEMA_BASE_URL, SCHEMA_VERSION } from '../src/index.js';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const CLI = path.join(here, '..', 'dist', 'cli.js');
+const SCHEMAS = path.join(here, '..', 'schemas', `v${SCHEMA_VERSION}`);
+const FIXTURES = path.join(here, '..', '..', '..', 'fixtures');
+
+type Json = Record<string, unknown>;
+
+function run(args: string[]) {
+  return spawnSync(process.execPath, [CLI, ...args], { encoding: 'utf8' });
+}
+
+function runJson(args: string[]): Json {
+  const result = run([...args, '--json', '--quiet']);
+  expect(result.status, `${args.join(' ')}: ${result.stderr}`).toBe(0);
+  return JSON.parse(result.stdout) as Json;
+}
+
+const schemaFiles = fs.readdirSync(SCHEMAS).filter((f) => f.endsWith('.schema.json'));
+const loose = new Map(
+  schemaFiles.map((f) => [f, JSON.parse(fs.readFileSync(path.join(SCHEMAS, f), 'utf8'))]),
+);
+
+/** Same schemas, but every object that lists `properties` rejects any other key: this is what catches drift. */
+function strictCopy(node: unknown): unknown {
+  if (Array.isArray(node)) return node.map(strictCopy);
+  if (!node || typeof node !== 'object') return node;
+  const copy: Json = {};
+  for (const [key, value] of Object.entries(node))
+    copy[key] = key === 'properties' ? value : strictCopy(value);
+  if (copy.properties && typeof copy.properties === 'object') {
+    copy.properties = Object.fromEntries(
+      Object.entries(copy.properties as Json).map(([k, v]) => [k, strictCopy(v)]),
+    );
+    if (copy.additionalProperties === undefined) copy.additionalProperties = false;
+  }
+  return copy;
+}
+
+function validator(strict: boolean) {
+  const ajv = new Ajv2020({ allErrors: true, strict: true });
+  for (const [file, schema] of loose) {
+    // The snapshot is a team report plus one key, so it is only checked loosely here and strictly in its own test.
+    ajv.addSchema(strict && file !== 'team-snapshot.schema.json' ? strictCopy(schema) : schema);
+  }
+  return (file: string, value: unknown) => {
+    const validate = ajv.getSchema(`${SCHEMA_BASE_URL}/${file}`);
+    if (!validate) throw new Error(`no schema ${file}`);
+    const ok = validate(value);
+    return { ok, errors: ok ? [] : (validate.errors ?? []).slice(0, 8) };
+  };
+}
+
+describe('JSON contract: schemas', () => {
+  test('every schema is published under the versioned base URL', () => {
+    for (const [file, schema] of loose) expect(schema.$id).toBe(`${SCHEMA_BASE_URL}/${file}`);
+    expect([...loose.keys()].sort()).toEqual([
+      'check-explanation.schema.json',
+      'check-list.schema.json',
+      'init-result.schema.json',
+      'report-diff.schema.json',
+      'report.schema.json',
+      'team-diff.schema.json',
+      'team-report.schema.json',
+      'team-snapshot.schema.json',
+    ]);
+  });
+
+  test('every schema compiles as JSON Schema 2020-12', () => {
+    const check = validator(false);
+    for (const file of loose.keys()) expect(() => check(file, {})).not.toThrow();
+  });
+});
+
+describe('JSON contract: real output validates against the strict schemas', () => {
+  const check = validator(true);
+  const looseCheck = validator(false);
+  let work: string;
+  let repo: string;
+  let repos: string;
+
+  function expectValid(file: string, value: unknown) {
+    const result = check(file, value);
+    expect(result.errors, `${file}: ${JSON.stringify(result.errors, null, 2)}`).toEqual([]);
+  }
+
+  beforeAll(() => {
+    work = fs.mkdtempSync(path.join(os.tmpdir(), 'hs-contract-'));
+    repo = path.join(work, 'repo');
+    fs.mkdirSync(repo);
+    fs.writeFileSync(
+      path.join(repo, 'AGENTS.md'),
+      '# Repo\n\nUse pnpm for everything. Indent with 2 spaces.\n\nSee [guide](./docs/missing.md) and `src/nowhere.ts`.\n',
+    );
+    fs.writeFileSync(
+      path.join(repo, 'CLAUDE.md'),
+      '# Repo\n\nUse npm for everything. Indent with 4 spaces.\n',
+    );
+    fs.writeFileSync(
+      path.join(repo, 'package.json'),
+      JSON.stringify({ name: 'x', packageManager: 'pnpm@9.0.0' }),
+    );
+    fs.writeFileSync(
+      path.join(repo, '.harness-score.json'),
+      JSON.stringify({ rules: { 'CTX-07': 'off', 'HYG-05': 'off' } }),
+    );
+    repos = path.join(work, 'repos');
+    for (const name of ['level-1', 'level-3']) {
+      const dest = path.join(repos, name);
+      fs.cpSync(path.join(FIXTURES, name), dest, { recursive: true });
+      fs.mkdirSync(path.join(dest, '.git'));
+    }
+  });
+  afterAll(() => fs.rmSync(work, { recursive: true, force: true }));
+
+  test('single report, with and without the optional sections', () => {
+    const plain = runJson([repo]);
+    expectValid('report.schema.json', plain);
+    expect(plain.schemaVersion).toBe(SCHEMA_VERSION);
+    expect(plain.kind).toBe('report');
+    const full = runJson([repo, '--references', '--conflicts']);
+    expectValid('report.schema.json', full);
+    expect((full.conflicts as { findings: unknown[] }).findings.length).toBeGreaterThan(0);
+    expect(
+      (full.references as { summary: { byState: Record<string, number> } }).summary.byState.inconsistent,
+    ).toBeGreaterThan(0);
+  });
+
+  test.each(['level-0', 'level-2', 'level-4'])('fixture %s', (fixture) => {
+    expectValid('report.schema.json', runJson([path.join(FIXTURES, fixture)]));
+  });
+
+  test('effective scope report', () => {
+    expectValid('report.schema.json', runJson([repo, '--scope', 'user', '--gate', 'effective']));
+  });
+
+  test('report with --diff', () => {
+    const baseline = path.join(work, 'baseline.json');
+    fs.writeFileSync(baseline, JSON.stringify(runJson([path.join(FIXTURES, 'level-1')])));
+    const diff = runJson([path.join(FIXTURES, 'level-3'), '--diff', baseline]);
+    expect(diff.kind).toBe('report-diff');
+    expectValid('report-diff.schema.json', diff);
+  });
+
+  test('a baseline written before schemaVersion existed is still accepted and passed through', () => {
+    const baseline = path.join(work, 'old-baseline.json');
+    const old = runJson([path.join(FIXTURES, 'level-1')]);
+    delete old.schemaVersion;
+    delete old.kind;
+    fs.writeFileSync(baseline, JSON.stringify(old));
+    const diff = runJson([path.join(FIXTURES, 'level-3'), '--diff', baseline]);
+    expectValid('report-diff.schema.json', diff);
+    expect((diff.baseline as Json).schemaVersion).toBeUndefined();
+  });
+
+  test('team report, grouped team report, snapshot and team diff', () => {
+    const team = runJson(['--repos', repos]);
+    expect(team.kind).toBe('team');
+    expectValid('team-report.schema.json', team);
+
+    const teams = path.join(work, 'teams.json');
+    fs.writeFileSync(teams, JSON.stringify({ teams: { A: ['level-1'], B: ['level-3', 'ghost'] } }));
+    expectValid('team-report.schema.json', runJson(['--repos', repos, '--teams', teams]));
+
+    const history = path.join(work, 'history');
+    fs.mkdirSync(history);
+    fs.writeFileSync(
+      path.join(history, '2020-01-01.json'),
+      JSON.stringify({ recordedAt: '2020-01-01', ...team }),
+    );
+    const withHistory = runJson(['--repos', repos, '--history', history]);
+    expect(withHistory.kind).toBe('team-diff');
+    expectValid('team-diff.schema.json', withHistory);
+
+    const snapshot = JSON.parse(
+      fs.readFileSync(path.join(history, `${new Date().toISOString().slice(0, 10)}.json`), 'utf8'),
+    );
+    expect(looseCheck('team-snapshot.schema.json', snapshot).ok).toBe(true);
+    const { recordedAt, ...asTeam } = snapshot;
+    expect(recordedAt).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expectValid('team-report.schema.json', asTeam);
+  });
+
+  test('init preview and check explanations', () => {
+    expectValid(
+      'init-result.schema.json',
+      JSON.parse(run(['init', path.join(FIXTURES, 'level-1'), '--json']).stdout),
+    );
+    expectValid('check-list.schema.json', JSON.parse(run(['--list-checks', '--json']).stdout));
+    expectValid('check-explanation.schema.json', JSON.parse(run(['explain', 'CTX-01', '--json']).stdout));
+  });
+
+  test('strict validation really rejects an undeclared field, loose validation accepts it', () => {
+    const report = runJson([path.join(FIXTURES, 'level-2')]);
+    const extended = { ...report, futureField: 1, level: { ...(report.level as Json), futureField: true } };
+    expect(check('report.schema.json', extended).ok).toBe(false);
+    expect(looseCheck('report.schema.json', extended).ok).toBe(true);
+  });
+
+  test('schemaVersion is checked, not decorative', () => {
+    const report = runJson([path.join(FIXTURES, 'level-2')]);
+    expect(looseCheck('report.schema.json', { ...report, schemaVersion: 2 }).ok).toBe(false);
+    const { schemaVersion: _drop, ...without } = report;
+    expect(looseCheck('report.schema.json', without).ok).toBe(false);
+  });
+});
+
+describe('JSON contract: the fix field', () => {
+  let work: string;
+  beforeAll(() => {
+    work = fs.mkdtempSync(path.join(os.tmpdir(), 'hs-fix-'));
+    fs.writeFileSync(path.join(work, '.harness-score.json'), JSON.stringify({ rules: { 'CTX-07': 'off' } }));
+  });
+  afterAll(() => fs.rmSync(work, { recursive: true, force: true }));
+
+  test('is present exactly on failed, applicable checks that are not switched off', () => {
+    const report = runJson([work]) as unknown as {
+      checks: Array<{ id: string; passed: boolean; applicable: boolean; severity: string; fix?: string }>;
+    };
+    const failing = report.checks.filter((c) => !c.passed && c.applicable && c.severity !== 'off');
+    expect(failing.length).toBeGreaterThan(10);
+    for (const check of report.checks) {
+      if (failing.includes(check)) expect(check.fix, check.id).toMatch(/\S{3}/);
+      else expect(check.fix, check.id).toBeUndefined();
+    }
+    expect(report.checks.find((c) => c.id === 'CTX-07')?.fix).toBeUndefined();
+  });
+
+  test('is a template: identical across two runs', () => {
+    expect(run([work, '--json']).stdout).toBe(run([work, '--json']).stdout);
+  });
+});

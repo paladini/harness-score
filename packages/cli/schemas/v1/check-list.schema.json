@@ -1,0 +1,72 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://paladini.github.io/harness-score/schemas/v1/check-list.schema.json",
+  "title": "harness-score check list",
+  "description": "Output of `harness-score --list-checks --json`.",
+  "type": "object",
+  "properties": {
+    "schemaVersion": {
+      "const": 1,
+      "description": "Version of the JSON contract. Changes only on a breaking change."
+    },
+    "kind": {
+      "const": "check-list"
+    },
+    "checks": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/explanation"
+      }
+    }
+  },
+  "required": ["schemaVersion", "kind", "checks"],
+  "$defs": {
+    "explanation": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "dimension": {
+          "type": "string"
+        },
+        "dimensionTitle": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "points": {
+          "type": "integer"
+        },
+        "analyzes": {
+          "type": "string"
+        },
+        "why": {
+          "type": "string"
+        },
+        "remediation": {
+          "type": "string"
+        },
+        "fix": {
+          "type": "string"
+        },
+        "docsUrl": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "dimension",
+        "dimensionTitle",
+        "title",
+        "points",
+        "analyzes",
+        "why",
+        "remediation",
+        "fix",
+        "docsUrl"
+      ]
+    }
+  }
+}

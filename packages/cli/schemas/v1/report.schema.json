@@ -1,0 +1,811 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://paladini.github.io/harness-score/schemas/v1/report.schema.json",
+  "title": "harness-score report",
+  "description": "Output of `harness-score <path> --json` (one repository, no --diff).",
+  "type": "object",
+  "properties": {
+    "schemaVersion": {
+      "const": 1,
+      "description": "Version of the JSON contract. Changes only on a breaking change."
+    },
+    "kind": {
+      "const": "report"
+    },
+    "tool": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        }
+      },
+      "required": ["name", "version"]
+    },
+    "root": {
+      "type": "string",
+      "description": "Absolute path of the scanned directory on the machine that ran the scan."
+    },
+    "truncated": {
+      "type": "boolean",
+      "description": "True whenever the maturity or effective snapshot is incomplete. Kept for older consumers; prefer verdicts."
+    },
+    "verdicts": {
+      "type": "object",
+      "properties": {
+        "maturity": {
+          "$ref": "#/$defs/verdict"
+        },
+        "effective": {
+          "$ref": "#/$defs/verdict"
+        }
+      },
+      "required": ["maturity", "effective"]
+    },
+    "scopes": {
+      "type": "object",
+      "properties": {
+        "maturity": {
+          "type": "array",
+          "items": {
+            "const": "repo"
+          }
+        },
+        "effective": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": ["maturity", "effective"]
+    },
+    "gate": {
+      "type": "string",
+      "enum": ["maturity", "effective"],
+      "description": "Which score --min-level and CI gates use."
+    },
+    "enforcement": {
+      "type": "object",
+      "properties": {
+        "enforced": {
+          "type": "boolean"
+        },
+        "reason": {
+          "type": "string",
+          "enum": ["report-only", "report-only-overridden"]
+        }
+      },
+      "required": ["enforced", "reason"]
+    },
+    "resolvedRoots": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "scope": {
+            "type": "string"
+          },
+          "absPath": {
+            "type": "string"
+          }
+        },
+        "required": ["scope", "absPath"]
+      }
+    },
+    "detectedHarnesses": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "description": "Tool id such as claude-code or cursor. Open set."
+      }
+    },
+    "level": {
+      "$ref": "#/$defs/level"
+    },
+    "score": {
+      "type": "object",
+      "properties": {
+        "earned": {
+          "type": "integer"
+        },
+        "max": {
+          "type": "integer"
+        },
+        "percent": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        }
+      },
+      "required": ["earned", "max", "percent"]
+    },
+    "dimensions": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/dimension"
+      }
+    },
+    "checks": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/checkResult"
+      }
+    },
+    "effective": {
+      "$ref": "#/$defs/snapshot"
+    },
+    "preset": {
+      "type": "object",
+      "properties": {
+        "extends": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "rules": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string",
+            "enum": ["off", "warn", "error"]
+          }
+        },
+        "resolved": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "severity": {
+                "type": "string",
+                "enum": ["off", "warn", "error"]
+              },
+              "source": {
+                "type": "string"
+              }
+            },
+            "required": ["id", "severity", "source"]
+          }
+        }
+      },
+      "required": ["extends", "rules", "resolved"]
+    },
+    "scan": {
+      "type": "object",
+      "properties": {
+        "includePaths": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": ["includePaths"]
+    },
+    "references": {
+      "$ref": "#/$defs/referenceReport"
+    },
+    "conflicts": {
+      "$ref": "#/$defs/conflictReport"
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "kind",
+    "tool",
+    "root",
+    "truncated",
+    "verdicts",
+    "scopes",
+    "gate",
+    "detectedHarnesses",
+    "level",
+    "score",
+    "dimensions",
+    "checks",
+    "effective",
+    "preset",
+    "scan"
+  ],
+  "$defs": {
+    "incompleteReason": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string",
+          "description": "Open set: new reason codes may appear."
+        },
+        "path": {
+          "type": "string"
+        },
+        "limit": {
+          "type": "integer"
+        }
+      },
+      "required": ["code"]
+    },
+    "verdict": {
+      "type": "object",
+      "properties": {
+        "status": {
+          "type": "string",
+          "enum": ["complete", "incomplete"]
+        },
+        "reasons": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/incompleteReason"
+          }
+        }
+      },
+      "required": ["status", "reasons"]
+    },
+    "level": {
+      "type": "object",
+      "properties": {
+        "index": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4
+        },
+        "name": {
+          "type": "string"
+        },
+        "nextLevelGaps": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "capped": {
+          "type": "boolean"
+        },
+        "capReason": {
+          "type": "string"
+        }
+      },
+      "required": ["index", "name", "nextLevelGaps", "capped"]
+    },
+    "dimension": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "context, skills, hooks, sensors, ci or hygiene. Open set."
+        },
+        "title": {
+          "type": "string"
+        },
+        "earned": {
+          "type": "integer"
+        },
+        "max": {
+          "type": "integer"
+        },
+        "percent": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "applicable": {
+          "type": "boolean"
+        }
+      },
+      "required": ["id", "title", "earned", "max", "percent", "applicable"]
+    },
+    "checkResult": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Stable check id such as CTX-01."
+        },
+        "dimension": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "points": {
+          "type": "integer"
+        },
+        "earned": {
+          "type": "integer"
+        },
+        "passed": {
+          "type": "boolean"
+        },
+        "evidence": {
+          "type": "string",
+          "description": "What was found or not found, and where. Human text: do not parse it."
+        },
+        "remediation": {
+          "type": "string",
+          "description": "One actionable sentence; may be specific to this repository."
+        },
+        "docsUrl": {
+          "type": "string"
+        },
+        "severity": {
+          "type": "string",
+          "enum": ["off", "warn", "error"]
+        },
+        "applicable": {
+          "type": "boolean",
+          "description": "False when the check does not apply here; it then counts for nothing."
+        },
+        "warnings": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              },
+              "source": {
+                "type": "string"
+              }
+            },
+            "required": ["code", "message"]
+          }
+        },
+        "fix": {
+          "type": "string",
+          "description": "Paste-ready instruction. Present only when the check failed, applies and is not switched off."
+        }
+      },
+      "required": [
+        "id",
+        "dimension",
+        "title",
+        "points",
+        "earned",
+        "passed",
+        "evidence",
+        "remediation",
+        "docsUrl",
+        "severity",
+        "applicable"
+      ]
+    },
+    "snapshot": {
+      "type": "object",
+      "properties": {
+        "level": {
+          "$ref": "#/$defs/level"
+        },
+        "score": {
+          "type": "object",
+          "properties": {
+            "earned": {
+              "type": "integer"
+            },
+            "max": {
+              "type": "integer"
+            },
+            "percent": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 100
+            }
+          },
+          "required": ["earned", "max", "percent"]
+        },
+        "dimensions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/dimension"
+          }
+        },
+        "checks": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/checkResult"
+          }
+        },
+        "detectedHarnesses": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": ["level", "score", "dimensions", "checks", "detectedHarnesses"]
+    },
+    "byState": {
+      "type": "object",
+      "properties": {
+        "consistent": {
+          "type": "integer"
+        },
+        "inconsistent": {
+          "type": "integer"
+        },
+        "not-evaluable": {
+          "type": "integer"
+        },
+        "not-supported": {
+          "type": "integer"
+        },
+        "ambiguous": {
+          "type": "integer"
+        }
+      },
+      "required": ["consistent", "inconsistent", "not-evaluable", "not-supported", "ambiguous"]
+    },
+    "referenceOccurrence": {
+      "type": "object",
+      "properties": {
+        "sourceArtifact": {
+          "type": "string"
+        },
+        "sourceArtifactKind": {
+          "type": "string",
+          "description": "Open set."
+        },
+        "position": {
+          "type": "object",
+          "description": "One-based.",
+          "properties": {
+            "line": {
+              "type": "integer"
+            },
+            "column": {
+              "type": "integer"
+            }
+          },
+          "required": ["line", "column"]
+        },
+        "syntax": {
+          "type": "string",
+          "description": "Open set."
+        },
+        "form": {
+          "type": ["string", "null"],
+          "description": "Open set."
+        },
+        "rawText": {
+          "type": "string"
+        },
+        "normalizedTarget": {
+          "type": ["string", "null"]
+        },
+        "anchor": {
+          "type": ["string", "null"]
+        },
+        "alternateTarget": {
+          "type": ["string", "null"]
+        },
+        "explicitPath": {
+          "type": "boolean"
+        },
+        "operational": {
+          "type": "boolean"
+        },
+        "state": {
+          "type": "string",
+          "enum": ["consistent", "inconsistent", "not-evaluable", "not-supported", "ambiguous"]
+        },
+        "reasonCode": {
+          "type": ["string", "null"],
+          "description": "Open set."
+        },
+        "rule": {
+          "type": "string",
+          "description": "Open set; documented in REFERENCE-CHECK.md."
+        },
+        "evidence": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "sourceArtifact",
+        "sourceArtifactKind",
+        "position",
+        "syntax",
+        "form",
+        "rawText",
+        "normalizedTarget",
+        "anchor",
+        "alternateTarget",
+        "explicitPath",
+        "operational",
+        "state",
+        "reasonCode",
+        "rule",
+        "evidence"
+      ]
+    },
+    "referenceReport": {
+      "type": "object",
+      "properties": {
+        "summary": {
+          "type": "object",
+          "properties": {
+            "operationalDocuments": {
+              "type": "integer"
+            },
+            "skippedDocuments": {
+              "type": "integer"
+            },
+            "unreadableDocuments": {
+              "type": "integer"
+            },
+            "occurrences": {
+              "type": "integer"
+            },
+            "byState": {
+              "$ref": "#/$defs/byState"
+            },
+            "byReason": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "integer"
+              }
+            },
+            "scanComplete": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "operationalDocuments",
+            "skippedDocuments",
+            "unreadableDocuments",
+            "occurrences",
+            "byState",
+            "byReason",
+            "scanComplete"
+          ]
+        },
+        "occurrences": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/referenceOccurrence"
+          }
+        },
+        "skipped": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "path": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string"
+              },
+              "scope": {
+                "type": "string",
+                "enum": ["illustrative", "archived"]
+              }
+            },
+            "required": ["path", "kind", "scope"]
+          }
+        },
+        "unreadable": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "npmScripts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "sourceArtifact": {
+                "type": "string"
+              },
+              "position": {
+                "type": "object",
+                "description": "One-based.",
+                "properties": {
+                  "line": {
+                    "type": "integer"
+                  },
+                  "column": {
+                    "type": "integer"
+                  }
+                },
+                "required": ["line", "column"]
+              },
+              "script": {
+                "type": "string"
+              },
+              "state": {
+                "type": "string",
+                "enum": ["declared", "not-declared", "not-evaluable"]
+              },
+              "evidence": {
+                "type": "string"
+              }
+            },
+            "required": ["sourceArtifact", "position", "script", "state", "evidence"]
+          }
+        },
+        "specifications": {
+          "type": "object",
+          "properties": {
+            "structure": {
+              "type": "object",
+              "properties": {
+                "status": {
+                  "type": "string",
+                  "enum": ["identified", "not-identified", "external"]
+                },
+                "convention": {
+                  "type": ["string", "null"]
+                },
+                "parts": {
+                  "type": "object",
+                  "properties": {
+                    "specs": {
+                      "type": "integer"
+                    },
+                    "activeChanges": {
+                      "type": "integer"
+                    },
+                    "archivedChanges": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": ["specs", "activeChanges", "archivedChanges"]
+                }
+              },
+              "required": ["status", "convention", "parts"]
+            },
+            "documents": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "path": {
+                    "type": "string"
+                  },
+                  "scope": {
+                    "type": "string",
+                    "enum": ["operational", "illustrative", "archived"]
+                  },
+                  "minimumContent": {
+                    "type": "string",
+                    "enum": ["sufficient", "empty", "insufficient", "unreadable", "not-assessed"]
+                  },
+                  "references": {
+                    "type": "object",
+                    "properties": {
+                      "total": {
+                        "type": "integer"
+                      },
+                      "byState": {
+                        "$ref": "#/$defs/byState"
+                      }
+                    },
+                    "required": ["total", "byState"]
+                  }
+                },
+                "required": ["path", "scope", "minimumContent", "references"]
+              }
+            },
+            "properties": {
+              "type": "object",
+              "properties": {
+                "structure": {
+                  "type": "string",
+                  "enum": ["identified", "not-identified", "external"]
+                },
+                "minimumContent": {
+                  "type": "object",
+                  "properties": {
+                    "sufficient": {
+                      "type": "integer"
+                    },
+                    "empty": {
+                      "type": "integer"
+                    },
+                    "insufficient": {
+                      "type": "integer"
+                    },
+                    "unreadable": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": ["sufficient", "empty", "insufficient", "unreadable"]
+                },
+                "referenceConsistency": {
+                  "$ref": "#/$defs/byState"
+                }
+              },
+              "required": ["structure", "minimumContent", "referenceConsistency"]
+            }
+          },
+          "required": ["structure", "documents", "properties"]
+        }
+      },
+      "required": ["summary", "occurrences", "skipped", "unreadable", "specifications"]
+    },
+    "conflictReport": {
+      "type": "object",
+      "properties": {
+        "summary": {
+          "type": "object",
+          "properties": {
+            "documentsCompared": {
+              "type": "integer"
+            },
+            "conflicts": {
+              "type": "integer"
+            },
+            "byKind": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "integer"
+              }
+            },
+            "scanComplete": {
+              "type": "boolean"
+            }
+          },
+          "required": ["documentsCompared", "conflicts", "byKind", "scanComplete"]
+        },
+        "documents": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "findings": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "description": "Open set: package-manager, indentation, runtime-version, command."
+              },
+              "subject": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              },
+              "sides": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "file": {
+                      "type": "string"
+                    },
+                    "line": {
+                      "type": "integer"
+                    },
+                    "column": {
+                      "type": "integer"
+                    },
+                    "text": {
+                      "type": "string"
+                    },
+                    "value": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["file", "line", "column", "text", "value"]
+                }
+              }
+            },
+            "required": ["kind", "subject", "message", "sides"]
+          }
+        }
+      },
+      "required": ["summary", "documents", "findings"]
+    }
+  }
+}
