@@ -30,14 +30,14 @@ jobs:
   harness:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - uses: paladini/harness-score@v1
         with:
           min-level: '2'
       - name: SARIF report
         if: always()
         run: npx -y harness-score@1.17.0 --sarif harness.sarif --quiet
-      - uses: github/codeql-action/upload-sarif@v3
+      - uses: github/codeql-action/upload-sarif@v4
         if: always()
         with:
           sarif_file: harness.sarif
@@ -62,13 +62,13 @@ harness-score:
 
 ```yaml
 steps:
-  - script: npx -y harness-score@1.17.0 --min-level 2 --junit $(Build.ArtifactStagingDirectory)/harness-junit.xml
+  - script: npx -y harness-score@1.17.0 --min-level 2 --junit harness-junit.xml
     displayName: harness-score
   - task: PublishTestResults@2
     condition: succeededOrFailed()
     inputs:
       testResultsFormat: JUnit
-      testResultsFiles: $(Build.ArtifactStagingDirectory)/harness-junit.xml
+      testResultsFiles: harness-junit.xml
       testRunTitle: harness-score
 ```
 
