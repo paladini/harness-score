@@ -14,7 +14,7 @@ harness-score आपकी रिपॉज़िटरी की फ़ाइल
 | Ruby | RSpec, Minitest, test-unit | RuboCop, Standard | not read yet | RuboCop, Standard |
 | Swift | SwiftPM `testTarget`, `.xctestplan`, `Tests/` | SwiftLint | compiler | swift-format, SwiftFormat |
 | Dart / Flutter | `test` / `flutter_test` dependency, `test/` | analyzer (`analysis_options.yaml`) | compiler + analyzer | `dart format` (built in) |
-| C / C++ | CTest (`enable_testing`, `add_test`), Meson `test()` | clang-tidy, cppcheck, cpplint | compiler | clang-format |
+| C / C++ | CTest (`enable_testing`, `add_test`), Meson `test()`, a `check` / `test` target in the root Makefile or `Makefile.am` | clang-tidy, cppcheck, cpplint | compiler | clang-format |
 | Elixir | ExUnit `test/*_test.exs` | Credo | Dialyzer / dialyxir | `mix format` (`.formatter.exs`) |
 | Scala | ScalaTest, MUnit, utest, specs2, ZIO Test, mill `TestModule` | scalafix, Scalastyle | compiler | scalafmt |
 | Terraform / OpenTofu | `*.tftest.hcl` | TFLint, checkov, trivy | not credited | `terraform fmt` (built in, root `.tf` files) |
@@ -24,6 +24,7 @@ harness-score आपकी रिपॉज़िटरी की फ़ाइल
 - स्टैटिकली टाइप्ड भाषा (Go, Rust, Java, .NET, Swift, Dart, C/C++, Scala) को कंपाइलर से SNS-03 मिलता है; जिन टूल्स में फ़ॉर्मैटर बिल्ट-इन है उनके लिए भी यही लागू है (`gofmt`, `rustfmt`, `dotnet format`, `dart format`, `terraform fmt`)।
 - मैनिफ़ेस्ट रिपॉज़िटरी की रूट में होना चाहिए, और C/C++ तथा Dart के लिए उस भाषा की कम से कम एक सोर्स फ़ाइल भी। JavaScript या Python रिपॉज़िटरी में पड़ा अकेला `CMakeLists.txt`, `pubspec.yaml` या Xcode प्रोजेक्ट क्रेडिट नहीं देता। नेस्टेड फ़ोल्डर का Terraform तभी गिना जाता है जब CI, कोई hook या Makefile `terraform fmt` चलाता हो।
 - Vendored फ़ोल्डर (`deps/`, `third_party/`, `vendor/`, `external/`) C/C++ या .NET के लिए कभी नहीं गिने जाते।
+- सादे Make या autotools वाले C प्रोजेक्ट (`Makefile`, `configure.ac`, `Makefile.am`) कम से कम तीन non-vendored C/C++ सोर्स फ़ाइलों से पहचाने जाते हैं। अकेला `Makefile` तभी गिना जाता है जब रूट पर किसी और इकोसिस्टम का मैनिफ़ेस्ट न हो, क्योंकि कई JavaScript और Python रिपॉज़िटरी Makefile को टास्क रनर की तरह इस्तेमाल करती हैं।
 
 ## Monorepo
 

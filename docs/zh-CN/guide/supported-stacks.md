@@ -14,7 +14,7 @@ harness-score 只读取仓库中的文件，从不运行你的工具，因此当
 | Ruby | RSpec, Minitest, test-unit | RuboCop, Standard | not read yet | RuboCop, Standard |
 | Swift | SwiftPM `testTarget`, `.xctestplan`, `Tests/` | SwiftLint | compiler | swift-format, SwiftFormat |
 | Dart / Flutter | `test` / `flutter_test` dependency, `test/` | analyzer (`analysis_options.yaml`) | compiler + analyzer | `dart format` (built in) |
-| C / C++ | CTest (`enable_testing`, `add_test`), Meson `test()` | clang-tidy, cppcheck, cpplint | compiler | clang-format |
+| C / C++ | CTest (`enable_testing`, `add_test`), Meson `test()`, a `check` / `test` target in the root Makefile or `Makefile.am` | clang-tidy, cppcheck, cpplint | compiler | clang-format |
 | Elixir | ExUnit `test/*_test.exs` | Credo | Dialyzer / dialyxir | `mix format` (`.formatter.exs`) |
 | Scala | ScalaTest, MUnit, utest, specs2, ZIO Test, mill `TestModule` | scalafix, Scalastyle | compiler | scalafmt |
 | Terraform / OpenTofu | `*.tftest.hcl` | TFLint, checkov, trivy | not credited | `terraform fmt` (built in, root `.tf` files) |
@@ -24,6 +24,7 @@ harness-score 只读取仓库中的文件，从不运行你的工具，因此当
 - 静态类型语言（Go、Rust、Java、.NET、Swift、Dart、C/C++、Scala）通过编译器获得 SNS-03；自带格式化工具的语言同理（`gofmt`、`rustfmt`、`dotnet format`、`dart format`、`terraform fmt`）。
 - 清单文件必须位于仓库根目录；C/C++ 和 Dart 还需要至少一个该语言的源文件。JavaScript 或 Python 仓库里零散的 `CMakeLists.txt`、`pubspec.yaml` 或 Xcode 项目不会得分。嵌套目录中的 Terraform 只有在 CI、hook 或 Makefile 运行了 `terraform fmt` 时才计分。
 - vendored 目录（`deps/`、`third_party/`、`vendor/`、`external/`）永远不会为 C/C++ 或 .NET 计分。
+- 使用纯 Make 或 autotools 的 C 项目（`Makefile`、`configure.ac`、`Makefile.am`）在存在至少三个非 vendored 的 C/C++ 源文件时会被识别。单独的 `Makefile` 只有在根目录没有其他生态清单文件时才计分，因为许多 JavaScript 和 Python 仓库把 Makefile 当作任务运行器。
 
 ## Monorepo
 
