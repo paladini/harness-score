@@ -1938,6 +1938,104 @@ describe('sensor checks', () => {
     expect(await passes('SNS-04', { 'Engine.sln': '', 'Engine.vcxproj': '<Project />' })).toBe(false);
   });
 
+  test('SNS-05 counts test files of Kotlin, Swift, Scala, Dart, Elixir, C/C++, PHP and Terraform', async () => {
+    for (const file of [
+      'okio/src/commonTest/kotlin/okio/BufferTest.kt',
+      'Tests/AlamofireTests/SessionTests.swift',
+      'os/test/src/WatchTests.scala',
+      'src/FooSpec.scala',
+      'pkgs/http/test/http_test.dart',
+      'installer/test/phx_test.exs',
+      'src/parser_test.cpp',
+      'tests/test_parser.c',
+      'tests/UserTest.php',
+      'tests/vpc.tftest.hcl',
+      'src/JavaTests.java',
+    ]) {
+      expect(await passes('SNS-05', { [file]: '' })).toBe(true);
+    }
+    for (const file of ['src/Latest.kt', 'src/Contest.scala', 'lib/attest.swift', 'src/protest.c']) {
+      expect(await passes('SNS-05', { [file]: '' })).toBe(false);
+    }
+  });
+
+  test('sensors give credit in Swift, Dart, C/C++, Elixir, Scala and Terraform repositories', async () => {
+    const cases: Array<[string, Record<string, string>, boolean]> = [
+      ['SNS-01', { 'Package.swift': '.testTarget(name: "T")' }, true],
+      ['SNS-01', { 'Package.swift': '.target(name: "T")' }, false],
+      ['SNS-01', { 'pubspec.yaml': 'dev_dependencies:\n  test: ^1.0.0\n', 'lib/a.dart': '' }, true],
+      ['SNS-01', { 'pubspec.yaml': 'name: x\n', 'lib/a.dart': '' }, false],
+      ['SNS-01', { 'CMakeLists.txt': 'enable_testing()\nadd_test(a b)', 'src/a.c': '' }, true],
+      ['SNS-01', { 'CMakeLists.txt': 'project(x)', 'src/a.c': '' }, false],
+      ['SNS-01', { 'mix.exs': '', 'test/a_test.exs': '' }, true],
+      ['SNS-01', { 'mix.exs': '' }, false],
+      ['SNS-01', { 'build.sbt': 'libraryDependencies += "org.scalatest" %% "scalatest" % "3"' }, true],
+      ['SNS-01', { 'main.tf': '', 'tests/a.tftest.hcl': '' }, true],
+      ['SNS-01', { 'main.tf': '' }, false],
+      ['SNS-02', { '.swiftlint.yml': '' }, true],
+      ['SNS-02', { '.clang-tidy': '' }, true],
+      ['SNS-02', { '.credo.exs': '' }, true],
+      ['SNS-02', { 'pubspec.yaml': '', 'analysis_options.yaml': '', 'lib/a.dart': '' }, true],
+      ['SNS-02', { 'analysis_options.yaml': '' }, false],
+      ['SNS-02', { '.tflint.hcl': '' }, true],
+      ['SNS-03', { 'Package.swift': '' }, true],
+      ['SNS-03', { 'pubspec.yaml': '', 'lib/a.dart': '' }, true],
+      ['SNS-03', { 'CMakeLists.txt': '', 'src/a.c': '' }, true],
+      ['SNS-03', { 'build.sbt': '' }, true],
+      ['SNS-03', { 'mix.exs': 'deps: [{:dialyxir, "~> 1.0"}]' }, true],
+      ['SNS-03', { 'mix.exs': '' }, false],
+      ['SNS-03', { 'main.tf': '' }, false],
+      ['SNS-04', { '.swiftformat': '' }, true],
+      ['SNS-04', { '.clang-format': '' }, true],
+      ['SNS-04', { '.formatter.exs': '' }, true],
+      ['SNS-04', { '.scalafmt.conf': '' }, true],
+      ['SNS-04', { 'pubspec.yaml': '', 'lib/a.dart': '' }, true],
+      ['SNS-04', { 'main.tf': '' }, true],
+      ['SNS-04', { 'CMakeLists.txt': '', 'src/a.c': '' }, false],
+    ];
+    for (const [id, files, expected] of cases) {
+      expect(await passes(id, files), `${id} ${JSON.stringify(files)}`).toBe(expected);
+    }
+  });
+
+  test('mixed-stack repos do not earn credit for a stray manifest', async () => {
+    const node = { 'package.json': '{}' };
+    // Terraform folder inside an application repo, formatter never run
+    expect(await passes('SNS-04', { ...node, 'infra/main.tf': '' })).toBe(false);
+    expect(
+      await passes('SNS-04', {
+        ...node,
+        'infra/main.tf': '',
+        '.github/workflows/ci.yml': 'run: terraform fmt -check',
+      }),
+    ).toBe(true);
+    expect(await passes('SNS-04', { ...node, 'deploy/envs/prod/main.tf': '' })).toBe(false);
+    // CMakeLists.txt with no C/C++ sources, and a vendored one
+    expect(await passes('SNS-03', { ...node, 'CMakeLists.txt': 'project(x)' })).toBe(false);
+    expect(await passes('SNS-03', { 'requirements.txt': '', 'CMakeLists.txt': '', 'native/a.cpp': '' })).toBe(
+      true,
+    );
+    expect(await passes('SNS-03', { ...node, 'CMakeLists.txt': '', 'deps/z/a.c': '' })).toBe(false);
+    // pubspec.yaml without Dart sources, and a nested one
+    expect(await passes('SNS-04', { ...node, 'pubspec.yaml': '' })).toBe(false);
+    expect(await passes('SNS-04', { ...node, 'app/pubspec.yaml': '', 'app/lib/a.dart': '' })).toBe(false);
+    expect(await passes('SNS-04', { 'pubspec.yaml': '', 'lib/a.dart': '' })).toBe(true);
+    expect(await passes('SNS-03', { ...node, 'ios/Runner.xcodeproj/project.pbxproj': '' })).toBe(false);
+    expect(await passes('SNS-03', { 'App.xcodeproj/project.pbxproj': '' })).toBe(true);
+    expect(await passes('SNS-04', { 'main.tf': '' })).toBe(true);
+  });
+
+  test('C/C++ sensors ignore vendored dependency trees', async () => {
+    expect(
+      await passes('SNS-01', {
+        'CMakeLists.txt': 'project(x)',
+        'deps/hiredis/CMakeLists.txt': 'enable_testing()',
+      }),
+    ).toBe(false);
+    expect(await passes('SNS-04', { 'CMakeLists.txt': '', 'deps/jemalloc/.clang-format': '' })).toBe(false);
+    expect(await passes('SNS-04', { 'CMakeLists.txt': '', 'src/.clang-format': '' })).toBe(true);
+  });
+
   test('SNS-05 counts Ruby *_test.rb and .NET *Tests.cs files', async () => {
     expect(await passes('SNS-05', { 'lib/user_test.rb': '' })).toBe(true);
     expect(await passes('SNS-05', { 'src/App.Tests/UserTests.cs': '' })).toBe(true);

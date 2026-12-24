@@ -2,6 +2,7 @@ import type { Check, ScanContext } from '../types.js';
 import { safeJsonParse } from '../util.js';
 import { hasComposerPackage } from './composer.js';
 import { gradleKotlinEvidence } from './gradle.js';
+import { stackFormatEvidence, stackLintEvidence, stackTestEvidence, stackTypeEvidence } from './stacks.js';
 
 type Ecosystem = 'node' | 'python' | 'go' | 'rust' | 'java' | 'ruby' | 'php' | 'dotnet';
 
@@ -87,7 +88,7 @@ function dotnetTestEvidence(ctx: ScanContext): string | null {
 }
 
 const TEST_FILE_RE =
-  /(\.(test|spec)\.[jt]sx?$)|(_test\.go$)|(_test\.rb$)|(Tests?\.cs$)|((^|\/)test_[^/]+\.py$)|([^/]+_test\.py$)|(Test\.java$)|(_spec\.rb$)|((^|\/)tests?\/[^/]+)/;
+  /(\.(test|spec)\.[jt]sx?$)|(_test\.go$)|(_test\.rb$)|(Tests?\.cs$)|((^|\/)test_[^/]+\.py$)|([^/]+_test\.py$)|(Tests?\.java$)|(_spec\.rb$)|((^|\/)tests?\/[^/]+)|(Tests?\.(kt|kts|swift|php)$)|((Spec|Suite|Tests?)\.scala$)|(_test\.(exs|dart|c|cc|cpp|cxx)$)|((^|\/)test_[^/]+\.(c|cc|cpp|cxx)$)|(\.tftest\.(hcl|json)$)|((^|\/)Tests\/[^/]+)/;
 
 const JS_SOURCE_EXT = '(?:js|mjs|cjs|ts|mts|cts|jsx|tsx)';
 
@@ -229,6 +230,7 @@ export const sensorChecks: Check[] = [
       for (const runner of ['phpunit/phpunit', 'pestphp/pest', 'codeception/codeception', 'behat/behat']) {
         if (hasComposerPackage(ctx, runner)) evidence.push(`${runner} in composer.json`);
       }
+      evidence.push(...stackTestEvidence(ctx));
       if (evidence.length > 0) {
         return { passed: true, evidence: `${evidence.slice(0, 3).join('; ')}.` };
       }
@@ -266,6 +268,7 @@ export const sensorChecks: Check[] = [
         ...ctx.matching(/(^|\/)ecs\.php$/),
         ...ctx.matching(/(^|\/)rector\.php$/),
       ];
+      configs.push(...stackLintEvidence(ctx));
       if (pyprojectHas(ctx, '[tool.ruff')) configs.push('pyproject.toml [tool.ruff]');
       const rubyLinter = gemfileGem(ctx, RUBY_STYLE_GEMS);
       if (rubyLinter) configs.push(`${rubyLinter} in Gemfile`);
@@ -315,6 +318,7 @@ export const sensorChecks: Check[] = [
       for (const pkg of ['phpstan/phpstan', 'larastan/larastan', 'vimeo/psalm']) {
         if (hasComposerPackage(ctx, pkg)) evidence.push(`${pkg} in composer.json`);
       }
+      evidence.push(...stackTypeEvidence(ctx));
       if (staticLangs.length > 0) {
         evidence.push(`statically typed language(s): ${staticLangs.join(', ')} (compiler-enforced)`);
       }
@@ -382,6 +386,7 @@ export const sensorChecks: Check[] = [
       for (const pkg of ['laravel/pint', 'friendsofphp/php-cs-fixer']) {
         if (hasComposerPackage(ctx, pkg)) evidence.push(`${pkg} in composer.json`);
       }
+      evidence.push(...stackFormatEvidence(ctx));
       return evidence.length > 0
         ? { passed: true, evidence: `${[...new Set(evidence)].slice(0, 3).join('; ')}.` }
         : { passed: false, evidence: 'No formatter configuration detected.' };
