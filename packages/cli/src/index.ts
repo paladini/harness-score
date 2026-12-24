@@ -26,7 +26,8 @@ export type {
   SourceArtifactKind,
 } from './references/types.js';
 export { RULES } from './references/types.js';
-export { renderBadge } from './report/badge.js';
+export { renderBadge, renderBadgeSnippet } from './report/badge.js';
+export { renderCard } from './report/card.js';
 export { renderMarkdown } from './report/markdown.js';
 export { renderTeamMarkdown, renderTeamTerminal } from './report/team.js';
 export { renderTerminal } from './report/terminal.js';
@@ -56,11 +57,21 @@ import type { Report } from './types.js';
 export interface ScoreOptions extends CliConfigOverrides {
   /** Also check the references in operational documents (informational, never scored). */
   references?: boolean;
+  /** Also compare the always-on instruction files for contradictions (informational, never scored). */
+  conflicts?: boolean;
 }
 
 /** One-call API: scan a directory and get the full report. */
 export function score(root: string, options: ScoreOptions = {}): Report {
   const rootAbs = root;
   const config = resolveScanConfig(rootAbs, options);
-  return buildReport(rootAbs, config, { references: options.references });
+  return buildReport(rootAbs, config, { references: options.references, conflicts: options.conflicts });
 }
+export type { TrendPoint } from './report/team-html.js';
+export { renderTeamHtml } from './report/team-html.js';
+export type { TeamCheckReachDelta, TeamDiff, TeamRepoChange, TeamRepoDelta } from './team-diff.js';
+export { computeTeamDiff, looksLikeTeamReport } from './team-diff.js';
+export type { TeamGroupSummary } from './team-groups.js';
+export { groupTeamReport, readTeamsFile } from './team-groups.js';
+export type { TeamSnapshot } from './team-history.js';
+export { latestBefore, loadSnapshots, saveSnapshot } from './team-history.js';

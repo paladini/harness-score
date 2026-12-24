@@ -202,6 +202,7 @@ untracked 和 ignored 文件。仓库扫描中的 `file-count-limit` 表示 1,00
 | `--enforce-min-level` | 即使配置设置了 `reportOnly`，也强制执行 `--min-level` |
 | `--json` | 完整报告，含 `scopes`、`gate`、`effective` 与 `verdicts` |
 | `--references` | 同时检查 `AGENTS.md`、规则、skills 与 specs 中写出的文件、目录、glob 与锚点引用。仅供参考：不会改变分数、等级或 exit code。规则见 [`REFERENCE-CHECK.md`](https://github.com/paladini/harness-score/blob/main/packages/cli/REFERENCE-CHECK.md) |
+| `--conflicts` | 同时比较 `AGENTS.md`、`CLAUDE.md`、Copilot 指令和始终生效的规则，并报告其中的矛盾：包管理器、缩进、运行时版本以及带标签的 test/lint/build 命令，均附文件与行号。仅供参考：不会改变分数、等级或 exit code |
 
 ## GitHub Action 输入
 
@@ -235,6 +236,7 @@ Action 仅在 maturity 完整时发布 maturity outputs、badge 和报告，仅�
 | `checks[].severity` | `"off"` \| `"warn"` \| `"error"` — 本次 scan 对该 check 使用的最终 severity |
 | `checks[].warnings` | 可选的非致命诊断 `{ code, message, source? }`；terminal 与 Markdown 会显示它们，但不改变分数 |
 | `references` | 可选；仅在使用 `--references` 时出现，且为最后一个键。`references.occurrences[]` 中的每一项具有五种状态之一（`consistent`、`inconsistent`、`not-evaluable`、`not-supported`、`ambiguous`），并附规则与证据。不影响 `level`、`score` 或 `checks` |
+| `conflicts` | 可选；仅在使用 `--conflicts` 时出现。`conflicts.findings[]` 列出每处矛盾及其 `kind` 与两个 `sides`（`file`、`line`、`column`、`text`、`value`）。不影响 `level`、`score` 或 `checks` |
 | `effective` | 相同结构：`{ level, score, dimensions, checks, detectedHarnesses }` |
 | `detectedHarnesses` | **repo** 中看到的工具（仅供参考） |
 | `verdicts.maturity`、`verdicts.effective` | 每个 snapshot 的完整性状态与确定性原因：`complete` 或 `incomplete` |
