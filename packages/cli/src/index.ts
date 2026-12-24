@@ -66,3 +66,5 @@ export function score(root: string, options: ScoreOptions = {}): Report {
 }
 export type { TeamCheckReachDelta, TeamDiff, TeamRepoChange, TeamRepoDelta } from './team-diff.js';
 export { computeTeamDiff, looksLikeTeamReport } from './team-diff.js';
+export type { TeamSnapshot } from './team-history.js';
+export { latestBefore, loadSnapshots, saveSnapshot } from './team-history.js';
