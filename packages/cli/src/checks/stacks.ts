@@ -7,25 +7,41 @@ import type { ScanContext } from '../types.js';
  */
 export type StackEcosystem = 'swift' | 'dart' | 'cpp' | 'elixir' | 'scala' | 'terraform';
 
+function runsTerraformFmt(ctx: ScanContext): boolean {
+  const files = ctx.matching(
+    /^(\.github\/workflows\/[^/]+\.ya?ml|\.pre-commit-config\.yaml|Makefile|justfile|lefthook\.ya?ml|\.gitlab-ci\.yml)$/,
+  );
+  return files.some((f) =>
+    /\b(terraform|tofu)\s+fmt\b|antonbabenko\/pre-commit-terraform/.test(ctx.read(f) ?? ''),
+  );
+}
+
 export function detectStackEcosystems(ctx: ScanContext): StackEcosystem[] {
   const found: StackEcosystem[] = [];
-  if (ctx.has('Package.swift') || ctx.matching(/(^|\/)[^/]+\.xcodeproj\/project\.pbxproj$/).length > 0) {
+  // Root manifest only: an example/ios Xcode project inside a Flutter or React Native repo is not a Swift repo.
+  if (ctx.has('Package.swift') || ctx.matching(/^[^/]+\.xcodeproj\/project\.pbxproj$/).length > 0) {
     found.push('swift');
   }
-  if (ctx.has('pubspec.yaml')) found.push('dart');
+  // Manifest at the root, as for go.mod and Cargo.toml, plus at least one source file of the language,
+  // so a stray CMakeLists.txt or pubspec.yaml in a JS or Python repo earns no compiler/formatter credit.
+  if (ctx.has('pubspec.yaml') && ctx.matching(/\.dart$/).length > 0) found.push('dart');
   if (
-    ctx.has('CMakeLists.txt') ||
-    ctx.has('meson.build') ||
-    ctx.has('conanfile.txt') ||
-    ctx.has('conanfile.py') ||
-    ctx.has('vcpkg.json') ||
-    ctx.matching(/\.vcxproj$/).length > 0
+    (ctx.has('CMakeLists.txt') ||
+      ctx.has('meson.build') ||
+      ctx.has('conanfile.txt') ||
+      ctx.has('conanfile.py') ||
+      ctx.has('vcpkg.json')) &&
+    own(ctx.matching(/\.(c|cc|cpp|cxx|h|hh|hpp|hxx)$/)).length > 0
   ) {
     found.push('cpp');
   }
   if (ctx.has('mix.exs')) found.push('elixir');
   if (ctx.matching(/^(build\.sbt|build\.sc|build\.mill(\.scala)?)$/).length > 0) found.push('scala');
-  if (ctx.matching(/\.tf$/).length > 0) found.push('terraform');
+  // Terraform is the repo's own stack when .tf files sit at the root; a nested infra/ folder in an
+  // application repo only counts when CI, a hook or a task file really runs the formatter.
+  if (own(ctx.matching(/^[^/]+\.tf$/)).length > 0) found.push('terraform');
+  else if (own(ctx.matching(/^[^/]+\/[^/]+\.tf$/)).length > 0 && runsTerraformFmt(ctx))
+    found.push('terraform');
   return found;
 }
 
