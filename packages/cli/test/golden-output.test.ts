@@ -22,6 +22,26 @@ function normalize(report: Report) {
   return rest;
 }
 
+/**
+ * The self-scan covers this repo's own test directory, so its SNS-05 evidence
+ * ("Found 57 test file(s), e.g. ...") changes every time any PR adds a test file
+ * and would turn every other open PR red. The count and example path carry no
+ * scoring information (the score itself stays in the snapshot), so mask them.
+ */
+function maskTestCount(value: unknown): unknown {
+  if (typeof value === 'string')
+    return value.replace(/^Found \d+ test file\(s\), e\.g\. .*$/, 'Found N test file(s)');
+  if (Array.isArray(value)) return value.map(maskTestCount);
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, maskTestCount(v)]));
+  }
+  return value;
+}
+
+function normalizeSelf(report: Report) {
+  return maskTestCount(normalize(report));
+}
+
 describe('golden output — regression baseline for build/packaging/scan changes', () => {
   test.each(['level-0', 'level-1', 'level-2', 'level-3', 'level-4'])('%s report is stable', (fixture) => {
     const report = score(path.join(FIXTURES, fixture));
@@ -30,6 +50,6 @@ describe('golden output — regression baseline for build/packaging/scan changes
 
   test('self-scan (this repo) report is stable', () => {
     const report = score(REPO_ROOT);
-    expect(normalize(report)).toMatchSnapshot();
+    expect(normalizeSelf(report)).toMatchSnapshot();
   });
 });

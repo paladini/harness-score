@@ -1,6 +1,7 @@
 import { ALL_CHECKS } from './checks/index.js';
 import type { ResolvedScanConfig, ResolvedSeverity } from './config.js';
 import { resolveSeverities } from './config.js';
+import { buildConflictReport } from './conflicts/detect.js';
 import { buildOverlays } from './harness/global-paths.js';
 import { detectHarnesses } from './harness/index.js';
 import { buildReferenceReport } from './references/report.js';
@@ -186,6 +187,8 @@ function contextVerdict(ctx: ScanContext): ScanVerdict {
 export interface ReportOptions {
   /** Also check the references in operational documents (informational, not scored). */
   references?: boolean;
+  /** Also compare the always-on instruction files for contradictions (informational, not scored). */
+  conflicts?: boolean;
 }
 
 /** Build a report from prepared repository and effective scan contexts. */
@@ -236,6 +239,7 @@ export function buildReportFromContext(
   };
   // Informational and opt-in: it is the last key and never feeds the score above.
   if (options.references) report.references = buildReferenceReport(maturityCtx);
+  if (options.conflicts) report.conflicts = buildConflictReport(maturityCtx);
   return report;
 }
 

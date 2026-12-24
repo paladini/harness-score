@@ -1,5 +1,6 @@
 import { toolDisplayName } from '../harness/registry.js';
 import type { TeamReport, TeamRepoSummary } from '../team.js';
+import type { TeamDiff } from '../team-diff.js';
 
 const useColor = process.stdout.isTTY === true && process.env.NO_COLOR === undefined;
 const paint = (code: string) => (text: string) => (useColor ? `\u001b[${code}m${text}\u001b[0m` : text);
@@ -39,7 +40,79 @@ function enforcementNotes(team: TeamReport): string[] {
 }
 
 /** Render a team report for the terminal. */
-export function renderTeamTerminal(team: TeamReport): string {
+function signed(n: number): string {
+  return n > 0 ? `+${n}` : `${n}`;
+}
+
+function levelText(point: { level: number; percent: number } | null): string {
+  return point ? `L${point.level} ${point.percent}%` : '-';
+}
+
+/** Terminal section: movement since the baseline run. */
+function diffTerminal(diff: TeamDiff): string[] {
+  const s = diff.summary;
+  const lines: string[] = [bold('  Since the baseline')];
+  const parts = [`${s.improved} improved`, `${s.regressed} regressed`, `${s.unchanged} unchanged`];
+  if (s.added > 0) parts.push(`${s.added} new`);
+  if (s.removed > 0) parts.push(`${s.removed} removed`);
+  if (s.incomplete > 0) parts.push(`${s.incomplete} not comparable`);
+  lines.push(`  ${parts.join(' · ')}`);
+  if (s.averageDelta !== null) {
+    lines.push(`  Average ${s.averageBefore}% → ${s.averageAfter}% (${signed(s.averageDelta)} points)`);
+  }
+  lines.push(
+    `  Levels: ${s.levelsBefore.map((n, i) => `L${i} ${n}`).join(' ')} → ${s.levelsAfter.map((n, i) => `L${i} ${n}`).join(' ')}`,
+  );
+  if (diff.maturityModelChanged) {
+    lines.push(
+      yellow(
+        `  The scoring model changed (${diff.baselineTool} → ${diff.currentTool}); some movement may come from new or changed checks, not from your repositories.`,
+      ),
+    );
+  }
+  const moved = diff.repos.filter((r) => r.change === 'regressed' || r.change === 'improved');
+  const regressed = moved.filter((r) => r.change === 'regressed');
+  const improved = moved.filter((r) => r.change === 'improved');
+  const width = Math.max(10, ...diff.repos.map((r) => r.name.length)) + 2;
+  if (regressed.length > 0) {
+    lines.push('');
+    lines.push(bold('  Regressed'));
+    for (const r of regressed) {
+      lines.push(
+        yellow(
+          `  ${pad(r.name, width)}${levelText(r.before)} → ${levelText(r.after)} (${signed(r.deltaPercent)})`,
+        ) + (r.broke.length > 0 ? dim(`  now failing: ${r.broke.join(', ')}`) : ''),
+      );
+    }
+  }
+  if (improved.length > 0) {
+    lines.push('');
+    lines.push(bold('  Improved'));
+    for (const r of improved) {
+      lines.push(
+        `  ${pad(r.name, width)}${levelText(r.before)} → ${levelText(r.after)} (${signed(r.deltaPercent)})` +
+          (r.fixed.length > 0 ? dim(`  fixed: ${r.fixed.join(', ')}`) : ''),
+      );
+    }
+  }
+  for (const r of diff.repos.filter((x) => x.change === 'new' || x.change === 'removed')) {
+    lines.push(dim(`  ${r.change === 'new' ? 'New' : 'Removed'}: ${r.name}`));
+  }
+  if (diff.checkReach.length > 0) {
+    lines.push('');
+    lines.push(bold('  Fixes whose reach changed'));
+    for (const c of diff.checkReach.slice(0, 10)) {
+      lines.push(
+        `  ${pad(c.id, 8)}fails in ${c.before} → ${c.after} repositories (${signed(c.delta)}) · ${c.title}`,
+      );
+    }
+  }
+  lines.push('');
+  return lines;
+}
+
+/** Render a team report for the terminal. */
+export function renderTeamTerminal(team: TeamReport, diff: TeamDiff | null = null): string {
   const { summary } = team;
   const lines: string[] = [];
   lines.push('');
@@ -75,6 +148,20 @@ export function renderTeamTerminal(team: TeamReport): string {
   if (summary.harnesses.length > 0) {
     lines.push(`  Tools: ${summary.harnesses.map((h) => `${toolDisplayName(h.id)} ${h.repos}`).join(' · ')}`);
   }
+  if (team.groups && team.groups.length > 0) {
+    lines.push('');
+    lines.push(bold('  Teams'));
+    const gw = Math.max(8, ...team.groups.map((g) => g.name.length)) + 2;
+    for (const g of team.groups) {
+      lines.push(
+        `  ${pad(g.name, gw)}${g.repos.length} repos · ` +
+          (g.averagePercent === null
+            ? 'no complete scans'
+            : `average ${g.averagePercent}% · lowest L${g.lowestLevel}`) +
+          (g.missing.length > 0 ? yellow(`  (not found: ${g.missing.join(', ')})`) : ''),
+      );
+    }
+  }
   if (summary.topFailingChecks.length > 0) {
     lines.push('');
     lines.push(bold('  Fixes with the widest reach'));
@@ -86,15 +173,61 @@ export function renderTeamTerminal(team: TeamReport): string {
     }
   }
   lines.push('');
+  if (diff) lines.push(...diffTerminal(diff));
   return lines.join('\n');
 }
 
+function diffMarkdown(diff: TeamDiff): string[] {
+  const s = diff.summary;
+  const out: string[] = ['## Since the baseline', ''];
+  out.push(
+    `- ${s.improved} improved, ${s.regressed} regressed, ${s.unchanged} unchanged` +
+      (s.added > 0 ? `, ${s.added} new` : '') +
+      (s.removed > 0 ? `, ${s.removed} removed` : '') +
+      (s.incomplete > 0 ? `, ${s.incomplete} not comparable` : ''),
+  );
+  if (s.averageDelta !== null) {
+    out.push(`- Average score: ${s.averageBefore}% → ${s.averageAfter}% (${signed(s.averageDelta)} points)`);
+  }
+  out.push(
+    `- Levels: ${s.levelsBefore.map((n, i) => `L${i}: ${n}`).join(', ')} → ${s.levelsAfter.map((n, i) => `L${i}: ${n}`).join(', ')}`,
+  );
+  if (diff.maturityModelChanged) {
+    out.push(
+      `- The scoring model changed (${diff.baselineTool} → ${diff.currentTool}); some movement may come from new or changed checks.`,
+    );
+  }
+  const moved = diff.repos.filter((r) => r.change === 'regressed' || r.change === 'improved');
+  if (moved.length > 0) {
+    out.push(
+      '',
+      '| Repository | Change | Before | After | Now failing | Fixed |',
+      '| --- | --- | --- | --- | --- | --- |',
+    );
+    for (const r of [...moved].sort((a, b) =>
+      a.change === b.change ? 0 : a.change === 'regressed' ? -1 : 1,
+    )) {
+      out.push(
+        `| ${cell(r.name)} | ${r.change} (${signed(r.deltaPercent)}) | ${levelText(r.before)} | ${levelText(r.after)} | ${r.broke.join(', ') || '-'} | ${r.fixed.join(', ') || '-'} |`,
+      );
+    }
+  }
+  if (diff.checkReach.length > 0) {
+    out.push('', '| Check | Fails in before | Fails in now | Change |', '| --- | --- | --- | --- |');
+    for (const c of diff.checkReach.slice(0, 10)) {
+      out.push(`| ${c.id} ${cell(c.title)} | ${c.before} | ${c.after} | ${signed(c.delta)} |`);
+    }
+  }
+  out.push('');
+  return out;
+}
+
 function cell(text: string): string {
-  return text.replace(/\|/g, '\\|');
+  return text.replace(/\r?\n|\r/g, ' ').replace(/\|/g, '\\|');
 }
 
 /** Render a team report as GitHub-flavored Markdown. */
-export function renderTeamMarkdown(team: TeamReport): string {
+export function renderTeamMarkdown(team: TeamReport, diff: TeamDiff | null = null): string {
   const { summary } = team;
   const out: string[] = [];
   out.push(`# Harness Score — team report`);
@@ -122,6 +255,17 @@ export function renderTeamMarkdown(team: TeamReport): string {
   if (summary.harnesses.length > 0) {
     out.push(`- Tools: ${summary.harnesses.map((h) => `${toolDisplayName(h.id)} (${h.repos})`).join(', ')}`);
   }
+  if (team.groups && team.groups.length > 0) {
+    out.push('');
+    out.push('## Teams');
+    out.push('');
+    out.push('| Team | Repositories | Average | Lowest level |', '| --- | --- | --- | --- |');
+    for (const g of team.groups) {
+      out.push(
+        `| ${cell(g.name)} | ${g.repos.length} | ${g.averagePercent === null ? '-' : `${g.averagePercent}%`} | ${g.lowestLevel === null ? '-' : `L${g.lowestLevel}`} |`,
+      );
+    }
+  }
   if (summary.topFailingChecks.length > 0) {
     out.push('');
     out.push('## Fixes with the widest reach');
@@ -135,5 +279,6 @@ export function renderTeamMarkdown(team: TeamReport): string {
     }
   }
   out.push('');
+  if (diff) out.push(...diffMarkdown(diff));
   return out.join('\n');
 }

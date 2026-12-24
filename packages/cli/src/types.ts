@@ -216,6 +216,46 @@ export interface Report {
    * (`--references`); informational, never part of the score, level or exit code.
    */
   references?: ReferenceReport;
+  /**
+   * Contradictions between always-on instruction files. Present only when requested
+   * (`--conflicts`); informational, never part of the score, level or exit code.
+   */
+  conflicts?: ConflictReport;
+}
+
+/** What two instruction files disagree about. */
+export type ConflictKind = 'package-manager' | 'indentation' | 'runtime-version' | 'command';
+
+/** One statement taking part in a conflict. */
+export interface ConflictSide {
+  file: string;
+  line: number;
+  column: number;
+  /** The line as written, trimmed and truncated. */
+  text: string;
+  /** The value this statement prescribes, such as `pnpm` or `Node.js 20+`. */
+  value: string;
+}
+
+/** Two instruction files that prescribe incompatible values for the same topic. */
+export interface ConflictFinding {
+  kind: ConflictKind;
+  subject: string;
+  message: string;
+  sides: ConflictSide[];
+}
+
+/** Outcome of comparing the always-on instruction files with each other. */
+export interface ConflictReport {
+  summary: {
+    documentsCompared: number;
+    conflicts: number;
+    byKind: Record<string, number>;
+    scanComplete: boolean;
+  };
+  /** Instruction files that were compared, in path order. */
+  documents: string[];
+  findings: ConflictFinding[];
 }
 
 /** Outcome of checking the references written in a repository's operational documents. */

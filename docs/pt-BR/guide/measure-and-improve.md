@@ -126,12 +126,46 @@ harness-score ./api ./web ./mobile            # lista explícita
 harness-score --repos ~/work --md time.md     # relatório do time em markdown
 harness-score --repos ~/work --json           # JSON agregado
 harness-score --repos ~/work --min-level 2    # sai com 1 se algum repo estiver abaixo de L2
+harness-score --repos ~/work --diff mes-passado.json   # o que mudou desde uma execução salva
 ```
 
 Cada repositório mantém o seu próprio `.harness-score.json`, no qual também pode
-se declarar [somente em relatório](#report-only). `--diff` e
-`--badge` descrevem um único repositório e não estão disponíveis no modo time.
-Um scan incompleto aparece na lista, fica fora do resumo e a execução sai com 2.
+se declarar [somente em relatório](#report-only). `--badge` descreve um único
+repositório e não está disponível no modo time. Um scan incompleto aparece na
+lista, fica fora do resumo e a execução sai com 2.
+
+Para ver como o time evoluiu, salve uma execução com `--json > mes-passado.json`
+e depois passe o arquivo para `--diff`. O relatório mostra quais repositórios
+melhoraram ou regrediram (com as verificações que passaram a falhar ou foram
+corrigidas), como a distribuição de níveis mudou e quais correções agora alcançam
+mais ou menos repositórios. Os repositórios são pareados pelo nome da pasta; os
+adicionados ou removidos aparecem na lista. Se as duas execuções usaram versões
+diferentes do `harness-score`, o relatório avisa que parte da variação pode vir do
+modelo de pontuação, e não dos seus repositórios.
+
+
+**Guarde um histórico.** Com `--history <dir>`, cada execução salva
+`<dir>/AAAA-MM-DD.json` (arquivos simples que são seus; uma segunda execução no
+mesmo dia substitui o arquivo do dia). A próxima execução se compara com o
+snapshot anterior mais recente, então um job semanal no CI mostra "o que mudou
+desde a semana passada" sem nenhuma flag extra. Versione a pasta ou guarde-a como
+artefato do CI. Os snapshots contêm caminhos de repositórios; pense antes de versioná-los em um repositório público. Um snapshot ilegível ou não comparável (corrompido, de uma versão antiga ou medido com outro gate) é ignorado com um aviso, e a execução ainda salva o snapshot de hoje.
+
+**Agrupe repositórios por time.** `--teams times.json` lê
+`{"teams": {"Pagamentos": ["api", "ledger"], "Web": ["site", "app"]}}` (nomes de
+pasta) e adiciona média, nível mais baixo e distribuição de níveis por time.
+Repositórios que não aparecem em nenhum time ficam em "Unassigned"; um nome que
+não foi escaneado é sinalizado. A lista de times também pode ser escrita como `[{"name": "Pagamentos", "repos": ["api"]}]` quando a ordem exata importa (um objeto JSON sempre lista primeiro nomes numéricos como `2024`).
+
+**Uma página para compartilhar.** `--html relatorio.html` gera uma única página
+autocontida: distribuição de níveis, times, o que mudou desde a referência, as
+correções que ajudam mais repositórios e, com `--history`, a pontuação média ao
+longo do tempo. Não tem scripts e não carrega nada da internet, então dá para
+enviar por e-mail, anexar a um ticket ou abrir offline.
+
+```bash
+harness-score --repos ~/work --teams times.json --history ./harness-history --html relatorio.html
+```
 
 ### Acompanhar pontuação no tempo {#diff-mode}
 
@@ -156,6 +190,22 @@ harness-score --diff baseline.json     # see what moved
 `--diff` funciona com `--json` (adiciona `current`/`baseline`/`diff` ao
 payload) e `--md` (adiciona seção "Compared to baseline") — é o que a
 GitHub Action usa para comentar "pontuação subiu de L2 para L3" em PRs.
+
+## Gerar os arquivos que faltam {#init}
+
+```bash
+npx harness-score init            # prévia: arquivos, evidências, nível antes e depois
+npx harness-score init --write    # cria os arquivos que ainda não existem
+npx harness-score init --force    # também sobrescreve arquivos existentes (explícito, nunca o padrão)
+```
+
+O `init` vai do score à correção. Ele lê fatos do repositório (scripts e lockfile do `package.json`, `pyproject.toml`, `go.mod`, `Cargo.toml`, alvos do `Makefile`, configs de linter, diretórios de topo, nomes dos workflows de CI) e escreve um `AGENTS.md` com os comandos reais e um `.claude/settings.json` com uma regra deny para force push (quando há `.git`), uma regra deny para leitura de `.env` (quando esses arquivos existem) e um hook de feedback que roda o formatador ou linter detectado após cada edição.
+
+Para as ferramentas que o repositório já usa, o `init` escreve o arquivo dessa ferramenta: `.cursor/hooks.json` com um hook de feedback de lint quando existe `.cursor/` ou `.cursorrules`, e `.codex/rules/default.rules` com uma regra `forbidden` para force push quando existe `.codex/`. Claude Code é o padrão quando nenhuma ferramenta é visível. Gates do Cursor exigem um script, então nenhum é inventado.
+
+Gemini CLI (`GEMINI.md` ou `.gemini/`) recebe `.gemini/settings.json` com um hook de lint em `AfterTool`, e o GitHub Copilot (`.github/copilot-instructions.md` ou `.github/hooks/`) recebe `.github/hooks/lint-after-edit.json` com um hook de lint em `postToolUse`. Só um linter rápido (eslint, ruff, rubocop, composer lint) roda após cada edição; os que dependem de compilação, como clippy ou golangci-lint, ficam no checklist do `AGENTS.md`. O Kiro ainda não é escrito porque o formato de hooks dele não está confirmado.
+
+É determinístico (sem LLM, sem rede) e conservador: um arquivo sem nada real a dizer não é gerado, seções sem fatos detectados são omitidas em vez de preenchidas, e a prévia mostra o score antes e depois, calculado sobre os arquivos que seriam escritos. O que não dá para ler do repositório (arquitetura, regras inegociáveis, regras com escopo, skills) aparece como pendente para um humano. Um arquivo existente nunca é sobrescrito sem `--force`, e links simbólicos nunca são seguidos na escrita. Para escanear um diretório chamado `init`, use `./init`.
 
 ## O plugin Cursor {#the-cursor-plugin}
 

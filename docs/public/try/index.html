@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Try harness-score in your browser: score any public GitHub repo</title>
+<meta name="description" content="Paste a public GitHub repository and see its AI-harness maturity level, score and top fixes. Same scanner as the CLI, runs in your browser, no install, no account, no LLM.">
+<link rel="icon" href="../favicon.svg">
+<style>
+  :root{--bg:#f6faf8;--card:#fff;--line:#d5e3dc;--ink:#10202a;--mute:#52665f;--accent:#0e8f64;--track:#e3ede8;--fill:#16a877;--warn:#9a5b00;--warnbg:#fff4de;--err:#a32222;--errbg:#fdeaea}
+  @media (prefers-color-scheme:dark){:root{--bg:#0b141b;--card:#14232f;--line:#25394a;--ink:#e9f2ee;--mute:#93a9a1;--accent:#3ce3a3;--track:#223646;--fill:#3ce3a3;--warn:#ffd28a;--warnbg:#3a2c10;--err:#ffb4b4;--errbg:#3a1616}}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+  main{max-width:760px;margin:0 auto;padding:32px 20px 64px}
+  a{color:var(--accent)}
+  h1{font-size:2rem;line-height:1.2;margin:.2em 0}
+  .lede{color:var(--mute);margin:.2em 0 1.4em}
+  form{display:flex;gap:8px;flex-wrap:wrap}
+  input[type=text],input[type=password]{flex:1 1 280px;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);font:inherit}
+  button{padding:12px 18px;border:0;border-radius:10px;background:var(--accent);color:#fff;font:inherit;font-weight:600;cursor:pointer}
+  @media (prefers-color-scheme:dark){button{color:#06241a}}
+  button.ghost{background:transparent;color:var(--accent);border:1px solid var(--line);padding:8px 12px;font-weight:500}
+  button:disabled{opacity:.6;cursor:progress}
+  details{margin:.8em 0;color:var(--mute);font-size:.9rem}
+  .examples{color:var(--mute);font-size:.9rem;margin:.6em 0}
+  .examples button{margin:0 4px 0 0;padding:2px 8px;border-radius:99px;font-size:.85rem}
+  .box{border-radius:12px;padding:12px 14px;margin:1em 0}
+  .err{background:var(--errbg);color:var(--err)}
+  .warn{background:var(--warnbg);color:var(--warn)}
+  .privacy{border:1px solid var(--line);background:var(--card);color:var(--mute);font-size:.88rem}
+  #result{margin-top:1.6em}
+  .hero{display:flex;gap:24px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px 24px}
+  .lvl{font-size:4.5rem;font-weight:800;line-height:1;color:var(--accent)}
+  .hero h2{margin:0;font-size:1.4rem}
+  .meta{color:var(--mute);font-size:.88rem;word-break:break-all}
+  .dim{display:grid;grid-template-columns:170px 1fr 52px;gap:10px;align-items:center;margin:8px 0;font-size:.95rem}
+  .bar{height:12px;border-radius:6px;background:var(--track);overflow:hidden}.bar i{display:block;height:100%;background:var(--fill)}
+  .dim span:last-child{text-align:right;color:var(--mute)}
+  h3{margin:1.6em 0 .4em}
+  ol.fixes{padding-left:1.2em}
+  ol.fixes li{margin:.9em 0}
+  .pts{display:inline-block;background:var(--track);border-radius:99px;padding:0 8px;font-size:.78rem;margin-left:6px;color:var(--mute)}
+  .ev{color:var(--mute);font-size:.88rem}
+  .actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:1.2em}
+  code{background:var(--track);padding:1px 6px;border-radius:6px}
+  .cli{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-top:1.6em}
+  .sr{position:absolute;left:-9999px}
+</style>
+</head>
+<body>
+<main>
+  <p><a href="../">harness-score</a> · open source · MIT</p>
+  <h1>Score a public repo's AI harness, right here</h1>
+  <p class="lede">Paste a GitHub repository. You get its maturity level (L0 to L4), a score and the fixes worth doing first. It is the same deterministic scanner as the CLI: no LLM, no account, no install.</p>
+
+  <form id="form">
+    <label class="sr" for="repo">GitHub repository</label>
+    <input id="repo" type="text" placeholder="owner/repo or https://github.com/owner/repo" autocomplete="off" autocapitalize="off" spellcheck="false" required>
+    <button id="go" type="submit">Score it</button>
+  </form>
+  <details>
+    <summary>Hit GitHub's rate limit? Add a token (optional)</summary>
+    <p>Anonymous GitHub API access allows 60 requests per hour per IP, and each score uses 2. A token raises that. It stays in this tab's memory, is sent only to api.github.com and is never stored. A token with no scopes is enough.</p>
+    <input id="token" type="password" placeholder="GitHub token (no scopes needed)" autocomplete="off">
+  </details>
+  <div class="examples" id="examples">Try: </div>
+
+  <div class="box privacy"><strong>This mode uses the network.</strong> Your browser reads the repository's file list from <code>api.github.com</code> and only the files the scanner inspects from <code>raw.githubusercontent.com</code>. Nothing is sent to us: there is no server and no tracking. The CLI (<code>npx harness-score</code>) is the fully local option and also handles private repos.</div>
+
+  <div id="status" role="status" aria-live="polite"></div>
+  <div id="result"></div>
+</main>
+<script type="module">
+const $ = (id) => document.getElementById(id);
+const el = (tag, props = {}, ...kids) => {
+  const n = Object.assign(document.createElement(tag), props);
+  for (const k of kids) n.append(k);
+  return n;
+};
+let web;
+async function load() {
+  if (!web) web = await import('./harness-score-web.js');
+  return web;
+}
+
+const EXAMPLES = ['paladini/harness-score', 'anthropics/claude-code', 'vercel/next.js', 'pallets/flask'];
+for (const r of EXAMPLES) {
+  const b = el('button', { type: 'button', className: 'ghost', textContent: r });
+  b.onclick = () => { $('repo').value = r; run(); };
+  $('examples').append(b);
+}
+
+function show(msg, cls) {
+  $('status').replaceChildren(msg ? el('div', { className: `box ${cls}`, textContent: msg }) : '');
+}
+
+function render(res) {
+  const r = res.report;
+  const complete = r.verdicts ? r.verdicts.maturity.status === 'complete' : !r.truncated;
+  const out = $('result');
+  out.replaceChildren();
+  const name = `${res.repo.owner}/${res.repo.repo}`;
+  out.append(
+    el('div', { className: 'hero' },
+      el('div', { className: 'lvl', textContent: complete ? `L${r.level.index}` : '?' }),
+      el('div', {},
+        el('h2', { textContent: `${complete ? r.level.name : 'Incomplete scan'} · ${Math.round(r.score.percent)}%` }),
+        el('div', { textContent: `${name} @ ${res.sha.slice(0, 7)}` }),
+        el('div', { className: 'meta', textContent: `${r.score.earned}/${r.score.max} points · read ${res.filesFetched} of ${res.filesInTree} files` }),
+      ),
+    ),
+  );
+  if (!complete) out.append(el('div', { className: 'box warn', textContent: 'Some files could not be read, so no authoritative level is available. Run the CLI locally for a complete scan.' }));
+
+  out.append(el('h3', { textContent: 'Dimensions' }));
+  for (const d of r.dimensions) {
+    const pct = d.applicable ? d.percent : 0;
+    const bar = el('div', { className: 'bar' }, el('i'));
+    bar.firstChild.style.width = `${pct}%`;
+    out.append(el('div', { className: 'dim' }, el('span', { textContent: d.title }), bar, el('span', { textContent: d.applicable ? `${pct}%` : 'n/a' })));
+  }
+
+  const fixes = r.checks
+    .filter((c) => !c.passed && c.applicable !== false && c.severity !== 'off')
+    .map((c) => ({ c, lost: c.points - c.earned }))
+    .sort((a, b) => b.lost - a.lost || a.c.id.localeCompare(b.c.id))
+    .slice(0, 5);
+  out.append(el('h3', { textContent: fixes.length ? 'Fix these first' : 'Nothing left to fix' }));
+  if (r.level.nextLevelGaps?.length) {
+    out.append(el('p', { className: 'ev', textContent: `To reach L${r.level.index + 1}: ${r.level.nextLevelGaps.join('; ')}` }));
+  }
+  const ol = el('ol', { className: 'fixes' });
+  for (const { c, lost } of fixes) {
+    ol.append(el('li', {},
+      el('strong', { textContent: `${c.id} ${c.title}` }),
+      el('span', { className: 'pts', textContent: `+${lost} pts` }),
+      el('div', { textContent: c.remediation }),
+      el('div', { className: 'ev', textContent: c.evidence }),
+      el('a', { href: c.docsUrl, textContent: 'Why this matters', target: '_blank', rel: 'noopener' }),
+    ));
+  }
+  out.append(ol);
+
+  const link = `${location.origin}${location.pathname}?repo=${encodeURIComponent(name)}`;
+  const copy = (text, btn, label) => async () => {
+    try { await navigator.clipboard.writeText(text); btn.textContent = 'Copied'; } catch { btn.textContent = text; }
+    setTimeout(() => (btn.textContent = label), 2000);
+  };
+  const share = el('button', { className: 'ghost', textContent: 'Copy share link' });
+  share.onclick = copy(link, share, 'Copy share link');
+  out.append(el('div', { className: 'actions' }, share));
+  out.append(el('div', { className: 'cli' },
+    el('div', { textContent: 'Want this on every commit, offline, with all checks and CI gating?' }),
+    el('p', {}, el('code', { textContent: "npx harness-score ." })),
+    el('a', { href: '../guide/measure-and-improve', textContent: 'Read how each check works' }),
+  ));
+}
+
+async function run() {
+  const input = $('repo').value;
+  $('result').replaceChildren();
+  show('', '');
+  $('go').disabled = true;
+  try {
+    const w = await load();
+    const spec = w.parseRepoInput(input);
+    const url = new URL(location.href);
+    url.searchParams.set('repo', spec.ref ? `${spec.owner}/${spec.repo}/tree/${spec.ref}` : `${spec.owner}/${spec.repo}`);
+    history.replaceState(null, '', url);
+    const res = await w.scanGithubRepo(spec, {
+      token: $('token').value.trim() || undefined,
+      onProgress: (m) => show(m, 'privacy'),
+    });
+    show('', '');
+    render(res);
+  } catch (e) {
+    show(e?.name === 'ScanError' ? e.message : `Something went wrong: ${e?.message}`, 'err');
+  } finally {
+    $('go').disabled = false;
+  }
+}
+
+$('form').addEventListener('submit', (e) => { e.preventDefault(); run(); });
+const initial = new URLSearchParams(location.search).get('repo');
+if (initial) { $('repo').value = initial; run(); }
+</script>
+</body>
+</html>
