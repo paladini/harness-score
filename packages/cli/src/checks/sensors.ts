@@ -2,7 +2,13 @@ import type { Check, ScanContext } from '../types.js';
 import { safeJsonParse } from '../util.js';
 import { hasComposerPackage } from './composer.js';
 import { gradleKotlinEvidence } from './gradle.js';
-import { stackFormatEvidence, stackLintEvidence, stackTestEvidence, stackTypeEvidence } from './stacks.js';
+import {
+  own,
+  stackFormatEvidence,
+  stackLintEvidence,
+  stackTestEvidence,
+  stackTypeEvidence,
+} from './stacks.js';
 
 type Ecosystem = 'node' | 'python' | 'go' | 'rust' | 'java' | 'ruby' | 'php' | 'dotnet';
 
@@ -22,7 +28,8 @@ export function detectEcosystems(ctx: ScanContext): Ecosystem[] {
   if (ctx.has('pom.xml') || ctx.has('build.gradle') || ctx.has('build.gradle.kts')) found.push('java');
   if (ctx.has('Gemfile')) found.push('ruby');
   if (ctx.has('composer.json')) found.push('php');
-  if (ctx.matching(/\.(csproj|sln)$/).length > 0) found.push('dotnet');
+  // Vendored solutions (deps/, third_party/) do not make this a .NET repository.
+  if (own(ctx.matching(/\.(csproj|sln)$/)).length > 0) found.push('dotnet');
   return found;
 }
 
@@ -79,11 +86,9 @@ const DOTNET_TEST_PROJECT_RE =
   /Include\s*=\s*["']Microsoft\.NET\.Test\.Sdk["']|\bSdk\s*=\s*["']MSTest\.Sdk[/"']/i;
 
 function dotnetTestEvidence(ctx: ScanContext): string | null {
-  const project = ctx
-    .matching(/\.csproj$/)
-    .find((path) =>
-      DOTNET_TEST_PROJECT_RE.test((ctx.read(path) ?? '').replace(/<!--[\s\S]*?(?:-->|$)/g, '')),
-    );
+  const project = own(ctx.matching(/\.csproj$/)).find((path) =>
+    DOTNET_TEST_PROJECT_RE.test((ctx.read(path) ?? '').replace(/<!--[\s\S]*?(?:-->|$)/g, '')),
+  );
   return project ? `.NET test project ${project} (dotnet test)` : null;
 }
 
@@ -369,7 +374,8 @@ export const sensorChecks: Check[] = [
       const rubyFormatter = gemfileGem(ctx, RUBY_STYLE_GEMS);
       if (rubyFormatter) evidence.push(`${rubyFormatter} in Gemfile`);
       // Not the `dotnet` ecosystem: a solution can hold only C++ or F#, which dotnet format does not support.
-      if (ctx.matching(/\.(cs|vb)proj$/).length > 0) evidence.push('dotnet format (built into .NET SDK)');
+      if (own(ctx.matching(/\.(cs|vb)proj$/)).length > 0)
+        evidence.push('dotnet format (built into .NET SDK)');
       if (ecosystems.includes('go')) evidence.push('gofmt (built into Go toolchain)');
       if (ecosystems.includes('rust')) evidence.push('rustfmt (built into Rust toolchain)');
       if (
