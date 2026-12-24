@@ -71,6 +71,7 @@ harness-score --card card.svg     # 1200x630 SVG share card with your level and 
 harness-score --badge-snippet     # print README badge markdown + a workflow that keeps it current
 harness-score --min-level 3       # exit 1 if below L3 — the CI gate
 harness-score --repos ~/work      # team mode: every Git repository in ~/work
+harness-score init                # preview the missing AGENTS.md and settings; --write creates them
 harness-score --conflicts         # also compare the always-on instruction files and report contradictions
 harness-score --references        # also check the references written in AGENTS.md, rules, skills and specs
 ```
@@ -88,6 +89,8 @@ harness-score ./api ./web ./mobile            # explicit list
 harness-score --repos ~/work --md team.md     # markdown team report
 harness-score --repos ~/work --json           # aggregate JSON
 harness-score --repos ~/work --min-level 2    # exit 1 if any repo is below L2
+harness-score --repos ~/work --teams teams.json --html report.html   # per-team averages + one shareable HTML file
+harness-score --repos ~/work --history ~/.harness-history            # save a snapshot, compare with the last one
 ```
 
 A legacy repository can stay in the report without failing the run by setting
