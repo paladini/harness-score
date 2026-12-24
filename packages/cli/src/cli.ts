@@ -22,6 +22,7 @@ import { renderTeamMarkdown, renderTeamTerminal } from './report/team.js';
 import { renderTerminal } from './report/terminal.js';
 import { buildReport, TOOL_VERSION } from './score.js';
 import { buildTeamReport, discoverRepositories, type TeamReport } from './team.js';
+import { computeTeamDiff, looksLikeTeamReport, type TeamDiff } from './team-diff.js';
 import type { Report } from './types.js';
 import {
   formatEnforcement,
@@ -45,7 +46,9 @@ Options:
   --min-level <0-4>    Exit with code 1 when the gated score is below <n> (CI gate)
   --enforce-min-level  Apply --min-level even to repositories whose configuration sets
                        "reportOnly": true (by default those are reported but do not fail)
-  --diff <file>        Compare against a baseline report (a previous --json output)
+  --diff <file>        Compare against a baseline report (a previous --json output). In team mode
+                       the baseline is a previous team --json output: shows which repositories
+                       improved or regressed and which fixes now reach fewer repositories
   --config <file>      Load scan configuration from a JSON file
   --scope <scopes>     Include global harness scopes: user, system (comma-separated)
   --gate <mode>        Score used for --min-level: maturity (repo-only, default) or effective
@@ -241,7 +244,6 @@ function gateExitCode(report: Report, minLevel: number | null): 0 | 1 | 2 {
 
 /** Run team mode and return its exit code; the caller sets process.exitCode so piped output is flushed. */
 function runTeam(args: Args): number {
-  if (args.diff !== null) fail('--diff compares one repository; it cannot be combined with team mode');
   if (args.badge !== null) fail('--badge describes one repository; it cannot be combined with team mode');
   const paths: string[] = [...args.roots];
   for (const dir of args.repoDirs) {
@@ -272,18 +274,41 @@ function runTeam(args: Args): number {
     entries.push({ path: repoPath, report: buildReport(abs, config, { references: args.references }) });
   }
   let team: TeamReport;
+  let teamDiff: TeamDiff | null = null;
+  let baseline: TeamReport | null = null;
   try {
     team = buildTeamReport(entries);
   } catch (error) {
     fail(String(error).replace(/^Error: /, ''));
   }
+  if (args.diff !== null) {
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(fs.readFileSync(args.diff, 'utf8'));
+    } catch (error) {
+      fail(`--diff: could not read/parse baseline at ${args.diff}: ${String(error)}`);
+    }
+    if (!looksLikeTeamReport(parsed)) {
+      fail(
+        `--diff: ${args.diff} is not a team report (expected the JSON output of a previous team-mode run, ` +
+          'for example harness-score --repos <dir> --json).',
+      );
+    }
+    baseline = parsed;
+    try {
+      teamDiff = computeTeamDiff(baseline, team);
+    } catch (error) {
+      fail(`--diff: ${String(error).replace(/^Error: /, '')}`);
+    }
+  }
   if (args.json) {
-    process.stdout.write(`${JSON.stringify(team, null, 2)}\n`);
+    const payload = teamDiff ? { current: team, baseline, diff: teamDiff } : team;
+    process.stdout.write(`${JSON.stringify(payload, null, 2)}\n`);
   } else if (!args.quiet) {
-    process.stdout.write(`${renderTeamTerminal(team)}\n`);
+    process.stdout.write(`${renderTeamTerminal(team, teamDiff)}\n`);
   }
   if (args.md !== null) {
-    const markdown = renderTeamMarkdown(team);
+    const markdown = renderTeamMarkdown(team, teamDiff);
     if (args.md === '-') process.stdout.write(markdown);
     else {
       fs.writeFileSync(args.md, markdown, 'utf8');
