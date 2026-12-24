@@ -180,6 +180,18 @@ harness-score --diff baseline.json     # see what moved
 payload) y `--md` (agrega sección "Compared to baseline") — es lo que la
 GitHub Action usa para comentar "puntuación subió de L2 a L3" en PRs.
 
+## Generar los archivos que faltan {#init}
+
+```bash
+npx harness-score init            # vista previa: archivos, evidencia, nivel antes y después
+npx harness-score init --write    # crea los archivos que aún no existen
+npx harness-score init --force    # también sobrescribe archivos existentes (explícito, nunca por defecto)
+```
+
+`init` va del score a la corrección. Lee hechos del repositorio (scripts y lockfile de `package.json`, `pyproject.toml`, `go.mod`, `Cargo.toml`, targets del `Makefile`, configs de linter, directorios de primer nivel, nombres de workflows de CI) y escribe un `AGENTS.md` con los comandos reales y un `.claude/settings.json` con una regla deny para force push (si existe `.git`), una regla deny para leer `.env` (si existen) y un hook de feedback que ejecuta el formateador o linter detectado tras cada edición.
+
+Es determinista (sin LLM, sin red) y conservador: un archivo sin nada real que decir no se genera, las secciones sin hechos detectados se omiten en vez de rellenarse, y la vista previa muestra el score antes y después, calculado sobre los archivos que se escribirían. Lo que no se puede leer del repositorio (arquitectura, reglas innegociables, reglas con alcance, skills) se lista como pendiente para una persona. Un archivo existente nunca se sobrescribe sin `--force`, y los enlaces simbólicos nunca se siguen al escribir. Para escanear un directorio llamado `init`, usa `./init`.
+
 ## El plugin Cursor {#the-cursor-plugin}
 
 Instala **Harness Score** desde [su directorio de plugin en este repo](https://github.com/paladini/harness-score/tree/main/plugins/cursor)

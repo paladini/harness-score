@@ -159,6 +159,18 @@ harness-score --diff baseline.json     # see what moved
 
 `--diff` `--json` (payload में `current`/`baseline`/`diff` जोड़ता है) और `--md` («Compared to baseline» सेक्शन जोड़ता है) दोनों के साथ काम करता है — GitHub Action PR पर «harness score L2 से L3 हो गया» जैसी टिप्पणियाँ पोस्ट करने के लिए इसी का उपयोग करता है।
 
+## गायब फ़ाइलें जनरेट करें {#init}
+
+```bash
+npx harness-score init            # प्रीव्यू: फ़ाइलें, साक्ष्य, पहले और बाद का स्तर
+npx harness-score init --write    # जो फ़ाइलें अभी नहीं हैं उन्हें बनाएँ
+npx harness-score init --force    # मौजूदा फ़ाइलें भी ओवरराइट करें (स्पष्ट रूप से, कभी डिफ़ॉल्ट नहीं)
+```
+
+`init` स्कोर से सीधे सुधार तक ले जाता है। यह रिपॉज़िटरी से तथ्य पढ़ता है (`package.json` की scripts और lockfile, `pyproject.toml`, `go.mod`, `Cargo.toml`, `Makefile` टार्गेट, linter कॉन्फ़िग, शीर्ष-स्तर डायरेक्टरी, CI वर्कफ़्लो के नाम) और असली कमांड के साथ `AGENTS.md` लिखता है, तथा `.claude/settings.json` जिसमें force push के लिए deny नियम (जब `.git` हो), `.env` पढ़ने के लिए deny नियम (जब ऐसी फ़ाइलें हों) और हर edit के बाद पहचाने गए formatter या linter को चलाने वाला feedback hook होता है।
+
+यह नियतात्मक है (कोई LLM नहीं, कोई नेटवर्क नहीं) और सतर्क: जिस फ़ाइल में कहने को कुछ असली नहीं है वह जनरेट नहीं होती, जिन सेक्शनों के तथ्य नहीं मिले वे भरने के बजाय छोड़ दिए जाते हैं, और प्रीव्यू लिखी जाने वाली फ़ाइलों पर गणना किया गया पहले-बाद का स्कोर दिखाता है। जो रिपॉज़िटरी से नहीं पढ़ा जा सकता (आर्किटेक्चर, अनिवार्य नियम, scoped नियम, skills) उसे "अभी भी इंसान चाहिए" में सूचीबद्ध किया जाता है। मौजूदा फ़ाइल `--force` के बिना कभी ओवरराइट नहीं होती, और लिखते समय symbolic link कभी फ़ॉलो नहीं किए जाते। `init` नाम की डायरेक्टरी स्कैन करने के लिए `./init` दें।
+
 ## Cursor प्लगइन {#the-cursor-plugin}
 
 [इस रिपॉ repo के प्लगइन डायरेक्टरी](https://github.com/paladini/harness-score/tree/main/plugins/cursor) से **Harness Score** इंस्टॉल करें

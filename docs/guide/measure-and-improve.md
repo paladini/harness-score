@@ -178,6 +178,18 @@ payload) and `--md` (adds a "Compared to baseline" section) too — this is
 what the GitHub Action uses to post "harness score moved from L2 to L3"
 comments on pull requests.
 
+## Generate the missing files {#init}
+
+```bash
+npx harness-score init            # preview: files, evidence, level before and after
+npx harness-score init --write    # create the files that do not exist yet
+npx harness-score init --force    # also overwrite existing files (explicit, never the default)
+```
+
+`init` goes from the score to the fix. It reads facts from the repository (`package.json` scripts and lockfile, `pyproject.toml`, `go.mod`, `Cargo.toml`, `Makefile` targets, linter configs, top-level directories, CI workflow names) and writes an `AGENTS.md` with the real commands, and a `.claude/settings.json` with a deny rule for force pushes (when `.git` exists), a deny rule for `.env` reads (when such files exist) and a feedback hook that runs the detected formatter or linter after each edit.
+
+It is deterministic (no LLM, no network) and conservative: a file with nothing real to say is not generated, sections without detected facts are left out instead of padded, and the preview shows the score before and after, computed on the files it would write. Anything it cannot read from the repository (architecture, non-negotiables, scoped rules, skills) is listed as still needing a human. An existing file is never overwritten without `--force`, and symbolic links are never written through. To scan a directory literally named `init`, pass `./init`.
+
 ## The Cursor plugin {#the-cursor-plugin}
 
 Install **Harness Score** from [its plugin directory in this repo](https://github.com/paladini/harness-score/tree/main/plugins/cursor)
