@@ -6,8 +6,17 @@ import { expandCiWithComposerScripts } from './composer.js';
 // agent harness lives in a control repo at the root and the code repos are
 // subfolders, each carrying its own pipeline file. Matching only at depth 0
 // scored those repos 0/14 on CI while the harness itself was complete.
-const WORKFLOW_RE = /(^|\/)\.(github|forgejo)\/workflows\/[^/]+\.(yml|yaml)$/;
+const WORKFLOW_RE = /(^|\/)\.(github|forgejo|gitea)\/workflows\/[^/]+\.(yml|yaml)$/;
 const BUILDKITE_RES = [/(^|\/)\.?buildkite\/pipeline\.(yml|yaml)$/, /(^|\/)buildkite\.(yml|yaml)$/];
+const TRAVIS_RE = /(^|\/)\.travis\.yml$/;
+/** Woodpecker reads `.woodpecker/*.{yml,yaml}` (no subfolders) or one root file; Drone reads `.drone.yml`. */
+const WOODPECKER_DRONE_RES = [
+  /(^|\/)\.woodpecker\/[^/]+\.(yml|yaml)$/,
+  /(^|\/)\.woodpecker\.(yml|yaml)$/,
+  /(^|\/)\.drone\.yml$/,
+];
+/** Default file name; matched at the root only, since `cloudbuild.yaml` elsewhere may be any YAML. */
+const CLOUDBUILD_ROOT_RE = /^cloudbuild\.(yml|yaml)$/;
 /**
  * Main config names lefthook loads (https://lefthook.dev/configuration/):
  * `lefthook.<ext>` and `.lefthook.<ext>` at the root, and only the undotted
@@ -25,6 +34,9 @@ const OTHER_CI_RES = [
   /(^|\/)Jenkinsfile$/,
   /(^|\/)bitbucket-pipelines\.yml$/,
   /(^|\/)cloudbuild\/.+\.(yml|yaml)$/,
+  CLOUDBUILD_ROOT_RE,
+  TRAVIS_RE,
+  ...WOODPECKER_DRONE_RES,
   ...BUILDKITE_RES,
 ];
 
@@ -74,6 +86,9 @@ const CI_COMMAND_KEYS = {
   bitbucket: ['script', 'after-script'],
   cloudbuild: ['args', 'entrypoint', 'script'],
   buildkite: ['command', 'commands'],
+  // after_* phases are left out: their exit code does not change the build result.
+  travis: ['before_install', 'install', 'before_script', 'script'],
+  woodpeckerDrone: ['commands'],
 } as const;
 
 function extractYamlCommands(content: string, keys: readonly string[], emptyValueIsBlock = true): string {
@@ -137,17 +152,21 @@ function ciCommandContent(ctx: ScanContext): string {
 
       const keys = BUILDKITE_RES.some((re) => re.test(file))
         ? CI_COMMAND_KEYS.buildkite
-        : file.startsWith('cloudbuild/')
+        : file.startsWith('cloudbuild/') || CLOUDBUILD_ROOT_RE.test(file)
           ? CI_COMMAND_KEYS.cloudbuild
-          : file.endsWith('.gitlab-ci.yml')
-            ? CI_COMMAND_KEYS.gitlab
-            : file.endsWith('azure-pipelines.yml')
-              ? CI_COMMAND_KEYS.azure
-              : file.endsWith('.circleci/config.yml')
-                ? null
-                : file.endsWith('bitbucket-pipelines.yml')
-                  ? CI_COMMAND_KEYS.bitbucket
-                  : CI_COMMAND_KEYS.workflow;
+          : TRAVIS_RE.test(file)
+            ? CI_COMMAND_KEYS.travis
+            : WOODPECKER_DRONE_RES.some((re) => re.test(file))
+              ? CI_COMMAND_KEYS.woodpeckerDrone
+              : file.endsWith('.gitlab-ci.yml')
+                ? CI_COMMAND_KEYS.gitlab
+                : file.endsWith('azure-pipelines.yml')
+                  ? CI_COMMAND_KEYS.azure
+                  : file.endsWith('.circleci/config.yml')
+                    ? null
+                    : file.endsWith('bitbucket-pipelines.yml')
+                      ? CI_COMMAND_KEYS.bitbucket
+                      : CI_COMMAND_KEYS.workflow;
 
       return keys === null ? extractCircleCiCommands(content) : extractYamlCommands(content, keys);
     })

@@ -670,7 +670,9 @@ At least one actual test file in the tree.
 #### CI-01 · CI pipeline configured — 4 pts {#ci-01}
 También se detectan pipelines YAML de Buildkite a cualquier profundidad: `buildkite.yml`, `.buildkite/pipeline.yml` o `buildkite/pipeline.yml` (incluidas las variantes `.yaml`).
 Flujo de trabajo de GitHub Actions (o equivalente de GitLab/CircleCI/Jenkins),
-incluida una configuración de Google Cloud Build en `cloudbuild/`.
+incluida una configuración de Google Cloud Build en `cloudbuild/` o un `cloudbuild.yaml` en la raíz.
+También cuentan los archivos de Gitea Actions (`.gitea/workflows/`), Travis CI, Woodpecker
+y Drone (`.travis.yml`, `.woodpecker/*.yaml`, `.woodpecker.yaml`, `.drone.yml`).
 La detección se basa en el filesystem y funciona a cualquier profundidad por
 debajo de la raíz del scan. Por lo tanto, también cuentan los archivos de CI en
 proyectos anidados de un workspace. No verifica si el proveedor realmente
