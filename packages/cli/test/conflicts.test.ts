@@ -136,4 +136,20 @@ describe('--conflicts', () => {
     expect(a).toEqual(b);
     expect(a.findings.map((f) => f.kind)).toEqual(['package-manager']);
   });
+
+  test('recognizes common phrasings', () => {
+    const pairs: Array<[string, string, string]> = [
+      ['package-manager', 'This project uses pnpm.\n', 'This project uses npm.\n'],
+      ['runtime-version', 'Node.js >= 18 is required.\n', 'Node.js \u2265 22 is required.\n'],
+      ['runtime-version', 'Requires Go 1.22.\n', 'Requires Go 1.21.\n'],
+      ['runtime-version', 'Needs Java 17.\n', 'Needs JDK 21.\n'],
+      ['command', 'Test command: `pytest -x`\n', 'Test command: `tox`\n'],
+    ];
+    for (const [kind, a, b] of pairs) {
+      expect(
+        conflicts({ 'AGENTS.md': a, 'CLAUDE.md': b }).findings.map((f) => f.kind),
+        a,
+      ).toEqual([kind]);
+    }
+  });
 });

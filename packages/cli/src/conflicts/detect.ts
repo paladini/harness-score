@@ -123,7 +123,7 @@ function side(s: Statement): ConflictSide {
 const PM_COMMAND_RE =
   /(?<![\w./-])(npm|pnpm|yarn|bun)\s+(?:install|i|ci|add|run|test|build|lint|start|dev|exec|format|typecheck)\b/g;
 const PM_PROSE_RE =
-  /\b(?:use|prefer|always use|managed with|package manager is)\s+`?(npm|pnpm|yarn|bun)(?!\w)`?(?=\s*(?:$|[.,;:)])|\s+(?:for|to|as|when|everywhere|only|instead)\b)/gi;
+  /\b(?:use[sd]?|using|prefer|always use|managed with|package manager is)\s+[*_`]*(npm|pnpm|yarn|bun)(?!\w)[*_`]*(?=\s*(?:$|[.,;:)])|\s+(?:for|to|as|when|everywhere|only|instead)\b)/gi;
 
 function packageManagerStatements(file: string, lines: Line[]): Statement[] {
   const out: Statement[] = [];
@@ -191,18 +191,18 @@ const RUNTIMES: Array<{ id: string; name: string; re: RegExp }> = [
   {
     id: 'node',
     name: 'Node.js',
-    re: /\bnode(?:\.js)?\s+v?(\d{1,2})(?:\.\d+)*(\+|\s*(?:or\s+(?:newer|higher|later)))?/gi,
+    re: /\bnode(?:\.js)?\s*(?:>=|\u2265)?\s*v?(\d{1,2})(?:\.\d+)*(\+|\s*(?:or\s+(?:newer|higher|later)))?/gi,
   },
   {
     id: 'python',
     name: 'Python',
     re: /\bpython\s*(3\.\d{1,2})(?:\.\d+)*(\+|\s*(?:or\s+(?:newer|higher|later)))?/gi,
   },
-  { id: 'go', name: 'Go', re: /\bgo\s+(1\.\d{1,2})(?:\.\d+)*(\+|\s*(?:or\s+(?:newer|higher|later)))?/g },
+  { id: 'go', name: 'Go', re: /\bGo\s+(1\.\d{1,2})(?:\.\d+)*(\+|\s*(?:or\s+(?:newer|higher|later)))?/g },
   {
     id: 'java',
     name: 'Java',
-    re: /\b(?:java|jdk)\s*(\d{1,2})(\+|\s*(?:or\s+(?:newer|higher|later)))?(?![\w.])/gi,
+    re: /\b(?:java|jdk)\s*(\d{1,2})(\+|\s*(?:or\s+(?:newer|higher|later)))?(?!\w|\.\d)/gi,
   },
   {
     id: 'ruby',
@@ -231,7 +231,7 @@ function runtimeStatements(file: string, lines: Line[]): RuntimeStatement[] {
       const matches = [...text.matchAll(r.re)];
       if (matches.length !== 1) continue; // several versions on one line: a range or a list, not a statement
       const m = matches[0]!;
-      const min = Boolean(m[2]) || />=\s*$/.test(text.slice(0, m.index ?? 0));
+      const min = Boolean(m[2]) || /(?:>=|\u2265)/.test(m[0]) || />=\s*$/.test(text.slice(0, m.index ?? 0));
       out.push({
         file,
         line: n,
@@ -259,12 +259,14 @@ function compareVersion(a: number[], b: number[]): number {
 // --- labelled commands ------------------------------------------------------------------------
 
 const LABELLED_COMMAND_RE =
-  /^\s*(?:[-*+]\s+|\d+\.\s+)?\**(?:run\s+)?(tests?|testing|lint(?:ing)?|build|format(?:ting)?|type-?check)\**\s*[:\u2013\u2014-]\s*\**`([^`]+)`/i;
+  /^\s*(?:[-*+]\s+|\d+\.\s+)?\**(?:run\s+)?(tests?(?:\s+command)?|testing|lint(?:ing)?|build|format(?:ting)?|type-?check)\**\s*[:\u2013\u2014-]\s*\**`([^`]+)`/i;
 
 const CATEGORY: Record<string, string> = {
   test: 'test',
   tests: 'test',
   testing: 'test',
+  'test command': 'test',
+  'tests command': 'test',
   lint: 'lint',
   linting: 'lint',
   build: 'build',
@@ -297,7 +299,7 @@ function labelledCommandStatements(file: string, lines: Line[]): Array<Statement
     if (inFence || SKIP_LINE_RE.test(text.replace(/`[^`]*`/g, ''))) continue;
     const m = LABELLED_COMMAND_RE.exec(text);
     if (!m) continue;
-    const category = CATEGORY[m[1]!.toLowerCase()]!;
+    const category = CATEGORY[m[1]!.toLowerCase().replace(/\s+/g, ' ')]!;
     const command = m[2]!;
     if (/^\S+\/$/.test(command.trim())) continue; // a directory, not a command
     out.push({
