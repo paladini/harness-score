@@ -11,7 +11,7 @@ harness-score आपकी रिपॉज़िटरी की फ़ाइल
 | Java / Kotlin | Maven or Gradle test setup | Checkstyle, Gradle linters (detekt, ktlint) | compiler, Gradle type checkers | Spotless |
 | C# / .NET | `Microsoft.NET.Test.Sdk` / MSTest.Sdk in a `.csproj` or `Directory.Packages.props` | Roslyn analyzers (StyleCop, Roslynator, SonarAnalyzer, `EnableNETAnalyzers`, `dotnet_diagnostic` rules) | compiler | `dotnet format` (built in) |
 | PHP | PHPUnit, Pest, Codeception, Behat | PHP_CodeSniffer, ECS, Rector | PHPStan, Larastan, Psalm | Pint, PHP-CS-Fixer |
-| Ruby | RSpec, Minitest, test-unit | RuboCop, Standard | not read yet | RuboCop, Standard |
+| Ruby | RSpec, Minitest, test-unit | RuboCop, Standard | Sorbet, Steep | RuboCop, Standard |
 | Swift | SwiftPM `testTarget`, `.xctestplan`, `Tests/` | SwiftLint | compiler | swift-format, SwiftFormat |
 | Dart / Flutter | `test` / `flutter_test` dependency, `test/` | analyzer (`analysis_options.yaml`) | compiler + analyzer | `dart format` (built in) |
 | C / C++ | CTest (`enable_testing`, `add_test`), Meson `test()`, a `check` / `test` target in the root Makefile or `Makefile.am` | clang-tidy, cppcheck, cpplint | compiler | clang-format |
@@ -36,4 +36,4 @@ CLI को Node 18 या नया चाहिए और इसमें क�
 
 ## अभी कवर नहीं
 
-ऐसे लिंटर और टाइप चेकर जिनका एकमात्र निशान CI कमांड है, Sorbet जैसे Ruby टाइप चेकर, और टेस्ट सिग्नल के रूप में notebook (`.ipynb`)। जिस रिपॉज़िटरी को क्रेडिट मिलना चाहिए पर नहीं मिल रहा, उसके साथ [issue खोलें](https://github.com/paladini/harness-score/issues)।
+ऐसे लिंटर और टाइप चेकर जिनका एकमात्र निशान CI कमांड है, और टेस्ट सिग्नल के रूप में notebook (`.ipynb`)। जिस रिपॉज़िटरी को क्रेडिट मिलना चाहिए पर नहीं मिल रहा, उसके साथ [issue खोलें](https://github.com/paladini/harness-score/issues)।
