@@ -124,7 +124,7 @@ concurrency:
 
 | Input | Default | Description |
 |---|---|---|
-| `min-level` | `0` | Fail when the complete gated score is below this level (0–4); any other value, or an incomplete gated snapshot, exits 2 |
+| `min-level` | `0` | Fail when the complete gated score is below this level (0–4); any other value, including an empty one, or an incomplete gated snapshot exits 2 |
 | `enforce-min-level` | `false` | Set to `true` to apply `min-level` even when the scan configuration sets `reportOnly`. Needs harness-score 1.17.0 or later |
 | `badge` | `harness-badge.svg` | SVG pill (`harness` + level); empty to skip |
 | `report` | _(empty)_ | Markdown report output path |

@@ -96,12 +96,13 @@ runs:
         HS_VERSION: ${{ inputs.version }}
       run: |
         set -euo pipefail
+        HS_MIN_LEVEL="${HS_MIN_LEVEL//[[:space:]]/}"
         case "$HS_MIN_LEVEL" in
           [0-4]) ;;
-          *) echo "::error::min-level must be an integer between 0 and 4."; exit 2 ;;
+          *) echo "::error::min-level must be an integer between 0 and 4, got '${HS_MIN_LEVEL}'."; exit 2 ;;
         esac
         case "$HS_ENFORCE_MIN_LEVEL" in
-          true|false|'') ;;
+          true|false) ;;
           *) echo "::error::enforce-min-level must be 'true' or 'false'."; exit 2 ;;
         esac
         ARGS=(--quiet --json)
