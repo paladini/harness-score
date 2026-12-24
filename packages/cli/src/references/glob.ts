@@ -10,16 +10,10 @@
  */
 
 export type GlobUnsupportedReason =
-  | 'empty'
-  | 'negation'
-  | 'backslash'
-  | 'interpolation'
-  | 'brace-expansion'
-  | 'character-class';
+  'empty' | 'negation' | 'backslash' | 'interpolation' | 'brace-expansion' | 'character-class';
 
 export type GlobParse =
-  | { supported: true; regex: RegExp }
-  | { supported: false; reason: GlobUnsupportedReason };
+  { supported: true; regex: RegExp } | { supported: false; reason: GlobUnsupportedReason };
 
 const REGEX_SYNTAX_CHARS = /[\\^$.*+?()[\]{}|/]/;
 

@@ -18,11 +18,7 @@ export type NotEvaluableReason =
 
 /** What a reference points at. `null` when the text does not say. */
 export type ReferenceForm =
-  | 'file-path'
-  | 'directory-path'
-  | 'glob-pattern'
-  | 'anchor-same-doc'
-  | 'anchor-other-doc';
+  'file-path' | 'directory-path' | 'glob-pattern' | 'anchor-same-doc' | 'anchor-other-doc';
 
 /** Where in the document the reference text was found. */
 export type ReferenceSyntax = 'markdown-link' | 'inline-code' | 'code-block' | 'formal-field';
@@ -34,17 +30,10 @@ export type ReferenceState = 'consistent' | 'inconsistent' | 'not-evaluable' | '
 export type ReferenceStatus = ReferenceState | 'pending';
 
 export type AmbiguityReason =
-  | 'empty-destination'
-  | 'no-type-indicator'
-  | 'bare-name-not-found'
-  | 'operational-purpose-unknown';
+  'empty-destination' | 'no-type-indicator' | 'bare-name-not-found' | 'operational-purpose-unknown';
 export type UnsupportedReason = 'unsupported-glob' | 'html-anchor' | 'non-markdown-anchor';
 export type InconsistencyReason =
-  | 'document-missing'
-  | 'anchor-missing'
-  | 'target-missing'
-  | 'type-mismatch'
-  | 'glob-no-match';
+  'document-missing' | 'anchor-missing' | 'target-missing' | 'type-mismatch' | 'glob-no-match';
 export type ReferenceReason = NotEvaluableReason | AmbiguityReason | UnsupportedReason | InconsistencyReason;
 
 /**
