@@ -211,15 +211,18 @@ export function loadPolicyFile(
   options: { insideRoot?: string; protectedChecks?: ReadonlySet<string> } = {},
 ): LoadedPolicy {
   let text: string;
+  const outside = () =>
+    policyError(
+      `policy ${source} is outside the scanned repository; use --policy to apply a shared policy from elsewhere`,
+    );
+  const within = (root: string, target: string) => target === root || target.startsWith(root + path.sep);
+  // Lexical check first, so the answer does not depend on whether the outside file exists.
+  if (options.insideRoot !== undefined && !within(path.resolve(options.insideRoot), path.resolve(file)))
+    outside();
   try {
     const real = fs.realpathSync(file);
     if (options.insideRoot !== undefined) {
-      const root = fs.realpathSync(options.insideRoot);
-      if (real !== root && !real.startsWith(root + path.sep)) {
-        policyError(
-          `policy ${source} is outside the scanned repository; use --policy to apply a shared policy from elsewhere`,
-        );
-      }
+      if (!within(fs.realpathSync(options.insideRoot), real)) outside();
     }
     text = fs.readFileSync(real, 'utf8');
   } catch (error) {
