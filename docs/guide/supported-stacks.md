@@ -1,0 +1,38 @@
+# Supported stacks
+
+harness-score reads the files of your repository and never runs your tools, so a stack is "supported" when its own test, lint, type and format setup is recognised. This page lists what earns credit in the four sensor checks ([SNS-01 to SNS-04](/guide/metrics-and-codes)). SNS-05 counts test files by name in any folder.
+
+| Stack | Tests (SNS-01) | Linter (SNS-02) | Types (SNS-03) | Formatter (SNS-04) |
+|---|---|---|---|---|
+| JavaScript / TypeScript | `package.json` test script, Vitest, Jest, Mocha, AVA, Playwright, `node:test` | ESLint, Biome, oxlint | `tsconfig.json` (`strict` noted) | Prettier, Biome, oxfmt |
+| Python | pytest / tox config, `test_*.py` | Ruff, Flake8, Pylint | mypy, Pyright, ty | Ruff, Black |
+| Go | `*_test.go` | golangci-lint | compiler | `gofmt` (built in) |
+| Rust | `tests/`, `#[test]` | `clippy.toml` | compiler | `rustfmt` (built in) |
+| Java / Kotlin | Maven or Gradle test setup | Checkstyle, Gradle linters (detekt, ktlint) | compiler, Gradle type checkers | Spotless |
+| C# / .NET | `.csproj` with `Microsoft.NET.Test.Sdk` / MSTest.Sdk | not read yet | compiler | `dotnet format` (built in) |
+| PHP | PHPUnit, Pest, Codeception, Behat | PHP_CodeSniffer, ECS, Rector | PHPStan, Larastan, Psalm | Pint, PHP-CS-Fixer |
+| Ruby | RSpec, Minitest, test-unit | RuboCop, Standard | not read yet | RuboCop, Standard |
+| Swift | SwiftPM `testTarget`, `.xctestplan`, `Tests/` | SwiftLint | compiler | swift-format, SwiftFormat |
+| Dart / Flutter | `test` / `flutter_test` dependency, `test/` | analyzer (`analysis_options.yaml`) | compiler + analyzer | `dart format` (built in) |
+| C / C++ | CTest (`enable_testing`, `add_test`), Meson `test()` | clang-tidy, cppcheck, cpplint | compiler | clang-format |
+| Elixir | ExUnit `test/*_test.exs` | Credo | Dialyzer / dialyxir | `mix format` (`.formatter.exs`) |
+| Scala | ScalaTest, MUnit, utest, specs2, ZIO Test, mill `TestModule` | scalafix, Scalastyle | compiler | scalafmt |
+| Terraform / OpenTofu | `*.tftest.hcl` | TFLint, checkov, trivy | not credited | `terraform fmt` (built in, root `.tf` files) |
+
+## How credit is given
+
+- A statically typed language (Go, Rust, Java, .NET, Swift, Dart, C/C++, Scala) earns SNS-03 from the compiler; the same goes for tools that ship a formatter (`gofmt`, `rustfmt`, `dotnet format`, `dart format`, `terraform fmt`).
+- The manifest must be at the repository root, plus at least one source file of that language for C/C++ and Dart. A stray `CMakeLists.txt`, `pubspec.yaml` or Xcode project inside a JavaScript or Python repository earns nothing. Terraform in a nested folder only counts when CI, a hook or a Makefile runs `terraform fmt`.
+- Vendored folders (`deps/`, `third_party/`, `vendor/`, `external/`) never count for C/C++ or .NET.
+
+## Monorepos
+
+When a check fails at the root, it is retried inside each workspace package (at most 24): the conventional folders `packages`, `apps`, `services`, `libs`, `pkgs`, `crates`, `modules`, `components`, `projects`, `plugins`, plus globs from `package.json` workspaces, `pnpm-workspace.yaml`, `Cargo.toml` members and `go.work`. A repository with no root manifest is read one level down (`backend/`, `frontend/`). `examples/`, `fixtures/`, `docs/` and vendored folders are ignored. Nx, Turborepo, Bazel, Cargo and Go workspaces and Gradle multi-module builds are covered; Gradle keeps its own multi-module logic.
+
+## Platforms
+
+The CLI needs Node 18 or newer and has no runtime dependencies. It runs the same scan on Linux, macOS and Windows; its own test suite runs on Linux and Windows in CI. Scans are local and deterministic: no network, no AI.
+
+## Not covered yet
+
+Linters and type checkers whose only trace is a CI command, Makefile-only C projects (no CMake or Meson), .NET analyzers configured in `.editorconfig`, Ruby type checkers such as Sorbet, and notebooks (`.ipynb`) as a test signal. [Open an issue](https://github.com/paladini/harness-score/issues) with a repository that should earn credit and does not.
