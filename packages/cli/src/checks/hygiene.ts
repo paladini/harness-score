@@ -143,21 +143,23 @@ function withoutVsCodeInputs(file: string, parsed: unknown): unknown {
  * the environment variable that holds its value, so `X-Api-Key = "SVC_KEY"`
  * commits no secret. The literal counterpart is `http_headers`.
  */
-const ENV_HTTP_HEADERS_TABLE_RE = /^\s*\[[^\]]*\.\s*["']?env_http_headers["']?\s*\]\s*(?:#.*)?$/;
-const TOML_TABLE_RE = /^\s*\[{1,2}[^\]=]+\]{1,2}\s*(?:#.*)?$/;
+const ENV_HTTP_HEADERS_TABLE_RE =
+  /^\s*\[\s*mcp_servers\s*\.\s*(?:[\w-]+|"[^"]*"|'[^']*')\s*\.\s*["']?env_http_headers["']?\s*\]\s*(?:#.*)?$/;
+const ENV_VAR_NAME_RE = /^[A-Za-z_][A-Za-z0-9_]*$/;
 
 /** Credential-valued YAML/TOML entries used by Continue and Codex MCP configs. */
 function credentialValuesFromKeyValueConfig(content: string): string[] {
   const values: string[] = [];
   let inEnvHeaders = false;
   for (const line of content.split(/\r?\n/)) {
-    if (TOML_TABLE_RE.test(line)) inEnvHeaders = ENV_HTTP_HEADERS_TABLE_RE.test(line);
-    if (inEnvHeaders) continue;
+    // Any line opening with `[` ends the exemption, so an unusual header cannot extend it.
+    if (/^\s*\[/.test(line)) inEnvHeaders = ENV_HTTP_HEADERS_TABLE_RE.test(line);
     const match = line.match(/^\s*["']?([A-Za-z_][\w-]*)["']?\s*[:=]\s*(.*?)\s*(?:#.*)?$/);
     if (!match || !isCredentialShapedKey(match[1]!)) continue;
     const raw = match[2]!.trim().replace(/,\s*$/, '');
     if (!raw || raw === '|' || raw === '>') continue;
     const unwrapped = raw.replace(/^(?:['"])(.*)(?:['"])$/, '$1');
+    if (inEnvHeaders && ENV_VAR_NAME_RE.test(unwrapped)) continue;
     if (unwrapped.startsWith('[') && unwrapped.endsWith(']')) {
       values.push(
         ...unwrapped
