@@ -7,6 +7,8 @@ export interface DetectedCommand {
   command: string;
   /** Evidence shown in the preview, e.g. `package.json scripts.test`. */
   source: string;
+  /** True for a check that finishes in about a second, so it is safe to run after every edit. */
+  fast?: boolean;
 }
 
 export interface RepoFacts {
@@ -21,7 +23,7 @@ export interface RepoFacts {
   notes: string[];
   hasEnvFiles: boolean;
   /** Tools whose native files already exist in the repository. Empty when none is visible. */
-  tools: Array<'claude' | 'cursor' | 'codex'>;
+  tools: Array<'claude' | 'cursor' | 'codex' | 'gemini' | 'copilot'>;
 }
 
 type Json = Record<string, unknown>;
@@ -46,6 +48,7 @@ export function oneLine(value: string): string | null {
 
 /** A path segment that is safe to print inside backticks in markdown. */
 const SAFE_SEGMENT = /^[\w.-]+$/;
+const SAFE_PATH = /^[\w./-]+$/;
 
 function asRecord(value: unknown): Json | null {
   return value && typeof value === 'object' && !Array.isArray(value) ? (value as Json) : null;
@@ -101,6 +104,7 @@ function nodeFacts(ctx: ScanContext, facts: RepoFacts): void {
         label,
         command: runScript(manager, script),
         source: `package.json scripts.${script}`,
+        fast: label === 'Lint',
       });
     }
   }
@@ -142,7 +146,12 @@ function pythonFacts(ctx: ScanContext, facts: RepoFacts): void {
     facts.commands.push({ label: 'Test', command: `${runner}pytest`, source: 'pytest configuration' });
   }
   if (ctx.has('ruff.toml') || ctx.has('.ruff.toml') || pyproject.includes('[tool.ruff')) {
-    facts.commands.push({ label: 'Lint', command: `${runner}ruff check .`, source: 'ruff configuration' });
+    facts.commands.push({
+      label: 'Lint',
+      command: `${runner}ruff check .`,
+      source: 'ruff configuration',
+      fast: true,
+    });
     facts.commands.push({ label: 'Format', command: `${runner}ruff format .`, source: 'ruff configuration' });
   }
   if (ctx.has('mypy.ini') || pyproject.includes('[tool.mypy')) {
@@ -198,7 +207,12 @@ function rubyFacts(ctx: ScanContext, facts: RepoFacts): void {
   else if (ctx.has('Rakefile'))
     facts.commands.push({ label: 'Test', command: 'bundle exec rake test', source: 'Rakefile' });
   if (ctx.has('.rubocop.yml'))
-    facts.commands.push({ label: 'Lint', command: 'bundle exec rubocop', source: '.rubocop.yml' });
+    facts.commands.push({
+      label: 'Lint',
+      command: 'bundle exec rubocop',
+      source: '.rubocop.yml',
+      fast: true,
+    });
 }
 
 function phpFacts(ctx: ScanContext, facts: RepoFacts): void {
@@ -211,16 +225,40 @@ function phpFacts(ctx: ScanContext, facts: RepoFacts): void {
     ['Lint', 'lint'],
   ] as const) {
     if (name in scripts)
-      facts.commands.push({ label, command: `composer ${name}`, source: `composer.json scripts.${name}` });
+      facts.commands.push({
+        label,
+        command: `composer ${name}`,
+        source: `composer.json scripts.${name}`,
+        fast: label === 'Lint',
+      });
   }
   if (!('test' in scripts) && (ctx.has('phpunit.xml') || ctx.has('phpunit.xml.dist'))) {
     facts.commands.push({ label: 'Test', command: 'vendor/bin/phpunit', source: 'phpunit.xml' });
   }
 }
 
-function dotnetFacts(_ctx: ScanContext, facts: RepoFacts): void {
-  facts.commands.push({ label: 'Build', command: 'dotnet build', source: '.sln/.csproj' });
-  facts.commands.push({ label: 'Test', command: 'dotnet test', source: '.sln/.csproj' });
+function dotnetFacts(ctx: ScanContext, facts: RepoFacts): void {
+  // `dotnet build` at the root only works with exactly one project or solution file there.
+  const projects = ctx.matching(/\.(sln|slnx|csproj|fsproj)$/);
+  const rootFiles = projects.filter((f) => !f.includes('/'));
+  const target =
+    rootFiles.length === 1
+      ? ''
+      : rootFiles.length === 0
+        ? (projects.find((f) => /\.slnx?$/.test(f)) ?? null)
+        : null;
+  if (target === null || (target !== '' && !SAFE_PATH.test(target))) return;
+  const suffix = target === '' ? '' : ` ${target}`;
+  facts.commands.push({
+    label: 'Build',
+    command: `dotnet build${suffix}`,
+    source: target || 'the .sln/.csproj file',
+  });
+  facts.commands.push({
+    label: 'Test',
+    command: `dotnet test${suffix}`,
+    source: target || 'the .sln/.csproj file',
+  });
 }
 
 function makefileFacts(ctx: ScanContext, facts: RepoFacts): void {
@@ -266,11 +304,15 @@ function layoutFacts(ctx: ScanContext, facts: RepoFacts): void {
     if (slash > 0) dirs.add(file.slice(0, slash));
   }
   facts.directories = [...dirs]
-    .filter((d) => !IGNORED_DIRS.has(d) && SAFE_SEGMENT.test(d))
+    .filter((d) => !d.startsWith('.') && !IGNORED_DIRS.has(d) && SAFE_SEGMENT.test(d))
     .sort()
     .slice(0, 12)
     .map((name) => ({ name, role: DIR_ROLES[name] ?? null }));
-  const workflows = ctx.matching(/^\.github\/workflows\/[\w.-]+\.ya?ml$/);
+  const workflows = ctx
+    .matching(/^\.github\/workflows\/[\w.-]+\.ya?ml$/)
+    .filter((w) =>
+      /(^|[-_./])(ci|tests?|build|lint|checks?|verify|validate)([-_.]|$)/i.test(w.split('/').pop()!),
+    );
   if (workflows.length > 0) {
     facts.notes.push(
       `CI runs from ${workflows
@@ -292,12 +334,26 @@ function readmeDescription(ctx: ScanContext): string | null {
   return null;
 }
 
+/** A one-word tagline, a name repeated, a sentence cut off at a colon or a bare link says nothing to an agent. */
+function isUsefulDescription(text: string, name: string): boolean {
+  if (text.endsWith(':') || /https?:\/\//.test(text)) return false;
+  if (text.toLowerCase() === name.toLowerCase()) return false;
+  return text.split(' ').length >= 4;
+}
+
 /** A tool counts as present only when it already has native files here; AGENTS.md alone is tool-neutral. */
 function detectTools(ctx: ScanContext): RepoFacts['tools'] {
   const tools: RepoFacts['tools'] = [];
   if (ctx.has('CLAUDE.md') || ctx.matching(/^\.claude\//).length > 0) tools.push('claude');
   if (ctx.has('.cursorrules') || ctx.matching(/^\.cursor\//).length > 0) tools.push('cursor');
   if (ctx.matching(/^\.codex\//).length > 0) tools.push('codex');
+  if (ctx.has('GEMINI.md') || ctx.matching(/^\.gemini\//).length > 0) tools.push('gemini');
+  if (
+    ctx.has('.github/copilot-instructions.md') ||
+    ctx.matching(/^\.github\/(instructions|hooks|agents|prompts)\//).length > 0
+  ) {
+    tools.push('copilot');
+  }
   return tools;
 }
 
@@ -333,5 +389,6 @@ export function detectFacts(ctx: ScanContext, fallbackName: string): RepoFacts {
   makefileFacts(ctx, facts);
   layoutFacts(ctx, facts);
   facts.description ??= readmeDescription(ctx);
+  if (facts.description && !isUsefulDescription(facts.description, facts.name)) facts.description = null;
   return facts;
 }

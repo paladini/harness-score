@@ -167,6 +167,8 @@ npx harness-score init --force    # 同时覆盖已有文件（需显式指定�
 
 对于仓库已在使用的工具，`init` 会写入该工具自己的文件：存在 `.cursor/` 或 `.cursorrules` 时写入带 lint 反馈 hook 的 `.cursor/hooks.json`；存在 `.codex/` 时写入带 force push `forbidden` 规则的 `.codex/rules/default.rules`。看不到任何工具时默认使用 Claude Code。Cursor 的门禁需要脚本，因此不会凭空编造。
 
+Gemini CLI（`GEMINI.md` 或 `.gemini/`）会得到带 `AfterTool` lint hook 的 `.gemini/settings.json`，GitHub Copilot（`.github/copilot-instructions.md` 或 `.github/hooks/`）会得到带 `postToolUse` lint hook 的 `.github/hooks/lint-after-edit.json`。只有快速的 linter（eslint、ruff、rubocop、composer lint）会在每次编辑后运行；依赖编译的（如 clippy、golangci-lint）留在 `AGENTS.md` 清单中。Kiro 暂不写入，因为其 hook 格式尚未确认。
+
 它是确定性的（无 LLM、无网络）且保守：没有真实内容可写的文件不会生成，没有检测到事实的小节会被省略而不是凑数，预览会显示基于将写入文件计算的前后评分。无法从仓库读取的内容（架构、不可妥协的规则、限定范围的规则、skills）会列为仍需人工处理。未加 `--force` 时绝不覆盖已有文件，写入时也绝不跟随符号链接。若要扫描名为 `init` 的目录，请使用 `./init`。
 
 ## Cursor 插件 {#the-cursor-plugin}

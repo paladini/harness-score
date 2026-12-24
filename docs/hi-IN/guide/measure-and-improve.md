@@ -179,6 +179,8 @@ npx harness-score init --force    # मौजूदा फ़ाइलें भ
 
 जो टूल रिपॉज़िटरी पहले से इस्तेमाल करती है, उसके लिए `init` उसी टूल की फ़ाइल लिखता है: `.cursor/` या `.cursorrules` होने पर lint feedback hook वाली `.cursor/hooks.json`, और `.codex/` होने पर force push के `forbidden` नियम वाली `.codex/rules/default.rules`। कोई टूल न दिखे तो डिफ़ॉल्ट Claude Code है। Cursor के gate के लिए स्क्रिप्ट चाहिए, इसलिए कोई गढ़ी नहीं जाती।
 
+Gemini CLI (`GEMINI.md` या `.gemini/`) के लिए `AfterTool` lint hook वाली `.gemini/settings.json`, और GitHub Copilot (`.github/copilot-instructions.md` या `.github/hooks/`) के लिए `postToolUse` lint hook वाली `.github/hooks/lint-after-edit.json` लिखी जाती है। हर edit के बाद केवल तेज़ linter (eslint, ruff, rubocop, composer lint) चलता है; कंपाइल पर निर्भर (clippy, golangci-lint) `AGENTS.md` की चेकलिस्ट में रहते हैं। Kiro अभी नहीं लिखा जाता क्योंकि उसका hook फ़ॉर्मेट पुष्ट नहीं है।
+
 यह नियतात्मक है (कोई LLM नहीं, कोई नेटवर्क नहीं) और सतर्क: जिस फ़ाइल में कहने को कुछ असली नहीं है वह जनरेट नहीं होती, जिन सेक्शनों के तथ्य नहीं मिले वे भरने के बजाय छोड़ दिए जाते हैं, और प्रीव्यू लिखी जाने वाली फ़ाइलों पर गणना किया गया पहले-बाद का स्कोर दिखाता है। जो रिपॉज़िटरी से नहीं पढ़ा जा सकता (आर्किटेक्चर, अनिवार्य नियम, scoped नियम, skills) उसे "अभी भी इंसान चाहिए" में सूचीबद्ध किया जाता है। मौजूदा फ़ाइल `--force` के बिना कभी ओवरराइट नहीं होती, और लिखते समय symbolic link कभी फ़ॉलो नहीं किए जाते। `init` नाम की डायरेक्टरी स्कैन करने के लिए `./init` दें।
 
 ## Cursor प्लगइन {#the-cursor-plugin}

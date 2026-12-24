@@ -200,6 +200,8 @@ npx harness-score init --force    # also overwrite existing files (explicit, nev
 
 For the tools a repository already uses, `init` writes that tool's file instead: `.cursor/hooks.json` with a lint feedback hook when `.cursor/` or `.cursorrules` exists, and `.codex/rules/default.rules` with a `forbidden` force-push rule when `.codex/` exists. Claude Code is the default when no tool is visible. Cursor gates need a script, so none is invented.
 
+Gemini CLI (`GEMINI.md` or `.gemini/`) gets `.gemini/settings.json` with an `AfterTool` lint hook, and GitHub Copilot (`.github/copilot-instructions.md` or `.github/hooks/`) gets `.github/hooks/lint-after-edit.json` with a `postToolUse` lint hook. Only a fast linter (eslint, ruff, rubocop, composer lint) is wired to run after every edit; compile-bound ones such as clippy or golangci-lint stay in the `AGENTS.md` checklist. Kiro is not written yet because its hook format is not confirmed.
+
 It is deterministic (no LLM, no network) and conservative: a file with nothing real to say is not generated, sections without detected facts are left out instead of padded, and the preview shows the score before and after, computed on the files it would write. Anything it cannot read from the repository (architecture, non-negotiables, scoped rules, skills) is listed as still needing a human. An existing file is never overwritten without `--force`, and symbolic links are never written through. To scan a directory literally named `init`, pass `./init`.
 
 ## The Cursor plugin {#the-cursor-plugin}

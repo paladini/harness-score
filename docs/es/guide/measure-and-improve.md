@@ -202,6 +202,8 @@ npx harness-score init --force    # también sobrescribe archivos existentes (ex
 
 Para las herramientas que el repositorio ya usa, `init` escribe el archivo de esa herramienta: `.cursor/hooks.json` con un hook de feedback de lint cuando existe `.cursor/` o `.cursorrules`, y `.codex/rules/default.rules` con una regla `forbidden` para force push cuando existe `.codex/`. Claude Code es el valor por defecto cuando no se ve ninguna herramienta. Los gates de Cursor requieren un script, así que no se inventa ninguno.
 
+Gemini CLI (`GEMINI.md` o `.gemini/`) recibe `.gemini/settings.json` con un hook de lint en `AfterTool`, y GitHub Copilot (`.github/copilot-instructions.md` o `.github/hooks/`) recibe `.github/hooks/lint-after-edit.json` con un hook de lint en `postToolUse`. Solo un linter rápido (eslint, ruff, rubocop, composer lint) se ejecuta tras cada edición; los que dependen de compilar, como clippy o golangci-lint, quedan en la checklist de `AGENTS.md`. Kiro aún no se escribe porque su formato de hooks no está confirmado.
+
 Es determinista (sin LLM, sin red) y conservador: un archivo sin nada real que decir no se genera, las secciones sin hechos detectados se omiten en vez de rellenarse, y la vista previa muestra el score antes y después, calculado sobre los archivos que se escribirían. Lo que no se puede leer del repositorio (arquitectura, reglas innegociables, reglas con alcance, skills) se lista como pendiente para una persona. Un archivo existente nunca se sobrescribe sin `--force`, y los enlaces simbólicos nunca se siguen al escribir. Para escanear un directorio llamado `init`, usa `./init`.
 
 ## El plugin Cursor {#the-cursor-plugin}
