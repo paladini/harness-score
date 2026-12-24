@@ -37,6 +37,14 @@ import {
   reportVerdict,
 } from './verdict.js';
 
+// A closed pipe (`harness-score | head`) is not an error: stop writing and exit quietly.
+for (const stream of [process.stdout, process.stderr]) {
+  stream.on('error', (error: NodeJS.ErrnoException) => {
+    if (error.code === 'EPIPE') process.exit(process.exitCode ?? 0);
+    throw error;
+  });
+}
+
 const HELP = `harness-score — deterministic harness-maturity scanner for AI-assisted repositories
 
 Usage:
