@@ -81,6 +81,12 @@ export function computeTeamDiff(baseline: TeamReport, current: TeamReport): Team
       `the baseline was measured with --gate ${baseline.gate} and this run with --gate ${current.gate}; compare runs that use the same gate`,
     );
   }
+  if (
+    !Array.isArray(baseline.summary.levels) ||
+    !baseline.repos.every((r) => r.level && r.score && Array.isArray(r.failedChecks))
+  ) {
+    throw new Error('the baseline has an older report shape this version cannot compare');
+  }
   const before = new Map(baseline.repos.map((r) => [r.name, r]));
   const after = new Map(current.repos.map((r) => [r.name, r]));
   const names = [...new Set([...before.keys(), ...after.keys()])].sort(compareText);
@@ -93,7 +99,10 @@ export function computeTeamDiff(baseline: TeamReport, current: TeamReport): Team
     reach.set(id, entry);
   };
   const titles = new Map<string, string>();
-  for (const check of [...baseline.summary.topFailingChecks, ...current.summary.topFailingChecks]) {
+  for (const check of [
+    ...(baseline.summary.topFailingChecks ?? []),
+    ...(current.summary.topFailingChecks ?? []),
+  ]) {
     titles.set(check.id, check.title);
   }
 
