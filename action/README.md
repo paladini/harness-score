@@ -130,7 +130,7 @@ concurrency:
 | `report` | _(empty)_ | Markdown report output path |
 | `sarif` | _(empty)_ | SARIF 2.1.0 output path for GitHub Code Scanning (upload it with `github/codeql-action/upload-sarif`). Needs harness-score 1.18.0 or later |
 | `working-directory` | `.` | Directory to scan |
-| `version` | `1.16.0` | harness-score npm version or package spec |
+| `version` | `1.17.0` | harness-score npm version or package spec |
 | `comment` | `false` | Post/update a sticky PR comment with the score delta (`pull_request` events only; requires `pull-requests: write`) |
 | `include-user-harness` | `false` | Include the user-level harness in the effective snapshot |
 | `include-system-harness` | `false` | Include the system-level harness in the effective snapshot |
