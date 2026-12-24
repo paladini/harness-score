@@ -999,6 +999,18 @@ describe('ci checks', () => {
     expect((await check('CI-03')).run(ctx).passed).toBe(true);
   });
 
+  test.each([
+    ['at the key indent', 'check:\n  script:\n  # unit tests\n  - npm test\n  # static\n  - npm run lint\n'],
+    [
+      'below the key indent',
+      'check:\n  script:\n# unit tests\n    - npm test\n# static\n    - npm run lint\n',
+    ],
+  ])('CI-02 and CI-03 read past a comment %s in a command list', async (_name, content) => {
+    const ctx = fakeContext({ '.gitlab-ci.yml': content });
+    expect((await check('CI-02')).run(ctx).passed).toBe(true);
+    expect((await check('CI-03')).run(ctx).passed).toBe(true);
+  });
+
   test('CI-02 and CI-03 do not read sibling keys or list items as commands', async () => {
     for (const [file, content] of [
       ['.github/workflows/ci.yml', 'steps:\n  - run:\n  - name: npm test and npm run lint\n'],
