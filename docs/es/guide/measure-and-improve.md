@@ -127,7 +127,8 @@ harness-score --repos ~/work --json           # JSON agregado
 harness-score --repos ~/work --min-level 2    # sale con 1 si algún repo está por debajo de L2
 ```
 
-Cada repositorio conserva su propio `.harness-score.json`. `--diff` y `--badge`
+Cada repositorio conserva su propio `.harness-score.json`, donde también puede
+declararse [solo de reporte](#report-only). `--diff` y `--badge`
 describen un solo repositorio y no están disponibles en modo equipo. Un escaneo
 incompleto aparece en la lista, queda fuera del resumen y la ejecución sale con 2.
 
@@ -188,6 +189,61 @@ O usa la action empaquetada, que también emite el badge:
     min-level: '3'
     badge: 'harness-badge.svg'
 ```
+
+### Repositorios solo de reporte {#report-only}
+
+Un repositorio heredado puede estar por debajo del mínimo que exiges a los
+servicios nuevos. Para mantenerlo en el reporte sin hacer fallar el CI, decláralo
+en el `.harness-score.json` del propio repositorio:
+
+```json
+{ "reportOnly": true }
+```
+
+El repositorio se sigue escaneando, puntuando, listando y contando en los promedios
+del equipo. Solo cambia una cosa: un nivel por debajo de `--min-level` ya no hace
+fallar la ejecución por su causa. Los reportes de terminal, Markdown y JSON y el
+resumen del job de la Action indican que el mínimo no se exigió y por qué.
+
+Con un mínimo de L2, un repositorio heredado en L0 con `reportOnly` y un servicio nuevo:
+
+| Escaneo | Servicio nuevo en L1 | Servicio nuevo en L2 |
+|---|---|---|
+| Escaneo de equipo | exit 1, solo el servicio figura como fallido | exit 0 |
+| Escaneo de equipo con `--enforce-min-level` | exit 1, figuran ambos | exit 1, figura el heredado |
+| Solo el repositorio heredado | exit 0 | exit 0 |
+| Solo el servicio nuevo | exit 1 | exit 0 |
+
+Una configuración inválida, un error de uso o un escaneo incompleto en el gate siguen saliendo con 2.
+
+```yaml
+# Escaneo de equipo: los heredados se listan y a los servicios nuevos se les exige L2
+- run: npx -y harness-score@1.17.0 --repos ./checkouts --min-level 2 --md team.md
+
+# O en cada repositorio, con la Action
+- uses: paladini/harness-score@v1
+  with:
+    min-level: '2'
+    # enforce-min-level: 'true'   # ignora reportOnly
+```
+
+**Quién decide.** Primero `--enforce-min-level` (input `enforce-min-level` de la
+Action), después el archivo indicado con `--config` y por último el archivo del
+propio repositorio. Un `--config` explícito reemplaza por completo el archivo del
+repositorio: si no incluye `reportOnly`, el mínimo se exige a todos los
+repositorios escaneados; si lo incluye, a ninguno.
+
+**Gobernanza.** Quien pueda modificar `.harness-score.json` puede eximir al
+repositorio, incluso en el mismo pull request que se está verificando. Exige
+revisión de ese archivo (por ejemplo, con `CODEOWNERS`) o usa
+`--enforce-min-level` en un workflow que el pull request no pueda editar.
+
+**Orden de adopción.** `reportOnly` requiere harness-score 1.17.0 o posterior. Las
+versiones anteriores rechazan las claves desconocidas y salen con 2. Por eso,
+actualiza primero todas las versiones fijadas de la CLI y de la Action que escanean
+el repositorio y solo después haz commit de la clave. Una Action antigua que ejecuta
+una CLI más nueva mediante `version` ignora la declaración y sigue exigiendo el
+mínimo. `enforce-min-level: 'true'` también requiere 1.17.0 o posterior.
 
 ## Muestra tu madurez {#show-your-maturity}
 

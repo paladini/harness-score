@@ -87,6 +87,11 @@ harness-score --repos ~/work --json           # aggregate JSON
 harness-score --repos ~/work --min-level 2    # exit 1 if any repo is below L2
 ```
 
+A legacy repository can stay in the report without failing the run by setting
+`"reportOnly": true` in its own `.harness-score.json`. It is still scanned,
+scored and counted; `--enforce-min-level` ignores that setting. Details:
+[Report-only repositories](https://paladini.github.io/harness-score/guide/measure-and-improve#report-only).
+
 `--diff` and `--badge` describe one repository and are not available in team
 mode. Details: [Team mode guide](https://paladini.github.io/harness-score/guide/measure-and-improve#team-mode).
 

@@ -125,6 +125,7 @@ concurrency:
 | Input | Default | Description |
 |---|---|---|
 | `min-level` | `0` | Fail when the complete gated score is below this level (0–4); an incomplete gated snapshot exits 2 |
+| `enforce-min-level` | `false` | Set to `true` to apply `min-level` even when the scan configuration sets `reportOnly`. Needs harness-score 1.17.0 or later |
 | `badge` | `harness-badge.svg` | SVG pill (`harness` + level); empty to skip |
 | `report` | _(empty)_ | Markdown report output path |
 | `working-directory` | `.` | Directory to scan |
@@ -139,4 +140,17 @@ concurrency:
 
 `level` (0–4), `level-name`, and `percent` describe maturity and are published
 only when maturity is complete. `effective-level` and `effective-percent` are
-published only when the effective snapshot is complete.
+published only when the effective snapshot is complete. `enforced` is published
+with the maturity outputs: `false` when `reportOnly` applies, otherwise `true`.
+
+## Report-only repositories
+
+When the repository's `.harness-score.json` (or the file in `config`) sets
+`"reportOnly": true`, a level below `min-level` produces a notice instead of a
+failure, and the job summary and pull-request comment say so. Incomplete scans
+and invalid configuration still fail. A pull request can edit that file, so set
+`enforce-min-level: 'true'` in a workflow it cannot edit when the minimum must
+always apply. That input cancels only `reportOnly`: `rules` and `extends` in the
+same file still change the score, so require review of the file as well. Upgrade
+the Action before committing the key: versions before 1.17.0 reject it. See the
+[guide](https://paladini.github.io/harness-score/guide/measure-and-improve#report-only).

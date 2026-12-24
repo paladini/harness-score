@@ -127,7 +127,8 @@ harness-score --repos ~/work --json           # aggregate JSON
 harness-score --repos ~/work --min-level 2    # exit 1 if any repo is below L2
 ```
 
-Each repository keeps its own `.harness-score.json`. `--diff` and `--badge`
+Each repository keeps its own `.harness-score.json`, where it can also declare
+itself [report-only](#report-only). `--diff` and `--badge`
 describe one repository and are not available in team mode. An incomplete scan
 is listed but left out of the summary, and the run exits 2.
 
@@ -191,6 +192,59 @@ Or use the packaged action, which also emits the badge:
     # include-user-harness: 'true'   # optional: effective score overlay
     # gate: 'maturity'               # default — official repo maturity
 ```
+
+### Report-only repositories {#report-only}
+
+A legacy repository may sit below the minimum you require of new services. To
+keep it in the report without failing CI, declare it in that repository's own
+`.harness-score.json`:
+
+```json
+{ "reportOnly": true }
+```
+
+The repository is still scanned, scored, listed and counted in the team averages.
+Only one thing changes: a level below `--min-level` no longer fails the run for
+it. The terminal, Markdown and JSON reports and the Action's job summary say that
+the minimum was not enforced and why.
+
+With a minimum of L2, a report-only legacy repository at L0 and one new service:
+
+| Scan | New service at L1 | New service at L2 |
+|---|---|---|
+| Team scan | exit 1, only the service is named as failing | exit 0 |
+| Team scan with `--enforce-min-level` | exit 1, both are named | exit 1, the legacy repository is named |
+| Legacy repository alone | exit 0 | exit 0 |
+| New service alone | exit 1 | exit 0 |
+
+An invalid configuration, a usage error or an incomplete gated scan still exits 2.
+
+```yaml
+# Team scan: legacy repositories are listed, new services are held to L2
+- run: npx -y harness-score@1.17.0 --repos ./checkouts --min-level 2 --md team.md
+
+# Or in each repository, with the Action
+- uses: paladini/harness-score@v1
+  with:
+    min-level: '2'
+    # enforce-min-level: 'true'   # ignore reportOnly
+```
+
+**Who decides.** `--enforce-min-level` (Action input `enforce-min-level`) comes
+first, then the file passed with `--config`, then the repository's own file. An
+explicit `--config` replaces the repository's file completely: without
+`reportOnly` in it, every scanned repository is enforced; with it, none is.
+
+**Governance.** Anyone who can change `.harness-score.json` can exempt the
+repository, including in the pull request being checked. Require review of that
+file (for example with `CODEOWNERS`), or set `--enforce-min-level` in a workflow
+that the pull request cannot edit.
+
+**Rollout order.** `reportOnly` needs harness-score 1.17.0 or later. Older
+versions reject unknown keys and exit 2, so first upgrade every CLI and Action
+pin that scans the repository, and only then commit the key. An older pinned
+Action running a newer CLI through `version` ignores the declaration and keeps
+enforcing the minimum. `enforce-min-level: 'true'` also needs 1.17.0 or later.
 
 ## Show your maturity {#show-your-maturity}
 

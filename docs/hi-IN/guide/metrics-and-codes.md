@@ -162,6 +162,7 @@ Scan root पर optional JSON (strict schema — unknown keys error):
 | `gate` | `"maturity"` \| `"effective"` | `"maturity"` | `--min-level` कौन-सा score use करता है |
 | `extends` | `string[]` | `[]` | Apply करने के लिए named presets (नीचे देखें) |
 | `rules` | `Record<checkId, severity>` | `{}` | Per-check severity override, `extends` के हर preset के बाद apply होता है |
+| `reportOnly` | boolean | `false` | `true` होने पर `--min-level` से नीचे का स्तर रिपोर्ट होता है, लेकिन रन fail नहीं होता। देखें [केवल रिपोर्ट वाली रिपॉज़िटरी](./measure-and-improve#report-only) |
 
 Precedence: **CLI flags → Action inputs → config file → defaults**। `scan.includePaths`, `extends`, और `rules` config file में set होते हैं; इन्हें परिभाषित करने वाली `.harness-score.json` के लिए `--config <path>` use करें। GitHub Action भी यही config file पढ़ता है।
 
@@ -204,6 +205,7 @@ discovered path `unreadable-path` report करता है; जानबूझ
 | `--scope user` | User scope enable (comma-separated: `user`, `system`) |
 | `--gate maturity\|effective` | `--min-level` के लिए score |
 | `--min-level <0-4>` | Complete gated score level से नीचे हो तो exit 1; gate द्वारा चुना गया snapshot incomplete हो तो exit 2 |
+| `--enforce-min-level` | Configuration में `reportOnly` होने पर भी `--min-level` लागू करता है |
 | `--json` | Full report including `scopes`, `gate`, `effective`, और `verdicts` |
 | `--references` | `AGENTS.md`, rules, skills और specs में लिखे file, directory, glob और anchor references भी check करता है। Informational: score, level या exit code कभी नहीं बदलता। Rules: [`REFERENCE-CHECK.md`](https://github.com/paladini/harness-score/blob/main/packages/cli/REFERENCE-CHECK.md) |
 
@@ -216,8 +218,9 @@ discovered path `unreadable-path` report करता है; जानबूझ
 | `gate` | `maturity` | `--gate` pass करता है |
 | `config` | `''` | Set होने पर `--config` pass करता है |
 | `min-level` | `0` | Gated score level से नीचे हो तो fail |
+| `enforce-min-level` | `false` | `true` होने पर `--enforce-min-level` pass करता है |
 
-Outputs: `level`, `level-name`, `percent` (maturity); `effective-level`, `effective-percent`.
+Outputs: `level`, `level-name`, `percent` (maturity); `effective-level`, `effective-percent`. `reportOnly` लागू होने पर `enforced` `false` होता है, बाकी मामलों में `true`।
 Action maturity complete होने पर ही maturity outputs, badge, और report publish करती है, और effective complete होने पर ही effective outputs publish करती है। अगर केवल effective incomplete है, तो `gate: maturity` warning के साथ pass हो सकता है; `gate: effective` exit 2 देता है। Maturity incomplete होने पर maturity outputs, badge, report, या PR comment publish नहीं होते।
 
 ## Report JSON फ़ील्ड (स्थिर)
@@ -228,6 +231,7 @@ Action maturity complete होने पर ही maturity outputs, badge, औ
 | `scopes.maturity` | हमेशा `["repo"]` |
 | `scopes.effective` | जैसे `["repo"]`, `["repo","user"]` |
 | `gate` | `"maturity"` या `"effective"` |
+| `enforcement` | Optional; सिर्फ़ तब मौजूद जब configuration में `reportOnly: true` हो। `{ enforced, reason }`, जहाँ `reason` `"report-only"` या `"report-only-overridden"` है। Field न होने का अर्थ है कि न्यूनतम स्तर लागू है। टीम रिपोर्ट में यह हर `repos[]` item में होता है |
 | `resolvedRoots` | Overlays के लिए optional `{ scope, absPath }` list |
 | `level`, `score`, `dimensions`, `checks` | **Maturity** snapshot |
 | `effective` | Same shape: `{ level, score, dimensions, checks, detectedHarnesses }` |

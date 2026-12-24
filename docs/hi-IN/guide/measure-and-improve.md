@@ -116,7 +116,8 @@ harness-score --repos ~/work --json           # समेकित JSON
 harness-score --repos ~/work --min-level 2    # कोई रिपॉज़िटरी L2 से नीचे हो तो 1 पर exit
 ```
 
-हर रिपॉज़िटरी अपनी `.harness-score.json` रखती है। `--diff` और `--badge` एक ही
+हर रिपॉज़िटरी अपनी `.harness-score.json` रखती है और उसी में खुद को
+[केवल रिपोर्ट](#report-only) घोषित कर सकती है। `--diff` और `--badge` एक ही
 रिपॉज़िटरी का वर्णन करते हैं और टीम मोड में उपलब्ध नहीं हैं। अधूरा स्कैन सूची में
 दिखता है, सारांश से बाहर रहता है, और रन 2 पर exit होता है।
 
@@ -167,6 +168,60 @@ Harness चुपचाप पीछे हट जाता है — किस
     min-level: '3'
     badge: 'harness-badge.svg'
 ```
+
+### केवल रिपोर्ट वाली रिपॉज़िटरी {#report-only}
+
+हो सकता है कि कोई पुरानी (legacy) रिपॉज़िटरी उस न्यूनतम स्तर से नीचे हो जो आप नई
+services से माँगते हैं। उसे रिपोर्ट में रखने और फिर भी CI को fail न होने देने के लिए,
+उसी रिपॉज़िटरी की `.harness-score.json` में यह लिखें:
+
+```json
+{ "reportOnly": true }
+```
+
+रिपॉज़िटरी पहले की तरह scan होती है, उसे score मिलता है, वह सूची में दिखती है और टीम के
+औसत में गिनी जाती है। बदलता सिर्फ़ इतना है कि उसका स्तर `--min-level` से नीचे होने पर रन
+fail नहीं होता। Terminal, Markdown और JSON रिपोर्ट तथा Action का job summary बताते हैं कि
+न्यूनतम स्तर लागू नहीं किया गया और क्यों।
+
+मान लीजिए न्यूनतम स्तर L2 है, `reportOnly` वाली एक पुरानी रिपॉज़िटरी L0 पर है और एक नई service है:
+
+| Scan | नई service L1 पर | नई service L2 पर |
+|---|---|---|
+| टीम scan | exit 1, सिर्फ़ service को fail बताया जाता है | exit 0 |
+| `--enforce-min-level` के साथ टीम scan | exit 1, दोनों के नाम आते हैं | exit 1, पुरानी रिपॉज़िटरी का नाम आता है |
+| सिर्फ़ पुरानी रिपॉज़िटरी | exit 0 | exit 0 |
+| सिर्फ़ नई service | exit 1 | exit 0 |
+
+अमान्य configuration, गलत उपयोग या gate के अधूरे scan पर exit code अब भी 2 रहता है।
+
+```yaml
+# टीम scan: पुरानी रिपॉज़िटरी सूची में रहती हैं, नई services के लिए L2 ज़रूरी है
+- run: npx -y harness-score@1.17.0 --repos ./checkouts --min-level 2 --md team.md
+
+# या हर रिपॉज़िटरी में Action के साथ
+- uses: paladini/harness-score@v1
+  with:
+    min-level: '2'
+    # enforce-min-level: 'true'   # reportOnly को अनदेखा करें
+```
+
+**फ़ैसला किसका चलता है।** सबसे पहले `--enforce-min-level` (Action का input
+`enforce-min-level`), फिर `--config` से दी गई फ़ाइल, और अंत में रिपॉज़िटरी की अपनी फ़ाइल।
+`--config` देने पर रिपॉज़िटरी की फ़ाइल पूरी तरह बदल जाती है: दी गई फ़ाइल में `reportOnly` न हो
+तो न्यूनतम स्तर scan की गई हर रिपॉज़िटरी पर लागू होता है; हो तो किसी पर नहीं।
+
+**Governance।** जो भी `.harness-score.json` बदल सकता है, वह रिपॉज़िटरी को छूट दे सकता है,
+यहाँ तक कि उसी pull request में जिसकी जाँच हो रही है। इस फ़ाइल के लिए review अनिवार्य करें
+(जैसे `CODEOWNERS` से), या `--enforce-min-level` ऐसे workflow में लगाएँ जिसे pull request
+बदल न सके।
+
+**अपनाने का क्रम।** `reportOnly` के लिए harness-score 1.17.0 या उससे नया version चाहिए।
+पुराने versions अनजान keys को अस्वीकार करके 2 पर exit होते हैं। इसलिए पहले रिपॉज़िटरी को
+scan करने वाले CLI और Action के सभी pinned versions अपडेट करें, उसके बाद ही यह key commit
+करें। अगर पुराना Action `version` के ज़रिए नया CLI चलाता है, तो वह इस घोषणा को अनदेखा करके
+न्यूनतम स्तर लागू करता रहता है। `enforce-min-level: 'true'` के लिए भी 1.17.0 या उससे नया
+version चाहिए।
 
 ## अपनी परिपक्वता दिखाएँ {#show-your-maturity}
 

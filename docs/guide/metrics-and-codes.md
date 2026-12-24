@@ -162,6 +162,7 @@ Optional JSON at the scan root (strict schema — unknown keys error):
 | `gate` | `"maturity"` \| `"effective"` | `"maturity"` | Which score `--min-level` uses |
 | `extends` | `string[]` | `[]` | Named presets to apply (see below) |
 | `rules` | `Record<checkId, severity>` | `{}` | Per-check severity override, applied after every preset in `extends` |
+| `reportOnly` | boolean | `false` | When `true`, a level below `--min-level` is reported but does not fail the run. See [report-only repositories](./measure-and-improve#report-only) |
 
 Precedence: **CLI flags → Action inputs → config file → defaults**. `scan.includePaths`, `extends`, and `rules` are configured in the config file; use `--config <path>` to point at a `.harness-score.json` that sets them. The GitHub Action reads the same config file.
 
@@ -203,6 +204,7 @@ root reports `outside-root-symlink` and is not traversed or read.
 | `--scope user` | Enable user scope (comma-separated: `user`, `system`) |
 | `--gate maturity\|effective` | Score used for `--min-level` |
 | `--min-level <0-4>` | Exit 1 when a complete gated score is below level; an incomplete gated snapshot exits 2 |
+| `--enforce-min-level` | Apply `--min-level` even when the configuration sets `reportOnly` |
 | `--json` | Full report including `scopes`, `gate`, `effective`, and `verdicts` |
 | `--references` | Also check the file, directory, glob and anchor references written in `AGENTS.md`, rules, skills and specs. Informational: never changes the score, the level or the exit code. Rules: [`REFERENCE-CHECK.md`](https://github.com/paladini/harness-score/blob/main/packages/cli/REFERENCE-CHECK.md) |
 
@@ -215,8 +217,9 @@ root reports `outside-root-symlink` and is not traversed or read.
 | `gate` | `maturity` | Pass `--gate` |
 | `config` | `''` | Pass `--config` when set |
 | `min-level` | `0` | Fail when gated score is below level |
+| `enforce-min-level` | `false` | Pass `--enforce-min-level` when `true` |
 
-Outputs: `level`, `level-name`, `percent` (maturity); `effective-level`, `effective-percent`.
+Outputs: `level`, `level-name`, `percent` (maturity); `effective-level`, `effective-percent`. `enforced` is `false` when `reportOnly` applies and `true` otherwise.
 The Action publishes maturity outputs, badges, and reports only when maturity is complete, and effective outputs only when effective is complete. If only effective is incomplete, `gate: maturity` can pass with a warning; `gate: effective` exits 2. An incomplete maturity snapshot publishes no maturity outputs, badge, report, or PR comment.
 
 ## Report JSON fields (stable)
@@ -227,6 +230,7 @@ The Action publishes maturity outputs, badges, and reports only when maturity is
 | `scopes.maturity` | Always `["repo"]` |
 | `scopes.effective` | e.g. `["repo"]`, `["repo","user"]` |
 | `gate` | `"maturity"` or `"effective"` |
+| `enforcement` | Optional; present only when the configuration sets `reportOnly: true`. `{ enforced, reason }`, where `reason` is `"report-only"` or `"report-only-overridden"`. Absent means enforced. Team reports carry it in each `repos[]` item |
 | `resolvedRoots` | Optional list of `{ scope, absPath }` for overlays |
 | `level`, `score`, `dimensions`, `checks` | **Maturity** snapshot |
 | `effective` | Same shape: `{ level, score, dimensions, checks, detectedHarnesses }` |
