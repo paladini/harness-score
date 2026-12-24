@@ -1,6 +1,6 @@
 # CI recipes
 
-harness-score runs the same everywhere: `npx -y harness-score@1.17.0` needs only Node.js 18+, no network at scan time, no LLM, no account. Pick the recipe for your pipeline. Each one gates on a minimum level (`--min-level 2`; raise it as the harness matures) and publishes a report the platform understands.
+harness-score runs the same everywhere: `npx -y harness-score@1.18.0` needs only Node.js 18+, no network at scan time, no LLM, no account. Pick the recipe for your pipeline. Each one gates on a minimum level (`--min-level 2`; raise it as the harness matures) and publishes a report the platform understands.
 
 | Pipeline | Gate | Report |
 |---|---|---|
@@ -36,7 +36,7 @@ jobs:
           min-level: '2'
       - name: SARIF report
         if: always()
-        run: npx -y harness-score@1.17.0 --sarif harness.sarif --quiet
+        run: npx -y harness-score@1.18.0 --sarif harness.sarif --quiet
       - uses: github/codeql-action/upload-sarif@v4
         if: always()
         with:
@@ -50,7 +50,7 @@ jobs:
 harness-score:
   image: node:22
   script:
-    - npx -y harness-score@1.17.0 --min-level 2 --junit junit.xml --codequality gl-code-quality-report.json
+    - npx -y harness-score@1.18.0 --min-level 2 --junit junit.xml --codequality gl-code-quality-report.json
   artifacts:
     when: always
     reports:
@@ -62,7 +62,7 @@ harness-score:
 
 ```yaml
 steps:
-  - script: npx -y harness-score@1.17.0 --min-level 2 --junit harness-junit.xml
+  - script: npx -y harness-score@1.18.0 --min-level 2 --junit harness-junit.xml
     displayName: harness-score
   - task: PublishTestResults@2
     condition: succeededOrFailed()
@@ -79,7 +79,7 @@ pipeline {
   agent { docker { image 'node:22' } }
   stages {
     stage('harness-score') {
-      steps { sh 'npx -y harness-score@1.17.0 --min-level 2 --junit junit.xml' }
+      steps { sh 'npx -y harness-score@1.18.0 --min-level 2 --junit junit.xml' }
     }
   }
   post { always { junit 'junit.xml' } }
@@ -97,7 +97,7 @@ jobs:
     steps:
       - checkout
       - run: mkdir -p test-results
-      - run: npx -y harness-score@1.17.0 --min-level 2 --junit test-results/harness-junit.xml
+      - run: npx -y harness-score@1.18.0 --min-level 2 --junit test-results/harness-junit.xml
       - store_test_results:
           path: test-results
 workflows:
@@ -114,7 +114,7 @@ pipelines:
         name: harness-score
         image: node:22
         script:
-          - npx -y harness-score@1.17.0 --min-level 2 --md harness.md --junit junit.xml
+          - npx -y harness-score@1.18.0 --min-level 2 --md harness.md --junit junit.xml
         artifacts:
           - harness.md
           - junit.xml
@@ -127,7 +127,7 @@ The repository ships [pre-commit](https://pre-commit.com) hooks. `harness-score`
 ```yaml
 repos:
   - repo: https://github.com/paladini/harness-score
-    rev: v1.17.0
+    rev: v1.18.0
     hooks:
       - id: harness-score
       # - id: harness-score-gate
@@ -135,4 +135,4 @@ repos:
 
 ## Anything else
 
-Any system that can run Node.js can run the one-liner and read the exit code: `npx -y harness-score@1.17.0 --min-level 2`. Use `--md -` for a readable log, `--json` for your own tooling, or `--diff baseline.json` to fail only on regressions.
+Any system that can run Node.js can run the one-liner and read the exit code: `npx -y harness-score@1.18.0 --min-level 2`. Use `--md -` for a readable log, `--json` for your own tooling, or `--diff baseline.json` to fail only on regressions.
