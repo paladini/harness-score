@@ -1539,6 +1539,22 @@ describe('hygiene checks', () => {
     expect((await check('HYG-08')).run(ctx).passed).toBe(true);
   });
 
+  test('HYG-08 reads Codex env_http_headers values as variable names', async () => {
+    const run = async (toml: string) =>
+      (await check('HYG-08')).run(fakeContext({ '.codex/config.toml': toml })).passed;
+    const server = '[mcp_servers.svc]\nurl = "https://example.com/mcp"\n';
+    const envHeaders = '[mcp_servers.svc.env_http_headers]\nX-Api-Key = "SVC_KEY"\n';
+    const literalHeaders = '[mcp_servers.svc.http_headers]\nX-Api-Key = "literal-value"\n';
+
+    expect(await run(server + envHeaders)).toBe(true);
+    expect(await run('[mcp_servers."my.svc".env_http_headers] # from env\n"X-Api-Key" = "SVC_KEY"\n')).toBe(
+      true,
+    );
+    expect(await run(server + literalHeaders)).toBe(false);
+    // The exemption ends with its table.
+    expect(await run(server + envHeaders + literalHeaders)).toBe(false);
+  });
+
   test.each([
     ['an unknown ${prefix:NAME} form', '${foo:API_TOKEN}'],
     ['an unterminated reference', '${env:API_TOKEN'],
