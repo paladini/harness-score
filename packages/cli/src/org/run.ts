@@ -22,7 +22,7 @@ import {
   type OrgRepo,
   type Sleep,
 } from './github-api.js';
-import { resolveGithubToken } from './token.js';
+import { type GhRunner, resolveGithubToken } from './token.js';
 
 /** The slice of the bundled scanner engine (`web/github.ts` built for Node) that this module uses. */
 export interface OrgEngine {
@@ -48,6 +48,7 @@ export interface OrgScanOptions {
   onProgress?: (message: string) => void;
   // Test seams.
   env?: Record<string, string | undefined>;
+  gh?: GhRunner;
   fetch?: typeof fetch;
   engines?: OrgEngine[];
   /** Test seam: replaces the hash of the engine file in cache keys. */
@@ -109,7 +110,7 @@ function settingsKey(config: OrgScanOptions['config']): string {
 /** Score the repositories of `options.org`. Throws OrgError for problems that stop the whole run. */
 export async function scanOrganization(options: OrgScanOptions): Promise<OrgScanResult> {
   const env = options.env ?? process.env;
-  const resolved = resolveGithubToken(env);
+  const resolved = resolveGithubToken(env, options.gh);
   // Nothing that reaches the user's screen or the result may carry the token, whatever produced the text.
   const redact = (text: string) => (resolved ? text.split(resolved.token).join('***') : text);
   const emit = options.onProgress ?? (() => {});

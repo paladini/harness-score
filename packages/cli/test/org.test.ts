@@ -118,6 +118,7 @@ const baseOptions = {
   cacheDir: null,
   concurrency: 2,
   config: {},
+  gh: () => null,
 };
 
 describe('scanOrganization', () => {
@@ -152,6 +153,38 @@ describe('scanOrganization', () => {
       const dir = repos.find((r) => `acme/${r.name}` === entry.path)!.dir;
       expect(normalized(entry.report)).toEqual(normalized(buildReport(dir, resolveScanConfig(dir))));
     }
+  });
+
+  test('uses the packaged engine, skips empty and disabled repositories, and says when there is no token', async () => {
+    const messages: string[] = [];
+    const inner = fakeGithub('acme', repos);
+    const fetcher = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (/\/orgs\/acme\/repos/.test(url)) {
+        const res = await inner(input, init);
+        const list = (await res.json()) as Array<Record<string, unknown>>;
+        return Response.json([
+          ...list.filter((r) => r.name === 'alpha'),
+          { name: 'blank', full_name: 'acme/blank' },
+          { name: 'off', full_name: 'acme/off', disabled: true },
+        ]);
+      }
+      if (/\/repos\/acme\/blank\//.test(url)) return new Response('{}', { status: 409 });
+      return inner(input, init);
+    }) as typeof fetch;
+    const result = await scanOrganization({
+      ...baseOptions,
+      org: 'acme',
+      env: {},
+      fetch: fetcher,
+      onProgress: (m) => messages.push(m),
+    });
+    expect(result.entries.map((e) => e.path)).toEqual(['acme/alpha']);
+    expect(result.skipped.map((s) => `${s.repo}:${s.reason}`)).toEqual([
+      'acme/blank:empty',
+      'acme/off:disabled',
+    ]);
+    expect(messages.join('\n')).toMatch(/no GitHub token/);
   });
 
   test('includes archived repositories and forks on request', async () => {
@@ -490,6 +523,31 @@ describe('createGithubFetch', () => {
     });
     await g.fetch('https://example.com/x');
     expect(auth).toBeNull();
+  });
+});
+
+describe('listOrgRepos errors', () => {
+  const answer = (status: number, headers: Record<string, string> = {}) =>
+    (async () => new Response('{}', { status, headers })) as unknown as typeof fetch;
+
+  test('maps GitHub failures to explained errors', async () => {
+    await expect(listOrgRepos(answer(401), 'acme')).rejects.toMatchObject({ code: 'unauthorized' });
+    await expect(listOrgRepos(answer(403, { 'x-github-sso': 'required' }), 'acme')).rejects.toMatchObject({
+      code: 'unauthorized',
+      message: expect.stringContaining('SAML'),
+    });
+    await expect(
+      listOrgRepos(answer(403, { 'x-ratelimit-reset': '1900000000' }), 'acme'),
+    ).rejects.toMatchObject({
+      code: 'rate-limited',
+      resetAt: 1900000000,
+    });
+    await expect(listOrgRepos(answer(500), 'acme')).rejects.toMatchObject({ code: 'github-error' });
+    await expect(listOrgRepos(answer(404), 'acme')).rejects.toMatchObject({ code: 'not-found' });
+    const down = (async () => {
+      throw new Error('offline');
+    }) as unknown as typeof fetch;
+    await expect(listOrgRepos(down, 'acme')).rejects.toMatchObject({ code: 'network' });
   });
 });
 
