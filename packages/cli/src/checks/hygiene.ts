@@ -24,10 +24,11 @@ function isSecretReference(value: string): boolean {
 /**
  * Root license file names in common use: LICENSE, LICENCE, COPYING, UNLICENSE and
  * per-license files such as LICENSE-MIT or LICENSE-APACHE-2.0, plain or as a text
- * document. Source files such as `license.ts` do not match.
+ * document. The suffix must name a known license, so `LICENSE-THIRD-PARTY.txt`,
+ * `LICENSE-HEADER.txt` and source files such as `license.ts` do not match.
  */
 const LICENSE_FILE_RE =
-  /^(?:licen[sc]e(?:-[a-z0-9-]+(?:\.\d+)?)?|copying|unlicense)(?:\.(?:md|txt|rst|adoc))?$/i;
+  /^(?:licen[sc]e(?:-(?:mit|apache|0?bsd|[al]?gpl|mpl|epl|eupl|isc|cc0?|bsl|boost|zlib|unlicense|ofl|artistic|wtfpl)(?:(?:-|v?\d)[a-z0-9-]*(?:\.\d[a-z0-9-]*)*)?)?|copying|unlicense)(?:\.(?:md|txt|rst|adoc))?$/i;
 
 const CLOSED_SOURCE_LICENSES = new Set(['proprietary', 'unlicensed']);
 
