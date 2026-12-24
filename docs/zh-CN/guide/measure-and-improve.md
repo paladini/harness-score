@@ -135,6 +135,37 @@ harness-score --repos ~/work --diff last-month.json   # 自上次保存的运行
 harness-score --repos ~/work --teams teams.json --history ./harness-history --html report.html
 ```
 
+### 扫描整个 GitHub 组织 {#org-mode}
+
+`harness-score --org acme` 无需克隆，即可为 GitHub 组织（或用户）的每个仓库打分，
+并输出与 `--repos` 相同的团队报告：等级分布、平均分，以及惠及面最广的修复。
+`--json`、`--md`、`--html`、`--teams`、`--history`、`--diff` 和 `--min-level` 均可使用，
+得分与对同一提交做本地扫描的结果一致。
+
+```bash
+export GITHUB_TOKEN=...                       # 或：gh auth login
+harness-score --org acme                      # 令牌可见的公开和私有仓库
+harness-score --org acme --html report.html --history ./harness-history
+harness-score --org acme --org-cache ./.org-cache   # 可续跑：中断的运行会从中断处继续
+```
+
+**这是扫描器唯一会使用网络的地方**，且仅在传入 `--org` 时；其他运行保持离线，网络代码甚至不会被加载。
+令牌只会发送到 `api.github.com` 和 `raw.githubusercontent.com`，扫描器只读取仓库列表、
+每个文件树，以及检查所需的那些文件。令牌来自 `GITHUB_TOKEN`、`GH_TOKEN` 或已有的
+`gh auth login`；绝不接受命令行参数，也不会被打印或保存。没有令牌时只能访问公开仓库，
+且受 GitHub 每小时 60 次请求的限制。
+
+- **扫描哪些仓库。** 默认跳过已归档仓库和 fork；用 `--include-archived` 或
+  `--include-forks` 把它们算进来。空仓库同样会被跳过。
+- **速率限制。** 较短的等待会自动完成。当 GitHub 要求长时间等待时，运行会停止，
+  列出未扫描的仓库并以退出码 2 结束；配合 `--org-cache <dir>`（每个仓库一个 JSON，以提交为键），
+  再次运行同一命令即可从中断处继续，未变化的提交直接取自缓存。
+- **大型组织。** `--org-concurrency <n>`（默认 4，最大 16）设置并行打分的仓库数。
+  大到 GitHub 无法一次列出，或需要读取超过 1,500 个文件的仓库，会被报告为未扫描
+  （请在本地打分），且运行以退出码 2 结束。
+- **限制。** `--config`、`--scope`、`--references` 和 `--conflicts` 读取本地文件，
+  不能与 `--org` 一起使用；各仓库自己的 `.harness-score.json` 会被遵守，用户级 harness 文件绝不会被读取。
+
 ### 随时间跟踪分数 {#diff-mode}
 
 `--diff <file>` 将当前扫描与较早一次 `--json` 运行保存的基线报告对比 — 等级与分数的增量、各维度变动，以及具体哪些检查项发生了变化：

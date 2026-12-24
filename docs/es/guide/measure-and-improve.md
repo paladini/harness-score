@@ -166,6 +166,43 @@ puedes enviarla por correo, adjuntarla a un ticket o abrirla sin conexión.
 harness-score --repos ~/work --teams equipos.json --history ./harness-history --html informe.html
 ```
 
+### Escanear una organización completa de GitHub {#org-mode}
+
+`harness-score --org acme` puntúa todos los repositorios de una organización (o
+usuario) de GitHub sin clonar nada e imprime el mismo informe de equipo que
+`--repos`: distribución de niveles, puntuación media y las correcciones de mayor
+alcance. `--json`, `--md`, `--html`, `--teams`, `--history`, `--diff` y
+`--min-level` funcionan, y las puntuaciones coinciden con un escaneo local del mismo commit.
+
+```bash
+export GITHUB_TOKEN=...                       # o: gh auth login
+harness-score --org acme                      # repositorios públicos y privados que el token ve
+harness-score --org acme --html informe.html --history ./harness-history
+harness-score --org acme --org-cache ./.org-cache   # reanudable: una ejecución interrumpida continúa donde quedó
+```
+
+**Este es el único lugar donde el escáner usa la red**, y solo cuando pasas
+`--org`; cualquier otra ejecución sigue sin conexión y el código de red ni siquiera se carga.
+El token se envía únicamente a `api.github.com` y `raw.githubusercontent.com`, y
+el escáner lee la lista de repositorios, cada árbol de archivos y solo los
+archivos que las comprobaciones necesitan. El token sale de `GITHUB_TOKEN`,
+`GH_TOKEN` o de un `gh auth login` existente; nunca se acepta como argumento, se
+imprime ni se guarda. Sin token solo hay acceso a repositorios públicos, con el límite de 60 solicitudes por hora de GitHub.
+
+- **Qué repositorios.** Los archivados y los forks se omiten; usa
+  `--include-archived` o `--include-forks` para puntuarlos. Los repositorios vacíos también se omiten.
+- **Límites de tasa.** Las esperas cortas se hacen solas. Cuando GitHub pide una
+  espera larga, la ejecución se detiene, lista lo que no se escaneó y sale con
+  código 2; con `--org-cache <dir>` (un JSON por repositorio, indexado por commit),
+  repetir el mismo comando continúa desde ahí. Los commits sin cambios salen de la caché.
+- **Organizaciones grandes.** `--org-concurrency <n>` (por defecto 4, máximo 16)
+  fija cuántos repositorios se puntúan en paralelo. Un repositorio demasiado
+  grande para que GitHub lo liste de una vez, o que exija leer más de 1.500
+  archivos, se informa como no escaneado (púntualo en local) y la ejecución sale con código 2.
+- **Límites.** `--config`, `--scope`, `--references` y `--conflicts` leen archivos
+  locales y no están disponibles con `--org`; se respeta el `.harness-score.json`
+  de cada repositorio y nunca se leen archivos de harness a nivel de usuario.
+
 ### Seguir puntuación en el tiempo {#diff-mode}
 
 `--diff <file>` compara el scan actual contra reporte baseline guardado de

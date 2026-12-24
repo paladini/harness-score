@@ -20,7 +20,8 @@ across 6 dimensions and reports a maturity level from **L0 (Unharnessed)**
 to **L4 (Self-correcting)**.
 
 The scan reads your filesystem and parses config, nothing else. No network
-calls, no telemetry, no model in the loop, so the result is reproducible: your
+calls (the one opt-in exception is `--org`, which reads a GitHub organization's
+repositories instead of local folders), no telemetry, no model in the loop, so the result is reproducible: your
 laptop and CI agree.
 
 Repository discovery walks the complete relevant filesystem tree without a

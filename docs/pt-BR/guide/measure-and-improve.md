@@ -166,6 +166,43 @@ enviar por e-mail, anexar a um ticket ou abrir offline.
 harness-score --repos ~/work --teams times.json --history ./harness-history --html relatorio.html
 ```
 
+### Escanear uma organização inteira do GitHub {#org-mode}
+
+`harness-score --org acme` pontua todos os repositórios de uma organização (ou
+usuário) do GitHub sem clonar nada e imprime o mesmo relatório de equipe do
+`--repos`: distribuição de níveis, pontuação média e as correções de maior
+alcance. `--json`, `--md`, `--html`, `--teams`, `--history`, `--diff` e
+`--min-level` funcionam, e as pontuações coincidem com um scan local do mesmo commit.
+
+```bash
+export GITHUB_TOKEN=...                       # ou: gh auth login
+harness-score --org acme                      # repositórios públicos e privados que o token enxerga
+harness-score --org acme --html relatorio.html --history ./harness-history
+harness-score --org acme --org-cache ./.org-cache   # retomável: uma execução interrompida continua de onde parou
+```
+
+**Este é o único lugar em que o scanner usa a rede**, e só quando você passa
+`--org`; toda outra execução continua offline e o código de rede nem é carregado.
+O token é enviado apenas a `api.github.com` e `raw.githubusercontent.com`, e o
+scanner lê a lista de repositórios, cada árvore de arquivos e só os arquivos de
+que as verificações precisam. O token vem de `GITHUB_TOKEN`, `GH_TOKEN` ou de um
+`gh auth login` existente; nunca é aceito como argumento, impresso ou salvo. Sem
+token só há acesso a repositórios públicos, com o limite de 60 requisições por hora do GitHub.
+
+- **Quais repositórios.** Arquivados e forks são ignorados; use
+  `--include-archived` ou `--include-forks` para pontuá-los. Repositórios vazios também são ignorados.
+- **Limites de taxa.** Esperas curtas são feitas automaticamente. Quando o GitHub
+  pede uma espera longa, a execução para, lista o que não foi escaneado e sai com
+  código 2; com `--org-cache <dir>` (um JSON por repositório, indexado pelo commit),
+  rodar o mesmo comando de novo continua dali. Commits inalterados vêm do cache.
+- **Organizações grandes.** `--org-concurrency <n>` (padrão 4, máximo 16) define
+  quantos repositórios são pontuados em paralelo. Um repositório grande demais
+  para o GitHub listar de uma vez, ou que exija ler mais de 1.500 arquivos, é
+  informado como não escaneado (pontue-o localmente) e a execução sai com código 2.
+- **Limites.** `--config`, `--scope`, `--references` e `--conflicts` leem arquivos
+  locais e não existem com `--org`; o `.harness-score.json` de cada repositório é
+  respeitado e arquivos de harness do nível do usuário nunca são lidos.
+
 ### Acompanhar pontuação no tempo {#diff-mode}
 
 `--diff <file>` compara o scan atual contra relatório baseline salvo de

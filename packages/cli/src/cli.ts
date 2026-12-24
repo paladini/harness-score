@@ -51,6 +51,8 @@ Usage:
   harness-score [path] [options]
   harness-score <path> <path> [...] [options]   Team mode: scan several repositories
   harness-score --repos <dir> [options]         Team mode: scan every Git repository in <dir>
+  harness-score --org <name> [options]          Team mode: scan every repository of a GitHub organization
+                                                (the one option that uses the network; no cloning)
 
 Init (generate missing harness files from facts read in the repo):
   harness-score init [path] [--write] [--force] [--json]
@@ -77,6 +79,12 @@ Options:
   --config <file>      Load scan configuration from a JSON file
   --scope <scopes>     Include global harness scopes: user, system (comma-separated)
   --gate <mode>        Score used for --min-level: maturity (repo-only, default) or effective
+  --org <name>         Team mode over a GitHub organization (or user) without cloning. Opt-in network
+                       use, the only one: reads the repository list, file trees and the files the
+                       checks need from GitHub. Token from GITHUB_TOKEN, GH_TOKEN or \`gh auth login\`
+                       (never an argument). Archived repositories and forks are skipped unless
+                       --include-archived / --include-forks. --org-cache <dir> saves each result
+                       so a stopped run resumes; --org-concurrency <n> sets parallel repositories (default 4)
   --repos <dir>        Team mode: scan each Git repository directly inside <dir> and print one
                        summary (levels, average score, fixes that help the most repositories).
                        Repeatable; combines with paths. --json and --md print the team report;
@@ -97,7 +105,7 @@ Configuration file (optional): .harness-score.json in the scan root.
 See the guide: https://paladini.github.io/harness-score/guide/measure-and-improve
 
 The scan is 100% deterministic: filesystem reads and parsing only.
-No LLM calls, no network, no telemetry.
+No LLM calls, no telemetry, no network (except when you pass --org).
 
 Guide: https://paladini.github.io/harness-score/
 `;
@@ -123,6 +131,11 @@ interface Args {
   history: string | null;
   teams: string | null;
   html: string | null;
+  org: string | null;
+  includeArchived: boolean;
+  includeForks: boolean;
+  orgCache: string | null;
+  orgConcurrency: number;
 }
 
 /** `owner/repo` from .git/config origin, read locally; null when absent or not GitHub. */
@@ -160,6 +173,11 @@ function parseArgs(argv: string[]): Args {
     history: null,
     teams: null,
     html: null,
+    org: null,
+    includeArchived: false,
+    includeForks: false,
+    orgCache: null,
+    orgConcurrency: 4,
   };
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i]!;
@@ -208,6 +226,32 @@ function parseArgs(argv: string[]): Args {
       case '--badge-snippet':
         args.badgeSnippet = true;
         break;
+      case '--org': {
+        const value = argv[++i];
+        if (!value) return fail('--org requires a GitHub organization or user name');
+        args.org = value;
+        break;
+      }
+      case '--include-archived':
+        args.includeArchived = true;
+        break;
+      case '--include-forks':
+        args.includeForks = true;
+        break;
+      case '--org-cache': {
+        const value = argv[++i];
+        if (!value) return fail('--org-cache requires a directory');
+        args.orgCache = value;
+        break;
+      }
+      case '--org-concurrency': {
+        const value = Number(argv[++i]);
+        if (!Number.isInteger(value) || value < 1 || value > 16) {
+          return fail('--org-concurrency must be an integer from 1 to 16');
+        }
+        args.orgConcurrency = value;
+        break;
+      }
       case '--repos': {
         const value = argv[++i];
         if (!value) return fail('--repos requires a directory');
@@ -278,6 +322,20 @@ function parseArgs(argv: string[]): Args {
     }
   }
   if (args.roots.length > 0) args.root = args.roots[args.roots.length - 1]!;
+  if (args.org !== null) {
+    if (args.roots.length > 0 || args.repoDirs.length > 0)
+      fail('--org cannot be combined with paths or --repos');
+    for (const [flag, used] of [
+      ['--config', args.configPath !== null],
+      ['--scope', args.scopeFlags !== null],
+      ['--references', args.references],
+      ['--conflicts', args.conflicts],
+    ] as const) {
+      if (used) fail(`${flag} is not supported with --org (it reads local files)`);
+    }
+  } else if (args.includeArchived || args.includeForks || args.orgCache !== null) {
+    fail('--include-archived, --include-forks and --org-cache need --org');
+  }
   return args;
 }
 
@@ -331,7 +389,7 @@ function todayUtc(): string {
 }
 
 /** Run team mode and return its exit code; the caller sets process.exitCode so piped output is flushed. */
-function runTeam(args: Args): number {
+function runTeam(args: Args, remote: Array<{ path: string; report: Report }> = []): number {
   if (args.badge !== null) fail('--badge describes one repository; it cannot be combined with team mode');
   if (args.card !== null) fail('--card describes one repository; it cannot be combined with team mode');
   const paths: string[] = [...args.roots];
@@ -343,7 +401,7 @@ function runTeam(args: Args): number {
     paths.push(...found);
   }
   const seen = new Set<string>();
-  const entries: Array<{ path: string; report: Report }> = [];
+  const entries: Array<{ path: string; report: Report }> = [...remote];
   for (const repoPath of paths) {
     const abs = path.resolve(repoPath);
     if (seen.has(abs)) continue;
@@ -606,7 +664,33 @@ if (rawArgv[0] === 'init') {
   runInit(rawArgv.slice(1));
 } else {
   const args = parseArgs(rawArgv);
-  if (args.repoDirs.length > 0 || args.roots.length > 1) {
+  if (args.org !== null) {
+    // Loaded only for --org: every other run stays free of network code.
+    const { OrgError, scanOrganization } = await import('./org/index.js');
+    let scanned: Awaited<ReturnType<typeof scanOrganization>>;
+    try {
+      scanned = await scanOrganization({
+        org: args.org,
+        includeArchived: args.includeArchived,
+        includeForks: args.includeForks,
+        cacheDir: args.orgCache,
+        concurrency: args.orgConcurrency,
+        config: { gate: args.gate, enforceMinLevel: args.enforceMinLevel },
+        onProgress: (message) => {
+          if (!args.quiet) process.stderr.write(`harness-score: ${message}\n`);
+        },
+      });
+    } catch (error) {
+      if (error instanceof OrgError) fail(`--org: ${error.message}`);
+      throw error;
+    }
+    for (const failure of scanned.failed) {
+      process.stderr.write(`harness-score: ${failure.repo}: not scanned: ${failure.message}\n`);
+    }
+    if (scanned.entries.length === 0) fail(`--org: no repository of ${args.org} could be scored`);
+    const code = runTeam(args, scanned.entries);
+    process.exitCode = scanned.incomplete ? 2 : code;
+  } else if (args.repoDirs.length > 0 || args.roots.length > 1) {
     process.exitCode = runTeam(args);
   } else {
     runSingle(args);

@@ -163,6 +163,45 @@ open it offline.
 harness-score --repos ~/work --teams teams.json --history ./harness-history --html report.html
 ```
 
+### Scanning a whole GitHub organization {#org-mode}
+
+`harness-score --org acme` scores every repository of a GitHub organization (or
+user) without cloning anything, then prints the same team report as `--repos`:
+the level spread, the average score and the fixes with the widest reach.
+`--json`, `--md`, `--html`, `--teams`, `--history`, `--diff` and `--min-level`
+all work, and the scores match a local scan of the same commit.
+
+```bash
+export GITHUB_TOKEN=...                       # or: gh auth login
+harness-score --org acme                      # public and private repositories the token can see
+harness-score --org acme --html report.html --history ./harness-history
+harness-score --org acme --org-cache ./.org-cache   # resumable: a stopped run continues where it stopped
+```
+
+**This is the one place the scanner uses the network**, and only when you pass
+`--org`; every other run stays offline, and the network code is not even loaded.
+It sends the token to `api.github.com` and `raw.githubusercontent.com` only, and
+reads the repository list, each file tree and just the files the checks need.
+The token comes from `GITHUB_TOKEN`, `GH_TOKEN` or an existing `gh auth login`;
+it is never accepted as an argument, printed or saved. Without a token only
+public repositories are reachable, at GitHub's 60 requests per hour.
+
+- **Which repositories.** Archived repositories and forks are skipped; add
+  `--include-archived` or `--include-forks` to score them. Empty repositories
+  are skipped too.
+- **Rate limits.** Short waits are taken automatically. When GitHub asks for a
+  long wait, the run stops, prints what was not scanned and exits 2; with
+  `--org-cache <dir>` (one JSON file per repository, keyed by commit) running the
+  same command again continues from there. Unchanged commits are answered from
+  the cache.
+- **Large organizations.** `--org-concurrency <n>` (default 4, at most 16) sets
+  how many repositories are scored in parallel. A repository too large for
+  GitHub to list in one request, or needing more than 1,500 files read, is
+  reported as not scanned (score it locally) and the run exits 2.
+- **Limits.** `--config`, `--scope`, `--references` and `--conflicts` read local
+  files and are not available with `--org`; a repository's own
+  `.harness-score.json` is honored, and user-level harness files are never read.
+
 ### Tracking score over time {#diff-mode}
 
 `--diff <file>` compares the current scan against a baseline report saved

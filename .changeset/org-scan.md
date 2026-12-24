@@ -1,0 +1,5 @@
+---
+'harness-score': minor
+---
+
+New `--org <name>` scores every repository of a GitHub organization (or user) without cloning: `harness-score --org acme`. It prints the same team report as `--repos`, and `--json`, `--md`, `--html`, `--teams`, `--history`, `--diff` and `--min-level` work with it. Scores match a local scan of the same commit, because it runs the same scanner on the file tree and only the files the checks need, read from GitHub. This is the only option that uses the network and it is opt-in: nothing else changes, and the network code is not loaded without `--org`. The token comes from `GITHUB_TOKEN`, `GH_TOKEN` or `gh auth login` (never an argument), is sent only to GitHub hosts and is never printed or saved. Archived repositories and forks are skipped unless `--include-archived` / `--include-forks`; short rate limits are waited out, long ones stop the run cleanly, and `--org-cache <dir>` makes a stopped run resume. `--org-concurrency <n>` sets how many repositories are scored at once.
