@@ -2076,6 +2076,22 @@ describe('sensor checks', () => {
     expect(await passes('SNS-04', { 'deps/lib/lib.csproj': '' })).toBe(false);
   });
 
+  test('Make and autotools C projects earn type and test credit', async () => {
+    const c = { 'src/a.c': '', 'src/b.c': '', 'src/c.c': '' };
+    expect(await passes('SNS-03', { Makefile: 'all:', ...c })).toBe(true);
+    expect(await passes('SNS-01', { Makefile: 'all:\ncheck:\n\t./run', ...c })).toBe(true);
+    expect(await passes('SNS-01', { Makefile: 'all:', ...c })).toBe(false);
+    expect(await passes('SNS-01', { 'Makefile.am': 'TESTS = t1', 'configure.ac': '', ...c })).toBe(true);
+    // a Makefile used as a task runner in a JavaScript repo, even with a few native sources, is not a C repo
+    expect(await passes('SNS-03', { Makefile: 'test:\n\tnpm test', 'package.json': '{}', ...c })).toBe(false);
+    expect(await passes('SNS-01', { Makefile: 'test:\n\tpytest', 'pyproject.toml': '', ...c })).toBe(false);
+    // too few sources, and vendored sources
+    expect(await passes('SNS-03', { Makefile: 'all:', 'a.c': '' })).toBe(false);
+    expect(
+      await passes('SNS-03', { Makefile: 'all:', 'deps/x/a.c': '', 'deps/x/b.c': '', 'deps/x/c.c': '' }),
+    ).toBe(false);
+  });
+
   test('C/C++ sensors ignore vendored dependency trees', async () => {
     expect(
       await passes('SNS-01', {
