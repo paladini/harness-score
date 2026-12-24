@@ -8,4 +8,4 @@
 - SNS-01 passes on a `check:`, `test:`, `tests:` or `unittest:` target in the root Makefile, or `TESTS =` / `check-local:` in `Makefile.am`.
 - SNS-03 gives the usual compiler-enforced credit to these projects, as for CMake projects.
 
-- **Scores:** C repositories using Make or autotools can gain up to 8 points in Sensors & Feedback (jq 28% to 37%, Redis 30% to 40%, zstd 31% to 37%, Lua 16% to 20%). No repository loses points.
+- **Scores:** C repositories using Make or autotools can gain up to 8 points in Sensors & Feedback (measured against 1.16.0: jq 30% to 37% and Redis 34% to 40%, both including the other corrections in this release, zstd 31% to 37%, Lua 16% to 20%). No repository loses points.
