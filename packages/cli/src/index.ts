@@ -66,3 +66,5 @@ export function score(root: string, options: ScoreOptions = {}): Report {
   const config = resolveScanConfig(rootAbs, options);
   return buildReport(rootAbs, config, { references: options.references, conflicts: options.conflicts });
 }
+export type { TeamCheckReachDelta, TeamDiff, TeamRepoChange, TeamRepoDelta } from './team-diff.js';
+export { computeTeamDiff, looksLikeTeamReport } from './team-diff.js';
