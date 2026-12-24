@@ -109,7 +109,10 @@ harness-score --repos ~/work --json           # aggregate JSON
 harness-score --repos ~/work --min-level 2    # exit 1 if any repo is below L2
 ```
 
-Each repository keeps its own `.harness-score.json`. Full details:
+Each repository keeps its own `.harness-score.json`. A legacy repository can set
+`"reportOnly": true` there to stay in the report and the averages without failing
+`--min-level`; `--enforce-min-level` ignores that setting
+([details](https://paladini.github.io/harness-score/guide/measure-and-improve#report-only)). Full details:
 **[Team mode guide](https://paladini.github.io/harness-score/guide/measure-and-improve#team-mode)**.
 
 ## Works with your AI coding tool

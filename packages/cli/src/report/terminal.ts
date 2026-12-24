@@ -3,7 +3,12 @@ import { toolDisplayName } from '../harness/registry.js';
 import { label, referenceOverview } from '../references/format.js';
 import { checkIsScored } from '../score.js';
 import type { CheckResult, ReferenceReport, Report } from '../types.js';
-import { formatIncompleteReason, reportScopeIsComplete, reportVerdict } from '../verdict.js';
+import {
+  formatEnforcement,
+  formatIncompleteReason,
+  reportScopeIsComplete,
+  reportVerdict,
+} from '../verdict.js';
 
 const useColor = process.stdout.isTTY === true && process.env.NO_COLOR === undefined;
 
@@ -237,6 +242,8 @@ export function renderTerminal(report: Report, diff?: ReportDiff | null): string
   if (report.gate === 'effective' && effectiveDiffers(report)) {
     lines.push(dim('  Gate: effective (--min-level uses the effective score)'));
   }
+  const enforcement = formatEnforcement(report.enforcement);
+  if (enforcement) lines.push(yellow(`  Minimum level: ${enforcement}`));
   const detected = report.detectedHarnesses ?? [];
   if (detected.length > 0) {
     lines.push(dim(`  Detected: ${detected.map(toolDisplayName).join(', ')}`));

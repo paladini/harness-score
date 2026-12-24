@@ -40,6 +40,8 @@ export interface HarnessScoreConfig {
   extends: string[];
   /** Per-check-ID severity override, applied after every preset in `extends`. */
   rules: Record<string, Severity>;
+  /** When true, a level below `--min-level` is reported but does not fail the run. */
+  reportOnly?: boolean;
 }
 
 /** Configuration after defaults and command-line overrides have been applied. */
@@ -55,6 +57,10 @@ export interface ResolvedScanConfig {
   effectiveScopes: Array<'repo' | 'user' | 'system' | string>;
   extends: string[];
   rules: Record<string, Severity>;
+  /** The configuration in use declares `reportOnly: true`. */
+  reportOnly?: boolean;
+  /** The caller enforces `--min-level` even when the configuration declares `reportOnly`. */
+  enforceMinLevel?: boolean;
 }
 
 /** Default configuration when the repository supplies no overrides. */
@@ -83,7 +89,7 @@ export const PRESET_REGISTRY: Record<string, Record<string, Severity>> = {
   ),
 };
 
-const ALLOWED_TOP_KEYS = new Set(['scan', 'scopes', 'extraRoots', 'gate', 'extends', 'rules']);
+const ALLOWED_TOP_KEYS = new Set(['scan', 'scopes', 'extraRoots', 'gate', 'extends', 'rules', 'reportOnly']);
 const ALLOWED_SCOPE_KEYS = new Set(['user', 'system']);
 const ALLOWED_SCAN_KEYS = new Set(['includePaths']);
 const VALID_SEVERITIES = new Set(['off', 'error']);
@@ -104,6 +110,8 @@ export interface CliConfigOverrides {
   /** When set, replaces config-file scope toggles. */
   scopeFlags?: ScopeFlag[] | null;
   gate?: GateMode | null;
+  /** Enforce the minimum level even when the configuration declares `reportOnly`. */
+  enforceMinLevel?: boolean;
 }
 
 function configError(message: string): never {
@@ -113,6 +121,11 @@ function configError(message: string): never {
 function parseGate(value: unknown, source: string): GateMode {
   if (value === 'maturity' || value === 'effective') return value;
   configError(`${source}: gate must be "maturity" or "effective"`);
+}
+
+function parseReportOnly(value: unknown, source: string): boolean {
+  if (typeof value !== 'boolean') configError(`${source}: reportOnly must be a boolean`);
+  return value;
 }
 
 function parseScopes(value: unknown, source: string): HarnessScoreConfig['scopes'] {
@@ -271,6 +284,7 @@ export function parseConfigObject(raw: unknown, source: string): HarnessScoreCon
     gate: obj.gate === undefined ? 'maturity' : parseGate(obj.gate, source),
     extends: parseExtends(obj.extends, source),
     rules: parseRules(obj.rules, source),
+    ...(obj.reportOnly !== undefined && { reportOnly: parseReportOnly(obj.reportOnly, source) }),
   };
 }
 
@@ -384,5 +398,7 @@ export function resolveScanConfig(repoRoot: string, overrides: CliConfigOverride
     effectiveScopes,
     extends: base.extends,
     rules: base.rules,
+    reportOnly: base.reportOnly === true,
+    enforceMinLevel: overrides.enforceMinLevel === true,
   };
 }

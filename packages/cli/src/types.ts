@@ -178,6 +178,14 @@ export interface PresetInfo {
   resolved: Array<{ id: string; severity: Severity; source: string }>;
 }
 
+/** How a minimum level applies to a repository whose configuration declares `reportOnly: true`. */
+export interface EnforcementInfo {
+  /** False when a level below the minimum must not fail the run. */
+  enforced: boolean;
+  /** `report-only`: the declaration applies. `report-only-overridden`: `--enforce-min-level` won. */
+  reason: 'report-only' | 'report-only-overridden';
+}
+
 /** Complete scan report, including repository and effective snapshots. */
 export interface Report {
   tool: { name: string; version: string };
@@ -190,6 +198,8 @@ export interface Report {
   scopes: { maturity: ['repo']; effective: Array<'repo' | 'user' | 'system' | string> };
   /** Which score `--min-level` and CI gates use. */
   gate: GateMode;
+  /** Present only when the configuration declares `reportOnly: true`; absent means enforced. */
+  enforcement?: EnforcementInfo;
   /** Absolute paths resolved for non-repo scopes (informational). */
   resolvedRoots?: Array<{ scope: string; absPath: string }>;
   /** Tool IDs with at least one harness artifact detected in the repo (informational). */

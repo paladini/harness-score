@@ -246,6 +246,39 @@ jobs:
           test ! -e "$ROOT/incomplete-report.md"
           test "$(node -p "require('$ROOT/harness-report.json').verdicts.maturity.status")" = "incomplete"
           test "$(node -p "require('$ROOT/harness-report.json').verdicts.maturity.reasons[0].code")" = "unreadable-directory"
+      - name: Prepare report-only smoke fixture
+        shell: bash
+        run: |
+          cp -R fixtures/level-0 "$RUNNER_TEMP/harness-action-report-only"
+          printf '{ "reportOnly": true }\n' > "$RUNNER_TEMP/harness-action-report-only/.harness-score.json"
+      - name: Report-only repository passes below the minimum
+        id: action-report-only
+        uses: ./
+        with:
+          version: 'file:${{ github.workspace }}/packages/cli'
+          working-directory: ${{ runner.temp }}/harness-action-report-only
+          min-level: '2'
+      - name: Forced enforcement rejects the report-only repository
+        id: action-report-only-forced
+        continue-on-error: true
+        uses: ./
+        with:
+          version: 'file:${{ github.workspace }}/packages/cli'
+          working-directory: ${{ runner.temp }}/harness-action-report-only
+          min-level: '2'
+          enforce-min-level: 'true'
+      - name: Verify report-only and forced enforcement results
+        shell: bash
+        env:
+          HS_LEVEL: ${{ steps.action-report-only.outputs.level }}
+          HS_ENFORCED: ${{ steps.action-report-only.outputs.enforced }}
+          HS_FORCED_OUTCOME: ${{ steps.action-report-only-forced.outcome }}
+          HS_FORCED_ENFORCED: ${{ steps.action-report-only-forced.outputs.enforced }}
+        run: |
+          test "$HS_LEVEL" = "0"
+          test "$HS_ENFORCED" = "false"
+          test "$HS_FORCED_OUTCOME" = "failure"
+          test "$HS_FORCED_ENFORCED" = "true"
       - name: Consumer-facing type packaging check (typecheck:consumer)
         run: npm run typecheck:consumer -w harness-score
       - name: Published types match runtime exports (attw)

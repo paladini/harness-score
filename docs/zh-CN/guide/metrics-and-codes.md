@@ -157,6 +157,7 @@
 | `gate` | `"maturity"` \| `"effective"` | `"maturity"` | `--min-level` 使用的分数 |
 | `extends` | `string[]` | `[]` | 要应用的具名 preset（见下文） |
 | `rules` | `Record<checkId, severity>` | `{}` | 按 check 的 severity override，应用于 `extends` 中每个 preset 之后 |
+| `reportOnly` | boolean | `false` | 为 `true` 时，低于 `--min-level` 的等级只会写入报告，不会导致运行失败。参见[仅报告的仓库](./measure-and-improve#report-only) |
 
 优先级：**CLI 标志 → Action 输入 → 配置文件 → 默认值**。`scan.includePaths`、`extends` 和 `rules` 在配置文件中设置；可用 `--config <path>` 指向定义这些选项的 `.harness-score.json`。GitHub Action 读取同一配置文件。
 
@@ -198,6 +199,7 @@ untracked 和 ignored 文件。仓库扫描中的 `file-count-limit` 表示 1,00
 | `--scope user` | 启用 user scope（逗号分隔：`user`、`system`） |
 | `--gate maturity\|effective` | `--min-level` 使用的分数 |
 | `--min-level <0-4>` | 完整 gated 分数低于等级时 exit 1；gate 选择的 snapshot 不完整时 exit 2 |
+| `--enforce-min-level` | 即使配置设置了 `reportOnly`，也强制执行 `--min-level` |
 | `--json` | 完整报告，含 `scopes`、`gate`、`effective` 与 `verdicts` |
 | `--references` | 同时检查 `AGENTS.md`、规则、skills 与 specs 中写出的文件、目录、glob 与锚点引用。仅供参考：不会改变分数、等级或 exit code。规则见 [`REFERENCE-CHECK.md`](https://github.com/paladini/harness-score/blob/main/packages/cli/REFERENCE-CHECK.md) |
 
@@ -210,8 +212,9 @@ untracked 和 ignored 文件。仓库扫描中的 `file-count-limit` 表示 1,00
 | `gate` | `maturity` | 传递 `--gate` |
 | `config` | `''` | 设置时传递 `--config` |
 | `min-level` | `0` | gated 分数低于等级时失败 |
+| `enforce-min-level` | `false` | 为 `true` 时传递 `--enforce-min-level` |
 
-Outputs：`level`、`level-name`、`percent`（maturity）；`effective-level`、`effective-percent`。
+Outputs：`level`、`level-name`、`percent`（maturity）；`effective-level`、`effective-percent`。`enforced` 在 `reportOnly` 生效时为 `false`，其他情况为 `true`。
 Action 仅在 maturity 完整时发布 maturity outputs、badge 和报告，仅在 effective 完整时发布 effective outputs。若只有 effective 不完整，`gate: maturity` 可在给出警告后通过；`gate: effective` 返回 exit 2。Maturity 不完整时不发布 maturity outputs、badge、报告或 PR comment。
 
 ## 报告 JSON 字段（稳定）
@@ -222,6 +225,7 @@ Action 仅在 maturity 完整时发布 maturity outputs、badge 和报告，仅�
 | `scopes.maturity` | 始终 `["repo"]` |
 | `scopes.effective` | 如 `["repo"]`、`["repo","user"]` |
 | `gate` | `"maturity"` 或 `"effective"` |
+| `enforcement` | 可选；仅当配置设置了 `reportOnly: true` 时出现。结构为 `{ enforced, reason }`，`reason` 为 `"report-only"` 或 `"report-only-overridden"`。缺少该字段表示强制执行。团队报告在每个 `repos[]` 条目中包含它 |
 | `resolvedRoots` | overlay 的可选 `{ scope, absPath }` 列表 |
 | `level`、`score`、`dimensions`、`checks` | **maturity** 快照 |
 | `preset` | `{ extends, rules, resolved }` — 本次 scan 实际应用的团队定制；`resolved` 只列出 severity 不同于默认值的 checks |

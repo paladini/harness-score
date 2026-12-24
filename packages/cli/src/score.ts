@@ -219,6 +219,11 @@ export function buildReportFromContext(
     verdicts: { maturity: maturityVerdict, effective: effectiveVerdict },
     scopes: { maturity: ['repo'], effective: config.effectiveScopes },
     gate: config.gate,
+    ...(config.reportOnly === true && {
+      enforcement: config.enforceMinLevel
+        ? { enforced: true, reason: 'report-only-overridden' as const }
+        : { enforced: false, reason: 'report-only' as const },
+    }),
     resolvedRoots: resolvedRoots && resolvedRoots.length > 0 ? resolvedRoots : undefined,
     detectedHarnesses: maturity.detectedHarnesses,
     level: maturity.level,

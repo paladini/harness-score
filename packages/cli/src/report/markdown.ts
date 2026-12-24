@@ -3,7 +3,12 @@ import { toolDisplayName } from '../harness/registry.js';
 import { label, referenceOverview } from '../references/format.js';
 import { checkIsScored } from '../score.js';
 import type { CheckResult, ReferenceReport, Report } from '../types.js';
-import { formatIncompleteReason, reportScopeIsComplete, reportVerdict } from '../verdict.js';
+import {
+  formatEnforcement,
+  formatIncompleteReason,
+  reportScopeIsComplete,
+  reportVerdict,
+} from '../verdict.js';
 
 function signed(n: number): string {
   return n > 0 ? `+${n}` : `${n}`;
@@ -165,6 +170,8 @@ export function renderMarkdown(report: Report, diff?: ReportDiff | null): string
     lines.push(`**Effective scopes:** ${report.scopes.effective.join(', ')}`);
   }
   lines.push(`**Gate:** ${report.gate}`);
+  const enforcement = formatEnforcement(report.enforcement);
+  if (enforcement) lines.push(`**Minimum level:** ${enforcement}`);
   const detected = report.detectedHarnesses ?? [];
   if (detected.length > 0) {
     lines.push(`**Detected harnesses:** ${detected.map(toolDisplayName).join(', ')}`);

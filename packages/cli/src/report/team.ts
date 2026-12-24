@@ -1,5 +1,5 @@
 import { toolDisplayName } from '../harness/registry.js';
-import type { TeamReport } from '../team.js';
+import type { TeamReport, TeamRepoSummary } from '../team.js';
 
 const useColor = process.stdout.isTTY === true && process.env.NO_COLOR === undefined;
 const paint = (code: string) => (text: string) => (useColor ? `\u001b[${code}m${text}\u001b[0m` : text);
@@ -13,6 +13,29 @@ function pad(text: string, width: number): string {
 
 function tools(ids: string[]): string {
   return ids.length === 0 ? '-' : ids.map((id) => toolDisplayName(id)).join(', ');
+}
+
+/** Marker shown next to a repository that declares `reportOnly`. */
+function enforcementMark(repo: TeamRepoSummary): string {
+  if (!repo.enforcement) return '';
+  return repo.enforcement.enforced ? ' (report-only overridden)' : ' (report-only)';
+}
+
+/** Summary sentences that explain the markers, one per policy in use. */
+function enforcementNotes(team: TeamReport): string[] {
+  const declared = team.repos.filter((repo) => repo.enforcement);
+  const advisory = declared.filter((repo) => !repo.enforcement?.enforced).length;
+  const forced = declared.length - advisory;
+  const notes: string[] = [];
+  if (advisory > 0) {
+    notes.push(
+      `Report-only: ${advisory} (scan configuration sets reportOnly; the minimum level is not enforced)`,
+    );
+  }
+  if (forced > 0) {
+    notes.push(`Report-only overridden: ${forced} (enforced by --enforce-min-level)`);
+  }
+  return notes;
 }
 
 /** Render a team report for the terminal. */
@@ -33,7 +56,7 @@ export function renderTeamTerminal(team: TeamReport): string {
   for (const repo of team.repos) {
     const score = scoreText(repo);
     const level = repo.complete ? `L${repo.level.index}` : 'n/a';
-    const line = `  ${pad(repo.name, nameWidth)}${pad(level, 7)}${pad(score, scoreWidth)}${tools(repo.detectedHarnesses)}`;
+    const line = `  ${pad(repo.name, nameWidth)}${pad(level, 7)}${pad(score, scoreWidth)}${tools(repo.detectedHarnesses)}${enforcementMark(repo)}`;
     lines.push(repo.complete ? line : yellow(`${line}  (incomplete scan)`));
   }
   lines.push('');
@@ -48,6 +71,7 @@ export function renderTeamTerminal(team: TeamReport): string {
       yellow(`  ${summary.repoCount - summary.completeCount} incomplete scan(s) left out of the summary.`),
     );
   }
+  for (const note of enforcementNotes(team)) lines.push(yellow(`  ${note}`));
   if (summary.harnesses.length > 0) {
     lines.push(`  Tools: ${summary.harnesses.map((h) => `${toolDisplayName(h.id)} ${h.repos}`).join(' · ')}`);
   }
@@ -82,7 +106,7 @@ export function renderTeamMarkdown(team: TeamReport): string {
   for (const repo of team.repos) {
     const level = repo.complete ? `L${repo.level.index} ${repo.level.name}` : 'incomplete scan';
     out.push(
-      `| ${cell(repo.name)} | ${cell(level)} | ${repo.score.earned}/${repo.score.max} (${repo.score.percent}%) | ${cell(tools(repo.detectedHarnesses))} |`,
+      `| ${cell(repo.name)} | ${cell(level + enforcementMark(repo))} | ${repo.score.earned}/${repo.score.max} (${repo.score.percent}%) | ${cell(tools(repo.detectedHarnesses))} |`,
     );
   }
   out.push('');
@@ -94,6 +118,7 @@ export function renderTeamMarkdown(team: TeamReport): string {
   if (summary.completeCount < summary.repoCount) {
     out.push(`- Incomplete scans left out: ${summary.repoCount - summary.completeCount}`);
   }
+  for (const note of enforcementNotes(team)) out.push(`- ${note}`);
   if (summary.harnesses.length > 0) {
     out.push(`- Tools: ${summary.harnesses.map((h) => `${toolDisplayName(h.id)} (${h.repos})`).join(', ')}`);
   }

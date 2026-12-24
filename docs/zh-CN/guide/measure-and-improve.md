@@ -109,7 +109,7 @@ harness-score --repos ~/work --json           # 汇总 JSON
 harness-score --repos ~/work --min-level 2    # 任一仓库低于 L2 时以 1 退出
 ```
 
-每个仓库保留自己的 `.harness-score.json`。`--diff` 和 `--badge` 只描述单个仓库，
+每个仓库保留自己的 `.harness-score.json`，也可以在其中声明为[仅报告](#report-only)。`--diff` 和 `--badge` 只描述单个仓库，
 在团队模式下不可用。不完整的扫描会列出，但不计入汇总，且运行以 2 退出。
 
 ### 随时间跟踪分数 {#diff-mode}
@@ -159,6 +159,55 @@ Harness 会静默退化 — 有人在清理时删掉 `hooks.json`，规则文件
     min-level: '3'
     badge: 'harness-badge.svg'
 ```
+
+### 仅报告的仓库 {#report-only}
+
+遗留仓库的等级可能低于你对新服务的最低要求。如果想让它留在报告里、又不让 CI
+失败，请在该仓库自己的 `.harness-score.json` 中声明：
+
+```json
+{ "reportOnly": true }
+```
+
+该仓库仍会被扫描、评分、列出，并计入团队平均值。唯一的变化是：即使等级低于
+`--min-level`，它也不会再导致运行失败。终端、Markdown 和 JSON 报告以及 Action
+的作业摘要都会说明最低等级未强制执行及其原因。
+
+假设最低等级为 L2，有一个声明了 `reportOnly` 的 L0 遗留仓库和一个新服务：
+
+| 扫描方式 | 新服务为 L1 | 新服务为 L2 |
+|---|---|---|
+| 团队扫描 | exit 1，仅将新服务列为未达标 | exit 0 |
+| 团队扫描加 `--enforce-min-level` | exit 1，两者都列出 | exit 1，列出遗留仓库 |
+| 单独扫描遗留仓库 | exit 0 | exit 0 |
+| 单独扫描新服务 | exit 1 | exit 0 |
+
+配置无效、用法错误或 gate 所选扫描不完整时，仍以 2 退出。
+
+```yaml
+# 团队扫描：遗留仓库照常列出，新服务必须达到 L2
+- run: npx -y harness-score@1.17.0 --repos ./checkouts --min-level 2 --md team.md
+
+# 或者在每个仓库中使用 Action
+- uses: paladini/harness-score@v1
+  with:
+    min-level: '2'
+    # enforce-min-level: 'true'   # 忽略 reportOnly
+```
+
+**由谁决定。** 优先级最高的是 `--enforce-min-level`（Action 输入
+`enforce-min-level`），其次是 `--config` 指定的文件，最后是仓库自己的文件。显式的
+`--config` 会完全取代仓库的文件：其中没有 `reportOnly` 时，对所有被扫描的仓库都强制执行；
+有则对所有仓库都不强制。
+
+**治理。** 任何能修改 `.harness-score.json` 的人都可以豁免该仓库，甚至可以在正被检查的
+pull request 中这样做。请要求对该文件进行审查（例如使用 `CODEOWNERS`），或在 pull request
+无法修改的 workflow 中设置 `--enforce-min-level`。
+
+**升级顺序。** `reportOnly` 需要 harness-score 1.17.0 或更高版本。旧版本会拒绝未知键并以 2
+退出，因此请先升级所有扫描该仓库的 CLI 和 Action 固定版本，再提交这个键。如果旧版 Action
+通过 `version` 运行新版 CLI，它会忽略该声明，继续强制执行最低等级。
+`enforce-min-level: 'true'` 同样需要 1.17.0 或更高版本。
 
 ## 展示成熟度 {#show-your-maturity}
 

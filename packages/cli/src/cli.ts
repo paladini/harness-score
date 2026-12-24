@@ -23,7 +23,13 @@ import { renderTerminal } from './report/terminal.js';
 import { buildReport, TOOL_VERSION } from './score.js';
 import { buildTeamReport, discoverRepositories, type TeamReport } from './team.js';
 import type { Report } from './types.js';
-import { formatIncompleteReason, reportScopeIsComplete, reportVerdict } from './verdict.js';
+import {
+  formatEnforcement,
+  formatIncompleteReason,
+  minLevelIsEnforced,
+  reportScopeIsComplete,
+  reportVerdict,
+} from './verdict.js';
 
 const HELP = `harness-score — deterministic harness-maturity scanner for AI-assisted repositories
 
@@ -37,6 +43,8 @@ Options:
   --md <file|->        Write a markdown report to <file> (or stdout with "-")
   --badge <file>       Write an SVG maturity badge to <file>
   --min-level <0-4>    Exit with code 1 when the gated score is below <n> (CI gate)
+  --enforce-min-level  Apply --min-level even to repositories whose configuration sets
+                       "reportOnly": true (by default those are reported but do not fail)
   --diff <file>        Compare against a baseline report (a previous --json output)
   --config <file>      Load scan configuration from a JSON file
   --scope <scopes>     Include global harness scopes: user, system (comma-separated)
@@ -44,7 +52,7 @@ Options:
   --repos <dir>        Team mode: scan each Git repository directly inside <dir> and print one
                        summary (levels, average score, fixes that help the most repositories).
                        Repeatable; combines with paths. --json and --md print the team report;
-                       --min-level fails when any repository is below <n>
+                       --min-level fails when any repository is below <n>, except those set to reportOnly
   --references         Also check the file, directory, glob and anchor references written in
                        AGENTS.md, rules, skills and specs (informational: never changes the
                        score, the level or the exit code)
@@ -52,7 +60,7 @@ Options:
   --version            Print version
   --help               Show this help
 
-Exit codes: 0 complete/pass, 1 complete scan below --min-level, 2 invalid usage or incomplete gated scan.
+Exit codes: 0 complete/pass (or report-only), 1 complete scan below --min-level, 2 invalid usage or incomplete gated scan.
 
 Configuration file (optional): .harness-score.json in the scan root.
 See the guide: https://paladini.github.io/harness-score/guide/measure-and-improve
@@ -71,6 +79,7 @@ interface Args {
   md: string | null;
   badge: string | null;
   minLevel: number | null;
+  enforceMinLevel: boolean;
   diff: string | null;
   quiet: boolean;
   configPath: string | null;
@@ -88,6 +97,7 @@ function parseArgs(argv: string[]): Args {
     md: null,
     badge: null,
     minLevel: null,
+    enforceMinLevel: false,
     diff: null,
     quiet: false,
     configPath: null,
@@ -110,6 +120,9 @@ function parseArgs(argv: string[]): Args {
         break;
       case '--json':
         args.json = true;
+        break;
+      case '--enforce-min-level':
+        args.enforceMinLevel = true;
         break;
       case '--references':
         args.references = true;
@@ -220,7 +233,7 @@ function incompleteRequestedScopes(report: Report): Array<'maturity' | 'effectiv
 
 function gateExitCode(report: Report, minLevel: number | null): 0 | 1 | 2 {
   if (!reportScopeIsComplete(report, report.gate)) return 2;
-  if (minLevel !== null && gatedLevel(report).index < minLevel) return 1;
+  if (minLevel !== null && minLevelIsEnforced(report) && gatedLevel(report).index < minLevel) return 1;
   return 0;
 }
 
@@ -249,6 +262,7 @@ function runTeam(args: Args): number {
         configPath: args.configPath,
         scopeFlags: args.scopeFlags,
         gate: args.gate,
+        enforceMinLevel: args.enforceMinLevel,
       });
     } catch (error) {
       fail(`${repoPath}: ${String(error).replace(/^Error: /, '')}`);
@@ -282,11 +296,21 @@ function runTeam(args: Args): number {
   }
   if (incomplete.length > 0) return 2;
   if (args.minLevel !== null) {
-    const below = team.repos.filter((repo) => repo.level.index < args.minLevel!);
-    if (below.length > 0) {
+    const allBelow = team.repos.filter((repo) => repo.level.index < args.minLevel!);
+    const list = (repos: TeamReport['repos']) =>
+      repos.map((repo) => `${repo.name} (L${repo.level.index})`).join(', ');
+    const advisory = allBelow.filter((repo) => !minLevelIsEnforced(repo));
+    if (advisory.length > 0) {
       process.stderr.write(
-        `harness-score: ${below.length} of ${team.repos.length} repositories below L${args.minLevel}: ` +
-          `${below.map((repo) => `${repo.name} (L${repo.level.index})`).join(', ')}\n`,
+        `harness-score: below L${args.minLevel} but not enforced (reportOnly): ${list(advisory)}\n`,
+      );
+    }
+    const below = allBelow.filter(minLevelIsEnforced);
+    if (below.length > 0) {
+      const enforcedCount = team.repos.filter(minLevelIsEnforced).length;
+      const total = enforcedCount === team.repos.length ? `${enforcedCount}` : `${enforcedCount} enforced`;
+      process.stderr.write(
+        `harness-score: ${below.length} of ${total} repositories below L${args.minLevel}: ${list(below)}\n`,
       );
       return 1;
     }
@@ -306,6 +330,7 @@ function runSingle(args: Args): void {
       configPath: args.configPath,
       scopeFlags: args.scopeFlags,
       gate: args.gate,
+      enforceMinLevel: args.enforceMinLevel,
     });
   } catch (error) {
     fail(String(error).replace(/^Error: /, ''));
@@ -374,8 +399,14 @@ function runSingle(args: Args): void {
     process.exit(2);
   }
 
+  const level = gatedLevel(report);
+  if (exitCode === 0 && args.minLevel !== null && level.index < args.minLevel) {
+    process.stderr.write(
+      `harness-score: ${report.gate} L${level.index} is below L${args.minLevel} — ${formatEnforcement(report.enforcement)}\n`,
+    );
+  }
+
   if (exitCode === 1 && args.minLevel !== null) {
-    const level = gatedLevel(report);
     process.stderr.write(
       `harness-score: ${report.gate} L${level.index} is below required L${args.minLevel} — ` +
         `missing: ${level.nextLevelGaps.join('; ') || 'see failed checks'}\n`,

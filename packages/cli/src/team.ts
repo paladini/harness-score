@@ -10,7 +10,7 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { checkIsScored } from './score.js';
-import type { Report } from './types.js';
+import type { EnforcementInfo, Report } from './types.js';
 import { reportScopeIsComplete } from './verdict.js';
 
 /** One repository's line in a team report. */
@@ -26,6 +26,8 @@ export interface TeamRepoSummary {
   detectedHarnesses: string[];
   /** Ids of scored checks that failed in the gated snapshot. */
   failedChecks: string[];
+  /** Present only when the repository's configuration declares `reportOnly: true`; absent means enforced. */
+  enforcement?: EnforcementInfo;
 }
 
 /** A check that fails in more than one place across the team. */
@@ -130,6 +132,7 @@ export function buildTeamReport(entries: Array<{ path: string; report: Report }>
       score: snap.score,
       detectedHarnesses: [...snap.detectedHarnesses],
       failedChecks: scored.filter((c) => !c.passed).map((c) => c.id),
+      ...(report.enforcement && { enforcement: report.enforcement }),
     });
     if (!complete) continue;
     completeCount += 1;
