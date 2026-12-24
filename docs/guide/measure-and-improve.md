@@ -727,6 +727,8 @@ At least one actual test file in the tree.
 
 #### CI-01 · CI pipeline configured — 4 pts {#ci-01}
 Buildkite pipelines are also detected at any depth using `buildkite.yml`, `.buildkite/pipeline.yml`, or `buildkite/pipeline.yml` (including `.yaml` variants).
+
+Also detected at any depth: GitLab CI (`.gitlab-ci.yml` plus `include:` files under `.gitlab/ci/` or `.gitlab-ci/`), Azure Pipelines (`azure-pipelines.yml|yaml`, `.azure-pipelines/`, `.azuredevops/`), CircleCI (`.circleci/*.yml`, including continuation configs), Jenkins (`Jenkinsfile`, `Jenkinsfile.<suffix>`, `<name>.Jenkinsfile`), Bitbucket Pipelines, Semaphore, AppVeyor, Cirrus CI, Codefresh, Travis, Woodpecker/Drone and Cloud Build. CI-02 and CI-03 read only each provider's command keys, so a repo on any of them earns the same CI points as one on GitHub Actions.
 GitHub Actions or Forgejo Actions workflow (or GitLab/CircleCI/Jenkins
 equivalent), including a Google Cloud Build configuration under `cloudbuild/`
 or a root `cloudbuild.yaml`. Gitea Actions (`.gitea/workflows/`), Travis CI, Woodpecker

@@ -657,6 +657,8 @@ prettier/biome/oxfmt、black/ruff-format、gofmt/rustfmt/dotnet format、rubocop
 
 #### CI-01 · CI pipeline configured — 4 pts {#ci-01}
 Buildkite 的 YAML 流水线也会在任意深度被检测：`buildkite.yml`、`.buildkite/pipeline.yml` 或 `buildkite/pipeline.yml`（也包括 `.yaml` 变体）。
+
+以下也会在任意深度被检测：GitLab CI（`.gitlab-ci.yml` 以及 `.gitlab/ci/` 或 `.gitlab-ci/` 下的 `include:` 文件）、Azure Pipelines（`azure-pipelines.yml|yaml`、`.azure-pipelines/`、`.azuredevops/`）、CircleCI（`.circleci/*.yml`）、Jenkins（`Jenkinsfile`、`Jenkinsfile.<后缀>`、`<名称>.Jenkinsfile`）、Bitbucket Pipelines、Semaphore、AppVeyor、Cirrus CI、Codefresh、Travis、Woodpecker/Drone 与 Cloud Build。CI-02 和 CI-03 只读取各平台的命令键，因此使用其中任何一个的仓库与使用 GitHub Actions 的仓库获得相同的 CI 分数。
 GitHub Actions workflow（或 GitLab/CircleCI/Jenkins 等价物），也包括
 `cloudbuild/` 下的 Google Cloud Build 配置或根目录的 `cloudbuild.yaml`。
 Gitea Actions（`.gitea/workflows/`）、Travis CI、Woodpecker 和 Drone 的文件（`.travis.yml`, `.woodpecker/*.yaml`, `.woodpecker.yaml`、`.drone.yml`）同样计入。

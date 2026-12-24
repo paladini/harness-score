@@ -684,6 +684,8 @@ tree में कम से कम एक वास्तविक test फ़�
 
 #### CI-01 · CI pipeline configured — 4 pts {#ci-01}
 Buildkite YAML pipelines को किसी भी गहराई पर पहचाना जाता है: `buildkite.yml`, `.buildkite/pipeline.yml`, या `buildkite/pipeline.yml` (`.yaml` रूपों सहित)।
+
+इन्हें भी किसी भी गहराई पर पहचाना जाता है: GitLab CI (`.gitlab-ci.yml` और `.gitlab/ci/` या `.gitlab-ci/` के `include:` फ़ाइलें), Azure Pipelines (`azure-pipelines.yml|yaml`, `.azure-pipelines/`, `.azuredevops/`), CircleCI (`.circleci/*.yml`), Jenkins (`Jenkinsfile`, `Jenkinsfile.<suffix>`, `<name>.Jenkinsfile`), Bitbucket Pipelines, Semaphore, AppVeyor, Cirrus CI, Codefresh, Travis, Woodpecker/Drone और Cloud Build। CI-02 और CI-03 हर प्रदाता की केवल command कुंजियाँ पढ़ते हैं, इसलिए इनमें से किसी पर चलने वाले repo को GitHub Actions जितने ही CI अंक मिलते हैं।
 GitHub Actions workflow (या GitLab/CircleCI/Jenkins equivalent), जिसमें
 `cloudbuild/` के अंतर्गत Google Cloud Build configuration या root का `cloudbuild.yaml` भी शामिल है।
 Gitea Actions (`.gitea/workflows/`), Travis CI, Woodpecker और Drone की files (`.travis.yml`, `.woodpecker/*.yaml`, `.woodpecker.yaml`, `.drone.yml`) भी count होती हैं।

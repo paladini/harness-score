@@ -893,6 +893,54 @@ describe('ci checks', () => {
     expect((await check('CI-03')).run(ctx).passed).toBe(true);
   });
 
+  test.each([
+    '.gitlab/ci/test.yml',
+    '.gitlab-ci/build.yaml',
+    'azure-pipelines.yaml',
+    '.azure-pipelines/ci.yml',
+    '.azuredevops/templates/test.yml',
+    '.circleci/continue_config.yml',
+    'Jenkinsfile.ci',
+    'ci.Jenkinsfile',
+    'jenkins/Jenkinsfile',
+    '.semaphore/semaphore.yml',
+    'appveyor.yml',
+    '.appveyor.yml',
+    '.cirrus.yml',
+    'codefresh.yml',
+    'services/api/.gitlab/ci/lint.yml',
+  ])('CI-01 detects a pipeline file at %s', async (file) => {
+    const outcome = (await check('CI-01')).run(fakeContext({ [file]: 'x: 1' }));
+    expect(outcome.passed, file).toBe(true);
+    expect(outcome.evidence).toContain(file);
+  });
+
+  test('CI-01 ignores look-alike files', async () => {
+    const ctx = fakeContext({
+      'docs/Jenkinsfile.md': 'x',
+      '.gitlab/issue_templates/bug.md': 'x',
+      '.circleci/README.md': 'x',
+    });
+    expect((await check('CI-01')).run(ctx).passed).toBe(false);
+  });
+
+  test('CI-02 and CI-03 read commands from GitLab includes, Semaphore, AppVeyor, Cirrus and Codefresh', async () => {
+    const cases: Record<string, string> = {
+      '.gitlab/ci/test.yml': 'test:\n  script:\n    - pytest\n    - ruff check .',
+      '.semaphore/semaphore.yml':
+        'blocks:\n  - task:\n      jobs:\n        - commands:\n            - pytest\n            - ruff check .',
+      'appveyor.yml': 'test_script:\n  - pytest\n  - ruff check .',
+      '.cirrus.yml': 'task:\n  test_script: pytest\n  lint_script: ruff check .',
+      'codefresh.yml': 'steps:\n  t:\n    commands:\n      - pytest\n      - ruff check .',
+      'Jenkinsfile.ci': "pipeline { stages { stage('t') { steps { sh 'pytest' ; sh 'ruff check .' } } } }",
+    };
+    for (const [file, content] of Object.entries(cases)) {
+      const ctx = fakeContext({ [file]: content });
+      expect((await check('CI-02')).run(ctx).passed, file).toBe(true);
+      expect((await check('CI-03')).run(ctx).passed, file).toBe(true);
+    }
+  });
+
   test('CI-01 passes with a root Jenkinsfile', async () => {
     const ctx = fakeContext({ Jenkinsfile: 'pipeline { agent any }' });
     expect((await check('CI-01')).run(ctx).passed).toBe(true);
