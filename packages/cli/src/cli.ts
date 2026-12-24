@@ -17,6 +17,7 @@ import {
 } from './config.js';
 import { computeDiff } from './diff.js';
 import { applyInit, planInit, renderInit } from './init/run.js';
+import { reportModel } from './model/index.js';
 import { renderBadge, renderBadgeSnippet } from './report/badge.js';
 import { renderCard } from './report/card.js';
 import { renderMarkdown } from './report/markdown.js';
@@ -74,6 +75,8 @@ Options:
                        with --history it also draws the average score over the saved snapshots
   --history <dir>      Team mode: save this run as <dir>/<YYYY-MM-DD>.json (plain files you own) and,
                        without --diff, compare with the latest earlier snapshot in <dir>
+  --model <1|2>        Scoring model. 1 (default) is the checked model; 2 is experimental and adds
+                       Environment and Governance checks. Reports and --diff never mix models
   --config <file>      Load scan configuration from a JSON file
   --scope <scopes>     Include global harness scopes: user, system (comma-separated)
   --gate <mode>        Score used for --min-level: maturity (repo-only, default) or effective
@@ -123,6 +126,7 @@ interface Args {
   history: string | null;
   teams: string | null;
   html: string | null;
+  model: 1 | 2 | null;
 }
 
 /** `owner/repo` from .git/config origin, read locally; null when absent or not GitHub. */
@@ -160,6 +164,7 @@ function parseArgs(argv: string[]): Args {
     history: null,
     teams: null,
     html: null,
+    model: null,
   };
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i]!;
@@ -186,6 +191,12 @@ function parseArgs(argv: string[]): Args {
       case '--references':
         args.references = true;
         break;
+      case '--model': {
+        const value = argv[++i];
+        if (value !== '1' && value !== '2') return fail('--model must be 1 or 2');
+        args.model = value === '2' ? 2 : 1;
+        break;
+      }
       case '--quiet':
       case '-q':
         args.quiet = true;
@@ -356,6 +367,7 @@ function runTeam(args: Args): number {
         scopeFlags: args.scopeFlags,
         gate: args.gate,
         enforceMinLevel: args.enforceMinLevel,
+        model: args.model,
       });
     } catch (error) {
       fail(`${repoPath}: ${String(error).replace(/^Error: /, '')}`);
@@ -424,7 +436,11 @@ function runTeam(args: Args): number {
     if (!args.quiet) process.stderr.write(`snapshot saved to ${saved}\n`);
   }
   if (args.html !== null) {
-    const trend = args.history !== null ? loadSnapshots(args.history) : [];
+    // A trend line never mixes scoring models.
+    const trend =
+      args.history !== null
+        ? loadSnapshots(args.history).filter((snap) => reportModel(snap.team) === reportModel(team))
+        : [];
     fs.writeFileSync(args.html, renderTeamHtml(team, teamDiff, trend), 'utf8');
     if (!args.quiet) process.stderr.write(`HTML report written to ${args.html}\n`);
   }
@@ -485,6 +501,7 @@ function runSingle(args: Args): void {
       scopeFlags: args.scopeFlags,
       gate: args.gate,
       enforceMinLevel: args.enforceMinLevel,
+      model: args.model,
     });
   } catch (error) {
     fail(String(error).replace(/^Error: /, ''));
@@ -514,7 +531,11 @@ function runSingle(args: Args): void {
     if (!reportScopeIsComplete(report, 'maturity')) {
       fail('--diff: current maturity report is incomplete and cannot be compared.');
     }
-    diff = computeDiff(baseline, report);
+    try {
+      diff = computeDiff(baseline, report);
+    } catch (error) {
+      fail(`--diff: ${String(error).replace(/^Error: /, '')}`);
+    }
   }
 
   if (args.json) {

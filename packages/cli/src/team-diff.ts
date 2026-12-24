@@ -6,6 +6,7 @@
  * how the level spread shifted. Repositories are matched by name.
  * @module
  */
+import { assertSameModel } from './model/index.js';
 import type { TeamReport, TeamRepoSummary } from './team.js';
 
 export type TeamRepoChange = 'improved' | 'regressed' | 'unchanged' | 'new' | 'removed' | 'incomplete';
@@ -76,6 +77,7 @@ function point(repo: TeamRepoSummary) {
 
 /** Compare a baseline team report with the current one. Throws when the two measured different gates. */
 export function computeTeamDiff(baseline: TeamReport, current: TeamReport): TeamDiff {
+  assertSameModel(baseline, current);
   if (baseline.gate !== current.gate) {
     throw new Error(
       `the baseline was measured with --gate ${baseline.gate} and this run with --gate ${current.gate}; compare runs that use the same gate`,

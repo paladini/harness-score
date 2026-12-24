@@ -79,7 +79,7 @@ export function renderTeamHtml(
     `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Harness Score: team report</title><style>${CSS}</style></head><body><main>`,
   );
   out.push(
-    `<h1>Harness Score: team report</h1><p class="sub">${s.repoCount} repositories · gate: ${esc(team.gate)} · harness-score ${esc(team.tool.version)}</p>`,
+    `<h1>Harness Score: team report</h1><p class="sub">${s.repoCount} repositories · gate: ${esc(team.gate)} · harness-score ${esc(team.tool.version)}${team.model === 2 ? ' · scoring model 2 (experimental)' : ''}</p>`,
   );
   out.push('<div class="cards">');
   out.push(

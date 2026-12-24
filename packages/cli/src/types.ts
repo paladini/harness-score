@@ -1,7 +1,16 @@
 import type { ReferenceState, ResolvedReference, SourceArtifactKind } from './references/types.js';
 
 /** Stable identifiers for the six dimensions of the maturity model. */
-export type DimensionId = 'context' | 'skills' | 'hooks' | 'sensors' | 'ci' | 'hygiene';
+export type DimensionId =
+  | 'context'
+  | 'skills'
+  | 'hooks'
+  | 'sensors'
+  | 'ci'
+  | 'hygiene'
+  /** Scoring model 2 only. */
+  | 'env'
+  | 'governance';
 
 /** Display metadata for a maturity dimension. */
 export interface DimensionInfo {
@@ -185,6 +194,8 @@ export interface EnforcementInfo {
 /** Complete scan report, including repository and effective snapshots. */
 export interface Report {
   tool: { name: string; version: string };
+  /** Scoring model. Present only for model 2; absent means model 1 (the default), so model 1 output is unchanged. */
+  model?: 2;
   root: string;
   /** Compatibility alias: true whenever the maturity or effective snapshot is incomplete. */
   truncated: boolean;

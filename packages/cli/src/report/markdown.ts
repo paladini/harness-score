@@ -157,6 +157,12 @@ export function renderMarkdown(report: Report, diff?: ReportDiff | null): string
     report.effective.score.percent !== report.score.percent;
   lines.push(`# Harness Score Report`);
   lines.push('');
+  if (report.model === 2) {
+    lines.push(
+      `> **Scoring model 2 (experimental).** Scores are not comparable with model 1 or earlier reports.`,
+    );
+    lines.push('');
+  }
   if (maturityComplete) {
     lines.push(`**Maturity level:** L${report.level.index} · ${report.level.name}`);
     lines.push(`**Maturity score:** ${report.score.earned}/${report.score.max} (${report.score.percent}%)`);

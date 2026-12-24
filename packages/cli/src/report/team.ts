@@ -118,7 +118,9 @@ export function renderTeamTerminal(team: TeamReport, diff: TeamDiff | null = nul
   lines.push('');
   lines.push(
     bold(`  harness-score team ${team.tool.version}`) +
-      dim(` · ${summary.repoCount} repositories · gate: ${team.gate}`),
+      dim(
+        ` · ${summary.repoCount} repositories · gate: ${team.gate}${team.model === 2 ? ' · scoring model 2 (experimental)' : ''}`,
+      ),
   );
   lines.push('');
   const nameWidth = Math.max(10, ...team.repos.map((r) => r.name.length)) + 2;
@@ -232,7 +234,9 @@ export function renderTeamMarkdown(team: TeamReport, diff: TeamDiff | null = nul
   const out: string[] = [];
   out.push(`# Harness Score — team report`);
   out.push('');
-  out.push(`${summary.repoCount} repositories · gate: ${team.gate} · harness-score ${team.tool.version}`);
+  out.push(
+    `${summary.repoCount} repositories · gate: ${team.gate} · harness-score ${team.tool.version}${team.model === 2 ? ' · scoring model 2 (experimental)' : ''}`,
+  );
   out.push('');
   out.push('| Repository | Level | Score | Tools |');
   out.push('| --- | --- | --- | --- |');
