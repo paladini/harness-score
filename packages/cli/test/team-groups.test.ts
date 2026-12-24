@@ -54,3 +54,19 @@ describe('team grouping', () => {
     expect(run(['--repos', path.join(tmp, 'repos'), '--teams', path.join(tmp, 'nope.json')]).status).toBe(2);
   });
 });
+
+describe('teams file edge cases', () => {
+  test('reports an unreadable file and de-duplicates repository names', () => {
+    expect(() => readTeamsFile(path.join(tmp, 'absent.json'))).toThrow('could not read/parse');
+    const file = path.join(tmp, 'dupes.json');
+    fs.writeFileSync(file, '{"teams":{"A":["b","a","b"]}}');
+    expect(readTeamsFile(file)).toEqual({ A: ['a', 'b'] });
+  });
+
+  test('a team with no complete scans has no average', () => {
+    const t = team(['level-3']);
+    t.repos[0]!.complete = false;
+    const [group] = groupTeamReport(t, { A: ['level-3'] });
+    expect(group).toMatchObject({ averagePercent: null, lowestLevel: null, completeCount: 0 });
+  });
+});
