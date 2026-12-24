@@ -200,6 +200,15 @@ function runCommand(item: VerifyCommandItem, root: string, timeoutMs: number): V
         summary: `could not start ${item.program}${r.stderr ? `: ${tail(r.stderr, 1)}` : ' (not installed?)'}`,
       };
     default:
+      // 127 is "command not found" from the shell inside the script: the tool is not installed here.
+      if (r.exitCode === 127) {
+        return {
+          ...base,
+          status: 'unavailable',
+          summary: `${item.display} could not find a tool it needs (dependencies not installed?)`,
+          outputTail: tail(`${r.stdout}\n${r.stderr}`, 3),
+        };
+      }
       return {
         ...base,
         status: 'fail',

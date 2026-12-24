@@ -159,6 +159,14 @@ export function buildVerifyPlan(ctx: ScanContext): VerifyPlan {
       skipped.push({ source: artifact.path, reason: `${artifact.toolId} hook format is not verified yet` });
       continue;
     }
+    // Hooks in a nested directory belong to another project root (fixtures, examples, packages).
+    if (!artifact.path.startsWith('.')) {
+      skipped.push({
+        source: artifact.path,
+        reason: 'nested configuration (only the repository root is verified)',
+      });
+      continue;
+    }
     const parsed = record(safeJsonParse(ctx.read(artifact.path) ?? ''));
     const hooks = record(parsed?.hooks);
     if (!hooks) {

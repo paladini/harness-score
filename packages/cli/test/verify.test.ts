@@ -65,6 +65,7 @@ describe('verify plan', () => {
       'pnpm-lock.yaml': '',
       '.claude/settings.json': claudeHooks('Bash', 'x.mjs'),
       '.gemini/settings.json': JSON.stringify({ hooks: { BeforeTool: [] } }),
+      'fixtures/demo/.claude/settings.json': claudeHooks('Bash', 'y.mjs'),
     });
     const plan = buildVerifyPlan(ctx);
     expect(plan.items.filter((i) => i.kind === 'command').map((i) => (i as any).display)).toEqual([
@@ -74,7 +75,10 @@ describe('verify plan', () => {
     ]);
     const hook = plan.items.find((i) => i.kind === 'hook') as any;
     expect(hook).toMatchObject({ event: 'PreToolUse', matcher: 'Bash', gate: true, command: 'node x.mjs' });
-    expect(plan.skipped.map((s) => s.source)).toContain('.gemini/settings.json');
+    expect(plan.items.filter((i) => i.kind === 'hook')).toHaveLength(1);
+    expect(plan.skipped.map((s) => s.source)).toEqual(
+      expect.arrayContaining(['.gemini/settings.json', 'fixtures/demo/.claude/settings.json']),
+    );
   });
 
   test('ignores the placeholder npm test script', () => {
@@ -179,6 +183,14 @@ describe('--verify results', () => {
     expect(test.outputTail).toContain('boom');
     expect(lint.status).toBe('pass');
     expect(report.summary).toMatchObject({ total: 2, pass: 1, fail: 1 });
+  });
+
+  test('a missing tool is "unavailable", not a failing test', () => {
+    const root = makeRepo({
+      'package.json': JSON.stringify({ scripts: { test: 'harness-score-no-such-tool' } }),
+    });
+    const [result] = verify(root).results;
+    expect(result!.status).toBe('unavailable');
   });
 
   test('a gate hook that blocks what it mentions passes, without running the risky command', () => {
