@@ -1,8 +1,104 @@
 # harness-score
 
-## Unreleased
+## 1.17.0
 
-### Maintenance (dev-only, no release needed)
+### Minor Changes
+
+- 36f2f40: **Recognize more CI providers.** CI-01, CI-02 and CI-03 now read Gitea Actions (`.gitea/workflows/`), Travis CI (`.travis.yml`), Woodpecker (`.woodpecker/*.yaml`, `.woodpecker.yaml`), Drone (`.drone.yml`) and the default Google Cloud Build file, a root `cloudbuild.yaml`. In Travis CI only `before_script` and `script` count as commands.
+  
+  - **Scores:** repositories whose only pipeline is one of these can gain up to 11 points in CI Feedback. No repository loses points.
+- bb111b3: **Read .NET analyzers and centrally declared test SDKs.** SNS-02 had no .NET evidence at all, and SNS-01 only saw `Microsoft.NET.Test.Sdk` when it was written in the test project itself, so solutions that use Central Package Management (`Directory.Packages.props`) or `Directory.Build.props` got no test credit.
+  
+  - SNS-01 also passes when `Directory.Build.props`, `Directory.Build.targets`, `Directory.Packages.props` or `Packages.props` declares `Microsoft.NET.Test.Sdk` or `MSTest.Sdk`, in a repository that has a real (non-vendored) .NET project.
+  - SNS-02 passes on Roslyn analyzers: StyleCop.Analyzers, Roslynator, SonarAnalyzer, Meziantou.Analyzer or Microsoft.CodeAnalysis analyzers in a project or MSBuild props file, `EnableNETAnalyzers`, `AnalysisMode`, `AnalysisLevel` or `EnforceCodeStyleInBuild`, or rule severities (`dotnet_diagnostic.*`, `dotnet_analyzer_diagnostic.*`, `dotnet_code_quality`) in `.editorconfig` or `.globalconfig`. Code-style preferences alone (`dotnet_style_*`) and `TreatWarningsAsErrors` do not count.
+  - Vendored trees (`deps/`, `third_party/`, `vendor/`, `external/`) and non-.NET repositories never earn this credit.
+  
+  - **Scores:** .NET repositories can gain up to 11 points in Sensors & Feedback (Dapper 33% to 39%, Serilog 36% to 41%). No repository loses points.
+- 44078a4: **`harness-score init` also writes Gemini CLI and GitHub Copilot hooks, and its output is tighter.** A repository with `GEMINI.md` or `.gemini/` gets `.gemini/settings.json` with an `AfterTool` lint hook; one with `.github/copilot-instructions.md` or `.github/hooks/` gets `.github/hooks/lint-after-edit.json` with a `postToolUse` lint hook. Kiro is left out until its hook format is confirmed.
+  
+  - **Fast hooks only:** the after-edit hook runs only linters that finish in about a second (eslint, ruff, rubocop, composer lint). Compile-bound ones (clippy, golangci-lint) stay in the `AGENTS.md` checklist instead of stalling every edit.
+  - **Less noise in `AGENTS.md`:** dot-directories are no longer listed in the layout, only CI workflows that test, build or lint are named, and a description that is one word, a bare name, a link or a cut-off sentence is dropped.
+  - **Correct `dotnet` commands:** they now point at the solution file when it is not at the repository root, and are omitted when the target is ambiguous.
+  - **Current deny syntax:** force-push rules use `Bash(git push --force *)`, the form in the current Claude Code docs.
+- fafe70e: **Generate the missing harness files with `harness-score init`.** From the score to the fix: `init` reads facts from the repository (package scripts and lockfile, `pyproject.toml`, `go.mod`, `Cargo.toml`, Makefile targets, linter configs, top-level directories, CI workflows) and writes an `AGENTS.md` with the repository's real commands, plus a `.claude/settings.json` with a force-push deny rule, a `.env` read deny rule when such files exist, and a feedback hook that runs the detected formatter or linter.
+  
+  - **Safe by default:** it only previews, with the evidence for each file and the level before and after (computed on the files it would write). `--write` creates files that do not exist; `--force` is the only way to overwrite; symbolic links are never written through.
+  - **No padding:** sections and files without detected facts are left out, so a bare repository can stay below the CTX-02 threshold. What cannot be read from the repository is listed as still needing a human.
+  - **Still deterministic:** no LLM, no network, no new runtime dependencies. Scores of existing scans do not change.
+- 1c5ab5d: **`harness-score init` writes files for the tools a repository already uses.** A repository with `.cursor/` or `.cursorrules` gets `.cursor/hooks.json` with a lint feedback hook; one with `.codex/` gets `.codex/rules/default.rules` with a `forbidden` force-push rule (HKS-03 reads it). Claude Code stays the default when no tool is visible, and `AGENTS.md` is written either way. Cursor gate hooks need a script, so none is generated.
+- 08e9aaf: Add `--conflicts`: an opt-in, informational check that compares `AGENTS.md`, `CLAUDE.md`, Copilot instructions and always-on rules and reports contradictions with file and line (package manager, indentation, runtime version, labelled test/lint/build commands). Requested by a Product Hunt commenter. It never changes the score, the level or the exit code; the JSON report gains an optional `conflicts` field. Programmatic API: `score(root, { conflicts: true })`.
+- 74b8947: **Recognize C projects built with Make or autotools.** C/C++ was only detected through `CMakeLists.txt`, `meson.build`, Conan or vcpkg, so Lua, jq, zstd, Redis and git earned no compiler credit for SNS-03 and no test credit for SNS-01.
+  
+  - A root `Makefile`, `GNUmakefile`, `configure.ac` or `Makefile.am` identifies a C/C++ project when at least three non-vendored `.c`/`.cc`/`.cpp`/`.cxx` files exist. A bare `Makefile` only counts when no other ecosystem manifest (`package.json`, `pyproject.toml`, `go.mod`, a .NET project and so on) owns the root, because many JavaScript and Python repositories use a Makefile as a task runner. Autotools files are C-specific and need no such guard.
+  - SNS-01 passes on a `check:`, `test:`, `tests:` or `unittest:` target in the root Makefile, or `TESTS =` / `check-local:` in `Makefile.am`.
+  - SNS-03 gives the usual compiler-enforced credit to these projects, as for CMake projects.
+  
+  - **Scores:** C repositories using Make or autotools can gain up to 8 points in Sensors & Feedback (measured against 1.16.0: jq 30% to 37% and Redis 34% to 40%, both including the other corrections in this release, zstd 31% to 37%, Lua 16% to 20%). No repository loses points.
+- e911cf1: **Read Swift, Dart/Flutter, C/C++, Elixir, Scala and Terraform sensors.** None of these stacks could pass SNS-01 to SNS-04 on its own tooling, and Kotlin, Swift, Scala, Dart, Elixir, C/C++ and PHP test files were not counted by SNS-05.
+  
+  - SNS-01: SwiftPM `testTarget`, `.xctestplan`, Dart `test`/`flutter_test`, CTest and Meson `test()`, ExUnit `test/*_test.exs`, Scala test frameworks (ScalaTest, MUnit, utest, specs2, ZIO Test, mill TestModule) and Terraform `*.tftest.hcl`.
+  - SNS-02: SwiftLint, clang-tidy, Dart analyzer (`analysis_options.yaml`), Credo, scalafix/Scalastyle, TFLint, checkov and trivy configs.
+  - SNS-03: Swift, Dart, C/C++ and Scala count as compiler-enforced; Elixir needs Dialyzer.
+  - SNS-04: swift-format/SwiftFormat, clang-format, scalafmt, `mix format` (`.formatter.exs`), `dart format` and `terraform fmt`.
+  - SNS-05: `*Test(s).kt|swift|php`, `*Spec|Suite|Test(s).scala`, `*_test.dart|exs|c|cpp`, `*.tftest.hcl` and a `Tests/` directory.
+  - Vendored trees (`deps/`, `third_party/`, `vendor/`, `external/`) never earn C/C++ credit.
+  
+  - **Scores:** repositories on these stacks gain up to 14 points in Sensors & Feedback. No repository loses points.
+- 85ec7d9: A repository can now declare `"reportOnly": true` in its own `.harness-score.json`: it is still scanned, scored, listed and counted in team averages, but a level below `--min-level` does not fail the run. Terminal, Markdown, JSON (`enforcement`) and team reports say that the minimum was not enforced and why, and the GitHub Action follows the same decision and exposes it as the `enforced` output. CI owners can ignore the declaration with `--enforce-min-level` or the Action input `enforce-min-level`. Invalid configuration and incomplete gated scans still exit 2, and repositories without the key behave as before. Older versions reject the new key, so upgrade every pinned CLI and Action before committing it.
+  
+  Thanks to [William Silva](https://www.linkedin.com/in/williamsilva2005/) for suggesting this in [#216](https://github.com/paladini/harness-score/issues/216).
+- 4278e5c: **Read Ruby and .NET sensors.** Both ecosystems were detected, but no Ruby or .NET project could pass SNS-01 or SNS-04 on its own tooling.
+  
+  - SNS-01 passes on `.rspec`, an RSpec, Minitest or test-unit gem in the root `Gemfile`, or a `.csproj` that references `Microsoft.NET.Test.Sdk` or uses `MSTest.Sdk`.
+  - SNS-02 also reads the `rubocop`, `rubocop-rails-omakase` and `standard` gems.
+  - SNS-04 credits RuboCop and Standard, `dotnet format` for C# and Visual Basic projects (built into the .NET SDK, like `gofmt`), and `ruff.toml`, which previously counted only when written as `[tool.ruff]` in `pyproject.toml`.
+  - SNS-05 counts `*_test.rb` and `*Test.cs`/`*Tests.cs` files outside a `test/` directory.
+  
+  - **Scores:** Ruby repositories can gain up to 16 points in Sensors & Feedback, .NET up to 11, and Python repositories using `ruff.toml` 3. No repository loses points.
+- 7a646f0: **Read Ruby static type checkers.** SNS-03 had no Ruby evidence, so Ruby projects that use Sorbet or Steep got no type-checking credit.
+  
+  - SNS-03 passes on `sorbet/config`, a `Steepfile`, or `sorbet`, `sorbet-static`, `sorbet-static-and-runtime` or `steep` declared in the root `Gemfile` or as a dependency in a root `.gemspec`, in a repository that has a Ruby `Gemfile`.
+  - `sorbet-runtime` alone does not count (it only checks types at run time), and commented-out gems do not count.
+  
+  - **Scores:** Ruby repositories with Sorbet or Steep gain up to 4 points in Sensors & Feedback (Shopify/tapioca 44% to 48%). No repository loses points.
+- 125d3d8: Make the score easy to share. `--card <file>` writes a 1200×630 SVG share card for your own repository (level, level name, score and the six dimensions) that follows the viewer's light or dark mode. `--badge-snippet` prints the README badge markdown and a ready-to-commit workflow that keeps the badge current, using the repository's `origin` remote when it is on GitHub. Both run locally: no network, no new dependencies. Also exported from the programmatic API as `renderCard` and `renderBadgeSnippet`.
+- 001b542: Team mode can now compare against an earlier run. Save a team report with `harness-score --repos ~/work --json > last-month.json`, then run `harness-score --repos ~/work --diff last-month.json` to see which repositories improved or regressed, which checks now fail or were fixed in each, how the level spread shifted, and which fixes now reach more or fewer repositories. `--json` and `--md` include the comparison too. If the two runs used different versions of `harness-score`, the report warns that part of the movement may come from the scoring model. `computeTeamDiff` is exported for programmatic use.
+- 75c004d: Team mode can group repositories by team. `--teams teams.json` reads `{"teams": {"Payments": ["api", "ledger"]}}` (repository folder names) and adds a per-team average, lowest level and level spread to the terminal, Markdown and JSON reports. Repositories listed under no team appear as "Unassigned", and a listed name that was not scanned is flagged. `groupTeamReport` and `readTeamsFile` are exported.
+- c3b415d: Team mode can keep a history. `--history <dir>` saves each run as `<dir>/YYYY-MM-DD.json` (plain files you own; a second run on the same day replaces that day's file) and, when no `--diff` is given, compares the run with the latest earlier snapshot. A weekly CI job therefore shows what moved since last week with no extra flag. `saveSnapshot`, `latestBefore` and `loadSnapshots` are exported for programmatic use.
+- a291a5d: Team mode can write one self-contained HTML report. `--html report.html` shows the level spread, teams, what moved since the baseline, the fixes that help the most repositories and, with `--history`, the average score over time. The page has no scripts and loads nothing from the internet, so it can be emailed, attached to a ticket or opened offline; every repository and team name is escaped. `renderTeamHtml` is exported.
+- b083808: **Credit sensors configured inside workspace packages, and ignore vendored .NET projects.** Monorepos that keep tests, linters and type checks in each package (`packages/*`, `apps/*`, `services/*`, `libs/*`, `pkgs/*`, `crates/*`, workspace globs from `package.json`, `pnpm-workspace.yaml`, `Cargo.toml` and `go.work`) earned nothing for them because SNS-01 to SNS-04 only looked at the repository root.
+  
+  - When SNS-01 to SNS-04 fail at the root, they are retried inside each workspace package (at most 24, sorted) with the same evidence rules; the evidence names the package. A root pass is never replaced.
+  - Repositories with no manifest at the root (for example `backend/` + `frontend/`) are read one level down.
+  - `examples/`, `fixtures/`, `docs/`, vendored trees, hidden folders and packages nested deeper than the workspace folder are ignored. Gradle keeps its own multi-module logic.
+  - A `.sln` or `.csproj` under `deps/`, `third_party/`, `vendor/` or `external/` no longer makes a repository a .NET repository, which previously gave it a free SNS-03 and SNS-04 pass.
+  
+  - **Scores:** two directions. Monorepos with per-package tooling gain up to 14 points in Sensors & Feedback (dart-lang/http 30% to 45% against 1.16.0). Repositories whose only .NET marker is vendored lose SNS-03 and SNS-04 credit they never earned (on its own this took Redis from 34% to 30%; the Make and autotools credit in this same release lifts it to 40%); a repository that also has a real `.sln` or `.csproj` outside the vendored folders keeps it. No point values or level thresholds change.
+
+### Patch Changes
+
+- 1129ee6: An invalid minimum level no longer passes the gate. The GitHub Action now exits 2 when `min-level` is not an integer from 0 to 4: values such as `L2`, `2.0` or an empty string used to print a shell warning and enforce nothing. In the CLI, `--min-level ""` was read as 0 and now exits 2 too. If a workflow fills the value from a variable that can be empty, set it to `0` to keep reporting without a minimum.
+- 7901a37: Fix the `--card` share card for long repository names: the title now shrinks and truncates so it stays left of the divider, including names with wide capitals or non-Latin characters.
+- 69b1399: CI-02 no longer counts the shell `test` builtin as a test run. A workflow whose only "test" was a condition such as `test -f dist/index.js`, `if test -n "$CI"` or `test -z "$(gofmt -l .)"` passed with `CI invokes tests ("test")`. The builtin at command position is now skipped, so `make test`, `turbo run test` and other task-runner invocations still count, and the evidence names the real test command when both appear.
+  
+  Thanks to [@JYunth](https://github.com/JYunth) for contributing this change in [#161](https://github.com/paladini/harness-score/pull/161).
+
+  - **Scores:** A pipeline whose only "test" was such a condition loses CI-02's points; in the State of Harness sample, 2 of 90 repositories dropped with no level change. Nothing else changes.
+- 5661422: CI-03 no longer reads "directory" as a Rector run. The `rector` pattern had no word boundaries, so any CI command containing "directory" or "director", such as `dotnet test --results-directory TestResults` or `uv run --directory api pytest`, passed with `CI invokes static checks ("rector")` even when nothing lint-related ran. It now matches `rector` as a whole word, like `pint`, `phpcs` and `ecs` already do.
+  
+  Thanks to [@JYunth](https://github.com/JYunth) for contributing this change in [#223](https://github.com/paladini/harness-score/pull/223).
+
+  - **Scores:** A pipeline whose only "lint" was such a command loses CI-03's 3 points (kubernetes-sigs/kind 44% to 41%, no level change). Nothing else changes.
+- f600021: CI-02 and CI-03 now read command lists written at the same indent as their key, a common YAML style in GitLab CI, Buildkite and Bitbucket Pipelines (`script:` followed by `- npm test` in the same column). Those pipelines were reported as running no tests or lint, losing up to 7 points.
+- 96503ca: HYG-05 now recognizes other common license file names at the repository root: per-license files such as `LICENSE-MIT` and `LICENSE-APACHE` (the usual dual-license layout in Rust projects), `LICENCE`, `UNLICENSE`, `LICENSE.rst` and lowercase spellings. Those repositories were reported as having no license.
+- 494e72b: HYG-08 no longer fails a Codex MCP server that reads its headers from the environment. Values in `[mcp_servers.<id>.env_http_headers]` name environment variables, so `X-Api-Key = "SVC_KEY"` there is not a literal credential. A value there that cannot be a variable name still fails, and so does a literal in an `http_headers` table.
+- d29c435: Scans no longer slow down on a `phpstan.neon` or `.codex/config.toml` that contains thousands of consecutive blank lines. Matching took quadratic time, so a file of a few hundred kilobytes could stall a scan. Results are unchanged.
+- c27f46e: A closed pipe no longer crashes the CLI. `harness-score | head`, `harness-score --json | jq -r .level.name | head -1` and similar used to print a Node `EPIPE` stack trace on stderr when the reader exited before the report was written; the command now ends quietly with its normal exit code. Output and scores are unchanged.
+- 8f051f8: Docs: the README and the npm README now show `harness-score init` and the team flags `--teams`, `--html` and `--history`, which were only documented in the guide. Docs only; scores and check behavior are unchanged.
+- cf8dedc: New (beta): score any public GitHub repository in your browser at `/try/` on the project site, with no install. This page is a beta that has only been checked on the fixtures and this repository so far. The page bundles the same scanner the CLI runs, reads the repository's file list and the files the checks inspect from GitHub, and reports the level, score and top fixes. The result matches the CLI for the same commit (tests compare both on the fixtures and this repository). This mode uses the network; the CLI still runs fully local. Share a result with `/try/?repo=owner/repo`.
+- 7ebc751: Add a "Supported stacks" guide page in all five locales: what earns test, lint, type and formatter credit for 14 stacks, how monorepos and vendored folders are handled, platforms, and what is not covered yet. Docs only; scores and check behavior are unchanged.
+
+### Maintenance (dev-only)
 
 - Pin the dev dependency `@types/node` to `^18.19.0`, the Node floor in `engines`, so type checking only sees APIs that exist on the oldest supported Node. No change to the published package.
 - Dependabot now ignores major updates of `tsup` and `@types/node`. tsup 9 needs Node 22.18 or newer, and the CLI keeps supporting Node 18, so the build and the Node 18 CI job stay as they are. No change to the published package.
