@@ -1,0 +1,42 @@
+import { spawnSync } from 'node:child_process';
+import path from 'node:path';
+import { describe, expect, test } from 'vitest';
+
+const here = path.dirname(new URL(import.meta.url).pathname);
+const CLI = path.join(here, '..', 'dist', 'cli.js');
+const FIXTURES = path.join(here, '..', '..', '..', 'fixtures');
+const run = (args: string[]) => spawnSync(process.execPath, [CLI, ...args], { encoding: 'utf8' });
+
+describe('--codequality', () => {
+  test('emits one GitLab Code Quality issue per failed scored check', () => {
+    const dir = path.join(FIXTURES, 'level-1');
+    const issues = JSON.parse(run([dir, '--codequality', '-', '--quiet']).stdout);
+    const report = JSON.parse(run([dir, '--json']).stdout);
+    const failed = report.checks.filter(
+      (c: any) => !c.passed && c.severity !== 'off' && c.applicable !== false,
+    );
+    expect(issues.map((i: any) => i.check_name).sort()).toEqual(failed.map((c: any) => c.id).sort());
+    for (const issue of issues) {
+      expect(issue.fingerprint).toMatch(/^[0-9a-f]{64}$/);
+      expect(['minor', 'major']).toContain(issue.severity);
+      expect(issue.location).toEqual({ path: 'AGENTS.md', lines: { begin: 1 } });
+      expect(typeof issue.description).toBe('string');
+    }
+    expect(new Set(issues.map((i: any) => i.fingerprint)).size).toBe(issues.length);
+  });
+
+  test('is deterministic, keeps the gate, rejects bad usage', () => {
+    const dir = path.join(FIXTURES, 'level-2');
+    expect(run([dir, '--codequality', '-', '--quiet']).stdout).toBe(
+      run([dir, '--codequality', '-', '--quiet']).stdout,
+    );
+    expect(
+      run([path.join(FIXTURES, 'level-1'), '--codequality', '-', '--min-level', '4', '--quiet']).status,
+    ).toBe(1);
+    expect(run(['--codequality']).status).toBe(2);
+    expect(
+      run([path.join(FIXTURES, 'level-1'), path.join(FIXTURES, 'level-2'), '--codequality', '-', '--quiet'])
+        .status,
+    ).toBe(2);
+  });
+});
