@@ -86,8 +86,9 @@ const CI_COMMAND_KEYS = {
   bitbucket: ['script', 'after-script'],
   cloudbuild: ['args', 'entrypoint', 'script'],
   buildkite: ['command', 'commands'],
-  // after_* phases are left out: their exit code does not change the build result.
-  travis: ['before_install', 'install', 'before_script', 'script'],
+  // Install phases are left out: they name test and lint tools without running them.
+  // after_* phases too: their exit code does not change the build result.
+  travis: ['before_script', 'script'],
   woodpeckerDrone: ['commands'],
 } as const;
 

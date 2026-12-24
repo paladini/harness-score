@@ -1053,6 +1053,15 @@ describe('ci checks', () => {
     expect((await check('CI-01')).run(ctx).passed).toBe(false);
   });
 
+  test('CI-02 and CI-03 do not count tools a Travis install phase only installs', async () => {
+    const ctx = fakeContext({
+      '.travis.yml':
+        'before_install: pip install flake8\ninstall:\n  - pip install pytest\nscript: make build\n',
+    });
+    expect((await check('CI-02')).run(ctx).passed).toBe(false);
+    expect((await check('CI-03')).run(ctx).passed).toBe(false);
+  });
+
   test('CI-02 ignores Travis phases that cannot fail the build', async () => {
     const ctx = fakeContext({ '.travis.yml': 'script: make build\nafter_success:\n  - npm test\n' });
     expect((await check('CI-01')).run(ctx).passed).toBe(true);
