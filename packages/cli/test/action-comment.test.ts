@@ -5,7 +5,9 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, test } from 'vitest';
 
 const repoRoot = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
-const action = fs.readFileSync(path.join(repoRoot, 'action.yml'), 'utf8');
+// Windows checkouts may use CRLF; the parsing below relies on LF.
+const lf = (text: string) => text.replace(/\r\n/g, '\n');
+const action = lf(fs.readFileSync(path.join(repoRoot, 'action.yml'), 'utf8'));
 
 /** The inline github-script body of the `comment` step, dedented. */
 function commentScript(): string {
@@ -159,6 +161,6 @@ describe('Action PR comment steps', () => {
   });
 
   test('the legacy entrypoint stays identical', () => {
-    expect(fs.readFileSync(path.join(repoRoot, 'action/action.yml'), 'utf8')).toBe(action);
+    expect(lf(fs.readFileSync(path.join(repoRoot, 'action/action.yml'), 'utf8'))).toBe(action);
   });
 });
