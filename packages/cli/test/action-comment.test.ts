@@ -1,0 +1,128 @@
+import * as fs from 'node:fs';
+import * as os from 'node:os';
+import * as path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, test } from 'vitest';
+
+const repoRoot = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
+const action = fs.readFileSync(path.join(repoRoot, 'action.yml'), 'utf8');
+
+/** The inline github-script body of the `comment` step, dedented. */
+function commentScript(): string {
+  const start = action.indexOf('    - id: comment');
+  const marker = action.indexOf('        script: |\n', start);
+  const lines = action.slice(marker + '        script: |\n'.length).split('\n');
+  const body: string[] = [];
+  for (const line of lines) {
+    if (line.trim() !== '' && !line.startsWith('          ')) break;
+    body.push(line.slice(10));
+  }
+  return body.join('\n');
+}
+
+const check = (id: string, title: string, passed: boolean) => ({
+  id,
+  title,
+  passed,
+  points: 3,
+  remediation: `Fix ${id}\nnow`,
+});
+
+async function runComment(opts: { scanOutcome?: string; diff?: object; existing?: boolean }) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hs-action-'));
+  const file = path.join(dir, 'diff.json');
+  const payload = {
+    current: { checks: [check('SNS-05', 'Tests exist', false), check('HKS-01', 'Hooks', true)] },
+    diff: {
+      level: { before: 3, beforeName: 'Guided', after: 2, afterName: 'Basic', delta: -1 },
+      score: {
+        before: { earned: 60, max: 100, percent: 60 },
+        after: { earned: 50, max: 100, percent: 50 },
+        deltaPercent: -10,
+      },
+      dimensions: [{ title: 'Sensors', before: 60, after: 40, delta: -20 }],
+      checksChanged: [
+        { id: 'SNS-05', title: 'Tests exist', points: 3, change: 'newly-failing' },
+        { id: 'CTX-01', title: 'Context', points: 2, change: 'newly-passing' },
+      ],
+      maturityModelChanged: false,
+      presetChanged: false,
+      ...opts.diff,
+    },
+  };
+  fs.writeFileSync(file, JSON.stringify(payload));
+  const script = commentScript().replace('/tmp/harness-score-diff.json', file);
+  const calls: Array<{ kind: string; body: string }> = [];
+  const github = {
+    paginate: async () => (opts.existing ? [{ id: 9, body: '<!-- harness-score-report --> old' }] : []),
+    rest: {
+      issues: {
+        listComments: () => undefined,
+        updateComment: async (a: { body: string }) => calls.push({ kind: 'update', body: a.body }),
+        createComment: async (a: { body: string }) => calls.push({ kind: 'create', body: a.body }),
+      },
+    },
+  };
+  const context = { repo: { owner: 'o', repo: 'r' }, issue: { number: 1 } };
+  const env = { HS_ENFORCED: 'true', HS_SCAN_OUTCOME: opts.scanOutcome ?? 'success' };
+  const AsyncFunction = Object.getPrototypeOf(async () => undefined).constructor;
+  await new AsyncFunction('require', 'github', 'context', 'process', script)(require, github, context, {
+    env,
+  });
+  fs.rmSync(dir, { recursive: true, force: true });
+  return calls;
+}
+
+describe('Action PR comment', () => {
+  test('shows level, score and dimension deltas, and how to fix each newly failing check', async () => {
+    const [call] = await runComment({});
+    expect(call!.kind).toBe('create');
+    expect(call!.body).toContain('L3 · Guided → L2 · Basic');
+    expect(call!.body).toContain('(-10pp)');
+    expect(call!.body).toContain('| Sensors | 60% | 40% | -20pp |');
+    expect(call!.body).toContain('**Newly failing:** SNS-05');
+    expect(call!.body).toContain('- **SNS-05** Tests exist (3 pts): Fix SNS-05 now');
+    expect(call!.body).toContain('<details>');
+    expect(call!.body).not.toContain('failed the harness-score gate');
+  });
+
+  test('updates the existing sticky comment instead of posting a new one', async () => {
+    const [call] = await runComment({ existing: true });
+    expect(call!.kind).toBe('update');
+  });
+
+  test('says so when the run failed the gate', async () => {
+    const [call] = await runComment({ scanOutcome: 'failure' });
+    expect(call!.body).toContain('failed the harness-score gate');
+  });
+
+  test('omits the fix list when nothing newly fails', async () => {
+    const [call] = await runComment({
+      diff: { checksChanged: [{ id: 'CTX-01', title: 'Context', points: 2, change: 'newly-passing' }] },
+    });
+    expect(call!.body).not.toContain('<details>');
+    expect(call!.body).toContain('**Newly passing:** CTX-01');
+  });
+});
+
+describe('Action PR comment steps', () => {
+  const step = (id: string) => {
+    const start = action.indexOf(`    - id: ${id}\n`);
+    return action.slice(
+      start,
+      action.indexOf('\n    - ', start + 1) === -1 ? undefined : action.indexOf('\n    - ', start + 1),
+    );
+  };
+
+  test('run after a failed gate and never fail the job themselves', () => {
+    for (const id of ['baseline', 'diff', 'comment']) expect(step(id)).toContain('!cancelled()');
+    expect(step('baseline')).toContain('continue-on-error: true');
+    expect(step('diff')).toContain('continue-on-error: true');
+    expect(step('diff')).toContain("steps.baseline.outcome == 'success'");
+    expect(step('comment')).toContain("steps.diff.outcome == 'success'");
+  });
+
+  test('the legacy entrypoint stays identical', () => {
+    expect(fs.readFileSync(path.join(repoRoot, 'action/action.yml'), 'utf8')).toBe(action);
+  });
+});
