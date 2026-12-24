@@ -150,6 +150,7 @@ When the repository's `.harness-score.json` (or the file in `config`) sets
 failure, and the job summary and pull-request comment say so. Incomplete scans
 and invalid configuration still fail. A pull request can edit that file, so set
 `enforce-min-level: 'true'` in a workflow it cannot edit when the minimum must
-always apply. Upgrade the Action before committing the key: versions before
-1.17.0 reject it. See the
+always apply. That input cancels only `reportOnly`: `rules` and `extends` in the
+same file still change the score, so require review of the file as well. Upgrade
+the Action before committing the key: versions before 1.17.0 reject it. See the
 [guide](https://paladini.github.io/harness-score/guide/measure-and-improve#report-only).

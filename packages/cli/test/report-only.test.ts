@@ -138,6 +138,13 @@ describe('team scan: legacy L0 with a new service, minimum L2', () => {
     expect(team.repos[1]).not.toHaveProperty('enforcement');
   });
 
+  test('--enforce-min-level names both the legacy repository and the service at L1', () => {
+    const forced = run('--repos', before, '--min-level', '2', '--enforce-min-level', '--quiet');
+    expect(forced.status).toBe(1);
+    expect(forced.stderr).toContain('2 of 2 repositories below L2: legacy (L0), service (L1)');
+    expect(forced.stderr).not.toContain('not enforced');
+  });
+
   test('--enforce-min-level and an explicit --config without the key enforce every repository', () => {
     const forced = run('--repos', after, '--min-level', '2', '--enforce-min-level');
     expect(forced.status).toBe(1);
