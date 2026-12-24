@@ -2,6 +2,7 @@ import { spawnSync } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { afterAll, describe, expect, test } from 'vitest';
 import { score } from '../dist/index.js';
 import { buildConflictReport } from '../src/conflicts/detect.js';
@@ -190,7 +191,7 @@ describe('--conflicts', () => {
 
   test('CLI --conflicts adds the report to JSON and leaves the exit code alone', () => {
     const root = repo({ 'AGENTS.md': 'Use pnpm.\n', 'CLAUDE.md': 'Use npm.\n' });
-    const cli = path.join(path.dirname(new URL(import.meta.url).pathname), '..', 'dist', 'cli.js');
+    const cli = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'dist', 'cli.js');
     const withFlag = spawnSync(process.execPath, [cli, root, '--json', '--conflicts'], { encoding: 'utf8' });
     const without = spawnSync(process.execPath, [cli, root, '--json'], { encoding: 'utf8' });
     expect(withFlag.status).toBe(without.status);
