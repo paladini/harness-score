@@ -26,7 +26,8 @@ export type {
   SourceArtifactKind,
 } from './references/types.js';
 export { RULES } from './references/types.js';
-export { renderBadge } from './report/badge.js';
+export { renderBadge, renderBadgeSnippet } from './report/badge.js';
+export { renderCard } from './report/card.js';
 export { renderMarkdown } from './report/markdown.js';
 export { renderTeamMarkdown, renderTeamTerminal } from './report/team.js';
 export { renderTerminal } from './report/terminal.js';

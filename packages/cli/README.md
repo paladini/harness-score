@@ -67,6 +67,8 @@ harness-score [path]              # human-readable report (default: cwd)
 harness-score --json              # full report as JSON
 harness-score --md report.md      # markdown report ("-" for stdout)
 harness-score --badge badge.svg   # SVG pill: harness + detected level (L0–L4)
+harness-score --card card.svg     # 1200x630 SVG share card with your level and dimensions (light + dark)
+harness-score --badge-snippet     # print README badge markdown + a workflow that keeps it current
 harness-score --min-level 3       # exit 1 if below L3 — the CI gate
 harness-score --repos ~/work      # team mode: every Git repository in ~/work
 harness-score --references        # also check the references written in AGENTS.md, rules, skills and specs
@@ -92,7 +94,7 @@ A legacy repository can stay in the report without failing the run by setting
 scored and counted; `--enforce-min-level` ignores that setting. Details:
 [Report-only repositories](https://paladini.github.io/harness-score/guide/measure-and-improve#report-only).
 
-`--diff` and `--badge` describe one repository and are not available in team
+`--diff`, `--badge` and `--card` describe one repository and are not available in team
 mode. Details: [Team mode guide](https://paladini.github.io/harness-score/guide/measure-and-improve#team-mode).
 
 ### Reference check (`--references`)

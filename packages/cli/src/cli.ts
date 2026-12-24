@@ -16,7 +16,8 @@ import {
   type ScopeFlag,
 } from './config.js';
 import { computeDiff } from './diff.js';
-import { renderBadge } from './report/badge.js';
+import { renderBadge, renderBadgeSnippet } from './report/badge.js';
+import { renderCard } from './report/card.js';
 import { renderMarkdown } from './report/markdown.js';
 import { renderTeamMarkdown, renderTeamTerminal } from './report/team.js';
 import { renderTerminal } from './report/terminal.js';
@@ -42,6 +43,8 @@ Options:
   --json               Print the full report as JSON instead of the terminal view
   --md <file|->        Write a markdown report to <file> (or stdout with "-")
   --badge <file>       Write an SVG maturity badge to <file>
+  --card <file>        Write a 1200x630 SVG share card (light and dark mode) for social posts
+  --badge-snippet      Print the README badge markdown and a workflow that keeps it current
   --min-level <0-4>    Exit with code 1 when the gated score is below <n> (CI gate)
   --enforce-min-level  Apply --min-level even to repositories whose configuration sets
                        "reportOnly": true (by default those are reported but do not fail)
@@ -78,6 +81,8 @@ interface Args {
   json: boolean;
   md: string | null;
   badge: string | null;
+  card: string | null;
+  badgeSnippet: boolean;
   minLevel: number | null;
   enforceMinLevel: boolean;
   diff: string | null;
@@ -88,6 +93,19 @@ interface Args {
   references: boolean;
 }
 
+/** `owner/repo` from .git/config origin, read locally; null when absent or not GitHub. */
+function githubSlug(root: string): string | null {
+  try {
+    const cfg = fs.readFileSync(path.join(root, '.git', 'config'), 'utf8');
+    const m = /\[remote "origin"\][^[]*?url\s*=\s*\S*github\.com[:/]([\w.-]+\/[\w.-]+?)(?:\.git)?\s*$/m.exec(
+      cfg,
+    );
+    return m?.[1] ?? null;
+  } catch {
+    return null;
+  }
+}
+
 function parseArgs(argv: string[]): Args {
   const args: Args = {
     root: '.',
@@ -96,6 +114,8 @@ function parseArgs(argv: string[]): Args {
     json: false,
     md: null,
     badge: null,
+    card: null,
+    badgeSnippet: false,
     minLevel: null,
     enforceMinLevel: false,
     diff: null,
@@ -140,6 +160,15 @@ function parseArgs(argv: string[]): Args {
         args.badge = value;
         break;
       }
+      case '--card': {
+        const value = argv[++i];
+        if (!value) return fail('--card requires a file path');
+        args.card = value;
+        break;
+      }
+      case '--badge-snippet':
+        args.badgeSnippet = true;
+        break;
       case '--repos': {
         const value = argv[++i];
         if (!value) return fail('--repos requires a directory');
@@ -243,6 +272,7 @@ function gateExitCode(report: Report, minLevel: number | null): 0 | 1 | 2 {
 function runTeam(args: Args): number {
   if (args.diff !== null) fail('--diff compares one repository; it cannot be combined with team mode');
   if (args.badge !== null) fail('--badge describes one repository; it cannot be combined with team mode');
+  if (args.card !== null) fail('--card describes one repository; it cannot be combined with team mode');
   const paths: string[] = [...args.roots];
   for (const dir of args.repoDirs) {
     const abs = path.resolve(dir);
@@ -385,6 +415,15 @@ function runSingle(args: Args): void {
   if (args.badge !== null) {
     fs.writeFileSync(args.badge, renderBadge(report), 'utf8');
     if (!args.quiet) process.stderr.write(`badge written to ${args.badge}\n`);
+  }
+
+  if (args.card !== null) {
+    fs.writeFileSync(args.card, renderCard(report, { name: path.basename(path.resolve(args.root)) }), 'utf8');
+    if (!args.quiet) process.stderr.write(`share card written to ${args.card}\n`);
+  }
+
+  if (args.badgeSnippet) {
+    process.stdout.write(renderBadgeSnippet(githubSlug(path.resolve(args.root))));
   }
 
   const incompleteScopes = incompleteRequestedScopes(report);

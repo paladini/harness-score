@@ -249,4 +249,16 @@ describe('cli', () => {
       fs.rmSync(baselinePath, { force: true });
     }
   });
+
+  test('--card writes a share card and --badge-snippet prints the README line', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hs-card-'));
+    try {
+      const out = path.join(dir, 'card.svg');
+      const r = run([dir, '--quiet', '--card', out, '--badge-snippet']);
+      expect(fs.readFileSync(out, 'utf8')).toContain('viewBox="0 0 1200 630"');
+      expect(r.stdout).toContain('harness-badge.svg');
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
 });
