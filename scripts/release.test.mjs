@@ -218,7 +218,7 @@ test('pre-commit hooks pin the released CLI version', () => {
   const version = JSON.parse(
     readFileSync(path.join(ROOT, 'packages', 'cli', 'package.json'), 'utf8'),
   ).version;
-  const hooks = readFileSync(path.join(ROOT, '.pre-commit-hooks.yaml'), 'utf8');
+  const hooks = readFileSync(path.join(ROOT, '.pre-commit-hooks.yaml'), 'utf8').replaceAll('\r\n', '\n');
   assert.match(hooks, /- id: harness-score\n/);
   assert.match(hooks, /- id: harness-score-gate\n/);
   assert.match(hooks, new RegExp(`rev: v${version.replaceAll('.', '\\.')}`));
