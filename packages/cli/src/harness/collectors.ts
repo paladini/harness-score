@@ -53,7 +53,7 @@ export function collectHookConfigs(ctx: ScanContext): HarnessArtifact[] {
     // Gemini CLI keeps hooks inside a general settings.json; only count it when it registers hooks.
     if (artifact.toolId === 'gemini-cli') return /"hooks"\s*:/.test(ctx.read(artifact.path) ?? '');
     if (artifact.toolId !== 'codex' || !artifact.canonicalPath.endsWith('/config.toml')) return true;
-    return /^\s*\[\[hooks\.[A-Za-z][\w]*\]\]/m.test(ctx.read(artifact.path) ?? '');
+    return /^[^\S\r\n]*\[\[hooks\.[A-Za-z][\w]*\]\]/m.test(ctx.read(artifact.path) ?? '');
   });
 }
 

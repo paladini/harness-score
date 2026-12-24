@@ -2,7 +2,10 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { describe, expect, test } from 'vitest';
+import { collectHookConfigs } from '../src/harness/collectors.js';
+import { mcpConfigPaths } from '../src/harness/mcp.js';
 import { buildReport } from '../src/score.js';
+import { check, fakeContext } from './helpers.js';
 
 // Minimized examples based on public reports. These exercise filesystem discovery
 // and report scoring together; individual detector edge cases live in checks.test.ts.
@@ -64,5 +67,40 @@ describe('reported detector regressions', () => {
     } finally {
       fs.rmSync(root, { recursive: true, force: true });
     }
+  });
+});
+
+const BLANK_LINES = '\n'.repeat(400_000);
+const LIMIT_MS = 1500;
+
+function elapsed(run: () => unknown): number {
+  const start = performance.now();
+  run();
+  return performance.now() - start;
+}
+
+describe('config files with long runs of blank lines are read in linear time', () => {
+  test('phpstan.neon', async () => {
+    const ctx = fakeContext({ 'composer.json': '{}', 'phpstan.neon': BLANK_LINES });
+    const typeChecker = await check('SNS-03');
+    expect(elapsed(() => typeChecker.run(ctx))).toBeLessThan(LIMIT_MS);
+  });
+
+  test('Codex MCP servers and hooks', () => {
+    const ctx = fakeContext({ '.codex/config.toml': BLANK_LINES });
+    expect(elapsed(() => mcpConfigPaths(ctx))).toBeLessThan(LIMIT_MS);
+    expect(elapsed(() => collectHookConfigs(ctx))).toBeLessThan(LIMIT_MS);
+  });
+
+  test.each([
+    ['after blank lines', '\n\n  '],
+    ['after a byte order mark', '\uFEFF'],
+  ])('settings are still found %s', (_name, prefix) => {
+    expect(
+      mcpConfigPaths(fakeContext({ '.codex/config.toml': `${prefix}[mcp_servers.docs]\n` })),
+    ).toHaveLength(1);
+    expect(
+      collectHookConfigs(fakeContext({ '.codex/config.toml': `${prefix}[[hooks.Stop]]\n` })),
+    ).toHaveLength(1);
   });
 });

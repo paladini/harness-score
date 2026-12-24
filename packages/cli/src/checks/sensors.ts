@@ -57,7 +57,7 @@ function phpstanConfigEvidence(ctx: ScanContext): string | null {
   if (paths.length === 0) return null;
   const path = paths[0]!;
   const content = ctx.read(path) ?? '';
-  const levelMatch = /^\s*level\s*:\s*(\d+)/m.exec(content);
+  const levelMatch = /^[^\S\r\n]*level\s*:\s*(\d+)/m.exec(content);
   return levelMatch ? `${path} (level: ${levelMatch[1]})` : path;
 }
 
