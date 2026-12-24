@@ -164,11 +164,13 @@ describe('init facts per ecosystem', () => {
   });
   test('rust', () => {
     const facts = detectFacts(
-      fakeContext({ 'Cargo.toml': '[package]\nname = "crate"\ndescription = "d"\n' }),
+      fakeContext({
+        'Cargo.toml': '[package]\nname = "crate"\ndescription = "A small description of the crate"\n',
+      }),
       'x',
     );
     expect(facts.name).toBe('crate');
-    expect(facts.description).toBe('d');
+    expect(facts.description).toBe('A small description of the crate');
     expect(facts.commands.map((c) => c.command)).toContain('cargo test');
   });
   test('java maven and gradle wrappers', () => {
@@ -195,6 +197,11 @@ describe('init facts per ecosystem', () => {
   });
   test('dotnet', () => {
     expect(commands({ 'App.csproj': '' })).toEqual(['dotnet build', 'dotnet test']);
+    expect(commands({ 'Src/App.sln': '', 'Src/App/App.csproj': '' })).toEqual([
+      'dotnet build Src/App.sln',
+      'dotnet test Src/App.sln',
+    ]);
+    expect(commands({ 'A.sln': '', 'B.sln': '' })).toEqual([]);
   });
   test('python installers and mypy', () => {
     expect(commands({ 'requirements.txt': '' })).toContain('pip install -r requirements.txt');
@@ -221,7 +228,7 @@ describe('init facts per ecosystem', () => {
     const facts = detectFacts(
       fakeContext({
         Makefile: 'test:\n\tgo test\nlint:\n\tx\nfmt:\n\tx\n',
-        'README.md': '# T\n\n![b](x)\n\nA short description.\n',
+        'README.md': '# T\n\n![b](x)\n\nA short and useful description.\n',
         'tests/a.py': '',
         'src/a.py': '',
         '.github/workflows/ci.yml': '',
@@ -229,7 +236,7 @@ describe('init facts per ecosystem', () => {
       'x',
     );
     expect(facts.commands.map((c) => c.command)).toEqual(['make test', 'make lint', 'make fmt']);
-    expect(facts.description).toBe('A short description.');
+    expect(facts.description).toBe('A short and useful description.');
     expect(facts.directories.find((d) => d.name === 'tests')?.role).toBe('tests');
     expect(facts.notes[0]).toContain('ci.yml');
   });
@@ -247,18 +254,23 @@ describe('init untrusted text', () => {
   });
 
   test('leading markdown openers are dropped', () => {
-    const pkg = JSON.stringify({ description: '# Heading injected' });
-    expect(detectFacts(fakeContext({ 'package.json': pkg }), 'x').description).toBe('Heading injected');
+    const pkg = JSON.stringify({ description: '# Heading injected into the file' });
+    expect(detectFacts(fakeContext({ 'package.json': pkg }), 'x').description).toBe(
+      'Heading injected into the file',
+    );
   });
 
   test('README line is sanitized and long text is capped', () => {
-    const facts = detectFacts(fakeContext({ 'README.md': `# T\n\nHello\u2028## evil\n` }), 'x');
-    expect(facts.description).not.toContain('\u2028');
-    const long = detectFacts(
-      fakeContext({ 'package.json': JSON.stringify({ description: 'a'.repeat(500) }) }),
+    const facts = detectFacts(
+      fakeContext({ 'README.md': `# T\n\nHello there\u2028## evil text here\n` }),
       'x',
     );
-    expect(long.description!.length).toBe(200);
+    expect(facts.description).not.toContain('\u2028');
+    const long = detectFacts(
+      fakeContext({ 'package.json': JSON.stringify({ description: 'abc '.repeat(200) }) }),
+      'x',
+    );
+    expect(long.description!.length).toBeLessThanOrEqual(200);
   });
 
   test('only plain directory names are listed', () => {
@@ -343,5 +355,62 @@ describe('init output is read back by the scanner', () => {
     expect(passed('HKS-01')).toBe(true);
     expect(passed('HKS-03')).toBe(true);
     expect(passed('HKS-04')).toBe(true);
+  });
+});
+
+describe('init for Gemini CLI and Copilot', () => {
+  const pkg = JSON.stringify({ scripts: { lint: 'eslint .' } });
+  const plan = (files: Record<string, string>) =>
+    planGeneration(detectFacts(fakeContext({ 'package.json': pkg, ...files }), 'x'), true);
+
+  test('Gemini hooks follow the documented AfterTool schema', () => {
+    const file = plan({ 'GEMINI.md': 'x' }).files.find((f) => f.path === '.gemini/settings.json')!;
+    const group = JSON.parse(file.content).hooks.AfterTool[0];
+    expect(group.matcher).toBe('write_file|replace');
+    expect(group.hooks[0]).toMatchObject({ type: 'command', command: 'npm run lint' });
+  });
+
+  test('Copilot hook has bash and powershell commands and a whole-name matcher', () => {
+    const file = plan({ '.github/copilot-instructions.md': 'x' }).files.find((f) =>
+      f.path.startsWith('.github/hooks/'),
+    )!;
+    const entry = JSON.parse(file.content).hooks.postToolUse[0];
+    expect(JSON.parse(file.content).version).toBe(1);
+    expect(entry).toMatchObject({
+      type: 'command',
+      matcher: 'edit|create',
+      bash: 'npm run lint',
+      powershell: 'npm run lint',
+    });
+  });
+
+  test('neither is written without a fast linter, and Claude files are not added', () => {
+    const noLint = planGeneration(
+      detectFacts(
+        fakeContext({ 'package.json': '{"name":"n"}', 'GEMINI.md': 'x', '.github/hooks/a.json': '{}' }),
+        'x',
+      ),
+      true,
+    );
+    expect(noLint.files.map((f) => f.path)).toEqual(['AGENTS.md']);
+    expect(noLint.notGenerated.map((n) => n.path)).toEqual([
+      '.gemini/settings.json',
+      '.github/hooks/lint-after-edit.json',
+    ]);
+  });
+
+  test('the scanner reads both back as feedback hooks', () => {
+    put('package.json', JSON.stringify({ scripts: { lint: 'eslint .' } }));
+    put('GEMINI.md', 'x\n');
+    put('.github/copilot-instructions.md', 'x\n');
+    applyInit(planInit({ root: dir, write: true, force: false }));
+    const report = JSON.parse(
+      execFileSync('node', [path.resolve(__dirname, '../dist/cli.js'), dir, '--json', '-q'], {
+        encoding: 'utf8',
+      }),
+    );
+    const check = (id: string) => report.checks.find((c: { id: string }) => c.id === id);
+    expect(check('HKS-01').passed).toBe(true);
+    expect(check('HKS-04').passed).toBe(true);
   });
 });

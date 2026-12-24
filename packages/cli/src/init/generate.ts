@@ -59,7 +59,7 @@ function claudeSettings(facts: RepoFacts, gitRepo: boolean): GeneratedFile | nul
   const deny: string[] = [];
   const basis: string[] = [];
   if (gitRepo) {
-    deny.push('Bash(git push --force:*)', 'Bash(git push -f:*)');
+    deny.push('Bash(git push --force *)', 'Bash(git push -f *)');
     basis.push('a .git directory (force pushes rewrite shared history)');
   }
   if (facts.hasEnvFiles) {
@@ -68,8 +68,8 @@ function claudeSettings(facts: RepoFacts, gitRepo: boolean): GeneratedFile | nul
   }
   const settings: Record<string, unknown> = {};
   if (deny.length > 0) settings.permissions = { deny };
-  // Lint only: a formatter script may rewrite the whole repository after every single edit.
-  const feedback = facts.commands.find((c) => c.label === 'Lint');
+  // Fast lint only: a formatter may rewrite the repository, and clippy or golangci-lint would stall every edit.
+  const feedback = fastLint(facts);
   if (feedback) {
     settings.hooks = {
       PostToolUse: [
@@ -82,13 +82,64 @@ function claudeSettings(facts: RepoFacts, gitRepo: boolean): GeneratedFile | nul
   return { path: '.claude/settings.json', content: `${JSON.stringify(settings, null, 2)}\n`, basis };
 }
 
+/** Only a lint that finishes in about a second runs after every edit; compile-bound ones stay in the done-gate. */
+const NO_FAST_LINT = 'no fast linter (eslint, ruff, rubocop) was detected to run after edits';
+
+function fastLint(facts: RepoFacts): DetectedCommand | undefined {
+  return facts.commands.find((c) => c.label === 'Lint' && c.fast === true);
+}
+
 function cursorHooks(facts: RepoFacts): GeneratedFile | null {
   // Cursor gates need a script, so only the feedback hook can be written without inventing code.
-  const lint = facts.commands.find((c) => c.label === 'Lint');
+  const lint = fastLint(facts);
   if (!lint) return null;
   const hooks = { version: 1, hooks: { afterFileEdit: [{ command: lint.command, timeout: 60 }] } };
   return {
     path: '.cursor/hooks.json',
+    content: `${JSON.stringify(hooks, null, 2)}\n`,
+    basis: [`lint command \`${lint.command}\` (${lint.source})`],
+  };
+}
+
+function geminiSettings(facts: RepoFacts): GeneratedFile | null {
+  const lint = fastLint(facts);
+  if (!lint) return null;
+  const settings = {
+    hooks: {
+      AfterTool: [
+        {
+          matcher: 'write_file|replace',
+          hooks: [{ name: 'lint-after-edit', type: 'command', command: lint.command, timeout: 60000 }],
+        },
+      ],
+    },
+  };
+  return {
+    path: '.gemini/settings.json',
+    content: `${JSON.stringify(settings, null, 2)}\n`,
+    basis: [`lint command \`${lint.command}\` (${lint.source})`],
+  };
+}
+
+function copilotHooks(facts: RepoFacts): GeneratedFile | null {
+  const lint = fastLint(facts);
+  if (!lint) return null;
+  const hooks = {
+    version: 1,
+    hooks: {
+      postToolUse: [
+        {
+          type: 'command',
+          matcher: 'edit|create',
+          bash: lint.command,
+          powershell: lint.command,
+          timeoutSec: 60,
+        },
+      ],
+    },
+  };
+  return {
+    path: '.github/hooks/lint-after-edit.json',
     content: `${JSON.stringify(hooks, null, 2)}\n`,
     basis: [`lint command \`${lint.command}\` (${lint.source})`],
   };
@@ -127,10 +178,16 @@ export function planGeneration(facts: RepoFacts, gitRepo: boolean): GenerationPl
     ]);
   }
   if (tools.includes('cursor')) {
-    generators.push(['.cursor/hooks.json', cursorHooks(facts), 'no linter was detected to run after edits']);
+    generators.push(['.cursor/hooks.json', cursorHooks(facts), NO_FAST_LINT]);
   }
   if (tools.includes('codex')) {
     generators.push(['.codex/rules/default.rules', codexRules(gitRepo), 'no git repository was detected']);
+  }
+  if (tools.includes('gemini')) {
+    generators.push(['.gemini/settings.json', geminiSettings(facts), NO_FAST_LINT]);
+  }
+  if (tools.includes('copilot')) {
+    generators.push(['.github/hooks/lint-after-edit.json', copilotHooks(facts), NO_FAST_LINT]);
   }
   for (const [path, file, why] of generators) {
     if (file) files.push(file);

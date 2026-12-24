@@ -202,6 +202,8 @@ O `init` vai do score à correção. Ele lê fatos do repositório (scripts e lo
 
 Para as ferramentas que o repositório já usa, o `init` escreve o arquivo dessa ferramenta: `.cursor/hooks.json` com um hook de feedback de lint quando existe `.cursor/` ou `.cursorrules`, e `.codex/rules/default.rules` com uma regra `forbidden` para force push quando existe `.codex/`. Claude Code é o padrão quando nenhuma ferramenta é visível. Gates do Cursor exigem um script, então nenhum é inventado.
 
+Gemini CLI (`GEMINI.md` ou `.gemini/`) recebe `.gemini/settings.json` com um hook de lint em `AfterTool`, e o GitHub Copilot (`.github/copilot-instructions.md` ou `.github/hooks/`) recebe `.github/hooks/lint-after-edit.json` com um hook de lint em `postToolUse`. Só um linter rápido (eslint, ruff, rubocop, composer lint) roda após cada edição; os que dependem de compilação, como clippy ou golangci-lint, ficam no checklist do `AGENTS.md`. O Kiro ainda não é escrito porque o formato de hooks dele não está confirmado.
+
 É determinístico (sem LLM, sem rede) e conservador: um arquivo sem nada real a dizer não é gerado, seções sem fatos detectados são omitidas em vez de preenchidas, e a prévia mostra o score antes e depois, calculado sobre os arquivos que seriam escritos. O que não dá para ler do repositório (arquitetura, regras inegociáveis, regras com escopo, skills) aparece como pendente para um humano. Um arquivo existente nunca é sobrescrito sem `--force`, e links simbólicos nunca são seguidos na escrita. Para escanear um diretório chamado `init`, use `./init`.
 
 ## O plugin Cursor {#the-cursor-plugin}
