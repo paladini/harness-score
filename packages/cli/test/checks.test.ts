@@ -2216,6 +2216,22 @@ describe('sensor checks', () => {
     ).toBe(false);
   });
 
+  test('Ruby static type checkers earn SNS-03', async () => {
+    const gem = { Gemfile: 'source "https://rubygems.org"\n' };
+    expect(await passes('SNS-03', { ...gem, 'sorbet/config': '--dir=.' })).toBe(true);
+    expect(await passes('SNS-03', { ...gem, Steepfile: '' })).toBe(true);
+    expect(await passes('SNS-03', { Gemfile: 'gem "sorbet", group: :development' })).toBe(true);
+    expect(await passes('SNS-03', { Gemfile: 'gem "steep"' })).toBe(true);
+    expect(await passes('SNS-03', { ...gem, 'x.gemspec': "spec.add_development_dependency 'sorbet'" })).toBe(
+      true,
+    );
+    // runtime-only checks, comments, and non-Ruby repositories
+    expect(await passes('SNS-03', { Gemfile: 'gem "sorbet-runtime"' })).toBe(false);
+    expect(await passes('SNS-03', { Gemfile: '# gem "sorbet"' })).toBe(false);
+    expect(await passes('SNS-03', gem)).toBe(false);
+    expect(await passes('SNS-03', { 'package.json': '{}', 'sorbet/config': '' })).toBe(false);
+  });
+
   test('C/C++ sensors ignore vendored dependency trees', async () => {
     expect(
       await passes('SNS-01', {

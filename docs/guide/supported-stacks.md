@@ -11,7 +11,7 @@ harness-score reads the files of your repository and never runs your tools, so a
 | Java / Kotlin | Maven or Gradle test setup | Checkstyle, Gradle linters (detekt, ktlint) | compiler, Gradle type checkers | Spotless |
 | C# / .NET | `Microsoft.NET.Test.Sdk` / MSTest.Sdk in a `.csproj` or `Directory.Packages.props` | Roslyn analyzers (StyleCop, Roslynator, SonarAnalyzer, `EnableNETAnalyzers`, `dotnet_diagnostic` rules) | compiler | `dotnet format` (built in) |
 | PHP | PHPUnit, Pest, Codeception, Behat | PHP_CodeSniffer, ECS, Rector | PHPStan, Larastan, Psalm | Pint, PHP-CS-Fixer |
-| Ruby | RSpec, Minitest, test-unit | RuboCop, Standard | not read yet | RuboCop, Standard |
+| Ruby | RSpec, Minitest, test-unit | RuboCop, Standard | Sorbet, Steep | RuboCop, Standard |
 | Swift | SwiftPM `testTarget`, `.xctestplan`, `Tests/` | SwiftLint | compiler | swift-format, SwiftFormat |
 | Dart / Flutter | `test` / `flutter_test` dependency, `test/` | analyzer (`analysis_options.yaml`) | compiler + analyzer | `dart format` (built in) |
 | C / C++ | CTest (`enable_testing`, `add_test`), Meson `test()`, a `check` / `test` target in the root Makefile or `Makefile.am` | clang-tidy, cppcheck, cpplint | compiler | clang-format |
@@ -36,4 +36,4 @@ The CLI needs Node 18 or newer and has no runtime dependencies. It runs the same
 
 ## Not covered yet
 
-Linters and type checkers whose only trace is a CI command, Ruby type checkers such as Sorbet, and notebooks (`.ipynb`) as a test signal. [Open an issue](https://github.com/paladini/harness-score/issues) with a repository that should earn credit and does not.
+Linters and type checkers whose only trace is a CI command, and notebooks (`.ipynb`) as a test signal. [Open an issue](https://github.com/paladini/harness-score/issues) with a repository that should earn credit and does not.

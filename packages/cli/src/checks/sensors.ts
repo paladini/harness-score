@@ -77,6 +77,25 @@ function gemfileGem(ctx: ScanContext, names: string[]): string | null {
   return names.find((name) => new RegExp(`^[ \\t]*gem[\\s(]+['"]${name}['"]`, 'm').test(content)) ?? null;
 }
 
+/** Static type checkers for Ruby. `sorbet-runtime` alone only checks at run time, so it is not listed. */
+const RUBY_TYPE_GEMS = ['sorbet', 'sorbet-static', 'sorbet-static-and-runtime', 'steep'];
+
+function rubyTypeEvidence(ctx: ScanContext): string | null {
+  if (!detectEcosystems(ctx).includes('ruby')) return null;
+  if (ctx.has('sorbet/config')) return 'Sorbet configuration (sorbet/config)';
+  if (ctx.has('Steepfile')) return 'Steep configuration (Steepfile)';
+  const gem = gemfileGem(ctx, RUBY_TYPE_GEMS);
+  if (gem) return `${gem} in Gemfile`;
+  const gemspec = ctx
+    .matching(/^[^/]+\.gemspec$/)
+    .find((path) =>
+      /add_(?:development_)?dependency\s*\(?\s*['"](?:sorbet|sorbet-static|steep)['"]/.test(
+        ctx.read(path) ?? '',
+      ),
+    );
+  return gemspec ? `Sorbet or Steep in ${gemspec}` : null;
+}
+
 const RUBY_TEST_GEMS = ['rspec', 'rspec-rails', 'rspec-core', 'minitest', 'test-unit'];
 /** RuboCop is both a linter and a formatter; Standard wraps it with a fixed config. */
 const RUBY_STYLE_GEMS = ['rubocop', 'rubocop-rails-omakase', 'standard'];
@@ -343,6 +362,8 @@ export const sensorChecks: Check[] = [
       if (ctx.has('pyrightconfig.json') || pyprojectHas(ctx, '[tool.pyright'))
         evidence.push('pyright configuration');
       if (hasTyConfig(ctx)) evidence.push('ty configuration');
+      const rubyTypes = rubyTypeEvidence(ctx);
+      if (rubyTypes) evidence.push(rubyTypes);
       if (!staticLangs.includes('java')) {
         const gradleTypeChecker = gradleKotlinEvidence(ctx, 'types');
         if (gradleTypeChecker) evidence.push(gradleTypeChecker);
