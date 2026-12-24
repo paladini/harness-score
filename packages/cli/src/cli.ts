@@ -16,13 +16,19 @@ import {
   type ScopeFlag,
 } from './config.js';
 import { computeDiff } from './diff.js';
-import { renderBadge } from './report/badge.js';
+import { applyInit, planInit, renderInit } from './init/run.js';
+import { renderBadge, renderBadgeSnippet } from './report/badge.js';
+import { renderCard } from './report/card.js';
 import { renderMarkdown } from './report/markdown.js';
 import { renderSarif } from './report/sarif.js';
 import { renderTeamMarkdown, renderTeamTerminal } from './report/team.js';
+import { renderTeamHtml } from './report/team-html.js';
 import { renderTerminal } from './report/terminal.js';
 import { buildReport, TOOL_VERSION } from './score.js';
 import { buildTeamReport, discoverRepositories, type TeamReport } from './team.js';
+import { computeTeamDiff, looksLikeTeamReport, type TeamDiff } from './team-diff.js';
+import { groupTeamReport, readTeamsFile } from './team-groups.js';
+import { earlierSnapshots, loadSnapshots, saveSnapshot } from './team-history.js';
 import type { Report } from './types.js';
 import {
   formatEnforcement,
@@ -32,6 +38,14 @@ import {
   reportVerdict,
 } from './verdict.js';
 
+// A closed pipe (`harness-score | head`) is not an error: stop writing and exit quietly.
+for (const stream of [process.stdout, process.stderr]) {
+  stream.on('error', (error: NodeJS.ErrnoException) => {
+    if (error.code === 'EPIPE') process.exit(process.exitCode ?? 0);
+    throw error;
+  });
+}
+
 const HELP = `harness-score — deterministic harness-maturity scanner for AI-assisted repositories
 
 Usage:
@@ -39,15 +53,29 @@ Usage:
   harness-score <path> <path> [...] [options]   Team mode: scan several repositories
   harness-score --repos <dir> [options]         Team mode: scan every Git repository in <dir>
 
+Init (generate missing harness files from facts read in the repo):
+  harness-score init [path] [--write] [--force] [--json]
+                       Preview by default. --write creates files that do not exist yet,
+                       --force also overwrites existing ones. Run "harness-score ./init" to scan a directory named init.
+
 Options:
   --json               Print the full report as JSON instead of the terminal view
   --md <file|->        Write a markdown report to <file> (or stdout with "-")
   --sarif <file|->     Write a SARIF 2.1.0 report (GitHub Code Scanning) to <file> (or stdout with "-")
   --badge <file>       Write an SVG maturity badge to <file>
+  --card <file>        Write a 1200x630 SVG share card (light and dark mode) for social posts
+  --badge-snippet      Print the README badge markdown and a workflow that keeps it current
   --min-level <0-4>    Exit with code 1 when the gated score is below <n> (CI gate)
   --enforce-min-level  Apply --min-level even to repositories whose configuration sets
                        "reportOnly": true (by default those are reported but do not fail)
-  --diff <file>        Compare against a baseline report (a previous --json output)
+  --diff <file>        Compare against a baseline report (a previous --json output). In team mode
+                       the baseline is a previous team --json output: shows which repositories
+                       improved or regressed and which fixes now reach fewer repositories
+  --teams <file>       Team mode: group repositories by team from {"teams": {"Name": ["repo", ...]}}
+  --html <file>        Team mode: write one self-contained HTML report (works offline, easy to share);
+                       with --history it also draws the average score over the saved snapshots
+  --history <dir>      Team mode: save this run as <dir>/<YYYY-MM-DD>.json (plain files you own) and,
+                       without --diff, compare with the latest earlier snapshot in <dir>
   --config <file>      Load scan configuration from a JSON file
   --scope <scopes>     Include global harness scopes: user, system (comma-separated)
   --gate <mode>        Score used for --min-level: maturity (repo-only, default) or effective
@@ -58,6 +86,9 @@ Options:
   --references         Also check the file, directory, glob and anchor references written in
                        AGENTS.md, rules, skills and specs (informational: never changes the
                        score, the level or the exit code)
+  --conflicts          Also compare AGENTS.md, CLAUDE.md, Copilot instructions and always-on rules and
+                       report contradictions (package manager, indentation, runtime version,
+                       test/lint/build commands). Informational: never changes the score or exit code
   --quiet              Suppress the terminal report
   --version            Print version
   --help               Show this help
@@ -81,6 +112,8 @@ interface Args {
   md: string | null;
   sarif: string | null;
   badge: string | null;
+  card: string | null;
+  badgeSnippet: boolean;
   minLevel: number | null;
   enforceMinLevel: boolean;
   diff: string | null;
@@ -89,6 +122,23 @@ interface Args {
   scopeFlags: ScopeFlag[] | null;
   gate: GateMode | null;
   references: boolean;
+  conflicts: boolean;
+  history: string | null;
+  teams: string | null;
+  html: string | null;
+}
+
+/** `owner/repo` from .git/config origin, read locally; null when absent or not GitHub. */
+function githubSlug(root: string): string | null {
+  try {
+    const cfg = fs.readFileSync(path.join(root, '.git', 'config'), 'utf8');
+    const m = /\[remote "origin"\][^[]*?url\s*=\s*\S*github\.com[:/]([\w.-]+\/[\w.-]+?)(?:\.git)?\s*$/m.exec(
+      cfg,
+    );
+    return m?.[1] ?? null;
+  } catch {
+    return null;
+  }
 }
 
 function parseArgs(argv: string[]): Args {
@@ -100,6 +150,8 @@ function parseArgs(argv: string[]): Args {
     md: null,
     sarif: null,
     badge: null,
+    card: null,
+    badgeSnippet: false,
     minLevel: null,
     enforceMinLevel: false,
     diff: null,
@@ -108,6 +160,10 @@ function parseArgs(argv: string[]): Args {
     scopeFlags: null,
     gate: null,
     references: false,
+    conflicts: false,
+    history: null,
+    teams: null,
+    html: null,
   };
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i]!;
@@ -127,6 +183,9 @@ function parseArgs(argv: string[]): Args {
         break;
       case '--enforce-min-level':
         args.enforceMinLevel = true;
+        break;
+      case '--conflicts':
+        args.conflicts = true;
         break;
       case '--references':
         args.references = true;
@@ -150,6 +209,15 @@ function parseArgs(argv: string[]): Args {
         args.badge = value;
         break;
       }
+      case '--card': {
+        const value = argv[++i];
+        if (!value) return fail('--card requires a file path');
+        args.card = value;
+        break;
+      }
+      case '--badge-snippet':
+        args.badgeSnippet = true;
+        break;
       case '--repos': {
         const value = argv[++i];
         if (!value) return fail('--repos requires a directory');
@@ -160,6 +228,24 @@ function parseArgs(argv: string[]): Args {
         const value = argv[++i];
         if (!value) return fail('--diff requires a path to a baseline JSON report');
         args.diff = value;
+        break;
+      }
+      case '--teams': {
+        const value = argv[++i];
+        if (!value) return fail('--teams requires a JSON file');
+        args.teams = value;
+        break;
+      }
+      case '--html': {
+        const value = argv[++i];
+        if (!value) return fail('--html requires a file path');
+        args.html = value;
+        break;
+      }
+      case '--history': {
+        const value = argv[++i];
+        if (!value) return fail('--history requires a directory');
+        args.history = value;
         break;
       }
       case '--config': {
@@ -249,10 +335,15 @@ function gateExitCode(report: Report, minLevel: number | null): 0 | 1 | 2 {
   return 0;
 }
 
+/** Today's date (UTC) as YYYY-MM-DD: the only clock read in team mode, used to name history snapshots. */
+function todayUtc(): string {
+  return new Date().toISOString().slice(0, 10);
+}
+
 /** Run team mode and return its exit code; the caller sets process.exitCode so piped output is flushed. */
 function runTeam(args: Args): number {
-  if (args.diff !== null) fail('--diff compares one repository; it cannot be combined with team mode');
   if (args.badge !== null) fail('--badge describes one repository; it cannot be combined with team mode');
+  if (args.card !== null) fail('--card describes one repository; it cannot be combined with team mode');
   const paths: string[] = [...args.roots];
   for (const dir of args.repoDirs) {
     const abs = path.resolve(dir);
@@ -279,22 +370,83 @@ function runTeam(args: Args): number {
     } catch (error) {
       fail(`${repoPath}: ${String(error).replace(/^Error: /, '')}`);
     }
-    entries.push({ path: repoPath, report: buildReport(abs, config, { references: args.references }) });
+    entries.push({
+      path: repoPath,
+      report: buildReport(abs, config, { references: args.references, conflicts: args.conflicts }),
+    });
   }
   let team: TeamReport;
+  let teamDiff: TeamDiff | null = null;
+  let baseline: TeamReport | null = null;
   try {
     team = buildTeamReport(entries);
   } catch (error) {
     fail(String(error).replace(/^Error: /, ''));
   }
+  if (args.teams !== null) {
+    try {
+      team.groups = groupTeamReport(team, readTeamsFile(args.teams));
+    } catch (error) {
+      fail(`--teams: ${String(error).replace(/^Error: /, '')}`);
+    }
+  }
+  const readBaseline = (file: string): TeamReport => {
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(fs.readFileSync(file, 'utf8'));
+    } catch (error) {
+      throw new Error(`could not read/parse baseline at ${file}: ${String(error)}`);
+    }
+    if (!looksLikeTeamReport(parsed)) {
+      throw new Error(
+        `${file} is not a team report (expected the JSON output of a previous team-mode run, ` +
+          'for example harness-score --repos <dir> --json).',
+      );
+    }
+    return parsed;
+  };
+  if (args.diff !== null) {
+    // An explicit baseline is a request: any problem with it is a hard failure.
+    try {
+      baseline = readBaseline(args.diff);
+      teamDiff = computeTeamDiff(baseline, team);
+    } catch (error) {
+      fail(`--diff: ${String(error).replace(/^Error: /, '')}`);
+    }
+  } else if (args.history !== null) {
+    // An automatic baseline never blocks the run: skip unusable snapshots so the history can heal.
+    for (const file of earlierSnapshots(args.history, todayUtc())) {
+      try {
+        const candidate = readBaseline(file);
+        teamDiff = computeTeamDiff(candidate, team);
+        baseline = candidate;
+        process.stderr.write(`harness-score: compared with ${file}\n`);
+        break;
+      } catch (error) {
+        process.stderr.write(
+          `harness-score: history: skipped ${file}: ${String(error).replace(/^Error: /, '')}\n`,
+        );
+      }
+    }
+  }
+  if (args.history !== null) {
+    const saved = saveSnapshot(args.history, team, todayUtc());
+    if (!args.quiet) process.stderr.write(`snapshot saved to ${saved}\n`);
+  }
+  if (args.html !== null) {
+    const trend = args.history !== null ? loadSnapshots(args.history) : [];
+    fs.writeFileSync(args.html, renderTeamHtml(team, teamDiff, trend), 'utf8');
+    if (!args.quiet) process.stderr.write(`HTML report written to ${args.html}\n`);
+  }
   if (args.json) {
-    process.stdout.write(`${JSON.stringify(team, null, 2)}\n`);
+    const payload = teamDiff ? { current: team, baseline, diff: teamDiff } : team;
+    process.stdout.write(`${JSON.stringify(payload, null, 2)}\n`);
   } else if (!args.quiet) {
-    process.stdout.write(`${renderTeamTerminal(team)}\n`);
+    process.stdout.write(`${renderTeamTerminal(team, teamDiff)}\n`);
   }
   if (args.sarif !== null) return fail('--sarif is not supported in team mode; run it per repository');
   if (args.md !== null) {
-    const markdown = renderTeamMarkdown(team);
+    const markdown = renderTeamMarkdown(team, teamDiff);
     if (args.md === '-') process.stdout.write(markdown);
     else {
       fs.writeFileSync(args.md, markdown, 'utf8');
@@ -349,7 +501,7 @@ function runSingle(args: Args): void {
     fail(String(error).replace(/^Error: /, ''));
   }
 
-  const report = buildReport(rootAbs, scanConfig, { references: args.references });
+  const report = buildReport(rootAbs, scanConfig, { references: args.references, conflicts: args.conflicts });
 
   let baseline: Report | null = null;
   let diff: ReturnType<typeof computeDiff> | null = null;
@@ -408,6 +560,15 @@ function runSingle(args: Args): void {
     if (!args.quiet) process.stderr.write(`badge written to ${args.badge}\n`);
   }
 
+  if (args.card !== null) {
+    fs.writeFileSync(args.card, renderCard(report, { name: path.basename(path.resolve(args.root)) }), 'utf8');
+    if (!args.quiet) process.stderr.write(`share card written to ${args.card}\n`);
+  }
+
+  if (args.badgeSnippet) {
+    process.stdout.write(renderBadgeSnippet(githubSlug(path.resolve(args.root))));
+  }
+
   const incompleteScopes = incompleteRequestedScopes(report);
   for (const scope of incompleteScopes) {
     const reasons = reportVerdict(report, scope).reasons.map(formatIncompleteReason).join('; ');
@@ -438,9 +599,37 @@ function runSingle(args: Args): void {
   }
 }
 
-const args = parseArgs(process.argv.slice(2));
-if (args.repoDirs.length > 0 || args.roots.length > 1) {
-  process.exitCode = runTeam(args);
+function runInit(argv: string[]): void {
+  let write = false;
+  let force = false;
+  let json = false;
+  const paths: string[] = [];
+  for (const arg of argv) {
+    if (arg === '--write') write = true;
+    else if (arg === '--force') force = true;
+    else if (arg === '--json') json = true;
+    else if (arg === '--help' || arg === '-h') {
+      process.stdout.write(HELP);
+      return;
+    } else if (arg.startsWith('-')) fail(`init: unknown option: ${arg}`);
+    else paths.push(arg);
+  }
+  if (paths.length > 1) fail('init takes a single path');
+  const root = path.resolve(paths[0] ?? '.');
+  if (!fs.existsSync(root) || !fs.statSync(root).isDirectory()) fail(`not a directory: ${root}`);
+  let result = planInit({ root, write, force });
+  if (write) result = applyInit(result);
+  process.stdout.write(json ? `${JSON.stringify(result, null, 2)}\n` : renderInit(result));
+}
+
+const rawArgv = process.argv.slice(2);
+if (rawArgv[0] === 'init') {
+  runInit(rawArgv.slice(1));
 } else {
-  runSingle(args);
+  const args = parseArgs(rawArgv);
+  if (args.repoDirs.length > 0 || args.roots.length > 1) {
+    process.exitCode = runTeam(args);
+  } else {
+    runSingle(args);
+  }
 }
