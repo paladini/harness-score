@@ -51,6 +51,12 @@ describe('cli', () => {
     expect(result.stderr).toContain('below required L3');
   });
 
+  test.each(['', ' ', 'L2', '5'])('--min-level %j exits 2', (level) => {
+    const result = run([path.join(FIXTURES, 'level-1'), '--min-level', level, '--quiet']);
+    expect(result.status).toBe(2);
+    expect(result.stderr).toContain('--min-level must be an integer between 0 and 4');
+  });
+
   test('--min-level passes when met', () => {
     const result = run([path.join(FIXTURES, 'level-4'), '--min-level', '4', '--quiet']);
     expect(result.status).toBe(0);

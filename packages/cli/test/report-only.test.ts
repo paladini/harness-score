@@ -260,6 +260,20 @@ describe.skipIf(!hasBash)('GitHub Action scan step', { timeout: 60_000 }, () => 
     expect(action(legacy, { HS_ENFORCE_MIN_LEVEL: 'yes' }).status).toBe(2);
   });
 
+  test.each(['L2', '2.0', '5', '-1', ''])('rejects min-level %j instead of passing', (level) => {
+    const invalid = action(service, { HS_MIN_LEVEL: level });
+    expect(invalid.status).toBe(2);
+    expect(invalid.log).toContain('min-level must be an integer between 0 and 4');
+  });
+
+  test.each([' 2', '2\n'])('ignores whitespace around min-level %j', (level) => {
+    expect(action(service, { HS_MIN_LEVEL: level }).status).toBe(1);
+  });
+
+  test('rejects an empty enforce-min-level, as an unset variable would send', () => {
+    expect(action(legacy, { HS_ENFORCE_MIN_LEVEL: '' }).status).toBe(2);
+  });
+
   test('stays enforced with a CLI that predates the field, and fails on its config error', () => {
     const { enforcement: _enforcement, ...old } = score(legacy);
     const json = write('old-report.json', JSON.stringify(old)).replaceAll('\\', '/');

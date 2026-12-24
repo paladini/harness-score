@@ -177,7 +177,9 @@ function parseArgs(argv: string[]): Args {
         break;
       }
       case '--min-level': {
-        const value = Number(argv[++i]);
+        // Number('') is 0, which would turn an unset variable into a gate that always passes.
+        const raw = argv[++i]?.trim();
+        const value = raw ? Number(raw) : Number.NaN;
         if (!Number.isInteger(value) || value < 0 || value > 4) {
           return fail('--min-level must be an integer between 0 and 4');
         }
