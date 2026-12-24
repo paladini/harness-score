@@ -6,6 +6,7 @@
  * so a repository scores exactly as a local scan of that commit would.
  * @module
  */
+import { createHash } from 'node:crypto';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -49,6 +50,8 @@ export interface OrgScanOptions {
   env?: Record<string, string | undefined>;
   fetch?: typeof fetch;
   engines?: OrgEngine[];
+  /** Test seam: replaces the hash of the engine file in cache keys. */
+  fingerprint?: string;
   sleep?: Sleep;
   maxWaitMs?: number;
   apiBase?: string;
@@ -67,6 +70,8 @@ export interface OrgFailure {
 
 export interface OrgScanResult {
   entries: Array<{ path: string; report: Report }>;
+  /** Repositories the filters selected for scanning (the denominator of the report). */
+  selected: number;
   skipped: OrgSkip[];
   failed: OrgFailure[];
   /** Repositories not reached because a rate limit stopped the run. */
@@ -80,12 +85,16 @@ export interface OrgScanResult {
 const ENGINE_FILE = 'org-engine.js';
 
 /** Load the scanner engine as `count` independent instances (each keeps its own in-memory filesystem). */
-async function loadEngines(count: number): Promise<OrgEngine[]> {
+function engineFile(): string {
   const here = path.dirname(fileURLToPath(import.meta.url));
   const candidates = [path.join(here, ENGINE_FILE), path.join(here, '..', '..', 'dist', ENGINE_FILE)];
   const file = candidates.find((candidate) => fs.existsSync(candidate));
   if (!file)
     throw new OrgError('github-error', `scanner engine not found (${ENGINE_FILE}); reinstall harness-score`);
+  return file;
+}
+
+async function loadEngines(file: string, count: number): Promise<OrgEngine[]> {
   const url = pathToFileURL(file).href;
   // A different query string makes Node evaluate the bundle again: a fresh instance per worker.
   return Promise.all(
@@ -99,9 +108,12 @@ function settingsKey(config: OrgScanOptions['config']): string {
 
 /** Score the repositories of `options.org`. Throws OrgError for problems that stop the whole run. */
 export async function scanOrganization(options: OrgScanOptions): Promise<OrgScanResult> {
-  const progress = options.onProgress ?? (() => {});
   const env = options.env ?? process.env;
   const resolved = resolveGithubToken(env);
+  // Nothing that reaches the user's screen or the result may carry the token, whatever produced the text.
+  const redact = (text: string) => (resolved ? text.split(resolved.token).join('***') : text);
+  const emit = options.onProgress ?? (() => {});
+  const progress = (message: string) => emit(redact(message));
   if (resolved) progress(`using a GitHub token from ${resolved.source}`);
   else {
     progress(
@@ -135,8 +147,13 @@ export async function scanOrganization(options: OrgScanOptions): Promise<OrgScan
       (skipped.length > 0 ? ` (${skipped.length} skipped: archived, forks or disabled)` : ''),
   );
 
-  const engines =
-    options.engines ?? (await loadEngines(Math.max(1, Math.min(options.concurrency, queue.length || 1))));
+  let fingerprint = options.fingerprint ?? 'injected';
+  let engines = options.engines;
+  if (!engines) {
+    const file = engineFile();
+    fingerprint = createHash('sha256').update(fs.readFileSync(file)).digest('hex').slice(0, 16);
+    engines = await loadEngines(file, Math.max(1, Math.min(options.concurrency, queue.length || 1)));
+  }
   const settings = settingsKey(options.config);
   const entries: OrgScanResult['entries'] = [];
   const failed: OrgFailure[] = [];
@@ -175,6 +192,7 @@ export async function scanOrganization(options: OrgScanOptions): Promise<OrgScan
               sha,
               toolVersion: TOOL_VERSION,
               settings,
+              fingerprint,
             });
             if (hit) {
               entries.push({ path: repo.fullName, report: hit });
@@ -191,7 +209,7 @@ export async function scanOrganization(options: OrgScanOptions): Promise<OrgScan
         if (options.cacheDir) {
           writeCached(
             options.cacheDir,
-            { fullName: repo.fullName, sha: result.sha, toolVersion: TOOL_VERSION, settings },
+            { fullName: repo.fullName, sha: result.sha, toolVersion: TOOL_VERSION, settings, fingerprint },
             result.report,
           );
         }
@@ -199,7 +217,7 @@ export async function scanOrganization(options: OrgScanOptions): Promise<OrgScan
         progress(label());
       } catch (error) {
         const code = (error as { code?: string }).code;
-        const message = error instanceof Error ? error.message : String(error);
+        const message = redact(error instanceof Error ? error.message : String(error));
         if (code === 'rate-limited' || github.limitedUntil !== null) {
           notScanned.push(repo.fullName);
           progress(`${label()} stopped by the GitHub rate limit`);
@@ -232,6 +250,7 @@ export async function scanOrganization(options: OrgScanOptions): Promise<OrgScan
   }
   return {
     entries,
+    selected: queue.length,
     skipped,
     failed,
     notScanned,

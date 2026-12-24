@@ -1,5 +1,5 @@
 import { toolDisplayName } from '../harness/registry.js';
-import type { TeamReport } from '../team.js';
+import { coverageWarning, type TeamReport } from '../team.js';
 import type { TeamDiff } from '../team-diff.js';
 
 /** One saved run, for the trend chart. */
@@ -81,6 +81,10 @@ export function renderTeamHtml(
   out.push(
     `<h1>Harness Score: team report</h1><p class="sub">${s.repoCount} repositories · gate: ${esc(team.gate)} · harness-score ${esc(team.tool.version)}</p>`,
   );
+  const warning = coverageWarning(team);
+  if (warning) {
+    out.push(`<p class="sub" style="color:#b45309;font-weight:600">${esc(warning)}</p>`);
+  }
   out.push('<div class="cards">');
   out.push(
     `<div class="card"><b>${s.averagePercent === null ? '-' : `${s.averagePercent}%`}</b><span>average score${diff?.summary.averageDelta ? ` (${signed(diff.summary.averageDelta)} since baseline)` : ''}</span></div>`,

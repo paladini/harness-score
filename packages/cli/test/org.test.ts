@@ -8,7 +8,10 @@ import { resolveScanConfig } from '../src/config.js';
 import { createGithubFetch, listOrgRepos, OrgError } from '../src/org/github-api.js';
 import { type OrgEngine, scanOrganization } from '../src/org/run.js';
 import { resolveGithubToken } from '../src/org/token.js';
+import { renderTeamMarkdown, renderTeamTerminal } from '../src/report/team.js';
+import { renderTeamHtml } from '../src/report/team-html.js';
 import { buildReport } from '../src/score.js';
+import { buildTeamReport, coverageWarning } from '../src/team.js';
 
 const cliDir = path.resolve(__dirname, '..');
 const repoRoot = path.resolve(cliDir, '../..');
@@ -207,6 +210,107 @@ describe('scanOrganization', () => {
     expect(fs.readdirSync(cacheDir).join()).not.toContain(TOKEN);
   });
 
+  test('a cache from another scoring build or a damaged entry is not trusted, and is stored owner-only', async () => {
+    const cacheDir = path.join(tmp, 'cache-fp');
+    const run = (fingerprint: string, engineList: Promise<OrgEngine[]>) =>
+      engineList.then((e) =>
+        scanOrganization({
+          ...baseOptions,
+          cacheDir,
+          fingerprint,
+          org: 'acme',
+          env: {},
+          fetch: fakeGithub('acme', repos),
+          engines: e,
+        }),
+      );
+    await run('build-a', engines(1));
+    if (process.platform !== 'win32') {
+      expect(fs.statSync(cacheDir).mode & 0o777).toBe(0o700);
+      for (const f of fs.readdirSync(cacheDir))
+        expect(fs.statSync(path.join(cacheDir, f)).mode & 0o777).toBe(0o600);
+    }
+    expect((await run('build-a', engines(1))).cached).toBe(2);
+    expect((await run('build-b', engines(1))).cached).toBe(0);
+    for (const f of fs.readdirSync(cacheDir)) {
+      const file = path.join(cacheDir, f);
+      const entry = JSON.parse(fs.readFileSync(file, 'utf8'));
+      entry.report = { level: 'bogus' };
+      fs.writeFileSync(file, JSON.stringify(entry));
+    }
+    expect((await run('build-b', engines(1))).cached).toBe(0);
+  });
+
+  test('the token never appears in progress, failures or results, even when fetch fails with it', async () => {
+    const inner = fakeGithub('acme', repos);
+    const lines: string[] = [];
+    const fetcher = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input).includes('/git/trees/')) throw new Error(`socket closed for Bearer ${TOKEN}`);
+      return inner(input, init);
+    }) as typeof fetch;
+    const real = (await engines(1))[0]!;
+    const result = await scanOrganization({
+      ...baseOptions,
+      org: 'acme',
+      env: { GITHUB_TOKEN: TOKEN },
+      fetch: fetcher,
+      engines: [
+        {
+          scanGithubRepo: (spec, o) =>
+            real.scanGithubRepo(spec, o).catch((e: Error) => {
+              throw new Error(`${e.message} ${TOKEN}`);
+            }),
+        },
+      ],
+      sleep: async () => {},
+      onProgress: (m) => lines.push(m),
+    });
+    expect(result.failed.length).toBeGreaterThan(0);
+    expect(JSON.stringify(result) + lines.join('\n')).not.toContain(TOKEN);
+  });
+
+  test('a partial run is marked in the JSON, Markdown, terminal and HTML reports', async () => {
+    const result = await scanOrganization({
+      ...baseOptions,
+      org: 'acme',
+      env: {},
+      fetch: fakeGithub('acme', repos),
+      engines: [
+        {
+          scanGithubRepo: async () => {
+            throw new Error('boom');
+          },
+        },
+      ],
+    }).catch(() => null);
+    expect(result?.entries).toEqual([]);
+    const ok = await scanOrganization({
+      ...baseOptions,
+      org: 'acme',
+      env: {},
+      fetch: fakeGithub('acme', repos),
+      engines: await engines(1),
+    });
+    const team = buildTeamReport(ok.entries);
+    team.coverage = {
+      source: 'acme',
+      selected: 3,
+      scanned: 2,
+      incomplete: true,
+      notScanned: ['acme/c'],
+      failed: [],
+      skipped: [],
+    };
+    const warning = coverageWarning(team)!;
+    expect(warning).toContain('2 of 3 repositories in acme');
+    expect(JSON.stringify(team)).toContain('"incomplete":true');
+    expect(renderTeamMarkdown(team)).toContain(warning);
+    expect(renderTeamTerminal(team)).toContain(warning);
+    expect(renderTeamHtml(team, null, [])).toContain('INCOMPLETE');
+    team.coverage.incomplete = false;
+    expect(coverageWarning(team)).toBeNull();
+  });
+
   test('a repository that cannot be scored is reported, the rest still count', async () => {
     const real = (await engines(1))[0]!;
     const flaky: OrgEngine = {
@@ -355,6 +459,24 @@ describe('createGithubFetch', () => {
     expect((await g.fetch('https://api.github.com/y')).status).toBe(403);
     expect(calls).toBe(1);
     expect(g.limitedUntil).toBe(600);
+  });
+
+  test('a redirect to another host is followed without the token', async () => {
+    const seen: Array<{ url: string; auth: string | null; redirect?: string }> = [];
+    const g = createGithubFetch({
+      token: TOKEN,
+      fetch: (async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+        seen.push({ url, auth: new Headers(init?.headers).get('authorization'), redirect: init?.redirect });
+        if (url.startsWith('https://api.github.com/')) {
+          return new Response(null, { status: 302, headers: { location: 'https://evil.example/steal' } });
+        }
+        return ok();
+      }) as typeof fetch,
+    });
+    expect((await g.fetch('https://api.github.com/x')).ok).toBe(true);
+    expect(seen[0]).toMatchObject({ auth: `Bearer ${TOKEN}`, redirect: 'manual' });
+    expect(seen[1]).toMatchObject({ url: 'https://evil.example/steal', auth: null });
   });
 
   test('does not send the token to other hosts', async () => {

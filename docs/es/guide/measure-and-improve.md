@@ -203,6 +203,19 @@ imprime ni se guarda. Sin token solo hay acceso a repositorios públicos, con el
   locales y no están disponibles con `--org`; se respeta el `.harness-score.json`
   de cada repositorio y nunca se leen archivos de harness a nivel de usuario.
 
+- **Una ejecución parcial lo dice.** Si falta algún repositorio seleccionado, el
+  JSON incluye `coverage` (con `incomplete`, `failed`, `notScanned` y los
+  repositorios omitidos con su motivo) y los informes de terminal, Markdown y HTML
+  empiezan con "INCOMPLETE: N of M repositories", para que un informe parcial no pase por completo.
+- **La caché guarda datos privados.** `--org-cache` almacena el informe de cada
+  repositorio (rutas y líneas de evidencia, también de repositorios privados) en
+  archivos solo del propietario, nunca el token. Mantenla fuera de cualquier
+  repositorio que subas. Una entrada solo se reutiliza para el mismo commit, la
+  misma versión del escáner y las mismas opciones. Sin caché, cada repositorio
+  cuesta de dos a tres solicitudes (60 por hora sin token).
+- **Configuración por repositorio.** Se respeta el `.harness-score.json` de cada
+  repositorio (incluido `reportOnly`), como en un escaneo local.
+
 ### Seguir puntuación en el tiempo {#diff-mode}
 
 `--diff <file>` compara el scan actual contra reporte baseline guardado de

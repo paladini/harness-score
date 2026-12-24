@@ -15,10 +15,28 @@ export interface CacheKey {
   toolVersion: string;
   /** Anything else that changes the report, e.g. the gate. */
   settings: string;
+  /** Identifies the scoring code that produced the report (a hash of the scanner engine). */
+  fingerprint: string;
 }
 
 interface CacheFile extends CacheKey {
   report: Report;
+}
+
+/** Structural check so a damaged or foreign file is rescanned instead of trusted. */
+function looksLikeReport(value: unknown): value is Report {
+  if (!value || typeof value !== 'object') return false;
+  const r = value as Record<string, unknown>;
+  const level = r.level as Record<string, unknown> | undefined;
+  const score = r.score as Record<string, unknown> | undefined;
+  return (
+    typeof level?.index === 'number' &&
+    typeof score?.percent === 'number' &&
+    Array.isArray(r.checks) &&
+    Array.isArray(r.dimensions) &&
+    typeof r.gate === 'string' &&
+    typeof (r.tool as { version?: unknown } | undefined)?.version === 'string'
+  );
 }
 
 function fileFor(dir: string, fullName: string): string {
@@ -32,7 +50,9 @@ export function readCached(dir: string, key: CacheKey): Report | null {
       parsed.fullName === key.fullName &&
       parsed.sha === key.sha &&
       parsed.toolVersion === key.toolVersion &&
-      parsed.settings === key.settings
+      parsed.settings === key.settings &&
+      parsed.fingerprint === key.fingerprint &&
+      looksLikeReport(parsed.report)
     ) {
       return parsed.report;
     }
@@ -43,9 +63,13 @@ export function readCached(dir: string, key: CacheKey): Report | null {
 }
 
 export function writeCached(dir: string, key: CacheKey, report: Report): void {
-  fs.mkdirSync(dir, { recursive: true });
+  // Reports of private repositories live here: owner-only.
+  fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
   const target = fileFor(dir, key.fullName);
   const tmp = `${target}.${process.pid}.tmp`;
-  fs.writeFileSync(tmp, `${JSON.stringify({ ...key, report } satisfies CacheFile)}\n`, 'utf8');
+  fs.writeFileSync(tmp, `${JSON.stringify({ ...key, report } satisfies CacheFile)}\n`, {
+    encoding: 'utf8',
+    mode: 0o600,
+  });
   fs.renameSync(tmp, target);
 }

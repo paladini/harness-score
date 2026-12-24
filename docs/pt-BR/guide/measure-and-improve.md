@@ -203,6 +203,19 @@ token só há acesso a repositórios públicos, com o limite de 60 requisições
   locais e não existem com `--org`; o `.harness-score.json` de cada repositório é
   respeitado e arquivos de harness do nível do usuário nunca são lidos.
 
+- **Uma execução parcial avisa.** Se algum repositório selecionado faltar, o JSON
+  ganha `coverage` (com `incomplete`, `failed`, `notScanned` e os repositórios
+  ignorados com o motivo) e os relatórios de terminal, Markdown e HTML começam
+  com "INCOMPLETE: N of M repositories", para que um relatório parcial não passe por completo.
+- **O cache guarda dados privados.** `--org-cache` armazena o relatório de cada
+  repositório (caminhos e trechos de evidência, inclusive de repositórios
+  privados) em arquivos só do dono, nunca o token. Mantenha-o fora de qualquer
+  repositório versionado. Uma entrada só é reaproveitada para o mesmo commit, a
+  mesma versão do scanner e as mesmas opções. Sem cache, cada repositório custa
+  de duas a três requisições (60 por hora sem token).
+- **Configuração por repositório.** O `.harness-score.json` de cada repositório
+  (inclusive `reportOnly`) é respeitado, como em um scan local.
+
 ### Acompanhar pontuação no tempo {#diff-mode}
 
 `--diff <file>` compara o scan atual contra relatório baseline salvo de

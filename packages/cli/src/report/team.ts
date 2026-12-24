@@ -1,5 +1,5 @@
 import { toolDisplayName } from '../harness/registry.js';
-import type { TeamReport, TeamRepoSummary } from '../team.js';
+import { coverageWarning, type TeamReport, type TeamRepoSummary } from '../team.js';
 import type { TeamDiff } from '../team-diff.js';
 
 const useColor = process.stdout.isTTY === true && process.env.NO_COLOR === undefined;
@@ -120,6 +120,8 @@ export function renderTeamTerminal(team: TeamReport, diff: TeamDiff | null = nul
     bold(`  harness-score team ${team.tool.version}`) +
       dim(` · ${summary.repoCount} repositories · gate: ${team.gate}`),
   );
+  const warning = coverageWarning(team);
+  if (warning) lines.push(yellow(`  ${warning}`));
   lines.push('');
   const nameWidth = Math.max(10, ...team.repos.map((r) => r.name.length)) + 2;
   const scoreText = (repo: TeamReport['repos'][number]) =>
@@ -234,6 +236,11 @@ export function renderTeamMarkdown(team: TeamReport, diff: TeamDiff | null = nul
   out.push('');
   out.push(`${summary.repoCount} repositories · gate: ${team.gate} · harness-score ${team.tool.version}`);
   out.push('');
+  const warning = coverageWarning(team);
+  if (warning) {
+    out.push(`> **${warning}**`);
+    out.push('');
+  }
   out.push('| Repository | Level | Score | Tools |');
   out.push('| --- | --- | --- | --- |');
   for (const repo of team.repos) {

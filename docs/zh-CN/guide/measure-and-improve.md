@@ -166,6 +166,14 @@ harness-score --org acme --org-cache ./.org-cache   # 可续跑：中断的运�
 - **限制。** `--config`、`--scope`、`--references` 和 `--conflicts` 读取本地文件，
   不能与 `--org` 一起使用；各仓库自己的 `.harness-score.json` 会被遵守，用户级 harness 文件绝不会被读取。
 
+- **部分运行会明确提示。** 只要有已选仓库缺失，JSON 会带上 `coverage`（含 `incomplete`、
+  `failed`、`notScanned` 以及带原因的跳过仓库），终端、Markdown 和 HTML 报告开头会写
+  "INCOMPLETE: N of M repositories"，避免不完整的报告被当成完整报告。
+- **缓存含私有数据。** `--org-cache` 会把每个仓库的报告（路径和证据行，私有仓库也一样）
+  保存为仅所有者可读的文件，绝不保存令牌。请勿把它放进会提交的仓库。仅当提交、扫描器构建
+  和设置都相同时才复用缓存条目。没有缓存时，每个仓库需要两到三次请求（无令牌时每小时 60 次）。
+- **各仓库自己的配置。** 与本地扫描一样，会遵守每个仓库自己的 `.harness-score.json`（包括 `reportOnly`）。
+
 ### 随时间跟踪分数 {#diff-mode}
 
 `--diff <file>` 将当前扫描与较早一次 `--json` 运行保存的基线报告对比 — 等级与分数的增量、各维度变动，以及具体哪些检查项发生了变化：

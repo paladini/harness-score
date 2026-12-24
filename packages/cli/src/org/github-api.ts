@@ -71,6 +71,29 @@ export function createGithubFetch(options: GithubFetchOptions): GithubFetch {
   const maxWaitMs = options.maxWaitMs ?? 120_000;
   const state = { limitedUntil: null as number | null, requests: 0 };
 
+  // Redirects are followed by hand so the token provably never leaves the GitHub hosts: a hop to
+  // any other host is sent without it, and a hop to a non-https URL is refused.
+  const followRedirects = async (
+    first: URL,
+    firstHeaders: Headers,
+    init?: RequestInit,
+  ): Promise<Response> => {
+    let current = first;
+    let headers = firstHeaders;
+    for (let hop = 0; hop <= 3; hop++) {
+      const res = await base(current.href, { ...init, headers, redirect: 'manual' });
+      const location = res.headers.get('location');
+      if (![301, 302, 303, 307, 308].includes(res.status) || !location) return res;
+      const target = new URL(location, current);
+      if (target.protocol !== 'https:' && target.host !== current.host) return res;
+      if (!hosts.has(target.host)) {
+        headers = new Headers(headers);
+        headers.delete('authorization');
+      }
+      current = target;
+    }
+    throw new Error('too many redirects');
+  };
   const wrapped = (async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
     const url = new URL(String(input));
     const headers = new Headers(init?.headers);
@@ -88,7 +111,7 @@ export function createGithubFetch(options: GithubFetchOptions): GithubFetch {
       if (isApi) state.requests++;
       let res: Response;
       try {
-        res = await base(input, { ...init, headers });
+        res = await followRedirects(url, headers, init);
       } catch (error) {
         if (attempt >= ATTEMPTS) throw error;
         await sleep(1000 * 2 ** (attempt - 1));

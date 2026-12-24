@@ -202,6 +202,20 @@ public repositories are reachable, at GitHub's 60 requests per hour.
   files and are not available with `--org`; a repository's own
   `.harness-score.json` is honored, and user-level harness files are never read.
 
+- **A partial run says so.** When any selected repository is missing, the
+  JSON gets `coverage` (with `incomplete`, `failed`, `notScanned` and the
+  skipped repositories with reasons), and the terminal, Markdown and HTML reports
+  start with "INCOMPLETE: N of M repositories", so a partial report cannot pass
+  for a full one.
+- **The cache holds private data.** `--org-cache` stores each repository's
+  report (paths and evidence lines, even for private repositories) in owner-only
+  files, never the token. Keep it out of any repository you commit. An entry is
+  reused only for the same commit, the same scanner build and the same settings.
+  It also saves one API request per repository only on re-runs; without a cache
+  each repository costs two to three requests (60 per hour unauthenticated).
+- **Per-repository configuration.** Each repository's own `.harness-score.json`
+  (including `reportOnly`) is honored, as in a local scan.
+
 ### Tracking score over time {#diff-mode}
 
 `--diff <file>` compares the current scan against a baseline report saved

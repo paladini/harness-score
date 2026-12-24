@@ -24,7 +24,7 @@ import { renderTeamMarkdown, renderTeamTerminal } from './report/team.js';
 import { renderTeamHtml } from './report/team-html.js';
 import { renderTerminal } from './report/terminal.js';
 import { buildReport, TOOL_VERSION } from './score.js';
-import { buildTeamReport, discoverRepositories, type TeamReport } from './team.js';
+import { buildTeamReport, discoverRepositories, type TeamCoverage, type TeamReport } from './team.js';
 import { computeTeamDiff, looksLikeTeamReport, type TeamDiff } from './team-diff.js';
 import { groupTeamReport, readTeamsFile } from './team-groups.js';
 import { earlierSnapshots, loadSnapshots, saveSnapshot } from './team-history.js';
@@ -389,7 +389,11 @@ function todayUtc(): string {
 }
 
 /** Run team mode and return its exit code; the caller sets process.exitCode so piped output is flushed. */
-function runTeam(args: Args, remote: Array<{ path: string; report: Report }> = []): number {
+function runTeam(
+  args: Args,
+  remote: Array<{ path: string; report: Report }> = [],
+  coverage: TeamCoverage | null = null,
+): number {
   if (args.badge !== null) fail('--badge describes one repository; it cannot be combined with team mode');
   if (args.card !== null) fail('--card describes one repository; it cannot be combined with team mode');
   const paths: string[] = [...args.roots];
@@ -428,6 +432,7 @@ function runTeam(args: Args, remote: Array<{ path: string; report: Report }> = [
   let baseline: TeamReport | null = null;
   try {
     team = buildTeamReport(entries);
+    if (coverage) team.coverage = coverage;
   } catch (error) {
     fail(String(error).replace(/^Error: /, ''));
   }
@@ -688,7 +693,15 @@ if (rawArgv[0] === 'init') {
       process.stderr.write(`harness-score: ${failure.repo}: not scanned: ${failure.message}\n`);
     }
     if (scanned.entries.length === 0) fail(`--org: no repository of ${args.org} could be scored`);
-    const code = runTeam(args, scanned.entries);
+    const code = runTeam(args, scanned.entries, {
+      source: args.org,
+      selected: scanned.selected,
+      scanned: scanned.entries.length,
+      incomplete: scanned.incomplete,
+      notScanned: scanned.notScanned,
+      failed: scanned.failed,
+      skipped: scanned.skipped,
+    });
     process.exitCode = scanned.incomplete ? 2 : code;
   } else if (args.repoDirs.length > 0 || args.roots.length > 1) {
     process.exitCode = runTeam(args);
