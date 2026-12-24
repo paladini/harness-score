@@ -39,3 +39,40 @@ describe('--junit', () => {
     ).toBe(2);
   });
 });
+
+describe('renderJunit unit', () => {
+  const base = {
+    id: 'X-01',
+    dimension: 'ci',
+    title: 'T <&> "q"',
+    points: 2,
+    earned: 0,
+    passed: false,
+    evidence: `bad\u0001 & <ev>`,
+    remediation: 'fix',
+    docsUrl: 'u',
+    severity: 'error',
+    applicable: true,
+  };
+  const report: any = {
+    dimensions: [{ id: 'ci', title: 'CI' }],
+    checks: [
+      base,
+      { ...base, id: 'X-02', passed: true, earned: 2 },
+      { ...base, id: 'X-03', severity: 'off' },
+      { ...base, id: 'X-04', applicable: false },
+    ],
+  };
+
+  test('escapes markup, strips control characters, and skips unscored checks', async () => {
+    const { renderJunit } = await import('../src/report/junit.js');
+    const xml = renderJunit(report);
+    expect(xml).toContain('&lt;ev&gt;');
+    expect(xml).toContain('T &lt;&amp;&gt; &quot;q&quot;');
+    expect(xml).not.toContain('\u0001');
+    expect((xml.match(/<skipped\/>/g) ?? []).length).toBe(2);
+    expect((xml.match(/<failure /g) ?? []).length).toBe(1);
+    expect(xml).toContain('<system-out>');
+    expect(xml).toContain('tests="4" failures="1"');
+  });
+});
