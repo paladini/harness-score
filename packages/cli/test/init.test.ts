@@ -143,3 +143,84 @@ describe('init CLI', () => {
     expect(fs.existsSync(path.join(dir, 'AGENTS.md'))).toBe(true);
   });
 });
+
+describe('init facts per ecosystem', () => {
+  const commands = (files: Record<string, string>) =>
+    detectFacts(fakeContext(files), 'x').commands.map((c) => c.command);
+
+  test('go', () => {
+    const cmds = commands({ 'go.mod': 'module example.com/app\n', 'a_test.go': '', '.golangci.yml': '' });
+    expect(cmds).toEqual(['go build ./...', 'go test ./...', 'go vet ./...', 'golangci-lint run']);
+  });
+  test('rust', () => {
+    const facts = detectFacts(
+      fakeContext({ 'Cargo.toml': '[package]\nname = "crate"\ndescription = "d"\n' }),
+      'x',
+    );
+    expect(facts.name).toBe('crate');
+    expect(facts.description).toBe('d');
+    expect(facts.commands.map((c) => c.command)).toContain('cargo test');
+  });
+  test('java maven and gradle wrappers', () => {
+    expect(commands({ 'pom.xml': '', mvnw: '' })).toContain('./mvnw test');
+    expect(commands({ 'build.gradle': '', gradlew: '' })).toContain('./gradlew test');
+    expect(commands({ 'build.gradle.kts': '' })).toContain('gradle test');
+  });
+  test('ruby', () => {
+    expect(commands({ Gemfile: '', '.rspec': '', '.rubocop.yml': '' })).toEqual([
+      'bundle install',
+      'bundle exec rspec',
+      'bundle exec rubocop',
+    ]);
+    expect(commands({ Gemfile: '', Rakefile: '' })).toContain('bundle exec rake test');
+  });
+  test('php', () => {
+    const composer = JSON.stringify({ description: 'x', scripts: { test: 'phpunit', lint: 'phpcs' } });
+    expect(commands({ 'composer.json': composer })).toEqual([
+      'composer install',
+      'composer test',
+      'composer lint',
+    ]);
+    expect(commands({ 'composer.json': '{}', 'phpunit.xml': '' })).toContain('vendor/bin/phpunit');
+  });
+  test('dotnet', () => {
+    expect(commands({ 'App.csproj': '' })).toEqual(['dotnet build', 'dotnet test']);
+  });
+  test('python installers and mypy', () => {
+    expect(commands({ 'requirements.txt': '' })).toContain('pip install -r requirements.txt');
+    expect(commands({ 'pyproject.toml': '[tool.mypy]\nname = "p"\n', 'poetry.lock': '' })).toEqual([
+      'poetry install',
+      'poetry run mypy .',
+    ]);
+  });
+  test('node managers, strict tsconfig, husky and workspaces', () => {
+    const pkg = JSON.stringify({
+      workspaces: ['a'],
+      packageManager: 'yarn@4.0.0',
+      scripts: { 'type-check': 'tsc', format: 'x' },
+    });
+    const facts = detectFacts(
+      fakeContext({ 'package.json': pkg, 'tsconfig.json': '{"strict": true}', '.husky/pre-commit': '' }),
+      'x',
+    );
+    expect(facts.commands.map((c) => c.command)).toEqual(['yarn install', 'yarn type-check', 'yarn format']);
+    expect(facts.notes.length).toBe(3);
+    expect(commands({ 'package.json': '{}', 'bun.lock': '' })).toEqual(['bun install']);
+  });
+  test('makefile targets, layout roles, CI notes and README description', () => {
+    const facts = detectFacts(
+      fakeContext({
+        Makefile: 'test:\n\tgo test\nlint:\n\tx\nfmt:\n\tx\n',
+        'README.md': '# T\n\n![b](x)\n\nA short description.\n',
+        'tests/a.py': '',
+        'src/a.py': '',
+        '.github/workflows/ci.yml': '',
+      }),
+      'x',
+    );
+    expect(facts.commands.map((c) => c.command)).toEqual(['make test', 'make lint', 'make fmt']);
+    expect(facts.description).toBe('A short description.');
+    expect(facts.directories.find((d) => d.name === 'tests')?.role).toBe('tests');
+    expect(facts.notes[0]).toContain('ci.yml');
+  });
+});
