@@ -675,6 +675,7 @@ MCP config (`.cursor/mcp.json`, `.mcp.json`, `.agents/mcp_config.json`, `.contin
 
 #### HYG-05 · License present — 2 pts {#hyg-05}
 Root पर `LICENSE`, `LICENSE.md`, `LICENSE.txt`, या `COPYING` फ़ाइल।
+`LICENSE-MIT`, `LICENCE` और `UNLICENSE` जैसे variants भी count होते हैं।
 **लागू नहीं** जब वह फ़ाइल न हो और root `composer.json` या `package.json` का
 `license` `proprietary` या `UNLICENSED` हो (closed-source declaration)। Check
 score के numerator और denominator दोनों से बाहर हो जाता है। `"private": true`
