@@ -24,11 +24,47 @@ function isInheritable(file: string): boolean {
   return !file.includes('/') || file.startsWith('.');
 }
 
+/**
+ * Matches against the inherited root files, shared by every package: the same pattern is filtered over the same
+ * list once, not once per package. Results are exactly what `files.filter` would return for those files.
+ */
+export class InheritedMatches {
+  private regex = new Map<string, string[]>();
+  private glob = new Map<string, string[] | null>();
+  constructor(readonly files: string[]) {}
+  matching(re: RegExp): string[] {
+    const key = `${re.flags}/${re.source}`;
+    let hit = this.regex.get(key);
+    if (!hit) {
+      hit = this.files.filter((f) => re.test(f));
+      this.regex.set(key, hit);
+    }
+    return hit;
+  }
+  matchingGlob(pattern: string): string[] | null {
+    if (!this.glob.has(pattern)) this.glob.set(pattern, filterGlob(pattern, this.files));
+    return this.glob.get(pattern)!;
+  }
+}
+
+/** Sorted union of two sorted lists, without duplicates (the package's own path wins over the inherited one). */
+function mergeSorted(own: string[], inherited: string[], ownSet: Set<string>): string[] {
+  const rest = inherited.filter((f) => !ownSet.has(f));
+  if (rest.length === 0) return own;
+  if (own.length === 0) return rest;
+  return [...own, ...rest].sort(compareLexically);
+}
+
 /** A scan context made of the package's own files (re-rooted) and, optionally, the inherited root files. */
-function packageContext(root: ScanContext, dir: string, own: string[], inherited: string[]): ScanContext {
+export function packageContext(
+  root: ScanContext,
+  dir: string,
+  own: string[],
+  inherited: InheritedMatches | null,
+): ScanContext {
   const prefix = `${dir}/`;
   const ownSet = new Set(own);
-  const extra = inherited.filter((f) => !ownSet.has(f));
+  const extra = inherited ? inherited.files.filter((f) => !ownSet.has(f)) : [];
   const files = extra.length === 0 ? own : [...own, ...extra].sort(compareLexically);
   const extraSet = new Set(extra);
   let dirs: Set<string> | null = null;
@@ -48,8 +84,20 @@ function packageContext(root: ScanContext, dir: string, own: string[], inherited
     has: (p) => known.has(p),
     hasDirectory: (p) => dirIndex().has(p.replace(/\/+$/, '')),
     read: (p) => (known.has(p) ? root.read(real(p)) : null),
-    matching: (re) => files.filter((f) => re.test(f)),
-    matchingGlob: (pattern) => filterGlob(pattern, files),
+    matching: (re) =>
+      inherited
+        ? mergeSorted(
+            own.filter((f) => re.test(f)),
+            inherited.matching(re),
+            ownSet,
+          )
+        : files.filter((f) => re.test(f)),
+    matchingGlob: (pattern) => {
+      if (!inherited) return filterGlob(pattern, files);
+      const mine = filterGlob(pattern, own);
+      const theirs = inherited.matchingGlob(pattern);
+      return mine === null || theirs === null ? null : mergeSorted(mine, theirs, ownSet);
+    },
     isTracked: (p) => root.isTracked?.(real(p)),
   };
 }
@@ -74,10 +122,11 @@ export function buildPackageReport(
     }
   }
 
+  const shared = new InheritedMatches(inheritable);
   const results: PackageResult[] = packages.map((pkg) => {
     const own = byDir.get(pkg.path)!;
-    const ownOnly = runChecks(packageContext(root, pkg.path, own, []), severities);
-    const merged = runChecks(packageContext(root, pkg.path, own, inheritable), severities);
+    const ownOnly = runChecks(packageContext(root, pkg.path, own, null), severities);
+    const merged = runChecks(packageContext(root, pkg.path, own, shared), severities);
     const checks: PackageCheckResult[] = merged.map((check, i) => ({
       ...check,
       ...(check.passed ? { origin: ownOnly[i]!.passed ? ('package' as const) : ('inherited' as const) } : {}),

@@ -5,6 +5,7 @@ import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { score } from '../src/index.js';
+import { InheritedMatches, packageContext } from '../src/package-scores.js';
 import { renderMarkdown } from '../src/report/markdown.js';
 import { renderTeamMarkdown, renderTeamTerminal } from '../src/report/team.js';
 import { renderTerminal } from '../src/report/terminal.js';
@@ -222,5 +223,32 @@ describe('package scores', () => {
     expect(report.packages!.packages).toHaveLength(300);
     expect(Date.now() - started).toBeLessThan(15000);
     fs.rmSync(big, { recursive: true, force: true });
+  });
+});
+
+describe('shared inherited matches', () => {
+  test('give exactly the lists a plain filter over the merged files would', () => {
+    const root = fakeContext({
+      'AGENTS.md': 'root',
+      'eslint.config.js': '',
+      '.github/workflows/ci.yml': '',
+      '.github/CODEOWNERS': '',
+      'packages/a/AGENTS.md': 'own',
+      'packages/a/src/a.test.ts': '',
+      'packages/a/.github/extra.yml': '',
+    });
+    const own = ['.github/extra.yml', 'AGENTS.md', 'src/a.test.ts'];
+    const inherited = ['.github/CODEOWNERS', '.github/workflows/ci.yml', 'AGENTS.md', 'eslint.config.js'];
+    const ctx = packageContext(root, 'packages/a', own, new InheritedMatches(inherited));
+    const plain = packageContext(root, 'packages/a', own, null);
+    expect(plain.files).toEqual(own);
+    const merged = [...new Set([...own, ...inherited])].sort();
+    expect(ctx.files).toEqual(merged);
+    for (const re of [/\.yml$/, /^\.github\//, /AGENTS\.md$/, /test/, /nothing/]) {
+      expect(ctx.matching(re)).toEqual(merged.filter((f) => re.test(f)));
+      expect(ctx.matching(re)).toEqual(merged.filter((f) => re.test(f))); // second call hits the cache
+    }
+    expect(ctx.matchingGlob?.('.github/**')).toEqual(merged.filter((f) => f.startsWith('.github/')));
+    expect(ctx.read('AGENTS.md')).toBe('own');
   });
 });
