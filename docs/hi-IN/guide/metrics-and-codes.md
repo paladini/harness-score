@@ -209,6 +209,9 @@ discovered path `unreadable-path` report करता है; जानबूझ
 | `--json` | Full report including `scopes`, `gate`, `effective`, और `verdicts` |
 | `--references` | `AGENTS.md`, rules, skills और specs में लिखे file, directory, glob और anchor references भी check करता है। Informational: score, level या exit code कभी नहीं बदलता। Rules: [`REFERENCE-CHECK.md`](https://github.com/paladini/harness-score/blob/main/packages/cli/REFERENCE-CHECK.md) |
 | `--conflicts` | `AGENTS.md`, `CLAUDE.md`, Copilot instructions और always-on rules की आपस में तुलना करके विरोधाभास बताता है: package manager, indentation, runtime version और labelled test/lint/build commands, हर एक file और line के साथ। Informational: score, level या exit code कभी नहीं बदलता |
+| `--verify` | Opt-in: पहचाने गए test, lint और type कमांड सच में चलाता है, रिपॉज़िटरी के hooks को नमूना इवेंट भेजता है और बताता है कि वे काम करते हैं या नहीं। यह रिपॉज़िटरी का कोड चलाता है, इसलिए इसे केवल भरोसेमंद रिपॉज़िटरी पर इस्तेमाल करें। चलाने से पहले सारे कमांड सूचीबद्ध करता है और पुष्टि माँगता है (इंटरैक्टिव टर्मिनल के बाहर `--yes`)। सिर्फ़ एक रिपॉज़िटरी; टीम मोड, `/try/` या सामान्य स्कैन का हिस्सा कभी नहीं। सूचनात्मक: स्कोर, स्तर या एग्ज़िट कोड कभी नहीं बदलता |
+| `--yes` | `--verify` की पुष्टि बिना पूछे कर देता है |
+| `--verify-timeout <s>` | `--verify` की हर प्रक्रिया रोके जाने से पहले कितने सेकंड चल सकती है (डिफ़ॉल्ट 120) |
 
 ## GitHub Action इनपुट
 
@@ -248,6 +251,7 @@ Action maturity complete होने पर ही maturity outputs, badge, औ
 | `checks[].warnings` | Optional non-fatal diagnostics `{ code, message, source? }`; terminal और Markdown इन्हें points बदले बिना दिखाते हैं |
 | `references` | Optional; सिर्फ `--references` के साथ, आखिरी key के रूप में। `references.occurrences[]` के हर item की पाँच states में से एक होती है (`consistent`, `inconsistent`, `not-evaluable`, `not-supported`, `ambiguous`), rule और evidence के साथ। `level`, `score` या `checks` को कभी affect नहीं करता |
 | `conflicts` | Optional; सिर्फ `--conflicts` के साथ। `conflicts.findings[]` हर विरोधाभास को उसके `kind` और दो `sides` (`file`, `line`, `column`, `text`, `value`) के साथ सूचीबद्ध करता है। `level`, `score` या `checks` को कभी affect नहीं करता |
+| `verify` | Optional; सिर्फ़ `--verify` के साथ दिखता है। `verify.results[]` में हर कमांड या hook की एक प्रविष्टि होती है (`status`: `pass`, `fail`, `unavailable`, `timeout`), `verify.plan` बताता है क्या चला और `verify.changedByRun` वे पाथ जो रन से बदले। मशीन पर निर्भर; `level`, `score` या `checks` को कभी प्रभावित नहीं करता |
 
 `references.npmScripts` root निर्देशों के code में लिखे literal `npm run <script>` को root `package.json` से अलग से मिलाता है। स्पष्ट रूप से example चिह्नित उल्लेख और बिना सीधे चलाने के निर्देश वाले code blocks evaluable नहीं होते। Dynamic targets, विकल्प, arguments और shell operators भी evaluable नहीं होते। Report यह तय नहीं करता कि command चलेगा या कौन सा directory लागू है। विवरण के लिए reference specification देखें।
 

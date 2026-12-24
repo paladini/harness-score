@@ -1,4 +1,5 @@
 import type { ReferenceState, ResolvedReference, SourceArtifactKind } from './references/types.js';
+import type { VerifyReport } from './verify/types.js';
 
 /** Stable identifiers for the six dimensions of the maturity model. */
 export type DimensionId = 'context' | 'skills' | 'hooks' | 'sensors' | 'ci' | 'hygiene';
@@ -221,6 +222,11 @@ export interface Report {
    * (`--conflicts`); informational, never part of the score, level or exit code.
    */
   conflicts?: ConflictReport;
+  /**
+   * Result of actually running the repository's test, lint, type and hook commands. Present only
+   * with `--verify`; it depends on the machine, so it is never part of the score, level or exit code.
+   */
+  verify?: VerifyReport;
 }
 
 /** What two instruction files disagree about. */

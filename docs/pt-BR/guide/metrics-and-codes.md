@@ -210,6 +210,9 @@ são seguidos e deduplicados, enquanto um alvo fora da raiz reporta
 | `--json` | Relatório completo incluindo `scopes`, `gate`, `effective` e `verdicts` |
 | `--references` | Também verifica as referências a arquivos, diretórios, globs e âncoras escritas em `AGENTS.md`, regras, skills e specs. Informativo: nunca muda a pontuação, o nível nem o exit code. Regras: [`REFERENCE-CHECK.md`](https://github.com/paladini/harness-score/blob/main/packages/cli/REFERENCE-CHECK.md) |
 | `--conflicts` | Também compara `AGENTS.md`, `CLAUDE.md`, instruções do Copilot e regras sempre ativas, e aponta contradições: gerenciador de pacotes, indentação, versão de runtime e comandos de teste/lint/build rotulados, cada uma com arquivo e linha. Informativo: nunca muda a pontuação, o nível nem o exit code |
+| `--verify` | Opt-in: EXECUTA de verdade os comandos de teste, lint e tipos detectados e envia eventos de exemplo aos hooks do repositório, e informa se funcionam. Roda código do repositório, então use só em repositórios em que você confia. Lista todos os comandos antes e pede confirmação (`--yes` fora de um terminal interativo). Só um repositório; nunca faz parte do modo equipe, do `/try/` nem de uma varredura normal. Informativo: nunca altera a pontuação, o nível nem o código de saída |
+| `--yes` | Confirma o `--verify` sem perguntar |
+| `--verify-timeout <s>` | Segundos que cada processo do `--verify` pode rodar antes de ser interrompido (padrão 120) |
 
 ## Inputs da GitHub Action
 
@@ -249,6 +252,7 @@ A Action publica outputs, badge e relatório de maturity somente quando maturity
 | `checks[].warnings` | Diagnósticos opcionais e não fatais `{ code, message, source? }`; terminal e Markdown os exibem sem alterar pontos |
 | `references` | Opcional; aparece só com `--references`, como última chave. Cada item de `references.occurrences[]` tem um de cinco estados (`consistent`, `inconsistent`, `not-evaluable`, `not-supported`, `ambiguous`), com a regra e a evidência. Nunca afeta `level`, `score` nem `checks` |
 | `conflicts` | Opcional; aparece só com `--conflicts`. `conflicts.findings[]` lista cada contradição com seu `kind` e dois `sides` (`file`, `line`, `column`, `text`, `value`). Nunca afeta `level`, `score` nem `checks` |
+| `verify` | Opcional; aparece só com `--verify`. `verify.results[]` tem uma entrada por comando ou hook (`status`: `pass`, `fail`, `unavailable`, `timeout`), `verify.plan` lista o que foi executado e `verify.changedByRun` os caminhos alterados pela execução. Depende da máquina; nunca afeta `level`, `score` nem `checks` |
 
 `references.npmScripts` compara menções literais a `npm run <script>` em código de instruções da raiz com o `package.json` da raiz. Exemplos claramente marcados e comandos em blocos de código sem instrução direta para executá-los não são avaliáveis. Destinos dinâmicos, opções, argumentos e operadores de shell também são informados como não avaliáveis. O relatório não determina se o comando funciona nem qual diretório se aplica. Consulte a especificação de referências para detalhes.
 

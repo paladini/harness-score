@@ -9,6 +9,7 @@ import {
   reportScopeIsComplete,
   reportVerdict,
 } from '../verdict.js';
+import { renderVerifyMarkdown } from '../verify/render.js';
 
 function signed(n: number): string {
   return n > 0 ? `+${n}` : `${n}`;
@@ -299,6 +300,7 @@ export function renderMarkdown(report: Report, diff?: ReportDiff | null): string
   }
   if (report.references) lines.push(...renderReferencesSection(report.references));
   if (report.conflicts) lines.push(...renderConflictsSection(report.conflicts));
+  if (report.verify) lines.push(...renderVerifyMarkdown(report.verify));
   lines.push('');
   return lines.join('\n');
 }

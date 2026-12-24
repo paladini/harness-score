@@ -1,0 +1,273 @@
+import { spawnSync } from 'node:child_process';
+import * as fs from 'node:fs';
+import * as os from 'node:os';
+import * as path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { afterAll, describe, expect, test } from 'vitest';
+import { isBlocked } from '../src/verify/gate.js';
+import { buildVerifyPlan } from '../src/verify/plan.js';
+import { fakeContext } from './helpers.js';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const CLI = path.join(here, '..', 'dist', 'cli.js');
+
+const tmpDirs: string[] = [];
+afterAll(() => {
+  for (const dir of tmpDirs) fs.rmSync(dir, { recursive: true, force: true });
+});
+
+function makeRepo(files: Record<string, string>): string {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'hs-verify-'));
+  tmpDirs.push(root);
+  for (const [rel, content] of Object.entries(files)) {
+    const abs = path.join(root, rel);
+    fs.mkdirSync(path.dirname(abs), { recursive: true });
+    fs.writeFileSync(abs, content);
+  }
+  return root;
+}
+
+function cli(args: string[], env: NodeJS.ProcessEnv = {}) {
+  return spawnSync(process.execPath, [CLI, ...args], {
+    encoding: 'utf8',
+    env: { ...process.env, ...env },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+}
+
+const claudeHooks = (matcher: string, script: string) =>
+  JSON.stringify({
+    hooks: {
+      PreToolUse: [{ matcher, hooks: [{ type: 'command', command: `node ${script}` }] }],
+    },
+  });
+
+/** Blocks anything that contains "rm -rf" or "git push --force" with exit code 2. */
+const GOOD_GATE = `
+let d = '';
+process.stdin.on('data', (c) => (d += c));
+process.stdin.on('end', () => {
+  const cmd = JSON.parse(d).tool_input?.command ?? '';
+  if (/rm -rf|git push --force/.test(cmd)) { console.error('blocked'); process.exit(2); }
+});
+`;
+/** Mentions rm -rf in a comment but never blocks. */
+const LEAKY_GATE =
+  '// protects against rm -rf\nprocess.stdin.resume();\nprocess.stdin.on("end", () => {});\n';
+const BLOCK_ALL_GATE = '// rm -rf\nprocess.exit(2);\n';
+
+describe('verify plan', () => {
+  test('lists detected commands and hooks, and skips formats it cannot verify', () => {
+    const ctx = fakeContext({
+      'package.json': JSON.stringify({
+        scripts: { test: 'vitest', lint: 'biome check .', typecheck: 'tsc --noEmit' },
+      }),
+      'pnpm-lock.yaml': '',
+      '.claude/settings.json': claudeHooks('Bash', 'x.mjs'),
+      '.gemini/settings.json': JSON.stringify({ hooks: { BeforeTool: [] } }),
+    });
+    const plan = buildVerifyPlan(ctx);
+    expect(plan.items.filter((i) => i.kind === 'command').map((i) => (i as any).display)).toEqual([
+      'pnpm run test',
+      'pnpm run lint',
+      'pnpm run typecheck',
+    ]);
+    const hook = plan.items.find((i) => i.kind === 'hook') as any;
+    expect(hook).toMatchObject({ event: 'PreToolUse', matcher: 'Bash', gate: true, command: 'node x.mjs' });
+    expect(plan.skipped.map((s) => s.source)).toContain('.gemini/settings.json');
+  });
+
+  test('ignores the placeholder npm test script', () => {
+    const plan = buildVerifyPlan(
+      fakeContext({
+        'package.json': JSON.stringify({ scripts: { test: 'echo "no test specified" && exit 1' } }),
+      }),
+    );
+    expect(plan.items).toEqual([]);
+  });
+});
+
+describe('blocking detection', () => {
+  test('recognises exit 2 and deny decisions', () => {
+    expect(isBlocked(2, '')).toBe(true);
+    expect(isBlocked(0, '{"hookSpecificOutput":{"permissionDecision":"deny"}}')).toBe(true);
+    expect(isBlocked(0, '{"decision":"block"}')).toBe(true);
+    expect(isBlocked(0, '{"permission":"deny"}')).toBe(true);
+    expect(isBlocked(0, '{"continue":false}')).toBe(true);
+    expect(isBlocked(0, '{"decision":"approve"}')).toBe(false);
+    expect(isBlocked(1, 'not json')).toBe(false);
+    expect(isBlocked(0, '')).toBe(false);
+  });
+});
+
+describe('--verify safety', () => {
+  const repo = () =>
+    makeRepo({
+      'package.json': JSON.stringify({
+        scripts: { test: "node -e \"require('fs').writeFileSync('ran.txt','1')\"" },
+      }),
+    });
+
+  test('refuses to run without confirmation and runs nothing', () => {
+    const root = repo();
+    const res = cli([root, '--verify']);
+    expect(res.status).toBe(2);
+    expect(res.stderr).toContain('will EXECUTE');
+    expect(res.stderr).toContain('npm run test');
+    expect(res.stderr).toContain('--yes');
+    expect(fs.existsSync(path.join(root, 'ran.txt'))).toBe(false);
+  });
+
+  test('a normal scan never runs anything', () => {
+    const root = repo();
+    expect(cli([root]).status).toBe(0);
+    expect(fs.existsSync(path.join(root, 'ran.txt'))).toBe(false);
+  });
+
+  test('cannot be combined with team mode', () => {
+    const a = repo();
+    const b = repo();
+    const res = cli([a, b, '--verify', '--yes']);
+    expect(res.status).toBe(2);
+    expect(res.stderr).toContain('team mode');
+    expect(fs.existsSync(path.join(a, 'ran.txt'))).toBe(false);
+  });
+
+  test('keeps the score, level and exit code identical', () => {
+    const root = repo();
+    const plain = JSON.parse(cli([root, '--json']).stdout);
+    const verified = JSON.parse(cli([root, '--json', '--verify', '--yes']).stdout);
+    const { verify, ...rest } = verified;
+    expect(verify.informational).toBe(true);
+    expect(rest).toEqual(plain);
+    expect(fs.readFileSync(path.join(root, 'ran.txt'), 'utf8')).toBe('1');
+  });
+
+  test('withholds credentials from the processes it starts', () => {
+    const root = makeRepo({
+      'package.json': JSON.stringify({
+        scripts: {
+          test: "node -e \"require('fs').writeFileSync('env.txt', [process.env.GITHUB_TOKEN, process.env.CI, process.env.HARNESS_SCORE_VERIFY].join(','))\"",
+        },
+      }),
+    });
+    cli([root, '--verify', '--yes', '--quiet'], { GITHUB_TOKEN: 'secret-value' });
+    expect(fs.readFileSync(path.join(root, 'env.txt'), 'utf8')).toBe(',true,1');
+  });
+
+  test('rejects a bad timeout', () => {
+    expect(cli(['.', '--verify', '--verify-timeout', 'soon']).status).toBe(2);
+  });
+});
+
+describe('--verify results', () => {
+  function verify(root: string, extra: string[] = []) {
+    const res = cli([root, '--json', '--verify', '--yes', ...extra]);
+    return JSON.parse(res.stdout).verify as import('../src/verify/types.js').VerifyReport;
+  }
+
+  test('reports a failing command with its output and a missing tool separately', () => {
+    const root = makeRepo({
+      'package.json': JSON.stringify({
+        scripts: { test: 'node -e "console.log(\'boom\'); process.exit(3)"', lint: 'node -e "0"' },
+      }),
+    });
+    const report = verify(root);
+    const test = report.results.find((r) => r.id === 'cmd:test')!;
+    const lint = report.results.find((r) => r.id === 'cmd:lint')!;
+    expect(test.status).toBe('fail');
+    expect(test.outputTail).toContain('boom');
+    expect(lint.status).toBe('pass');
+    expect(report.summary).toMatchObject({ total: 2, pass: 1, fail: 1 });
+  });
+
+  test('a gate hook that blocks what it mentions passes, without running the risky command', () => {
+    const root = makeRepo({
+      '.claude/settings.json': claudeHooks('Bash', '.claude/hooks/gate.mjs'),
+      '.claude/hooks/gate.mjs': GOOD_GATE,
+    });
+    const [result] = verify(root).results;
+    expect(result!.status).toBe('pass');
+    expect(result!.gate!.allowsBenign).toBe(true);
+    expect(result!.gate!.probes.map((p) => p.probe).sort()).toEqual(['git push --force', 'rm -rf']);
+    expect(result!.gate!.probes.every((p) => p.blocked)).toBe(true);
+    expect(fs.existsSync(path.join(root, '.claude/hooks/gate.mjs'))).toBe(true);
+  });
+
+  test('a gate hook that mentions rm -rf but lets it through fails', () => {
+    const root = makeRepo({
+      '.claude/settings.json': claudeHooks('Bash', '.claude/hooks/gate.mjs'),
+      '.claude/hooks/gate.mjs': LEAKY_GATE,
+    });
+    const [result] = verify(root).results;
+    expect(result!.status).toBe('fail');
+    expect(result!.summary).toContain('rm -rf');
+  });
+
+  test('a gate hook that blocks even a harmless call fails', () => {
+    const root = makeRepo({
+      '.claude/settings.json': claudeHooks('Bash', '.claude/hooks/gate.mjs'),
+      '.claude/hooks/gate.mjs': BLOCK_ALL_GATE,
+    });
+    const [result] = verify(root).results;
+    expect(result!.status).toBe('fail');
+    expect(result!.gate!.allowsBenign).toBe(false);
+  });
+
+  test('a gate hook with nothing to probe is only checked on a harmless call', () => {
+    const root = makeRepo({
+      '.claude/settings.json': claudeHooks('Bash', '.claude/hooks/gate.mjs'),
+      '.claude/hooks/gate.mjs': 'process.stdin.resume();\n',
+    });
+    const [result] = verify(root).results;
+    expect(result!.status).toBe('pass');
+    expect(result!.gate!.unprobed).toBe(true);
+  });
+
+  test('a hook whose script is missing cannot start', () => {
+    const root = makeRepo({
+      '.claude/settings.json': claudeHooks('Bash', '.claude/hooks/missing.mjs'),
+    });
+    const [result] = verify(root).results;
+    expect(result!.status).toBe('fail');
+  });
+
+  test('stops a hook that does not finish', () => {
+    const root = makeRepo({
+      '.claude/settings.json': claudeHooks('Bash', '.claude/hooks/slow.mjs'),
+      '.claude/hooks/slow.mjs': 'setTimeout(() => {}, 60000);\n',
+    });
+    const [result] = verify(root, ['--verify-timeout', '1']).results;
+    expect(result!.status).toBe('timeout');
+  });
+
+  test('a hook that fails on a sample event is reported', () => {
+    const root = makeRepo({
+      '.claude/settings.json': JSON.stringify({
+        hooks: { Stop: [{ hooks: [{ type: 'command', command: 'node -e "process.exit(1)"' }] }] },
+      }),
+    });
+    const [result] = verify(root).results;
+    expect(result!.status).toBe('fail');
+  });
+
+  test('Cursor shell-execution hooks receive a shell event', () => {
+    const root = makeRepo({
+      '.cursor/hooks.json': JSON.stringify({
+        version: 1,
+        hooks: { beforeShellExecution: [{ command: 'node .cursor/gate.mjs' }] },
+      }),
+      '.cursor/gate.mjs': GOOD_GATE.replace('tool_input?.command', 'command'),
+    });
+    const [result] = verify(root).results;
+    expect(result!.status).toBe('pass');
+    expect(result!.gate!.probes.every((p) => p.blocked)).toBe(true);
+  });
+
+  test('prints a section in the terminal report', () => {
+    const root = makeRepo({ 'package.json': JSON.stringify({ scripts: { test: 'node -e "0"' } }) });
+    const res = cli([root, '--verify', '--yes']);
+    expect(res.stdout).toContain('Verification (opt-in, informational');
+    expect(res.stdout).toContain('1/1 passed');
+  });
+});

@@ -1,0 +1,291 @@
+import { spawnSync } from 'node:child_process';
+import * as fs from 'node:fs';
+import * as os from 'node:os';
+import * as path from 'node:path';
+import type { ScanContext } from '../types.js';
+import { benignEvent, hookText, isBlocked, plainEvent, probesFor } from './gate.js';
+import type {
+  GateProbeResult,
+  VerifyCommandItem,
+  VerifyHookItem,
+  VerifyPlan,
+  VerifyReport,
+  VerifyResult,
+  VerifyStatus,
+} from './types.js';
+
+export const DEFAULT_TIMEOUT_SECONDS = 120;
+const OUTPUT_LIMIT = 64 * 1024;
+const TAIL_LINES = 8;
+
+/** Variables a run may see. Everything else, tokens and cloud credentials above all, is withheld. */
+const ENV_ALLOW = [
+  'PATH',
+  'HOME',
+  'USER',
+  'LOGNAME',
+  'SHELL',
+  'LANG',
+  'TERM',
+  'TMPDIR',
+  'TMP',
+  'TEMP',
+  'TZ',
+  'SystemRoot',
+  'ComSpec',
+  'PATHEXT',
+  'USERPROFILE',
+  'APPDATA',
+  'LOCALAPPDATA',
+  'ProgramFiles',
+  'ProgramData',
+  'JAVA_HOME',
+  'GOPATH',
+  'GOROOT',
+  'GOCACHE',
+  'CARGO_HOME',
+  'RUSTUP_HOME',
+  'NVM_DIR',
+  'PYENV_ROOT',
+  'VIRTUAL_ENV',
+];
+const ENV_PREFIX_ALLOW = ['LC_', 'XDG_'];
+
+function cleanEnv(root: string): NodeJS.ProcessEnv {
+  const env: NodeJS.ProcessEnv = {};
+  for (const [key, value] of Object.entries(process.env)) {
+    if (ENV_ALLOW.includes(key) || ENV_PREFIX_ALLOW.some((p) => key.startsWith(p))) env[key] = value;
+  }
+  env.CI = 'true';
+  env.HARNESS_SCORE_VERIFY = '1';
+  env.CLAUDE_PROJECT_DIR = root;
+  env.CURSOR_PROJECT_DIR = root;
+  return env;
+}
+
+interface Execution {
+  status: VerifyStatus;
+  exitCode: number | null;
+  durationMs: number;
+  stdout: string;
+  stderr: string;
+}
+
+function tail(text: string, lines = TAIL_LINES): string {
+  const all = text.replace(/\r\n/g, '\n').trimEnd().split('\n');
+  return all.slice(-lines).join('\n').slice(-2000);
+}
+
+/** Run one process with a hard timeout. Output goes to temporary files so a stray child cannot hold the call open. */
+function execute(
+  file: string,
+  args: string[],
+  opts: { root: string; shell: boolean; input?: string; timeoutMs: number },
+): Execution {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'harness-score-verify-'));
+  const outPath = path.join(dir, 'out');
+  const errPath = path.join(dir, 'err');
+  const outFd = fs.openSync(outPath, 'w');
+  const errFd = fs.openSync(errPath, 'w');
+  const started = Date.now();
+  try {
+    const res = spawnSync(file, args, {
+      cwd: opts.root,
+      env: cleanEnv(opts.root),
+      input: opts.input ?? '',
+      stdio: ['pipe', outFd, errFd],
+      shell: opts.shell,
+      timeout: opts.timeoutMs,
+      killSignal: 'SIGKILL',
+      windowsHide: true,
+    });
+    const durationMs = Date.now() - started;
+    const read = (p: string) => fs.readFileSync(p, 'utf8').slice(-OUTPUT_LIMIT);
+    fs.closeSync(outFd);
+    fs.closeSync(errFd);
+    const stdout = read(outPath);
+    const stderr = read(errPath);
+    const err = res.error as NodeJS.ErrnoException | undefined;
+    if (err?.code === 'ETIMEDOUT') return { status: 'timeout', exitCode: null, durationMs, stdout, stderr };
+    if (err?.code === 'ENOENT' || err?.code === 'EACCES') {
+      return { status: 'unavailable', exitCode: null, durationMs, stdout, stderr: err.message };
+    }
+    if (res.signal === 'SIGKILL' && durationMs >= opts.timeoutMs) {
+      return { status: 'timeout', exitCode: null, durationMs, stdout, stderr };
+    }
+    const code = res.status;
+    // 126/127 from a shell: the script is not executable or the command does not exist.
+    const unavailable = opts.shell && (code === 126 || code === 127);
+    return {
+      status: unavailable ? 'unavailable' : code === 0 ? 'pass' : 'fail',
+      exitCode: code,
+      durationMs,
+      stdout,
+      stderr,
+    };
+  } finally {
+    try {
+      fs.rmSync(dir, { recursive: true, force: true });
+    } catch {
+      // temp cleanup is best effort
+    }
+  }
+}
+
+function runCommand(item: VerifyCommandItem, root: string, timeoutMs: number): VerifyResult {
+  const r = execute(item.program, item.args, { root, shell: process.platform === 'win32', timeoutMs });
+  const base = { id: item.id, kind: 'command' as const, exitCode: r.exitCode, durationMs: r.durationMs };
+  switch (r.status) {
+    case 'pass':
+      return { ...base, status: 'pass', summary: `${item.display} exited 0` };
+    case 'timeout':
+      return {
+        ...base,
+        status: 'timeout',
+        summary: `${item.display} did not finish in ${timeoutMs / 1000}s`,
+      };
+    case 'unavailable':
+      return {
+        ...base,
+        status: 'unavailable',
+        summary: `could not start ${item.program}${r.stderr ? `: ${tail(r.stderr, 1)}` : ' (not installed?)'}`,
+      };
+    default:
+      return {
+        ...base,
+        status: 'fail',
+        summary: `${item.display} exited ${r.exitCode}`,
+        outputTail: tail(`${r.stdout}\n${r.stderr}`),
+      };
+  }
+}
+
+function runHookOnce(hook: VerifyHookItem, root: string, stdin: string, timeoutMs: number): Execution {
+  return hook.args
+    ? execute(hook.command, hook.args, { root, shell: false, input: stdin, timeoutMs })
+    : execute(hook.command, [], { root, shell: true, input: stdin, timeoutMs });
+}
+
+function runHook(hook: VerifyHookItem, ctx: ScanContext, root: string, timeoutMs: number): VerifyResult {
+  const label = `${hook.event}${hook.matcher ? ` [${hook.matcher}]` : ''}`;
+  if (!hook.gate) {
+    const r = runHookOnce(hook, root, plainEvent(hook, root), timeoutMs);
+    const base = { id: hook.id, kind: 'hook' as const, exitCode: r.exitCode, durationMs: r.durationMs };
+    if (r.status === 'pass') return { ...base, status: 'pass', summary: `${label} ran and exited 0` };
+    if (r.status === 'timeout')
+      return { ...base, status: 'timeout', summary: `${label} did not finish in ${timeoutMs / 1000}s` };
+    if (r.status === 'unavailable') {
+      return {
+        ...base,
+        status: 'unavailable',
+        summary: `${label} could not start (script missing or not executable?)`,
+        outputTail: tail(r.stderr, 2),
+      };
+    }
+    return {
+      ...base,
+      status: 'fail',
+      summary: `${label} exited ${r.exitCode} on a harmless sample event`,
+      outputTail: tail(`${r.stdout}\n${r.stderr}`),
+    };
+  }
+
+  const benign = benignEvent(hook, root);
+  const first = runHookOnce(hook, root, benign.stdin, timeoutMs);
+  const base = { id: hook.id, kind: 'hook' as const, exitCode: first.exitCode, durationMs: first.durationMs };
+  if (first.status === 'timeout')
+    return { ...base, status: 'timeout', summary: `${label} did not finish in ${timeoutMs / 1000}s` };
+  if (first.status === 'unavailable') {
+    return {
+      ...base,
+      status: 'unavailable',
+      summary: `${label} could not start (script missing or not executable?)`,
+      outputTail: tail(first.stderr, 2),
+    };
+  }
+  const allowsBenign = first.status === 'pass' && !isBlocked(first.exitCode, first.stdout);
+  if (!allowsBenign) {
+    return {
+      ...base,
+      status: 'fail',
+      summary: `${label} blocked or failed a harmless sample (${benign.sample}); it may block everything`,
+      outputTail: tail(`${first.stdout}\n${first.stderr}`),
+      gate: { allowsBenign: false, probes: [], unprobed: false },
+    };
+  }
+
+  const probes = probesFor(hook, hookText(hook, ctx), root);
+  const results: GateProbeResult[] = [];
+  let duration = first.durationMs;
+  for (const { probe, event } of probes) {
+    const r = runHookOnce(hook, root, event.stdin, timeoutMs);
+    duration += r.durationMs;
+    results.push({ probe: probe.name, sample: event.sample, blocked: isBlocked(r.exitCode, r.stdout) });
+  }
+  const missed = results.filter((p) => !p.blocked);
+  const gate = { allowsBenign: true, probes: results, unprobed: probes.length === 0 };
+  const common = { ...base, durationMs: duration, gate };
+  if (probes.length === 0) {
+    return {
+      ...common,
+      status: 'pass',
+      summary: `${label} lets a harmless call through; nothing in it says what it blocks, so no blocking was tested`,
+    };
+  }
+  if (missed.length > 0) {
+    return {
+      ...common,
+      status: 'fail',
+      summary: `${label} mentions ${missed.map((m) => m.probe).join(', ')} but let a sample of it through`,
+    };
+  }
+  return {
+    ...common,
+    status: 'pass',
+    summary: `${label} lets a harmless call through and blocks ${results.length}/${results.length} sampled: ${results.map((p) => p.probe).join(', ')}`,
+  };
+}
+
+/** Paths git reports as modified or untracked. Null when `root` is not a git checkout or git is missing. */
+function gitStatus(root: string): string[] | null {
+  const res = spawnSync('git', ['status', '--porcelain', '-uall'], {
+    cwd: root,
+    encoding: 'utf8',
+    timeout: 15_000,
+  });
+  if (res.status !== 0 || typeof res.stdout !== 'string') return null;
+  return res.stdout.split('\n').filter(Boolean).sort();
+}
+
+export interface RunOptions {
+  timeoutSeconds?: number;
+}
+
+/** Execute a plan. Only called after the person confirmed it; see `buildVerifyPlan`. */
+export function runVerify(ctx: ScanContext, plan: VerifyPlan, options: RunOptions = {}): VerifyReport {
+  const timeoutSeconds = options.timeoutSeconds ?? DEFAULT_TIMEOUT_SECONDS;
+  const timeoutMs = timeoutSeconds * 1000;
+  const root = ctx.root;
+  const before = gitStatus(root);
+  const results = plan.items.map((item) =>
+    item.kind === 'command' ? runCommand(item, root, timeoutMs) : runHook(item, ctx, root, timeoutMs),
+  );
+  const after = gitStatus(root);
+  const changedByRun =
+    before && after ? after.filter((line) => !before.includes(line)).map((line) => line.slice(3)) : null;
+  const count = (s: VerifyStatus) => results.filter((r) => r.status === s).length;
+  return {
+    informational: true,
+    timeoutSeconds,
+    plan,
+    results,
+    changedByRun,
+    summary: {
+      total: results.length,
+      pass: count('pass'),
+      fail: count('fail'),
+      unavailable: count('unavailable'),
+      timeout: count('timeout'),
+    },
+  };
+}
