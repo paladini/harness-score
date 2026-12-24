@@ -3,6 +3,8 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterAll, describe, expect, test } from 'vitest';
 import { score } from '../dist/index.js';
+import { buildConflictReport } from '../src/conflicts/detect.js';
+import { createScanContext } from '../src/scan.js';
 
 const tmpDirs: string[] = [];
 afterAll(() => {
@@ -21,7 +23,7 @@ function repo(files: Record<string, string>): string {
 }
 
 function conflicts(files: Record<string, string>) {
-  return score(repo(files), { conflicts: true }).conflicts!;
+  return buildConflictReport(createScanContext(repo(files)));
 }
 
 describe('--conflicts', () => {
