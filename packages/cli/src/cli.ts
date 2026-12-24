@@ -57,6 +57,11 @@ Init (generate missing harness files from facts read in the repo):
                        Preview by default. --write creates files that do not exist yet,
                        --force also overwrites existing ones. Run "harness-score ./init" to scan a directory named init.
 
+MCP server (let a coding agent score and recheck the repo it is working in):
+  harness-score mcp [path]
+                       Read-only MCP server over stdio, limited to <path> (default: current directory).
+                       Run "harness-score ./mcp" to scan a directory named mcp.
+
 Options:
   --json               Print the full report as JSON instead of the terminal view
   --md <file|->        Write a markdown report to <file> (or stdout with "-")
@@ -604,6 +609,16 @@ function runInit(argv: string[]): void {
 const rawArgv = process.argv.slice(2);
 if (rawArgv[0] === 'init') {
   runInit(rawArgv.slice(1));
+} else if (rawArgv[0] === 'mcp') {
+  const { runMcpServer } = await import('./mcp/server.js');
+  const mcpArgs = rawArgv.slice(1);
+  if (mcpArgs.some((a) => a === '--help' || a === '-h')) process.stdout.write(HELP);
+  else if (mcpArgs.length > 1 || mcpArgs[0]?.startsWith('-')) fail('mcp takes a single path');
+  else {
+    const mcpRoot = path.resolve(mcpArgs[0] ?? '.');
+    if (!fs.existsSync(mcpRoot) || !fs.statSync(mcpRoot).isDirectory()) fail(`not a directory: ${mcpRoot}`);
+    await runMcpServer(mcpRoot);
+  }
 } else {
   const args = parseArgs(rawArgv);
   if (args.repoDirs.length > 0 || args.roots.length > 1) {
