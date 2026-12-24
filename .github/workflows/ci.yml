@@ -16,6 +16,11 @@ jobs:
             node: 22
           - os: windows-latest
             node: 22
+          # macOS runners use a case-insensitive APFS volume by default, which
+          # exercises the scanner's path matching in a way Linux and Windows
+          # (case-insensitive but separator-different) do not both cover.
+          - os: macos-latest
+            node: 22
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7

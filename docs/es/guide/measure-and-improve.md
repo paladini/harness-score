@@ -142,6 +142,14 @@ carpeta; los añadidos o eliminados se listan. Si las dos ejecuciones usaron
 versiones distintas de `harness-score`, el informe avisa de que parte del cambio
 puede venir del modelo de puntuación y no de tus repositorios.
 
+
+**Guarda un historial.** Con `--history <dir>`, cada ejecución guarda
+`<dir>/AAAA-MM-DD.json` (archivos simples que son tuyos; una segunda ejecución el
+mismo día reemplaza el archivo de ese día). La siguiente ejecución se compara con
+el snapshot anterior más reciente, así que un job semanal en CI te da "qué cambió
+desde la semana pasada" sin ninguna opción extra. Versiona la carpeta o guárdala
+como artefacto de CI. Los snapshots contienen rutas de repositorios; piénsalo antes de versionarlos en un repositorio público. Un snapshot ilegible o no comparable (corrupto, de una versión antigua o medido con otro gate) se omite con un aviso y la ejecución igualmente guarda el snapshot de hoy.
+
 ### Seguir puntuación en el tiempo {#diff-mode}
 
 `--diff <file>` compara el scan actual contra reporte baseline guardado de
