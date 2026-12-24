@@ -17,6 +17,7 @@ import {
 } from './config.js';
 import { computeDiff } from './diff.js';
 import { renderBadge } from './report/badge.js';
+import { renderJunit } from './report/junit.js';
 import { renderMarkdown } from './report/markdown.js';
 import { renderTeamMarkdown, renderTeamTerminal } from './report/team.js';
 import { renderTerminal } from './report/terminal.js';
@@ -41,6 +42,7 @@ Usage:
 Options:
   --json               Print the full report as JSON instead of the terminal view
   --md <file|->        Write a markdown report to <file> (or stdout with "-")
+  --junit <file|->     Write a JUnit XML report (CI test tabs) to <file> (or stdout with "-")
   --badge <file>       Write an SVG maturity badge to <file>
   --min-level <0-4>    Exit with code 1 when the gated score is below <n> (CI gate)
   --enforce-min-level  Apply --min-level even to repositories whose configuration sets
@@ -77,6 +79,7 @@ interface Args {
   repoDirs: string[];
   json: boolean;
   md: string | null;
+  junit: string | null;
   badge: string | null;
   minLevel: number | null;
   enforceMinLevel: boolean;
@@ -95,6 +98,7 @@ function parseArgs(argv: string[]): Args {
     repoDirs: [],
     json: false,
     md: null,
+    junit: null,
     badge: null,
     minLevel: null,
     enforceMinLevel: false,
@@ -134,6 +138,12 @@ function parseArgs(argv: string[]): Args {
       case '--md':
         args.md = argv[++i] ?? '-';
         break;
+      case '--junit': {
+        const value = argv[++i];
+        if (!value) return fail('--junit requires a file path or "-"');
+        args.junit = value;
+        break;
+      }
       case '--badge': {
         const value = argv[++i];
         if (!value) return fail('--badge requires a file path');
@@ -282,6 +292,7 @@ function runTeam(args: Args): number {
   } else if (!args.quiet) {
     process.stdout.write(`${renderTeamTerminal(team)}\n`);
   }
+  if (args.junit !== null) return fail('--junit is not supported in team mode; run it per repository');
   if (args.md !== null) {
     const markdown = renderTeamMarkdown(team);
     if (args.md === '-') process.stdout.write(markdown);
@@ -379,6 +390,16 @@ function runSingle(args: Args): void {
     } else {
       fs.writeFileSync(args.md, markdown, 'utf8');
       if (!args.quiet) process.stderr.write(`markdown report written to ${args.md}\n`);
+    }
+  }
+
+  if (args.junit !== null) {
+    const junit = renderJunit(report);
+    if (args.junit === '-') {
+      process.stdout.write(junit);
+    } else {
+      fs.writeFileSync(args.junit, junit, 'utf8');
+      if (!args.quiet) process.stderr.write(`JUnit report written to ${args.junit}\n`);
     }
   }
 
