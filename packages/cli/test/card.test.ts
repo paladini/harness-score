@@ -35,6 +35,11 @@ describe('renderCard', () => {
     expect(renderCard(makeReport(1), { name: '<b>"x"&' })).not.toContain('<b>');
   });
 
+  test('strips control characters from the name', () => {
+    // biome-ignore lint/suspicious/noControlCharactersInRegex: asserting they are removed
+    expect(renderCard(makeReport(1), { name: 'a\u0001b' })).not.toMatch(/[\u0000-\u0008]/);
+  });
+
   test('shows incomplete scans without a level', () => {
     const r = makeReport(4);
     r.verdicts = {

@@ -94,7 +94,10 @@ A legacy repository can stay in the report without failing the run by setting
 scored and counted; `--enforce-min-level` ignores that setting. Details:
 [Report-only repositories](https://paladini.github.io/harness-score/guide/measure-and-improve#report-only).
 
-`--diff`, `--badge` and `--card` describe one repository and are not available in team
+To see how the team moved, save a run with `--json > last-month.json` and later
+run `harness-score --repos ~/work --diff last-month.json`: it lists which
+repositories improved or regressed and which fixes now reach more or fewer
+repositories. `--badge` and `--card` describe one repository and are not available in team
 mode. Details: [Team mode guide](https://paladini.github.io/harness-score/guide/measure-and-improve#team-mode).
 
 ### Reference check (`--references`)
