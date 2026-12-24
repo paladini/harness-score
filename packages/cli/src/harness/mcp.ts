@@ -6,7 +6,7 @@ export function mcpConfigPaths(ctx: ScanContext): string[] {
     .filter((artifact) => {
       const content = ctx.read(artifact.path) ?? '';
       if (/\.(?:codex|grok)\/config\.toml$/.test(artifact.canonicalPath)) {
-        return /^\s*\[mcp_servers(?:\.|\])/m.test(content);
+        return /^[^\S\r\n]*\[mcp_servers(?:\.|\])/m.test(content);
       }
       if (/(?:opencode|kilo)\.jsonc?$/.test(artifact.canonicalPath)) {
         return /["']mcp["']\s*:/.test(content);
