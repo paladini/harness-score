@@ -630,7 +630,8 @@ tree में कम से कम एक वास्तविक test फ़�
 #### CI-01 · CI pipeline configured — 4 pts {#ci-01}
 Buildkite YAML pipelines को किसी भी गहराई पर पहचाना जाता है: `buildkite.yml`, `.buildkite/pipeline.yml`, या `buildkite/pipeline.yml` (`.yaml` रूपों सहित)।
 GitHub Actions workflow (या GitLab/CircleCI/Jenkins equivalent), जिसमें
-`cloudbuild/` के अंतर्गत Google Cloud Build configuration भी शामिल है।
+`cloudbuild/` के अंतर्गत Google Cloud Build configuration या root का `cloudbuild.yaml` भी शामिल है।
+Gitea Actions (`.gitea/workflows/`), Travis CI, Woodpecker और Drone की files (`.travis.yml`, `.woodpecker/*.yaml`, `.woodpecker.yaml`, `.drone.yml`) भी count होती हैं।
 Detection filesystem पर आधारित है और scan root के नीचे किसी भी depth पर लागू
 होती है; इसलिए nested workspace projects की CI files भी count होती हैं। यह
 verify नहीं करती कि provider वास्तव में उस file को execute करता है।

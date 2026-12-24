@@ -1022,6 +1022,52 @@ describe('ci checks', () => {
     }
   });
 
+  test.each([
+    [
+      '.gitea/workflows/ci.yaml',
+      'jobs:\n  a:\n    steps:\n      - run: npm test\n      - run: npm run lint\n',
+    ],
+    ['.travis.yml', 'language: node_js\nscript:\n- npm test\n- npm run lint\n'],
+    [
+      '.woodpecker/check.yaml',
+      'steps:\n  - name: check\n    image: node\n    commands:\n      - npm test\n      - npm run lint\n',
+    ],
+    [
+      '.woodpecker.yml',
+      'steps:\n  - name: check\n    image: node\n    commands:\n      - npm test\n      - npm run lint\n',
+    ],
+    ['.drone.yml', 'kind: pipeline\nsteps:\n- name: check\n  commands:\n  - npm test\n  - npm run lint\n'],
+    [
+      'cloudbuild.yaml',
+      'steps:\n- name: node\n  entrypoint: npm\n  args: ["test"]\n- name: node\n  entrypoint: npm\n  args: ["run", "lint"]\n',
+    ],
+  ])('CI-01..03 recognize %s', async (file, content) => {
+    const ctx = fakeContext({ [file]: content });
+    expect((await check('CI-01')).run(ctx).evidence).toBe(`Found: ${file}.`);
+    expect((await check('CI-02')).run(ctx).passed).toBe(true);
+    expect((await check('CI-03')).run(ctx).passed).toBe(true);
+  });
+
+  test('CI-01 ignores Woodpecker subfolders, which Woodpecker does not read', async () => {
+    const ctx = fakeContext({ '.woodpecker/shared/check.yaml': 'steps: []' });
+    expect((await check('CI-01')).run(ctx).passed).toBe(false);
+  });
+
+  test('CI-02 and CI-03 do not count tools a Travis install phase only installs', async () => {
+    const ctx = fakeContext({
+      '.travis.yml':
+        'before_install: pip install flake8\ninstall:\n  - pip install pytest\nscript: make build\n',
+    });
+    expect((await check('CI-02')).run(ctx).passed).toBe(false);
+    expect((await check('CI-03')).run(ctx).passed).toBe(false);
+  });
+
+  test('CI-02 ignores Travis phases that cannot fail the build', async () => {
+    const ctx = fakeContext({ '.travis.yml': 'script: make build\nafter_success:\n  - npm test\n' });
+    expect((await check('CI-01')).run(ctx).passed).toBe(true);
+    expect((await check('CI-02')).run(ctx).passed).toBe(false);
+  });
+
   test('CI-02 and CI-03 continue to match executed commands across supported YAML providers', async () => {
     const cases = [
       ['.gitlab-ci.yml', 'test:\n  script:\n    - npm test\nlint:\n  script:\n    - npm run lint'],

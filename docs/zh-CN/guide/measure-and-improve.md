@@ -609,7 +609,8 @@ prettier/biome/oxfmt、black/ruff-format、gofmt/rustfmt/dotnet format、rubocop
 #### CI-01 · CI pipeline configured — 4 pts {#ci-01}
 Buildkite 的 YAML 流水线也会在任意深度被检测：`buildkite.yml`、`.buildkite/pipeline.yml` 或 `buildkite/pipeline.yml`（也包括 `.yaml` 变体）。
 GitHub Actions workflow（或 GitLab/CircleCI/Jenkins 等价物），也包括
-`cloudbuild/` 下的 Google Cloud Build 配置。
+`cloudbuild/` 下的 Google Cloud Build 配置或根目录的 `cloudbuild.yaml`。
+Gitea Actions（`.gitea/workflows/`）、Travis CI、Woodpecker 和 Drone 的文件（`.travis.yml`, `.woodpecker/*.yaml`, `.woodpecker.yaml`、`.drone.yml`）同样计入。
 检测基于文件系统，会计入扫描根目录下任意深度的文件，因此嵌套工作区项目中的 CI 文件也算。它不会验证 CI 平台是否实际执行该文件。
 **修复：** 添加 `.github/workflows/ci.yml`，每次 push 运行传感器。
 
