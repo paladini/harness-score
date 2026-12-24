@@ -132,6 +132,18 @@ harness-score --diff baseline.json     # see what moved
 
 `--diff` 可与 `--json`（向 payload 添加 `current`/`baseline`/`diff`）及 `--md`（添加「Compared to baseline」章节）配合使用 — GitHub Action 借此在 PR 上评论「harness 分数从 L2 升到 L3」。
 
+## 生成缺失的文件 {#init}
+
+```bash
+npx harness-score init            # 预览：文件、依据、前后等级
+npx harness-score init --write    # 创建尚不存在的文件
+npx harness-score init --force    # 同时覆盖已有文件（需显式指定，绝非默认）
+```
+
+`init` 把评分变成修复。它从仓库中读取事实（`package.json` 的 scripts 与 lockfile、`pyproject.toml`、`go.mod`、`Cargo.toml`、`Makefile` 目标、linter 配置、顶层目录、CI 工作流名称），并写出包含真实命令的 `AGENTS.md`，以及 `.claude/settings.json`：对 force push 的 deny 规则（存在 `.git` 时）、对读取 `.env` 的 deny 规则（存在此类文件时），以及每次编辑后运行检测到的格式化器或 linter 的反馈 hook。
+
+它是确定性的（无 LLM、无网络）且保守：没有真实内容可写的文件不会生成，没有检测到事实的小节会被省略而不是凑数，预览会显示基于将写入文件计算的前后评分。无法从仓库读取的内容（架构、不可妥协的规则、限定范围的规则、skills）会列为仍需人工处理。未加 `--force` 时绝不覆盖已有文件，写入时也绝不跟随符号链接。若要扫描名为 `init` 的目录，请使用 `./init`。
+
 ## Cursor 插件 {#the-cursor-plugin}
 
 从 [本仓库的插件目录](https://github.com/paladini/harness-score/tree/main/plugins/cursor) 安装 **Harness Score**

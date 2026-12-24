@@ -16,6 +16,7 @@ import {
   type ScopeFlag,
 } from './config.js';
 import { computeDiff } from './diff.js';
+import { applyInit, planInit, renderInit } from './init/run.js';
 import { renderBadge } from './report/badge.js';
 import { renderMarkdown } from './report/markdown.js';
 import { renderTeamMarkdown, renderTeamTerminal } from './report/team.js';
@@ -37,6 +38,11 @@ Usage:
   harness-score [path] [options]
   harness-score <path> <path> [...] [options]   Team mode: scan several repositories
   harness-score --repos <dir> [options]         Team mode: scan every Git repository in <dir>
+
+Init (generate missing harness files from facts read in the repo):
+  harness-score init [path] [--write] [--force] [--json]
+                       Preview by default. --write creates files that do not exist yet,
+                       --force also overwrites existing ones. Run "harness-score ./init" to scan a directory named init.
 
 Options:
   --json               Print the full report as JSON instead of the terminal view
@@ -417,9 +423,37 @@ function runSingle(args: Args): void {
   }
 }
 
-const args = parseArgs(process.argv.slice(2));
-if (args.repoDirs.length > 0 || args.roots.length > 1) {
-  process.exitCode = runTeam(args);
+function runInit(argv: string[]): void {
+  let write = false;
+  let force = false;
+  let json = false;
+  const paths: string[] = [];
+  for (const arg of argv) {
+    if (arg === '--write') write = true;
+    else if (arg === '--force') force = true;
+    else if (arg === '--json') json = true;
+    else if (arg === '--help' || arg === '-h') {
+      process.stdout.write(HELP);
+      return;
+    } else if (arg.startsWith('-')) fail(`init: unknown option: ${arg}`);
+    else paths.push(arg);
+  }
+  if (paths.length > 1) fail('init takes a single path');
+  const root = path.resolve(paths[0] ?? '.');
+  if (!fs.existsSync(root) || !fs.statSync(root).isDirectory()) fail(`not a directory: ${root}`);
+  let result = planInit({ root, write, force });
+  if (write) result = applyInit(result);
+  process.stdout.write(json ? `${JSON.stringify(result, null, 2)}\n` : renderInit(result));
+}
+
+const rawArgv = process.argv.slice(2);
+if (rawArgv[0] === 'init') {
+  runInit(rawArgv.slice(1));
 } else {
-  runSingle(args);
+  const args = parseArgs(rawArgv);
+  if (args.repoDirs.length > 0 || args.roots.length > 1) {
+    process.exitCode = runTeam(args);
+  } else {
+    runSingle(args);
+  }
 }
