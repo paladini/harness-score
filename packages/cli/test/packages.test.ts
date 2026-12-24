@@ -1,0 +1,226 @@
+import { spawnSync } from 'node:child_process';
+import * as fs from 'node:fs';
+import * as os from 'node:os';
+import * as path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { afterAll, beforeAll, describe, expect, test } from 'vitest';
+import { score } from '../src/index.js';
+import { renderMarkdown } from '../src/report/markdown.js';
+import { renderTeamMarkdown, renderTeamTerminal } from '../src/report/team.js';
+import { renderTerminal } from '../src/report/terminal.js';
+import { buildTeamReport } from '../src/team.js';
+import { discoverWorkspaces } from '../src/workspaces.js';
+import { fakeContext } from './helpers.js';
+
+const CLI = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'dist', 'cli.js');
+
+const names = (files: Record<string, string>) =>
+  discoverWorkspaces(fakeContext(files)).packages.map((p) => p.path);
+
+describe('workspace discovery', () => {
+  test('npm workspaces with globs and negation', () => {
+    expect(
+      names({
+        'package.json': JSON.stringify({ workspaces: ['packages/*', '!packages/skip'] }),
+        'packages/a/package.json': '{"name":"@x/a"}',
+        'packages/skip/package.json': '{}',
+        'packages/loose/readme.md': 'no manifest',
+        'other/b/package.json': '{}',
+      }),
+    ).toEqual(['packages/a']);
+  });
+
+  test('pnpm, yarn object form and nested glob', () => {
+    expect(
+      names({
+        'pnpm-workspace.yaml': 'packages:\n  - \'apps/*\'\n  - "tools/**"\nother: x\n',
+        'apps/web/package.json': '{}',
+        'tools/a/b/package.json': '{}',
+      }),
+    ).toEqual(['apps/web', 'tools/a/b']);
+    expect(
+      names({
+        'package.json': JSON.stringify({ workspaces: { packages: ['libs/*'] } }),
+        'libs/x/package.json': '{}',
+      }),
+    ).toEqual(['libs/x']);
+  });
+
+  test('cargo members and exclude, go.work, gradle, maven, uv, dotnet, dart, mix', () => {
+    expect(
+      names({
+        'Cargo.toml': '[workspace]\nmembers = [\n  "crates/*",\n]\nexclude = ["crates/old"]\n',
+        'crates/a/Cargo.toml': '[package]\nname = "a"\n',
+        'crates/old/Cargo.toml': '',
+      }),
+    ).toEqual(['crates/a']);
+    expect(
+      names({
+        'go.work': 'go 1.22\nuse (\n  ./svc/a\n  ./svc/b\n)\nuse ./c\n',
+        'svc/a/go.mod': '',
+        'svc/b/go.mod': '',
+        'c/go.mod': '',
+      }),
+    ).toEqual(['c', 'svc/a', 'svc/b']);
+    expect(
+      names({
+        'settings.gradle.kts': 'include(":app", ":libs:core")\n',
+        'app/build.gradle.kts': '',
+        'libs/core/build.gradle.kts': '',
+      }),
+    ).toEqual(['app', 'libs/core']);
+    expect(
+      names({
+        'pom.xml': '<modules><module>api</module><module>core</module></modules>',
+        'api/pom.xml': '<modules><module>impl</module></modules>',
+        'api/impl/pom.xml': '',
+        'core/pom.xml': '',
+      }),
+    ).toEqual(['api', 'api/impl', 'core']);
+    expect(
+      names({
+        'pyproject.toml': '[tool.uv.workspace]\nmembers = ["pkgs/*"]\n',
+        'pkgs/one/pyproject.toml': '[project]\nname = "one"\n',
+      }),
+    ).toEqual(['pkgs/one']);
+    expect(
+      names({
+        'x.sln': 'Project("{1}") = "Api", "src\\Api\\Api.csproj", "{2}"\n',
+        'src/Api/Api.csproj': '',
+      }),
+    ).toEqual(['src/Api']);
+    expect(names({ 'melos.yaml': 'packages:\n  - packages/*\n', 'packages/p/pubspec.yaml': '' })).toEqual([
+      'packages/p',
+    ]);
+    expect(names({ 'mix.exs': 'apps_path: "apps"', 'apps/a/mix.exs': '' })).toEqual(['apps/a']);
+  });
+
+  test('nx projects and turborepo label', () => {
+    const info = discoverWorkspaces(
+      fakeContext({
+        'nx.json': '{}',
+        'turbo.json': '{}',
+        'apps/web/project.json': '{}',
+        'libs/ui/project.json': '{}',
+      }),
+    );
+    expect(info.packages.map((p) => p.path)).toEqual(['apps/web', 'libs/ui']);
+    expect(info.tools).toEqual(['turborepo', 'nx']);
+  });
+
+  test('no workspace definition means no packages, folder names alone are not enough', () => {
+    expect(names({ 'packages/a/package.json': '{}', 'package.json': '{}' })).toEqual([]);
+  });
+
+  test('uses the manifest name', () => {
+    const info = discoverWorkspaces(
+      fakeContext({
+        'package.json': '{"workspaces":["p/*"]}',
+        'p/a/package.json': '{"name":"@x/a"}',
+      }),
+    );
+    expect(info.packages[0]!.name).toBe('@x/a');
+  });
+});
+
+let dir: string;
+
+function write(rel: string, content: string) {
+  const file = path.join(dir, rel);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, content);
+}
+
+beforeAll(() => {
+  dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hs-pkgs-'));
+  write('package.json', JSON.stringify({ name: 'root', workspaces: ['packages/*'] }));
+  write('AGENTS.md', '# Root guide\n\nRun `npm test` before committing.\n');
+  write(
+    '.github/workflows/ci.yml',
+    'on: push\njobs:\n  t:\n    runs-on: ubuntu-latest\n    steps:\n      - run: npm test\n',
+  );
+  write(
+    'packages/a/package.json',
+    JSON.stringify({ name: 'a', scripts: { test: 'vitest', lint: 'eslint .' } }),
+  );
+  write('packages/a/AGENTS.md', '# Package a\n\nOwn guide.\n');
+  write('packages/a/src/index.ts', 'export const a = 1;\n');
+  write('packages/a/test/index.test.ts', "import { test } from 'vitest';\ntest('a', () => {});\n");
+  write('packages/b/package.json', JSON.stringify({ name: 'b' }));
+  write('packages/b/src/index.ts', 'export const b = 1;\n');
+});
+
+afterAll(() => fs.rmSync(dir, { recursive: true, force: true }));
+
+describe('package scores', () => {
+  test('are off by default and never change the repository score', () => {
+    const plain = score(dir);
+    const withPackages = score(dir, { packages: true });
+    expect(plain.packages).toBeUndefined();
+    const { packages, ...rest } = withPackages;
+    expect(rest).toEqual(plain);
+    expect(packages?.packages.map((p) => p.path)).toEqual(['packages/a', 'packages/b']);
+  });
+
+  test('a package with its own guide, tests and linter scores higher and says where evidence came from', () => {
+    const [a, b] = score(dir, { packages: true }).packages!.packages;
+    expect(a!.score.percent).toBeGreaterThan(b!.score.percent);
+    const own = (id: string) => a!.checks.find((c) => c.id === id)!;
+    expect(own('CTX-01').origin).toBe('package');
+    expect(own('CI-01').origin).toBe('inherited');
+    const bChecks = b!.checks;
+    expect(bChecks.find((c) => c.id === 'CTX-01')!.origin).toBe('inherited');
+    expect(bChecks.find((c) => c.id === 'SNS-05')!.passed).toBe(false);
+    expect(b!.failedChecks).toContain('SNS-05');
+  });
+
+  test('renders in the terminal and Markdown reports', () => {
+    const report = score(dir, { packages: true });
+    expect(renderTerminal(report)).toContain('packages/b');
+    const md = renderMarkdown(report);
+    expect(md).toContain('## Packages');
+    expect(md).toContain('| `packages/a` |');
+    expect(md).toContain('What a package inherits');
+  });
+
+  test('explains a repository without workspaces', () => {
+    const plain = fs.mkdtempSync(path.join(os.tmpdir(), 'hs-nopkgs-'));
+    fs.writeFileSync(path.join(plain, 'README.md'), '# x\n');
+    const report = score(plain, { packages: true });
+    expect(report.packages?.packages).toEqual([]);
+    expect(renderMarkdown(report)).toContain('No workspace definition found');
+    fs.rmSync(plain, { recursive: true, force: true });
+  });
+
+  test('team reports summarize the lowest packages', () => {
+    const team = buildTeamReport([{ path: dir, report: score(dir, { packages: true }) }]);
+    expect(team.repos[0]!.packages?.count).toBe(2);
+    expect(renderTeamMarkdown(team)).toContain('## Packages');
+    expect(renderTeamTerminal(team)).toContain('Packages (per repository)');
+    const plainTeam = buildTeamReport([{ path: dir, report: score(dir) }]);
+    expect(plainTeam.repos[0]!.packages).toBeUndefined();
+  });
+
+  test('--packages works from the CLI', () => {
+    const out = spawnSync(process.execPath, [CLI, dir, '--packages', '--json', '--quiet'], {
+      encoding: 'utf8',
+    });
+    expect(JSON.parse(out.stdout).packages.packages).toHaveLength(2);
+  });
+
+  test('scores hundreds of packages quickly', () => {
+    const big = fs.mkdtempSync(path.join(os.tmpdir(), 'hs-big-'));
+    fs.writeFileSync(path.join(big, 'package.json'), JSON.stringify({ workspaces: ['packages/*'] }));
+    for (let i = 0; i < 300; i += 1) {
+      const p = path.join(big, 'packages', `p${i}`);
+      fs.mkdirSync(path.join(p, 'src'), { recursive: true });
+      fs.writeFileSync(path.join(p, 'package.json'), `{"name":"p${i}"}`);
+      fs.writeFileSync(path.join(p, 'src', 'a.ts'), 'export {}\n');
+    }
+    const started = Date.now();
+    const report = score(big, { packages: true });
+    expect(report.packages!.packages).toHaveLength(300);
+    expect(Date.now() - started).toBeLessThan(15000);
+    fs.rmSync(big, { recursive: true, force: true });
+  });
+});

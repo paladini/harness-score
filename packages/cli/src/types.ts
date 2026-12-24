@@ -221,6 +221,53 @@ export interface Report {
    * (`--conflicts`); informational, never part of the score, level or exit code.
    */
   conflicts?: ConflictReport;
+  /**
+   * Score of each workspace package, in addition to the repository score above. Present only when requested
+   * (`--packages`); never part of the repository score, level or exit code.
+   */
+  packages?: PackageReport;
+}
+
+/** Where the evidence for a passing package check lives. */
+export type PackageCheckOrigin = 'package' | 'inherited';
+
+/** One check evaluated for one workspace package. */
+export interface PackageCheckResult extends CheckResult {
+  /** Set when the check passed: found inside the package, or inherited from the repository root. */
+  origin?: PackageCheckOrigin;
+}
+
+/** The score of one workspace package. */
+export interface PackageResult {
+  /** Package directory relative to the repository root. */
+  path: string;
+  name: string;
+  /** Workspace definition that declared the package, such as `pnpm`, `cargo` or `gradle`. */
+  source: string;
+  /** Files owned by the package (not counting inherited root files). */
+  files: number;
+  level: LevelInfo;
+  score: { earned: number; max: number; percent: number };
+  dimensions: DimensionScore[];
+  checks: PackageCheckResult[];
+  /** Ids of scored checks that failed. */
+  failedChecks: string[];
+}
+
+/** Per-package scores for a monorepo. */
+export interface PackageReport {
+  /** Workspace tools whose definition was found at the root. */
+  tools: string[];
+  /** Packages that were scored, in path order. */
+  packages: PackageResult[];
+  /** False when the repository scan itself was incomplete, so the list may be missing packages. */
+  complete: boolean;
+  /** Mean package score percent, rounded; null when there are no packages. */
+  averagePercent: number | null;
+  /** Count of packages at L0..L4. */
+  levels: [number, number, number, number, number];
+  /** What a package inherits from the repository root, stated in the report so it is never implicit. */
+  inheritance: string;
 }
 
 /** What two instruction files disagree about. */

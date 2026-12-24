@@ -1,0 +1,116 @@
+import type { ResolvedSeverity } from './config.js';
+import { filterGlob } from './references/glob.js';
+import { checkIsScored, computeLevel, runChecks, scoreDimensions } from './score.js';
+import type { PackageCheckResult, PackageReport, PackageResult, ScanContext } from './types.js';
+import { compareLexically } from './util.js';
+import { discoverWorkspaces } from './workspaces.js';
+
+/**
+ * What a package inherits from the repository root. A package is scored as if it were a repository made of
+ * its own files plus the root's shared harness: every file directly at the root (AGENTS.md, CLAUDE.md,
+ * linter and test configuration, lockfiles, the root manifest) and everything under hidden root folders
+ * (`.github/`, `.claude/`, `.cursor/`, `.husky/`, ...). A file the package has itself wins over the root file
+ * with the same name. Source, tests and docs folders of the root and of other packages are never inherited.
+ */
+export const INHERITANCE_RULE =
+  'A package is scored on its own files plus what it inherits from the repository root: files directly at the ' +
+  'root (AGENTS.md, CLAUDE.md, tool configuration, the root manifest) and everything under hidden root folders ' +
+  '(.github, .claude, .cursor, .husky, ...). A package file wins over the root file with the same name. ' +
+  'Other packages and root source folders are not inherited.';
+
+const dirOf = (file: string): string => file.slice(0, Math.max(0, file.lastIndexOf('/')));
+
+function isInheritable(file: string): boolean {
+  return !file.includes('/') || file.startsWith('.');
+}
+
+/** A scan context made of the package's own files (re-rooted) and, optionally, the inherited root files. */
+function packageContext(root: ScanContext, dir: string, own: string[], inherited: string[]): ScanContext {
+  const prefix = `${dir}/`;
+  const ownSet = new Set(own);
+  const extra = inherited.filter((f) => !ownSet.has(f));
+  const files = extra.length === 0 ? own : [...own, ...extra].sort(compareLexically);
+  const extraSet = new Set(extra);
+  let dirs: Set<string> | null = null;
+  const dirIndex = (): Set<string> => {
+    if (dirs) return dirs;
+    dirs = new Set();
+    for (const f of files) for (let d = dirOf(f); d && !dirs.has(d); d = dirOf(d)) dirs.add(d);
+    return dirs;
+  };
+  const real = (rel: string): string => (extraSet.has(rel) ? rel : prefix + rel);
+  const known = new Set(files);
+  return {
+    root: `${root.root}/${dir}`,
+    files,
+    truncated: root.truncated,
+    incompleteReasons: root.incompleteReasons,
+    has: (p) => known.has(p),
+    hasDirectory: (p) => dirIndex().has(p.replace(/\/+$/, '')),
+    read: (p) => (known.has(p) ? root.read(real(p)) : null),
+    matching: (re) => files.filter((f) => re.test(f)),
+    matchingGlob: (pattern) => filterGlob(pattern, files),
+    isTracked: (p) => root.isTracked?.(real(p)),
+  };
+}
+
+/** Scores every workspace package the repository declares. Never changes the repository score. */
+export function buildPackageReport(
+  root: ScanContext,
+  severities: Map<string, ResolvedSeverity>,
+): PackageReport {
+  const { tools, packages } = discoverWorkspaces(root);
+  const byDir = new Map(packages.map((p) => [p.path, [] as string[]]));
+  const inheritable: string[] = [];
+  for (const file of root.files) {
+    if (isInheritable(file)) inheritable.push(file);
+    // The deepest declared package that contains the file owns it.
+    for (let d = dirOf(file); d; d = dirOf(d)) {
+      const bucket = byDir.get(d);
+      if (bucket) {
+        bucket.push(file.slice(d.length + 1));
+        break;
+      }
+    }
+  }
+
+  const results: PackageResult[] = packages.map((pkg) => {
+    const own = byDir.get(pkg.path)!;
+    const ownOnly = runChecks(packageContext(root, pkg.path, own, []), severities);
+    const merged = runChecks(packageContext(root, pkg.path, own, inheritable), severities);
+    const checks: PackageCheckResult[] = merged.map((check, i) => ({
+      ...check,
+      ...(check.passed ? { origin: ownOnly[i]!.passed ? ('package' as const) : ('inherited' as const) } : {}),
+    }));
+    const dimensions = scoreDimensions(checks);
+    const scored = checks.filter(checkIsScored);
+    const earned = scored.reduce((sum, c) => sum + c.earned, 0);
+    const max = scored.reduce((sum, c) => sum + c.points, 0);
+    const percent = max === 0 ? 0 : Math.round((earned / max) * 100);
+    return {
+      path: pkg.path,
+      name: pkg.name,
+      source: pkg.source,
+      files: own.length,
+      level: computeLevel(dimensions, percent),
+      score: { earned, max, percent },
+      dimensions,
+      checks,
+      failedChecks: scored.filter((c) => !c.passed).map((c) => c.id),
+    };
+  });
+
+  const levels: [number, number, number, number, number] = [0, 0, 0, 0, 0];
+  for (const r of results) levels[r.level.index as 0 | 1 | 2 | 3 | 4] += 1;
+  return {
+    tools,
+    packages: results,
+    complete: !root.truncated && (root.incompleteReasons?.length ?? 0) === 0,
+    averagePercent:
+      results.length === 0
+        ? null
+        : Math.round(results.reduce((sum, r) => sum + r.score.percent, 0) / results.length),
+    levels,
+    inheritance: INHERITANCE_RULE,
+  };
+}

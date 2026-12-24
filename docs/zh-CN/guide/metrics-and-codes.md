@@ -203,6 +203,7 @@ untracked 和 ignored 文件。仓库扫描中的 `file-count-limit` 表示 1,00
 | `--json` | 完整报告，含 `scopes`、`gate`、`effective` 与 `verdicts` |
 | `--references` | 同时检查 `AGENTS.md`、规则、skills 与 specs 中写出的文件、目录、glob 与锚点引用。仅供参考：不会改变分数、等级或 exit code。规则见 [`REFERENCE-CHECK.md`](https://github.com/paladini/harness-score/blob/main/packages/cli/REFERENCE-CHECK.md) |
 | `--conflicts` | 同时比较 `AGENTS.md`、`CLAUDE.md`、Copilot 指令和始终生效的规则，并报告其中的矛盾：包管理器、缩进、运行时版本以及带标签的 test/lint/build 命令，均附文件与行号。仅供参考：不会改变分数、等级或 exit code |
+| `--packages` | 同时为仓库声明的每个工作区包打分（npm/yarn/pnpm workspaces、Lerna、Rush、Nx、Cargo、Go、Gradle、Maven、Bazel、uv、.NET 解决方案、Dart、Elixir umbrella）。是对仓库分数的补充，仓库分数不会改变。见[按包评分](#按包评分) |
 
 ## GitHub Action 输入
 
@@ -237,6 +238,7 @@ Action 仅在 maturity 完整时发布 maturity outputs、badge 和报告，仅�
 | `checks[].warnings` | 可选的非致命诊断 `{ code, message, source? }`；terminal 与 Markdown 会显示它们，但不改变分数 |
 | `references` | 可选；仅在使用 `--references` 时出现，且为最后一个键。`references.occurrences[]` 中的每一项具有五种状态之一（`consistent`、`inconsistent`、`not-evaluable`、`not-supported`、`ambiguous`），并附规则与证据。不影响 `level`、`score` 或 `checks` |
 | `conflicts` | 可选；仅在使用 `--conflicts` 时出现。`conflicts.findings[]` 列出每处矛盾及其 `kind` 与两个 `sides`（`file`、`line`、`column`、`text`、`value`）。不影响 `level`、`score` 或 `checks` |
+| `packages` | 可选；仅在使用 `--packages` 时出现。`packages.packages[]` 每个工作区包一项（`path`、`name`、`source`、`level`、`score`、`dimensions`、`checks[]`，通过的检查带有 `origin`：`package` 或 `inherited`，以及 `failedChecks`）。绝不影响顶层的 `level`、`score` 或 `checks` |
 | `effective` | 相同结构：`{ level, score, dimensions, checks, detectedHarnesses }` |
 | `detectedHarnesses` | **repo** 中看到的工具（仅供参考） |
 | `verdicts.maturity`、`verdicts.effective` | 每个 snapshot 的完整性状态与确定性原因：`complete` 或 `incomplete` |
@@ -248,3 +250,13 @@ Action 仅在 maturity 完整时发布 maturity outputs、badge 和报告，仅�
 `level`、`score`、dimensions 与 checks 仍会保留用于诊断，但对应 verdict 为 `incomplete` 时仅是 provisional。Terminal 与 Markdown 会明确指出不可用的 snapshot。Badge 始终表示 maturity；当 maturity 不完整时值为 `incomplete`，绝不显示 L0-L4。旧报告缺少 `verdicts` 时，`truncated: false` 视为完整，`truncated: true` 视为不完整。
 
 `--diff` 默认比较 **maturity** 字段（顶层 `level` / `score` / `checks`），并拒绝 maturity 不完整的 baseline 或当前结果。Effective 不完整不会阻止 maturity diff。Check 在适用与不适用之间变化时是单独的 delta（`became-applicable` / `became-not-applicable`），与 newly passing 或 newly failing 分开。
+
+## 按包评分
+
+在 monorepo 中，仓库分数会掩盖哪个应用缺少测试、上下文或护栏。`--packages` 在仓库分数旁为每个包增加一份分数，出现在终端、`--json`、`--md` 和团队报告中（`--repos` 会显示每个仓库中得分最低的包）。
+
+**哪些包。** 仅限根目录中真实的工作区定义所声明的包：`package.json` workspaces（npm、Yarn、Turborepo）、`pnpm-workspace.yaml`、`lerna.json`、`rush.json`、Nx 的 `project.json`、`Cargo.toml` 的 `[workspace]` 成员、`go.work`、`settings.gradle(.kts)`、Maven 的 `<modules>`、前两级目录中的 Bazel `BUILD` 文件、`[tool.uv.workspace]`、`.sln` 项目、`melos.yaml` 或 `pubspec.yaml` 工作区以及 Elixir umbrella 应用。仅凭文件夹名称不算。每个文件归属于包含它的最深一层的包。
+
+**包继承什么。** 包按自己的文件，加上从仓库根目录继承的内容来评分：直接位于根目录的文件（`AGENTS.md`、`CLAUDE.md`、lint 与测试配置、根清单文件）以及根目录下隐藏文件夹中的全部内容（`.github`、`.claude`、`.cursor`、`.husky` 等）。包内同名文件优先于根目录文件。其他包和根目录的源码文件夹不会被继承。`--json` 中每个通过的检查都会说明证据来自 `package` 还是从根目录 `inherited`。
+
+**什么不变。** 无论是否使用 `--packages`，仓库的分数、等级、检查和退出码都相同；按包评分绝不会用于 `--min-level`。

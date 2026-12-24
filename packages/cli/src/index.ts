@@ -43,7 +43,7 @@ export {
   LEVEL_REQUIREMENTS,
   TOOL_VERSION,
 } from './score.js';
-export type { TeamCheckSummary, TeamReport, TeamRepoSummary } from './team.js';
+export type { TeamCheckSummary, TeamPackageSummary, TeamReport, TeamRepoSummary } from './team.js';
 export { buildTeamReport, discoverRepositories } from './team.js';
 export type * from './types.js';
 export type { VerdictScope } from './verdict.js';
@@ -59,13 +59,19 @@ export interface ScoreOptions extends CliConfigOverrides {
   references?: boolean;
   /** Also compare the always-on instruction files for contradictions (informational, never scored). */
   conflicts?: boolean;
+  /** Also score each workspace package (additional to the repository score, never part of it). */
+  packages?: boolean;
 }
 
 /** One-call API: scan a directory and get the full report. */
 export function score(root: string, options: ScoreOptions = {}): Report {
   const rootAbs = root;
   const config = resolveScanConfig(rootAbs, options);
-  return buildReport(rootAbs, config, { references: options.references, conflicts: options.conflicts });
+  return buildReport(rootAbs, config, {
+    references: options.references,
+    conflicts: options.conflicts,
+    packages: options.packages,
+  });
 }
 export type { TrendPoint } from './report/team-html.js';
 export { renderTeamHtml } from './report/team-html.js';

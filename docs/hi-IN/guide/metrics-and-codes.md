@@ -209,6 +209,7 @@ discovered path `unreadable-path` report करता है; जानबूझ
 | `--json` | Full report including `scopes`, `gate`, `effective`, और `verdicts` |
 | `--references` | `AGENTS.md`, rules, skills और specs में लिखे file, directory, glob और anchor references भी check करता है। Informational: score, level या exit code कभी नहीं बदलता। Rules: [`REFERENCE-CHECK.md`](https://github.com/paladini/harness-score/blob/main/packages/cli/REFERENCE-CHECK.md) |
 | `--conflicts` | `AGENTS.md`, `CLAUDE.md`, Copilot instructions और always-on rules की आपस में तुलना करके विरोधाभास बताता है: package manager, indentation, runtime version और labelled test/lint/build commands, हर एक file और line के साथ। Informational: score, level या exit code कभी नहीं बदलता |
+| `--packages` | रिपॉज़िटरी द्वारा घोषित हर workspace पैकेज को भी स्कोर करता है (npm/yarn/pnpm workspaces, Lerna, Rush, Nx, Cargo, Go, Gradle, Maven, Bazel, uv, .NET solutions, Dart, Elixir umbrella)। रिपॉज़िटरी स्कोर के अतिरिक्त है, जो कभी नहीं बदलता। देखें [पैकेज के अनुसार स्कोर](#पैकेज-के-अनुसार-स्कोर) |
 
 ## GitHub Action इनपुट
 
@@ -248,9 +249,20 @@ Action maturity complete होने पर ही maturity outputs, badge, औ
 | `checks[].warnings` | Optional non-fatal diagnostics `{ code, message, source? }`; terminal और Markdown इन्हें points बदले बिना दिखाते हैं |
 | `references` | Optional; सिर्फ `--references` के साथ, आखिरी key के रूप में। `references.occurrences[]` के हर item की पाँच states में से एक होती है (`consistent`, `inconsistent`, `not-evaluable`, `not-supported`, `ambiguous`), rule और evidence के साथ। `level`, `score` या `checks` को कभी affect नहीं करता |
 | `conflicts` | Optional; सिर्फ `--conflicts` के साथ। `conflicts.findings[]` हर विरोधाभास को उसके `kind` और दो `sides` (`file`, `line`, `column`, `text`, `value`) के साथ सूचीबद्ध करता है। `level`, `score` या `checks` को कभी affect नहीं करता |
+| `packages` | Optional; सिर्फ `--packages` के साथ। `packages.packages[]` में हर workspace पैकेज की एक प्रविष्टि है (`path`, `name`, `source`, `level`, `score`, `dimensions`, `checks[]` जिनमें पास हुई जाँचों पर `origin` `package` या `inherited`, और `failedChecks`)। शीर्ष-स्तर के `level`, `score` या `checks` को कभी प्रभावित नहीं करता |
 
 `references.npmScripts` root निर्देशों के code में लिखे literal `npm run <script>` को root `package.json` से अलग से मिलाता है। स्पष्ट रूप से example चिह्नित उल्लेख और बिना सीधे चलाने के निर्देश वाले code blocks evaluable नहीं होते। Dynamic targets, विकल्प, arguments और shell operators भी evaluable नहीं होते। Report यह तय नहीं करता कि command चलेगा या कौन सा directory लागू है। विवरण के लिए reference specification देखें।
 
 `level`, `score`, dimensions, और checks diagnosis के लिए मौजूद रहते हैं, लेकिन संबंधित verdict `incomplete` होने पर provisional हैं। Terminal और Markdown unavailable snapshot को पहचानते हैं। Badge हमेशा maturity को दिखाता है और maturity incomplete होने पर `incomplete` value इस्तेमाल करता है, कभी L0-L4 नहीं। `verdicts` के बिना पुराने reports में `truncated: false` complete और `truncated: true` incomplete माना जाता है।
 
 `--diff` default में **maturity** fields compare करता है (top-level `level` / `score` / `checks`) और incomplete maturity baseline या current result को reject करता है। Incomplete effective snapshot maturity diff को block नहीं करता। Check का applicable और not applicable के बीच बदलना अपना delta है (`became-applicable` / `became-not-applicable`), newly passing या newly failing से अलग।
+
+## पैकेज के अनुसार स्कोर
+
+Monorepo में रिपॉज़िटरी स्कोर यह छिपा देता है कि किस ऐप में टेस्ट, संदर्भ या guardrails की कमी है। `--packages` उसके साथ हर पैकेज का स्कोर जोड़ता है: टर्मिनल, `--json`, `--md` और टीम रिपोर्ट में (`--repos` हर रिपॉज़िटरी के सबसे कमज़ोर पैकेज दिखाता है)।
+
+**कौन से पैकेज।** सिर्फ़ वे जो रूट में असली workspace परिभाषा से घोषित हैं: `package.json` workspaces (npm, Yarn, Turborepo), `pnpm-workspace.yaml`, `lerna.json`, `rush.json`, Nx की `project.json` फ़ाइलें, `Cargo.toml` के `[workspace]` members, `go.work`, `settings.gradle(.kts)`, Maven के `<modules>`, पहले दो स्तरों की Bazel `BUILD` फ़ाइलें, `[tool.uv.workspace]`, `.sln` प्रोजेक्ट, `melos.yaml` या `pubspec.yaml` workspaces और Elixir umbrella ऐप्स। सिर्फ़ फ़ोल्डर का नाम काफ़ी नहीं है। हर फ़ाइल उस सबसे गहरे पैकेज की मानी जाती है जिसमें वह है।
+
+**पैकेज क्या विरासत में लेता है।** पैकेज को उसकी अपनी फ़ाइलों और रिपॉज़िटरी रूट से विरासत में मिली चीज़ों पर स्कोर किया जाता है: रूट पर सीधे रखी फ़ाइलें (`AGENTS.md`, `CLAUDE.md`, linter और टेस्ट कॉन्फ़िगरेशन, रूट मैनिफ़ेस्ट) और रूट के छिपे फ़ोल्डरों (`.github`, `.claude`, `.cursor`, `.husky`, ...) की सारी सामग्री। पैकेज की अपनी फ़ाइल उसी नाम की रूट फ़ाइल पर भारी पड़ती है। दूसरे पैकेज और रूट के सोर्स फ़ोल्डर विरासत में नहीं मिलते। `--json` में हर पास हुई जाँच बताती है कि प्रमाण `package` में है या रूट से `inherited`।
+
+**क्या नहीं बदलता।** `--packages` के साथ या बिना, रिपॉज़िटरी का स्कोर, स्तर, जाँचें और exit code एक जैसे रहते हैं; पैकेज स्कोर कभी `--min-level` में नहीं गिने जाते।
