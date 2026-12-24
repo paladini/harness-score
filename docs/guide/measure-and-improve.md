@@ -141,6 +141,13 @@ matched by folder name; ones added or removed are listed. If the two runs used
 different `harness-score` versions, the report warns that part of the movement
 may come from the scoring model, not from your repositories.
 
+
+**Keep a history.** Add `--history <dir>` and each run saves `<dir>/YYYY-MM-DD.json`
+(plain files you own; a second run on the same day replaces that day's file). The
+next run compares itself with the latest earlier snapshot, so a weekly CI job
+gives you "what moved since last week" with no extra flag. Commit the folder, or
+keep it as a CI artifact.
+
 ### Tracking score over time {#diff-mode}
 
 `--diff <file>` compares the current scan against a baseline report saved

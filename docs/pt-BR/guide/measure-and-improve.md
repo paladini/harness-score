@@ -142,6 +142,14 @@ adicionados ou removidos aparecem na lista. Se as duas execuções usaram versõ
 diferentes do `harness-score`, o relatório avisa que parte da variação pode vir do
 modelo de pontuação, e não dos seus repositórios.
 
+
+**Guarde um histórico.** Com `--history <dir>`, cada execução salva
+`<dir>/AAAA-MM-DD.json` (arquivos simples que são seus; uma segunda execução no
+mesmo dia substitui o arquivo do dia). A próxima execução se compara com o
+snapshot anterior mais recente, então um job semanal no CI mostra "o que mudou
+desde a semana passada" sem nenhuma flag extra. Versione a pasta ou guarde-a como
+artefato do CI.
+
 ### Acompanhar pontuação no tempo {#diff-mode}
 
 `--diff <file>` compara o scan atual contra relatório baseline salvo de

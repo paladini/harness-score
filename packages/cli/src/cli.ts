@@ -23,6 +23,7 @@ import { renderTerminal } from './report/terminal.js';
 import { buildReport, TOOL_VERSION } from './score.js';
 import { buildTeamReport, discoverRepositories, type TeamReport } from './team.js';
 import { computeTeamDiff, looksLikeTeamReport, type TeamDiff } from './team-diff.js';
+import { latestBefore, saveSnapshot } from './team-history.js';
 import type { Report } from './types.js';
 import {
   formatEnforcement,
@@ -49,6 +50,8 @@ Options:
   --diff <file>        Compare against a baseline report (a previous --json output). In team mode
                        the baseline is a previous team --json output: shows which repositories
                        improved or regressed and which fixes now reach fewer repositories
+  --history <dir>      Team mode: save this run as <dir>/<YYYY-MM-DD>.json (plain files you own) and,
+                       without --diff, compare with the latest earlier snapshot in <dir>
   --config <file>      Load scan configuration from a JSON file
   --scope <scopes>     Include global harness scopes: user, system (comma-separated)
   --gate <mode>        Score used for --min-level: maturity (repo-only, default) or effective
@@ -89,6 +92,7 @@ interface Args {
   scopeFlags: ScopeFlag[] | null;
   gate: GateMode | null;
   references: boolean;
+  history: string | null;
 }
 
 function parseArgs(argv: string[]): Args {
@@ -107,6 +111,7 @@ function parseArgs(argv: string[]): Args {
     scopeFlags: null,
     gate: null,
     references: false,
+    history: null,
   };
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i]!;
@@ -153,6 +158,12 @@ function parseArgs(argv: string[]): Args {
         const value = argv[++i];
         if (!value) return fail('--diff requires a path to a baseline JSON report');
         args.diff = value;
+        break;
+      }
+      case '--history': {
+        const value = argv[++i];
+        if (!value) return fail('--history requires a directory');
+        args.history = value;
         break;
       }
       case '--config': {
@@ -242,6 +253,11 @@ function gateExitCode(report: Report, minLevel: number | null): 0 | 1 | 2 {
   return 0;
 }
 
+/** Today's date (UTC) as YYYY-MM-DD: the only clock read in team mode, used to name history snapshots. */
+function todayUtc(): string {
+  return new Date().toISOString().slice(0, 10);
+}
+
 /** Run team mode and return its exit code; the caller sets process.exitCode so piped output is flushed. */
 function runTeam(args: Args): number {
   if (args.badge !== null) fail('--badge describes one repository; it cannot be combined with team mode');
@@ -281,25 +297,36 @@ function runTeam(args: Args): number {
   } catch (error) {
     fail(String(error).replace(/^Error: /, ''));
   }
-  if (args.diff !== null) {
+  let baselineFile = args.diff;
+  let autoBaseline = false;
+  if (baselineFile === null && args.history !== null) {
+    baselineFile = latestBefore(args.history, todayUtc());
+    autoBaseline = baselineFile !== null;
+  }
+  if (baselineFile !== null) {
     let parsed: unknown;
     try {
-      parsed = JSON.parse(fs.readFileSync(args.diff, 'utf8'));
+      parsed = JSON.parse(fs.readFileSync(baselineFile, 'utf8'));
     } catch (error) {
-      fail(`--diff: could not read/parse baseline at ${args.diff}: ${String(error)}`);
+      fail(`--diff: could not read/parse baseline at ${baselineFile}: ${String(error)}`);
     }
     if (!looksLikeTeamReport(parsed)) {
       fail(
-        `--diff: ${args.diff} is not a team report (expected the JSON output of a previous team-mode run, ` +
+        `--diff: ${baselineFile} is not a team report (expected the JSON output of a previous team-mode run, ` +
           'for example harness-score --repos <dir> --json).',
       );
     }
     baseline = parsed;
+    if (autoBaseline) process.stderr.write(`harness-score: compared with ${baselineFile}\n`);
     try {
       teamDiff = computeTeamDiff(baseline, team);
     } catch (error) {
       fail(`--diff: ${String(error).replace(/^Error: /, '')}`);
     }
+  }
+  if (args.history !== null) {
+    const saved = saveSnapshot(args.history, team, todayUtc());
+    if (!args.quiet) process.stderr.write(`snapshot saved to ${saved}\n`);
   }
   if (args.json) {
     const payload = teamDiff ? { current: team, baseline, diff: teamDiff } : team;
