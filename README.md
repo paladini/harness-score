@@ -27,6 +27,8 @@ npx harness-score                 # one repository
 npx harness-score --repos ~/work  # every repository in a folder
 ```
 
+No terminal handy? **[Score any public GitHub repository in your browser](https://paladini.github.io/harness-score/try/)**. It runs the same scanner client-side and reads the repo straight from GitHub (so, unlike the CLI, that mode uses the network; there is no server, account or tracking).
+
 That's the whole setup. One command, and you get:
 
 - a **maturity level** from L0 to L4 and a 108-point breakdown across six dimensions,
@@ -177,6 +179,8 @@ harness-score            # or: npx harness-score
 harness-score --json
 harness-score --md report.md
 harness-score --badge harness-badge.svg
+harness-score --card share-card.svg   # 1200x630 share card for your own repo, light + dark
+harness-score --badge-snippet         # README line + workflow that keeps the badge current
 
 # gate CI: fail below L3
 harness-score --min-level 3
@@ -296,6 +300,10 @@ shields.io subscription:
 | **Share card** (`card-l0`–`l4`) | Full banner with level name | Social posts, repo hero |
 
 The pill looks the same whether CI regenerates it or you pin a static file.
+
+**One command:** `npx harness-score --badge-snippet` prints the README line and a ready workflow for your repository (offline, nothing is sent anywhere). `npx harness-score --card share-card.svg` renders a card with *your* level and dimension scores; it follows the viewer's light or dark mode.
+
+X and LinkedIn do not accept SVG uploads. Convert the card to PNG with any rasterizer you already have, for example `rsvg-convert -w 1200 share-card.svg -o share-card.png` (librsvg) or `inkscape share-card.svg -o share-card.png`; the CLI itself stays dependency-free.
 
 **Auto-updating badge (recommended)** — CI writes `harness-badge.svg` on every run:
 
