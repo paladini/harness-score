@@ -28,11 +28,24 @@ const check = (id: string, title: string, passed: boolean) => ({
   remediation: `Fix ${id}\nnow`,
 });
 
-async function runComment(opts: { scanOutcome?: string; diff?: object; existing?: boolean }) {
+async function runComment(opts: {
+  scanOutcome?: string;
+  diff?: object;
+  existing?: boolean;
+  remediation?: string;
+}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hs-action-'));
   const file = path.join(dir, 'diff.json');
   const payload = {
-    current: { checks: [check('SNS-05', 'Tests exist', false), check('HKS-01', 'Hooks', true)] },
+    current: {
+      checks: [
+        {
+          ...check('SNS-05', 'Tests exist', false),
+          ...(opts.remediation ? { remediation: opts.remediation } : {}),
+        },
+        check('HKS-01', 'Hooks', true),
+      ],
+    },
     diff: {
       level: { before: 3, beforeName: 'Guided', after: 2, afterName: 'Basic', delta: -1 },
       score: {
@@ -83,7 +96,7 @@ describe('Action PR comment', () => {
     expect(call!.body).toContain('**Newly failing:** SNS-05');
     expect(call!.body).toContain('- **SNS-05** Tests exist (3 pts): Fix SNS-05 now');
     expect(call!.body).toContain('<details>');
-    expect(call!.body).not.toContain('failed the harness-score gate');
+    expect(call!.body).not.toContain('The harness-score step failed');
   });
 
   test('updates the existing sticky comment instead of posting a new one', async () => {
@@ -93,7 +106,14 @@ describe('Action PR comment', () => {
 
   test('says so when the run failed the gate', async () => {
     const [call] = await runComment({ scanOutcome: 'failure' });
-    expect(call!.body).toContain('failed the harness-score gate');
+    expect(call!.body).toContain('The harness-score step failed; see the job log.');
+  });
+
+  test('defuses @mentions and markup in remediation text', async () => {
+    const [call] = await runComment({ remediation: 'ask @octocat <img src=x> now' });
+    expect(call!.body).not.toContain('@octocat');
+    expect(call!.body).not.toContain('<img');
+    expect(call!.body).toContain('@\u200boctocat &lt;img src=x> now');
   });
 
   test('omits the fix list when nothing newly fails', async () => {
@@ -120,6 +140,22 @@ describe('Action PR comment steps', () => {
     expect(step('diff')).toContain('continue-on-error: true');
     expect(step('diff')).toContain("steps.baseline.outcome == 'success'");
     expect(step('comment')).toContain("steps.diff.outcome == 'success'");
+  });
+
+  test('says so when the base cannot be compared and when the comment cannot be posted', () => {
+    expect(step('no-comparison')).toContain(
+      "steps.baseline.outcome == 'failure' || steps.diff.outcome == 'failure'",
+    );
+    expect(step('no-comparison')).toContain(
+      '::warning::harness-score: no comparison with the base branch, comment skipped',
+    );
+    expect(step('no-comparison')).toContain('GITHUB_STEP_SUMMARY');
+    expect(step('comment')).toContain('continue-on-error: true');
+    expect(step('comment-failed')).toContain("steps.comment.outcome == 'failure'");
+    expect(step('comment-failed')).toContain(
+      '::warning::harness-score: the pull-request comment could not be posted',
+    );
+    expect(step('comment-failed')).toContain('GITHUB_STEP_SUMMARY');
   });
 
   test('the legacy entrypoint stays identical', () => {
