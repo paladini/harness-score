@@ -148,6 +148,11 @@ next run compares itself with the latest earlier snapshot, so a weekly CI job
 gives you "what moved since last week" with no extra flag. Commit the folder, or
 keep it as a CI artifact. Snapshots contain repository paths, so think before committing them to a public repository. A snapshot that cannot be read or compared (corrupt, from an old version, or measured with another gate) is skipped with a warning and the run still saves today's snapshot.
 
+**Group repositories by team.** `--teams teams.json` reads
+`{"teams": {"Payments": ["api", "ledger"], "Web": ["site", "app"]}}` (folder names)
+and adds a per-team average, lowest level and level spread. Repositories listed
+nowhere appear under "Unassigned"; a name that was not scanned is flagged. A team list can also be written as `[{"name": "Payments", "repos": ["api"]}]` when the exact order of teams matters (a JSON object always lists numeric names such as `2024` first).
+
 ### Tracking score over time {#diff-mode}
 
 `--diff <file>` compares the current scan against a baseline report saved

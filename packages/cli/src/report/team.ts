@@ -148,6 +148,20 @@ export function renderTeamTerminal(team: TeamReport, diff: TeamDiff | null = nul
   if (summary.harnesses.length > 0) {
     lines.push(`  Tools: ${summary.harnesses.map((h) => `${toolDisplayName(h.id)} ${h.repos}`).join(' · ')}`);
   }
+  if (team.groups && team.groups.length > 0) {
+    lines.push('');
+    lines.push(bold('  Teams'));
+    const gw = Math.max(8, ...team.groups.map((g) => g.name.length)) + 2;
+    for (const g of team.groups) {
+      lines.push(
+        `  ${pad(g.name, gw)}${g.repos.length} repos · ` +
+          (g.averagePercent === null
+            ? 'no complete scans'
+            : `average ${g.averagePercent}% · lowest L${g.lowestLevel}`) +
+          (g.missing.length > 0 ? yellow(`  (not found: ${g.missing.join(', ')})`) : ''),
+      );
+    }
+  }
   if (summary.topFailingChecks.length > 0) {
     lines.push('');
     lines.push(bold('  Fixes with the widest reach'));
@@ -209,7 +223,7 @@ function diffMarkdown(diff: TeamDiff): string[] {
 }
 
 function cell(text: string): string {
-  return text.replace(/\|/g, '\\|');
+  return text.replace(/\r?\n|\r/g, ' ').replace(/\|/g, '\\|');
 }
 
 /** Render a team report as GitHub-flavored Markdown. */
@@ -240,6 +254,17 @@ export function renderTeamMarkdown(team: TeamReport, diff: TeamDiff | null = nul
   for (const note of enforcementNotes(team)) out.push(`- ${note}`);
   if (summary.harnesses.length > 0) {
     out.push(`- Tools: ${summary.harnesses.map((h) => `${toolDisplayName(h.id)} (${h.repos})`).join(', ')}`);
+  }
+  if (team.groups && team.groups.length > 0) {
+    out.push('');
+    out.push('## Teams');
+    out.push('');
+    out.push('| Team | Repositories | Average | Lowest level |', '| --- | --- | --- | --- |');
+    for (const g of team.groups) {
+      out.push(
+        `| ${cell(g.name)} | ${g.repos.length} | ${g.averagePercent === null ? '-' : `${g.averagePercent}%`} | ${g.lowestLevel === null ? '-' : `L${g.lowestLevel}`} |`,
+      );
+    }
   }
   if (summary.topFailingChecks.length > 0) {
     out.push('');

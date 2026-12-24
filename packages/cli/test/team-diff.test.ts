@@ -113,3 +113,22 @@ describe('team mode --diff', () => {
     expect(result.stderr).toContain('not a team report');
   });
 });
+
+describe('team diff edge cases', () => {
+  test('refuses a baseline in an older report shape', () => {
+    const old = team(['level-2']) as unknown as { repos: Array<Record<string, unknown>> };
+    delete old.repos[0]!.failedChecks;
+    expect(() => computeTeamDiff(old as never, team(['level-2']))).toThrow('older report shape');
+  });
+
+  test('does not compare a repository whose scan is incomplete on either side', () => {
+    const baseline = team(['level-2']);
+    const current = team(['level-2']);
+    current.repos[0]!.complete = false;
+    const diff = computeTeamDiff(baseline, current);
+    expect(diff.repos[0]!.change).toBe('incomplete');
+    expect(diff.summary.incomplete).toBe(1);
+    expect(renderTeamTerminal(current, diff)).toContain('not comparable');
+    expect(renderTeamMarkdown(current, diff)).toContain('not comparable');
+  });
+});
