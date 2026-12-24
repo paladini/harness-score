@@ -207,6 +207,7 @@ root reports `outside-root-symlink` and is not traversed or read.
 | `--enforce-min-level` | Apply `--min-level` even when the configuration sets `reportOnly` |
 | `--json` | Full report including `scopes`, `gate`, `effective`, and `verdicts` |
 | `--references` | Also check the file, directory, glob and anchor references written in `AGENTS.md`, rules, skills and specs. Informational: never changes the score, the level or the exit code. Rules: [`REFERENCE-CHECK.md`](https://github.com/paladini/harness-score/blob/main/packages/cli/REFERENCE-CHECK.md) |
+| `--conflicts` | Also compare `AGENTS.md`, `CLAUDE.md`, Copilot instructions and always-on rules, and report contradictions: package manager, indentation, runtime version and labelled test/lint/build commands, each with file and line. Informational: never changes the score, the level or the exit code |
 
 ## GitHub Action inputs
 
@@ -245,6 +246,7 @@ The Action publishes maturity outputs, badges, and reports only when maturity is
 | `checks[].severity` | `"off"` \| `"warn"` \| `"error"` — the resolved severity this scan used for that check |
 | `checks[].warnings` | Optional non-fatal diagnostics `{ code, message, source? }`; terminal and Markdown render them without changing points |
 | `references` | Optional; present only with `--references`, as the last key. Each item of `references.occurrences[]` has one of five states (`consistent`, `inconsistent`, `not-evaluable`, `not-supported`, `ambiguous`) with its rule and evidence. Never affects `level`, `score` or `checks` |
+| `conflicts` | Optional; present only with `--conflicts`. `conflicts.findings[]` lists each contradiction with its `kind` and two `sides` (`file`, `line`, `column`, `text`, `value`). Never affects `level`, `score` or `checks` |
 
 `references.npmScripts` separately compares literal `npm run <script>` mentions in root instruction code with the root `package.json`. Clearly labeled examples and commands in code blocks without a direct instruction to run them are not evaluable. Dynamic targets, flags, arguments and shell operators are also reported as not evaluable. The report does not determine whether a command runs or which directory is intended. See the reference specification for details.
 

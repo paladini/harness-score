@@ -56,6 +56,9 @@ Options:
   --references         Also check the file, directory, glob and anchor references written in
                        AGENTS.md, rules, skills and specs (informational: never changes the
                        score, the level or the exit code)
+  --conflicts          Also compare AGENTS.md, CLAUDE.md, Copilot instructions and always-on rules and
+                       report contradictions (package manager, indentation, runtime version,
+                       test/lint/build commands). Informational: never changes the score or exit code
   --quiet              Suppress the terminal report
   --version            Print version
   --help               Show this help
@@ -86,6 +89,7 @@ interface Args {
   scopeFlags: ScopeFlag[] | null;
   gate: GateMode | null;
   references: boolean;
+  conflicts: boolean;
 }
 
 function parseArgs(argv: string[]): Args {
@@ -104,6 +108,7 @@ function parseArgs(argv: string[]): Args {
     scopeFlags: null,
     gate: null,
     references: false,
+    conflicts: false,
   };
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i]!;
@@ -123,6 +128,9 @@ function parseArgs(argv: string[]): Args {
         break;
       case '--enforce-min-level':
         args.enforceMinLevel = true;
+        break;
+      case '--conflicts':
+        args.conflicts = true;
         break;
       case '--references':
         args.references = true;
@@ -269,7 +277,10 @@ function runTeam(args: Args): number {
     } catch (error) {
       fail(`${repoPath}: ${String(error).replace(/^Error: /, '')}`);
     }
-    entries.push({ path: repoPath, report: buildReport(abs, config, { references: args.references }) });
+    entries.push({
+      path: repoPath,
+      report: buildReport(abs, config, { references: args.references, conflicts: args.conflicts }),
+    });
   }
   let team: TeamReport;
   try {
@@ -338,7 +349,7 @@ function runSingle(args: Args): void {
     fail(String(error).replace(/^Error: /, ''));
   }
 
-  const report = buildReport(rootAbs, scanConfig, { references: args.references });
+  const report = buildReport(rootAbs, scanConfig, { references: args.references, conflicts: args.conflicts });
 
   let baseline: Report | null = null;
   let diff: ReturnType<typeof computeDiff> | null = null;
