@@ -2,7 +2,7 @@ import type { ReportDiff } from '../diff.js';
 import { toolDisplayName } from '../harness/registry.js';
 import { label, referenceOverview } from '../references/format.js';
 import { checkIsScored } from '../score.js';
-import type { CheckResult, ReferenceReport, Report } from '../types.js';
+import type { CheckResult, ConflictReport, ReferenceReport, Report } from '../types.js';
 import {
   formatEnforcement,
   formatIncompleteReason,
@@ -128,6 +128,22 @@ function notApplicableChecks(checks: CheckResult[]): CheckResult[] {
 
 function formatScopes(scopes: string[]): string {
   return scopes.join(', ');
+}
+
+function renderConflictsSection(conflicts: ConflictReport): string[] {
+  const lines = [bold('  Instruction conflicts') + dim(' (informational, not part of the score)')];
+  lines.push(`  ${conflicts.summary.documentsCompared} always-on instruction file(s) compared`);
+  if (conflicts.findings.length === 0) {
+    lines.push(`   ${green('\u2713')} no contradictions found`);
+  }
+  for (const finding of conflicts.findings) {
+    lines.push(`   ${red(CROSS)} ${bold(finding.subject)}: ${finding.message}`);
+    for (const s of finding.sides) {
+      lines.push(`       ${dim(MIDDOT)} ${s.file}:${s.line}:${s.column} ${dim(s.text)}`);
+    }
+  }
+  lines.push('');
+  return lines;
 }
 
 function renderReferencesSection(references: ReferenceReport): string[] {
@@ -331,5 +347,6 @@ export function renderTerminal(report: Report, diff?: ReportDiff | null): string
     lines.push('');
   }
   if (report.references) lines.push(...renderReferencesSection(report.references));
+  if (report.conflicts) lines.push(...renderConflictsSection(report.conflicts));
   return lines.join('\n');
 }

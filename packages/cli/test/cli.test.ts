@@ -1,4 +1,4 @@
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
@@ -248,5 +248,31 @@ describe('cli', () => {
       removeIncompleteRoot(root);
       fs.rmSync(baselinePath, { force: true });
     }
+  });
+
+  test('--card writes a share card and --badge-snippet prints the README line', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hs-card-'));
+    try {
+      const out = path.join(dir, 'card.svg');
+      const r = run([dir, '--quiet', '--card', out, '--badge-snippet']);
+      expect(fs.readFileSync(out, 'utf8')).toContain('viewBox="0 0 1200 630"');
+      expect(r.stdout).toContain('harness-badge.svg');
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('closed pipe', () => {
+  test('ends quietly when the reader closes stdout early', async () => {
+    const child = spawn(process.execPath, [CLI, path.resolve(here, '../../..'), '--json']);
+    let stderr = '';
+    child.stderr.on('data', (chunk) => {
+      stderr += chunk;
+    });
+    child.stdout.destroy(); // the reader is gone before the report is written
+    const code = await new Promise<number | null>((resolve) => child.on('close', resolve));
+    expect(stderr).not.toContain('EPIPE');
+    expect(code).toBe(0);
   });
 });
