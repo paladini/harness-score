@@ -986,6 +986,42 @@ describe('ci checks', () => {
     expect((await check('CI-03')).run(lintLabel).passed).toBe(false);
   });
 
+  test.each([
+    ['.gitlab-ci.yml', 'check:\n  stage: test\n  script:\n  - npm test\n  - npm run lint\n'],
+    ['.buildkite/pipeline.yml', 'steps:\n  - label: x\n    commands:\n    - npm test\n    - npm run lint\n'],
+    [
+      'bitbucket-pipelines.yml',
+      'pipelines:\n  default:\n  - step:\n      script:\n      - npm test\n      - npm run lint\n',
+    ],
+  ])('CI-02 and CI-03 read a command list at its key indent (%s)', async (file, content) => {
+    const ctx = fakeContext({ [file]: content });
+    expect((await check('CI-02')).run(ctx).passed).toBe(true);
+    expect((await check('CI-03')).run(ctx).passed).toBe(true);
+  });
+
+  test.each([
+    ['at the key indent', 'check:\n  script:\n  # unit tests\n  - npm test\n  # static\n  - npm run lint\n'],
+    [
+      'below the key indent',
+      'check:\n  script:\n# unit tests\n    - npm test\n# static\n    - npm run lint\n',
+    ],
+  ])('CI-02 and CI-03 read past a comment %s in a command list', async (_name, content) => {
+    const ctx = fakeContext({ '.gitlab-ci.yml': content });
+    expect((await check('CI-02')).run(ctx).passed).toBe(true);
+    expect((await check('CI-03')).run(ctx).passed).toBe(true);
+  });
+
+  test('CI-02 and CI-03 do not read sibling keys or list items as commands', async () => {
+    for (const [file, content] of [
+      ['.github/workflows/ci.yml', 'steps:\n  - run:\n  - name: npm test and npm run lint\n'],
+      ['.gitlab-ci.yml', 'check:\n  script:\n  - echo ok\n  environment: npm test and npm run lint\n'],
+    ] as const) {
+      const ctx = fakeContext({ [file]: content });
+      expect((await check('CI-02')).run(ctx).passed, file).toBe(false);
+      expect((await check('CI-03')).run(ctx).passed, file).toBe(false);
+    }
+  });
+
   test('CI-02 and CI-03 continue to match executed commands across supported YAML providers', async () => {
     const cases = [
       ['.gitlab-ci.yml', 'test:\n  script:\n    - npm test\nlint:\n  script:\n    - npm run lint'],

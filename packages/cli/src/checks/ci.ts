@@ -80,6 +80,10 @@ function extractYamlCommands(content: string, keys: readonly string[], emptyValu
   const commandKey = new RegExp(`^\\s*(?:-\\s*)?(?:${keys.join('|')})\\s*:\\s*(.*)$`, 'i');
   const commands: string[] = [];
   let blockIndent: number | null = null;
+  // YAML lets a list sit at its key's own indent (`script:` then `- npm test`),
+  // unless the key is itself a list item, where that dash is the next sibling.
+  let listAtKeyIndent = false;
+  let inBlockScalar = false;
 
   for (const line of content.split(/\r?\n/)) {
     const indent = line.match(/^\s*/)?.[0].length ?? 0;
@@ -88,10 +92,12 @@ function extractYamlCommands(content: string, keys: readonly string[], emptyValu
         commands.push('');
         continue;
       }
-      if (line.trim() !== '' && indent > blockIndent) {
+      if (indent > blockIndent || (listAtKeyIndent && indent === blockIndent && /^\s*-\s/.test(line))) {
         commands.push(line.slice(blockIndent + 1));
         continue;
       }
+      // A YAML comment never ends a list, whatever its indent.
+      if (!inBlockScalar && /^\s*#/.test(line)) continue;
       blockIndent = null;
     }
 
@@ -100,7 +106,11 @@ function extractYamlCommands(content: string, keys: readonly string[], emptyValu
 
     const value = match[1]!.trim();
     if (value === '' || /^[|>][+-]?$/.test(value)) {
-      if (value !== '' || emptyValueIsBlock) blockIndent = indent;
+      if (value !== '' || emptyValueIsBlock) {
+        blockIndent = indent;
+        inBlockScalar = value !== '';
+        listAtKeyIndent = value === '' && !/^\s*-/.test(line);
+      }
     } else {
       commands.push(value);
     }
