@@ -21,6 +21,7 @@ import { applyInit, planInit, renderInit } from './init/run.js';
 import { initDocument, reportDiffDocument, teamDiffDocument } from './json-documents.js';
 import { renderBadge, renderBadgeSnippet } from './report/badge.js';
 import { renderCard } from './report/card.js';
+import { renderHtml } from './report/html.js';
 import { renderMarkdown } from './report/markdown.js';
 import { renderSarif } from './report/sarif.js';
 import { renderTeamMarkdown, renderTeamTerminal } from './report/team.js';
@@ -80,8 +81,8 @@ Options:
                        the baseline is a previous team --json output: shows which repositories
                        improved or regressed and which fixes now reach fewer repositories
   --teams <file>       Team mode: group repositories by team from {"teams": {"Name": ["repo", ...]}}
-  --html <file>        Team mode: write one self-contained HTML report (works offline, easy to share);
-                       with --history it also draws the average score over the saved snapshots
+  --html <file>        Write one self-contained HTML report (works offline, easy to share). In team
+                       mode it also shows teams and, with --history, the trend over saved snapshots
   --history <dir>      Team mode: save this run as <dir>/<YYYY-MM-DD>.json (plain files you own) and,
                        without --diff, compare with the latest earlier snapshot in <dir>
   --config <file>      Load scan configuration from a JSON file
@@ -598,6 +599,11 @@ function runSingle(args: Args): void {
       fs.writeFileSync(args.sarif, sarif, 'utf8');
       if (!args.quiet) process.stderr.write(`SARIF report written to ${args.sarif}\n`);
     }
+  }
+
+  if (args.html !== null) {
+    fs.writeFileSync(args.html, renderHtml(report, diff), 'utf8');
+    if (!args.quiet) process.stderr.write(`HTML report written to ${args.html}\n`);
   }
 
   if (args.badge !== null) {

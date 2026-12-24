@@ -70,6 +70,7 @@ export function score(root: string, options: ScoreOptions = {}): Report {
 export type { CheckExplanation } from './explain/index.js';
 export { explainAll, findCheck } from './explain/index.js';
 export type { InitDocument, ReportDiffDocument, TeamDiffDocument } from './json-documents.js';
+export { renderHtml } from './report/html.js';
 export type { TrendPoint } from './report/team-html.js';
 export { renderTeamHtml } from './report/team-html.js';
 export { SCHEMA_BASE_URL, SCHEMA_VERSION } from './schema-version.js';
