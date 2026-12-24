@@ -5,6 +5,7 @@ import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { score } from '../src/index.js';
+import { renderTeamMarkdown } from '../src/report/team.js';
 import { buildTeamReport } from '../src/team.js';
 import { groupTeamReport, readTeamsFile } from '../src/team-groups.js';
 
@@ -29,7 +30,7 @@ afterAll(() => fs.rmSync(tmp, { recursive: true, force: true }));
 describe('team grouping', () => {
   test('groups by folder name, lists unassigned and missing repositories', () => {
     const t = team(['level-1', 'level-3', 'level-4']);
-    const groups = groupTeamReport(t, { Core: ['level-4', 'level-3', 'ghost'] });
+    const groups = groupTeamReport(t, new Map([['Core', ['level-4', 'level-3', 'ghost']]]));
     expect(groups.map((g) => g.name)).toEqual(['Core', 'Unassigned']);
     expect(groups[0]).toMatchObject({ repos: ['level-4', 'level-3'], missing: ['ghost'], lowestLevel: 3 });
     expect(groups[1]!.repos).toEqual(['level-1']);
@@ -60,13 +61,51 @@ describe('teams file edge cases', () => {
     expect(() => readTeamsFile(path.join(tmp, 'absent.json'))).toThrow('could not read/parse');
     const file = path.join(tmp, 'dupes.json');
     fs.writeFileSync(file, '{"teams":{"A":["b","a","b"]}}');
-    expect(readTeamsFile(file)).toEqual({ A: ['a', 'b'] });
+    expect(readTeamsFile(file)).toEqual(new Map([['A', ['a', 'b']]]));
   });
 
   test('a team with no complete scans has no average', () => {
     const t = team(['level-3']);
     t.repos[0]!.complete = false;
-    const [group] = groupTeamReport(t, { A: ['level-3'] });
+    const [group] = groupTeamReport(t, new Map([['A', ['level-3']]]));
     expect(group).toMatchObject({ averagePercent: null, lowestLevel: null, completeCount: 0 });
+  });
+});
+
+describe('teams file ordering and escaping', () => {
+  test('keeps "__proto__" and, in list form, the exact file order', () => {
+    const file = path.join(tmp, 'order.json');
+    fs.writeFileSync(file, '{"teams":{"Zed":["a"],"__proto__":["c"],"Alpha":["d"]}}');
+    expect([...readTeamsFile(file).keys()]).toEqual(['Zed', '__proto__', 'Alpha']);
+    fs.writeFileSync(
+      file,
+      '{"teams":[{"name":"Zed","repos":["a"]},{"name":"2024","repos":["b"]},{"name":"Alpha","repos":[]}]}',
+    );
+    expect([...readTeamsFile(file).keys()]).toEqual(['Zed', '2024', 'Alpha']);
+    fs.writeFileSync(file, '{"teams":[{"name":"A","repos":[]},{"name":"A","repos":[]}]}');
+    expect(() => readTeamsFile(file)).toThrow('listed twice');
+    fs.writeFileSync(file, '{"teams":[{"repos":[]}]}');
+    expect(() => readTeamsFile(file)).toThrow('expected {"teams"');
+  });
+
+  test('a repository can be in several teams and is not unassigned', () => {
+    const t = team(['level-3', 'level-4']);
+    const groups = groupTeamReport(
+      t,
+      new Map([
+        ['A', ['level-3', 'level-4']],
+        ['B', ['level-3']],
+      ]),
+    );
+    expect(groups.map((g) => g.name)).toEqual(['A', 'B']);
+    expect(groups[1]!.repos).toEqual(['level-3']);
+  });
+
+  test('escapes pipes and newlines in team names in Markdown', () => {
+    const t = team(['level-3']);
+    t.groups = groupTeamReport(t, new Map([['Pay|ments\nTeam', ['level-3']]]));
+    const md = renderTeamMarkdown(t);
+    expect(md).toContain('| Pay\\|ments Team |');
+    expect(md).not.toContain('Pay|ments');
   });
 });

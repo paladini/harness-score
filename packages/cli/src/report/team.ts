@@ -223,7 +223,7 @@ function diffMarkdown(diff: TeamDiff): string[] {
 }
 
 function cell(text: string): string {
-  return text.replace(/\|/g, '\\|');
+  return text.replace(/\r?\n|\r/g, ' ').replace(/\|/g, '\\|');
 }
 
 /** Render a team report as GitHub-flavored Markdown. */

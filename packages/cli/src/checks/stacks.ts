@@ -48,7 +48,7 @@ export function detectStackEcosystems(ctx: ScanContext): StackEcosystem[] {
 /** Vendored third-party trees: their own build and style files say nothing about this repository. */
 const VENDORED_RE = /(^|\/)(deps|third[-_]?party|vendor|vendored|external|extern|node_modules)\//i;
 
-function own(paths: string[]): string[] {
+export function own(paths: string[]): string[] {
   return paths.filter((p) => !VENDORED_RE.test(p));
 }
 

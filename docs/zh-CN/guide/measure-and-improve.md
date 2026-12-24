@@ -125,7 +125,7 @@ harness-score --repos ~/work --diff last-month.json   # 自上次保存的运行
 
 **按团队分组仓库。** `--teams teams.json` 读取
 `{"teams": {"Payments": ["api", "ledger"], "Web": ["site", "app"]}}`（使用文件夹名称），
-并为每个团队补充平均分、最低级别和级别分布。未出现在任何团队中的仓库归入 "Unassigned"；未被扫描的名称会被标出。
+并为每个团队补充平均分、最低级别和级别分布。未出现在任何团队中的仓库归入 "Unassigned"；未被扫描的名称会被标出。 团队列表也可以写成 `[{"name": "Payments", "repos": ["api"]}]`，以便精确控制团队顺序（JSON 对象总会把 `2024` 这类数字名称排在最前）。
 
 ### 随时间跟踪分数 {#diff-mode}
 

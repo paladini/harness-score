@@ -151,7 +151,7 @@ keep it as a CI artifact. Snapshots contain repository paths, so think before co
 **Group repositories by team.** `--teams teams.json` reads
 `{"teams": {"Payments": ["api", "ledger"], "Web": ["site", "app"]}}` (folder names)
 and adds a per-team average, lowest level and level spread. Repositories listed
-nowhere appear under "Unassigned"; a name that was not scanned is flagged.
+nowhere appear under "Unassigned"; a name that was not scanned is flagged. A team list can also be written as `[{"name": "Payments", "repos": ["api"]}]` when the exact order of teams matters (a JSON object always lists numeric names such as `2024` first).
 
 ### Tracking score over time {#diff-mode}
 

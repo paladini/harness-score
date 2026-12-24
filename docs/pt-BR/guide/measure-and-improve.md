@@ -154,7 +154,7 @@ artefato do CI. Os snapshots contêm caminhos de repositórios; pense antes de v
 `{"teams": {"Pagamentos": ["api", "ledger"], "Web": ["site", "app"]}}` (nomes de
 pasta) e adiciona média, nível mais baixo e distribuição de níveis por time.
 Repositórios que não aparecem em nenhum time ficam em "Unassigned"; um nome que
-não foi escaneado é sinalizado.
+não foi escaneado é sinalizado. A lista de times também pode ser escrita como `[{"name": "Pagamentos", "repos": ["api"]}]` quando a ordem exata importa (um objeto JSON sempre lista primeiro nomes numéricos como `2024`).
 
 ### Acompanhar pontuação no tempo {#diff-mode}
 
