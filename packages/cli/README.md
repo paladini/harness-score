@@ -67,8 +67,12 @@ harness-score [path]              # human-readable report (default: cwd)
 harness-score --json              # full report as JSON
 harness-score --md report.md      # markdown report ("-" for stdout)
 harness-score --badge badge.svg   # SVG pill: harness + detected level (L0–L4)
+harness-score --card card.svg     # 1200x630 SVG share card with your level and dimensions (light + dark)
+harness-score --badge-snippet     # print README badge markdown + a workflow that keeps it current
 harness-score --min-level 3       # exit 1 if below L3 — the CI gate
 harness-score --repos ~/work      # team mode: every Git repository in ~/work
+harness-score init                # preview the missing AGENTS.md and settings; --write creates them
+harness-score --conflicts         # also compare the always-on instruction files and report contradictions
 harness-score --references        # also check the references written in AGENTS.md, rules, skills and specs
 ```
 
@@ -85,6 +89,8 @@ harness-score ./api ./web ./mobile            # explicit list
 harness-score --repos ~/work --md team.md     # markdown team report
 harness-score --repos ~/work --json           # aggregate JSON
 harness-score --repos ~/work --min-level 2    # exit 1 if any repo is below L2
+harness-score --repos ~/work --teams teams.json --html report.html   # per-team averages + one shareable HTML file
+harness-score --repos ~/work --history ~/.harness-history            # save a snapshot, compare with the last one
 ```
 
 A legacy repository can stay in the report without failing the run by setting
@@ -92,8 +98,38 @@ A legacy repository can stay in the report without failing the run by setting
 scored and counted; `--enforce-min-level` ignores that setting. Details:
 [Report-only repositories](https://paladini.github.io/harness-score/guide/measure-and-improve#report-only).
 
-`--diff` and `--badge` describe one repository and are not available in team
+To see how the team moved, save a run with `--json > last-month.json` and later
+run `harness-score --repos ~/work --diff last-month.json`: it lists which
+repositories improved or regressed and which fixes now reach more or fewer
+repositories. `--badge` and `--card` describe one repository and are not available in team
 mode. Details: [Team mode guide](https://paladini.github.io/harness-score/guide/measure-and-improve#team-mode).
+
+### Instruction conflicts (`--conflicts`)
+
+Teams often keep `AGENTS.md`, `CLAUDE.md`, `.github/copilot-instructions.md` and
+always-on Cursor or Claude rules side by side, and they drift. `--conflicts`
+compares those root-level files with each other and reports, with file and
+line, where they disagree on:
+
+- **Package manager**: one file says `pnpm`, another `npm`; or a file says `npm`
+  while `package.json` declares `packageManager: yarn@...`.
+- **Indentation**: `2 spaces` in one file, `4 spaces` or `tabs` in another.
+- **Runtime version**: `Node 18` against `Node 20`, or an exact version below
+  another file's stated minimum (Node, Python, Go, Java, Ruby).
+- **Commands**: different `Test:`, `Lint:`, `Build:`, `Format:` or `Typecheck:`
+  commands. A command that only adds flags or a target is not a conflict.
+
+It prefers a few certain findings over many guesses. A line is ignored when it
+is negated ("never use npm"), an example ("e.g."), or tied to a language or file
+type ("Python: 4 spaces"). A file that states two values for the same topic is
+skipped for that topic, and a file that names the other package manager anywhere
+is skipped for the package-manager comparison. Nested `AGENTS.md` files and
+path-scoped rules are not compared, because they are meant to differ.
+
+Like `--references`, it is opt-in, informational and read-only: the score, the
+level and the exit code are unchanged, and the JSON result is the optional
+`conflicts` field. Missing files and missing `npm run` scripts are covered by
+`--references`.
 
 ### Reference check (`--references`)
 

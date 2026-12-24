@@ -209,6 +209,7 @@ são seguidos e deduplicados, enquanto um alvo fora da raiz reporta
 | `--enforce-min-level` | Aplica `--min-level` mesmo quando a configuração define `reportOnly` |
 | `--json` | Relatório completo incluindo `scopes`, `gate`, `effective` e `verdicts` |
 | `--references` | Também verifica as referências a arquivos, diretórios, globs e âncoras escritas em `AGENTS.md`, regras, skills e specs. Informativo: nunca muda a pontuação, o nível nem o exit code. Regras: [`REFERENCE-CHECK.md`](https://github.com/paladini/harness-score/blob/main/packages/cli/REFERENCE-CHECK.md) |
+| `--conflicts` | Também compara `AGENTS.md`, `CLAUDE.md`, instruções do Copilot e regras sempre ativas, e aponta contradições: gerenciador de pacotes, indentação, versão de runtime e comandos de teste/lint/build rotulados, cada uma com arquivo e linha. Informativo: nunca muda a pontuação, o nível nem o exit code |
 
 ## Inputs da GitHub Action
 
@@ -247,6 +248,7 @@ A Action publica outputs, badge e relatório de maturity somente quando maturity
 | `checks[].severity` | `"off"` \| `"warn"` \| `"error"` — a severidade resolvida usada por este scan para aquele check |
 | `checks[].warnings` | Diagnósticos opcionais e não fatais `{ code, message, source? }`; terminal e Markdown os exibem sem alterar pontos |
 | `references` | Opcional; aparece só com `--references`, como última chave. Cada item de `references.occurrences[]` tem um de cinco estados (`consistent`, `inconsistent`, `not-evaluable`, `not-supported`, `ambiguous`), com a regra e a evidência. Nunca afeta `level`, `score` nem `checks` |
+| `conflicts` | Opcional; aparece só com `--conflicts`. `conflicts.findings[]` lista cada contradição com seu `kind` e dois `sides` (`file`, `line`, `column`, `text`, `value`). Nunca afeta `level`, `score` nem `checks` |
 
 `references.npmScripts` compara menções literais a `npm run <script>` em código de instruções da raiz com o `package.json` da raiz. Exemplos claramente marcados e comandos em blocos de código sem instrução direta para executá-los não são avaliáveis. Destinos dinâmicos, opções, argumentos e operadores de shell também são informados como não avaliáveis. O relatório não determina se o comando funciona nem qual diretório se aplica. Consulte a especificação de referências para detalhes.
 

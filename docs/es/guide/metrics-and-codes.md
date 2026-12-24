@@ -209,6 +209,7 @@ recorre ni se lee.
 | `--enforce-min-level` | Aplica `--min-level` aunque la configuración defina `reportOnly` |
 | `--json` | Reporte completo incluyendo `scopes`, `gate`, `effective` y `verdicts` |
 | `--references` | También verifica las referencias a archivos, directorios, globs y anclas escritas en `AGENTS.md`, reglas, skills y specs. Informativo: nunca cambia el puntaje, el nivel ni el exit code. Reglas: [`REFERENCE-CHECK.md`](https://github.com/paladini/harness-score/blob/main/packages/cli/REFERENCE-CHECK.md) |
+| `--conflicts` | También compara `AGENTS.md`, `CLAUDE.md`, las instrucciones de Copilot y las reglas siempre activas, e informa contradicciones: gestor de paquetes, indentación, versión de runtime y comandos de test/lint/build etiquetados, cada una con archivo y línea. Informativo: nunca cambia el puntaje, el nivel ni el exit code |
 
 ## Inputs de GitHub Action
 
@@ -247,6 +248,7 @@ La Action publica outputs, badge y reporte de maturity solo cuando maturity est�
 | `checks[].severity` | `"off"` \| `"warn"` \| `"error"` — la severidad resuelta que este scan usó para ese check |
 | `checks[].warnings` | Diagnósticos opcionales y no fatales `{ code, message, source? }`; terminal y Markdown los muestran sin cambiar puntos |
 | `references` | Opcional; aparece solo con `--references`, como última clave. Cada elemento de `references.occurrences[]` tiene uno de cinco estados (`consistent`, `inconsistent`, `not-evaluable`, `not-supported`, `ambiguous`), con la regla y la evidencia. Nunca afecta `level`, `score` ni `checks` |
+| `conflicts` | Opcional; aparece solo con `--conflicts`. `conflicts.findings[]` lista cada contradicción con su `kind` y dos `sides` (`file`, `line`, `column`, `text`, `value`). Nunca afecta `level`, `score` ni `checks` |
 
 `references.npmScripts` compara menciones literales de `npm run <script>` en código de instrucciones raíz con el `package.json` raíz. Los ejemplos claramente marcados y los comandos en bloques de código sin una instrucción directa para ejecutarlos no son evaluables. Los destinos dinámicos, las opciones, los argumentos y los operadores de shell también se informan como no evaluables. El informe no determina si el comando funciona ni qué directorio corresponde. Consulta la especificación de referencias para más detalles.
 

@@ -2,7 +2,7 @@ import type { ReportDiff } from '../diff.js';
 import { toolDisplayName } from '../harness/registry.js';
 import { label, referenceOverview } from '../references/format.js';
 import { checkIsScored } from '../score.js';
-import type { CheckResult, ReferenceReport, Report } from '../types.js';
+import type { CheckResult, ConflictReport, ReferenceReport, Report } from '../types.js';
 import {
   formatEnforcement,
   formatIncompleteReason,
@@ -81,6 +81,17 @@ function renderDiffSection(diff: ReportDiff): string[] {
     lines.push('No change since baseline.');
   }
   lines.push('');
+  return lines;
+}
+
+function renderConflictsSection(conflicts: ConflictReport): string[] {
+  const lines = ['', '## Instruction conflicts', '', '_Informational; not part of the score._', ''];
+  lines.push(`${conflicts.summary.documentsCompared} always-on instruction file(s) compared.`);
+  if (conflicts.findings.length === 0) lines.push('', 'No contradictions found.');
+  for (const finding of conflicts.findings) {
+    lines.push('', `- **${finding.subject}:** ${finding.message}`);
+    for (const s of finding.sides) lines.push(`  - \`${s.file}:${s.line}\`: ${s.value}`);
+  }
   return lines;
 }
 
@@ -287,6 +298,7 @@ export function renderMarkdown(report: Report, diff?: ReportDiff | null): string
     }
   }
   if (report.references) lines.push(...renderReferencesSection(report.references));
+  if (report.conflicts) lines.push(...renderConflictsSection(report.conflicts));
   lines.push('');
   return lines.join('\n');
 }
