@@ -1,9 +1,12 @@
+import { spawnSync } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterAll, describe, expect, test } from 'vitest';
 import { score } from '../dist/index.js';
 import { buildConflictReport } from '../src/conflicts/detect.js';
+import { renderMarkdown } from '../src/report/markdown.js';
+import { renderTerminal } from '../src/report/terminal.js';
 import { createScanContext } from '../src/scan.js';
 
 const tmpDirs: string[] = [];
@@ -153,5 +156,45 @@ describe('--conflicts', () => {
         a,
       ).toEqual([kind]);
     }
+  });
+
+  test('treats Claude rules without paths as always-on and ones with paths as scoped', () => {
+    const report = conflicts({
+      'AGENTS.md': 'Use pnpm.\n',
+      '.claude/rules/all.md': 'Use npm.\n',
+      '.claude/rules/api.md': '---\npaths:\n  - api/**\n---\nUse yarn.\n',
+    });
+    expect(report.documents).toEqual(['.claude/rules/all.md', 'AGENTS.md']);
+    expect(report.findings.map((f) => f.kind)).toEqual(['package-manager']);
+  });
+
+  test('ignores a value split across indentation phrasings on one line and sorts findings', () => {
+    const report = conflicts({
+      'AGENTS.md': 'Use pnpm.\nIndent with 2 spaces.\nRequires Node 18.\n',
+      'CLAUDE.md': 'Use npm.\nIndent with tabs.\nRequires Node 20.\n',
+    });
+    expect(report.findings.map((f) => f.kind)).toEqual(['indentation', 'package-manager', 'runtime-version']);
+    expect(report.summary.byKind).toEqual({ indentation: 1, 'package-manager': 1, 'runtime-version': 1 });
+  });
+
+  test('renders terminal and Markdown sections', () => {
+    const root = repo({ 'AGENTS.md': 'Use pnpm.\n', 'CLAUDE.md': 'Use npm.\n' });
+    const report = score(root, { conflicts: true });
+    expect(renderTerminal(report)).toContain('Instruction conflicts');
+    expect(renderTerminal(report)).toContain('CLAUDE.md:1:');
+    expect(renderMarkdown(report)).toContain('## Instruction conflicts');
+    const clean = score(repo({ 'AGENTS.md': 'Use pnpm.\n' }), { conflicts: true });
+    expect(renderTerminal(clean)).toContain('no contradictions found');
+    expect(renderMarkdown(clean)).toContain('No contradictions found.');
+  });
+
+  test('CLI --conflicts adds the report to JSON and leaves the exit code alone', () => {
+    const root = repo({ 'AGENTS.md': 'Use pnpm.\n', 'CLAUDE.md': 'Use npm.\n' });
+    const cli = path.join(path.dirname(new URL(import.meta.url).pathname), '..', 'dist', 'cli.js');
+    const withFlag = spawnSync(process.execPath, [cli, root, '--json', '--conflicts'], { encoding: 'utf8' });
+    const without = spawnSync(process.execPath, [cli, root, '--json'], { encoding: 'utf8' });
+    expect(withFlag.status).toBe(without.status);
+    expect(JSON.parse(withFlag.stdout).conflicts.findings).toHaveLength(1);
+    expect(JSON.parse(without.stdout).conflicts).toBeUndefined();
   });
 });
