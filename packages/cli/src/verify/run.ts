@@ -76,7 +76,38 @@ function tail(text: string, lines = TAIL_LINES): string {
   return all.slice(-lines).join('\n').slice(-2000);
 }
 
-/** Run one process with a hard timeout. Output goes to temporary files so a stray child cannot hold the call open. */
+/**
+ * Supervisor run by `node -e`. It starts the real process in its own process group (POSIX) and, on timeout
+ * or once the process has exited, kills the whole tree: `kill(-pgid)` on POSIX, `taskkill /T /F` on Windows.
+ * That keeps test-runner workers from outliving a "stopped" command. Output goes to files, never pipes.
+ */
+const SUPERVISOR = `
+const { spawn, spawnSync } = require('node:child_process');
+const fs = require('node:fs');
+const p = JSON.parse(process.argv[1]);
+const win = process.platform === 'win32';
+const outFd = fs.openSync(p.outPath, 'w');
+const errFd = fs.openSync(p.errPath, 'w');
+const done = (r) => { process.stdout.write(JSON.stringify(r)); process.exit(0); };
+let child;
+try {
+  child = spawn(p.file, p.args, { cwd: p.cwd, env: p.env, shell: p.shell, detached: !win, stdio: ['pipe', outFd, errFd], windowsHide: true });
+} catch (e) { done({ error: e.code || 'ERR', message: String(e.message) }); }
+const killTree = () => {
+  try {
+    if (win) spawnSync('taskkill', ['/pid', String(child.pid), '/T', '/F'], { windowsHide: true });
+    else process.kill(-child.pid, 'SIGKILL');
+  } catch {}
+};
+let timedOut = false;
+const timer = setTimeout(() => { timedOut = true; killTree(); }, p.timeoutMs);
+child.stdin.on('error', () => {});
+child.stdin.end(p.input);
+child.on('error', (e) => { clearTimeout(timer); done({ error: e.code || 'ERR', message: String(e.message) }); });
+child.on('exit', (code, signal) => { clearTimeout(timer); killTree(); done({ status: code, signal, timedOut }); });
+`;
+
+/** Run one process with a hard timeout, killing its whole process tree when time runs out. */
 function execute(
   file: string,
   args: string[],
@@ -85,35 +116,53 @@ function execute(
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'harness-score-verify-'));
   const outPath = path.join(dir, 'out');
   const errPath = path.join(dir, 'err');
-  const outFd = fs.openSync(outPath, 'w');
-  const errFd = fs.openSync(errPath, 'w');
   const started = Date.now();
   try {
-    const res = spawnSync(file, args, {
+    const payload = JSON.stringify({
+      file,
+      args,
+      shell: opts.shell,
       cwd: opts.root,
       env: cleanEnv(opts.root),
       input: opts.input ?? '',
-      stdio: ['pipe', outFd, errFd],
-      shell: opts.shell,
-      timeout: opts.timeoutMs,
+      timeoutMs: opts.timeoutMs,
+      outPath,
+      errPath,
+    });
+    const res = spawnSync(process.execPath, ['-e', SUPERVISOR, payload], {
+      encoding: 'utf8',
+      timeout: opts.timeoutMs + 15_000,
       killSignal: 'SIGKILL',
       windowsHide: true,
     });
     const durationMs = Date.now() - started;
-    const read = (p: string) => fs.readFileSync(p, 'utf8').slice(-OUTPUT_LIMIT);
-    fs.closeSync(outFd);
-    fs.closeSync(errFd);
+    const read = (p: string) => {
+      try {
+        return fs.readFileSync(p, 'utf8').slice(-OUTPUT_LIMIT);
+      } catch {
+        return '';
+      }
+    };
     const stdout = read(outPath);
-    const stderr = read(errPath);
-    const err = res.error as NodeJS.ErrnoException | undefined;
-    if (err?.code === 'ETIMEDOUT') return { status: 'timeout', exitCode: null, durationMs, stdout, stderr };
-    if (err?.code === 'ENOENT' || err?.code === 'EACCES') {
-      return { status: 'unavailable', exitCode: null, durationMs, stdout, stderr: err.message };
-    }
-    if (res.signal === 'SIGKILL' && durationMs >= opts.timeoutMs) {
+    let stderr = read(errPath);
+    let outcome: {
+      status?: number | null;
+      signal?: string | null;
+      timedOut?: boolean;
+      error?: string;
+      message?: string;
+    };
+    try {
+      outcome = JSON.parse(res.stdout);
+    } catch {
       return { status: 'timeout', exitCode: null, durationMs, stdout, stderr };
     }
-    const code = res.status;
+    if (outcome.error) {
+      stderr = outcome.message ?? outcome.error;
+      return { status: 'unavailable', exitCode: null, durationMs, stdout, stderr };
+    }
+    if (outcome.timedOut) return { status: 'timeout', exitCode: null, durationMs, stdout, stderr };
+    const code = outcome.status ?? null;
     // 126/127 from a shell: the script is not executable or the command does not exist.
     const unavailable = opts.shell && (code === 126 || code === 127);
     return {

@@ -241,6 +241,32 @@ describe('--verify results', () => {
     expect(result!.status).toBe('timeout');
   });
 
+  test('stops the whole process tree when a command times out', async () => {
+    const root = makeRepo({
+      'child.cjs':
+        "require('fs').writeFileSync('child.pid', String(process.pid)); setTimeout(() => {}, 60000);",
+      'package.json': JSON.stringify({
+        scripts: {
+          test: "node -e \"require('child_process').spawn(process.execPath,['child.cjs'],{stdio:'ignore'}); setTimeout(()=>{},60000)\"",
+        },
+      }),
+    });
+    fs.writeFileSync(
+      path.join(root, 'child.cjs'),
+      "require('fs').writeFileSync('child.pid', String(process.pid)); setTimeout(() => {}, 60000);",
+    );
+    const [result] = verify(root, ['--verify-timeout', '2']).results;
+    expect(result!.status).toBe('timeout');
+    const pid = Number(fs.readFileSync(path.join(root, 'child.pid'), 'utf8'));
+    await new Promise((r) => setTimeout(r, 500));
+    // A killed process can linger as a zombie until its parent reaps it; that is not running.
+    const state = fs.existsSync(`/proc/${pid}`)
+      ? fs.readFileSync(`/proc/${pid}/stat`, 'utf8').split(') ')[1]![0]
+      : 'gone';
+    if (process.platform === 'linux') expect(['gone', 'Z']).toContain(state);
+    else expect(() => process.kill(pid, 0)).toThrow();
+  });
+
   test('a hook that fails on a sample event is reported', () => {
     const root = makeRepo({
       '.claude/settings.json': JSON.stringify({
