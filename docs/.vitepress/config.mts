@@ -20,6 +20,7 @@ const guideItemsEn: SidebarItem[] = [
   { text: '8 · Measure & Improve', link: '/guide/measure-and-improve' },
   { text: '9 · Metrics & Codes', link: '/guide/metrics-and-codes' },
   { text: '10 · References', link: '/guide/references' },
+  { text: '11 · CI recipes', link: '/guide/ci-recipes' },
 ];
 
 const guideItemsPt: SidebarItem[] = [
@@ -33,6 +34,7 @@ const guideItemsPt: SidebarItem[] = [
   { text: '8 · Medir e melhorar', link: '/guide/measure-and-improve' },
   { text: '9 · Métricas e códigos', link: '/guide/metrics-and-codes' },
   { text: '10 · Referências', link: '/guide/references' },
+  { text: '11 · Receitas de CI', link: '/guide/ci-recipes' },
 ];
 
 const guideItemsEs: SidebarItem[] = [
@@ -46,6 +48,7 @@ const guideItemsEs: SidebarItem[] = [
   { text: '8 · Medir y mejorar', link: '/guide/measure-and-improve' },
   { text: '9 · Métricas y códigos', link: '/guide/metrics-and-codes' },
   { text: '10 · Referencias', link: '/guide/references' },
+  { text: '11 · Recetas de CI', link: '/guide/ci-recipes' },
 ];
 
 const guideItemsZh: SidebarItem[] = [
@@ -59,6 +62,7 @@ const guideItemsZh: SidebarItem[] = [
   { text: '8 · 测量与改进', link: '/guide/measure-and-improve' },
   { text: '9 · 指标与代码', link: '/guide/metrics-and-codes' },
   { text: '10 · 参考资料', link: '/guide/references' },
+  { text: '11 · CI 配方', link: '/guide/ci-recipes' },
 ];
 
 const guideItemsHi: SidebarItem[] = [
@@ -72,6 +76,7 @@ const guideItemsHi: SidebarItem[] = [
   { text: '8 · मापें और सुधारें', link: '/guide/measure-and-improve' },
   { text: '9 · Metrics & Codes', link: '/guide/metrics-and-codes' },
   { text: '10 · संदर्भ', link: '/guide/references' },
+  { text: '11 · CI रेसिपी', link: '/guide/ci-recipes' },
 ];
 
 const sharedTheme = {
