@@ -165,6 +165,8 @@ npx harness-score init --force    # 同时覆盖已有文件（需显式指定�
 
 `init` 把评分变成修复。它从仓库中读取事实（`package.json` 的 scripts 与 lockfile、`pyproject.toml`、`go.mod`、`Cargo.toml`、`Makefile` 目标、linter 配置、顶层目录、CI 工作流名称），并写出包含真实命令的 `AGENTS.md`，以及 `.claude/settings.json`：对 force push 的 deny 规则（存在 `.git` 时）、对读取 `.env` 的 deny 规则（存在此类文件时），以及每次编辑后运行检测到的格式化器或 linter 的反馈 hook。
 
+对于仓库已在使用的工具，`init` 会写入该工具自己的文件：存在 `.cursor/` 或 `.cursorrules` 时写入带 lint 反馈 hook 的 `.cursor/hooks.json`；存在 `.codex/` 时写入带 force push `forbidden` 规则的 `.codex/rules/default.rules`。看不到任何工具时默认使用 Claude Code。Cursor 的门禁需要脚本，因此不会凭空编造。
+
 它是确定性的（无 LLM、无网络）且保守：没有真实内容可写的文件不会生成，没有检测到事实的小节会被省略而不是凑数，预览会显示基于将写入文件计算的前后评分。无法从仓库读取的内容（架构、不可妥协的规则、限定范围的规则、skills）会列为仍需人工处理。未加 `--force` 时绝不覆盖已有文件，写入时也绝不跟随符号链接。若要扫描名为 `init` 的目录，请使用 `./init`。
 
 ## Cursor 插件 {#the-cursor-plugin}

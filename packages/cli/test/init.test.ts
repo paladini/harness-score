@@ -282,3 +282,66 @@ describe('init untrusted text', () => {
     expect(onlyFormat.files.some((f) => f.path === '.claude/settings.json')).toBe(false);
   });
 });
+
+describe('init for other tools', () => {
+  const pkg = JSON.stringify({ scripts: { lint: 'eslint .' } });
+  const paths = (files: Record<string, string>, git = true) =>
+    planGeneration(detectFacts(fakeContext(files), 'x'), git).files.map((f) => f.path);
+
+  test('defaults to Claude Code when no tool is visible', () => {
+    expect(paths({ 'package.json': pkg })).toEqual(['AGENTS.md', '.claude/settings.json']);
+  });
+
+  test('writes Cursor hooks only for a repo that already has .cursor', () => {
+    expect(paths({ 'package.json': pkg, '.cursor/rules/a.mdc': '' })).toEqual([
+      'AGENTS.md',
+      '.cursor/hooks.json',
+    ]);
+    const plan = planGeneration(
+      detectFacts(fakeContext({ 'package.json': pkg, '.cursorrules': 'x' }), 'x'),
+      true,
+    );
+    const hooks = JSON.parse(plan.files.find((f) => f.path === '.cursor/hooks.json')!.content);
+    expect(hooks.hooks.afterFileEdit[0].command).toBe('npm run lint');
+  });
+
+  test('writes a Codex forbidden rule that the scanner reads as a guardrail', () => {
+    const files = { 'package.json': pkg, '.codex/config.toml': '' };
+    expect(paths(files)).toEqual(['AGENTS.md', '.codex/rules/default.rules']);
+    const rule = planGeneration(detectFacts(fakeContext(files), 'x'), true).files.find((f) =>
+      f.path.endsWith('.rules'),
+    )!;
+    expect(rule.content).toMatch(/decision = "forbidden"/);
+    expect(paths(files, false)).toEqual(['AGENTS.md']);
+  });
+
+  test('writes for every visible tool and says what it skipped', () => {
+    const plan = planGeneration(
+      detectFacts(fakeContext({ 'package.json': '{"name":"n"}', '.cursor/x': '', '.codex/y': '' }), 'x'),
+      false,
+    );
+    expect(plan.notGenerated.map((n) => n.path)).toEqual([
+      '.cursor/hooks.json',
+      '.codex/rules/default.rules',
+    ]);
+  });
+});
+
+describe('init output is read back by the scanner', () => {
+  test('Codex rule earns HKS-03 and Cursor hook earns HKS-01 and HKS-04 after --write', () => {
+    put('package.json', JSON.stringify({ scripts: { lint: 'eslint .', test: 'node --test' } }));
+    put('.codex/config.toml', '');
+    put('.cursor/rules/a.mdc', '---\ndescription: x\n---\nx\n');
+    fs.mkdirSync(path.join(dir, '.git'));
+    applyInit(planInit({ root: dir, write: true, force: false }));
+    const report = JSON.parse(
+      execFileSync('node', [path.resolve(__dirname, '../dist/cli.js'), dir, '--json', '-q'], {
+        encoding: 'utf8',
+      }),
+    );
+    const passed = (id: string) => report.checks.find((c: { id: string }) => c.id === id).passed;
+    expect(passed('HKS-01')).toBe(true);
+    expect(passed('HKS-03')).toBe(true);
+    expect(passed('HKS-04')).toBe(true);
+  });
+});
