@@ -24,6 +24,27 @@ export interface RepoFacts {
 
 type Json = Record<string, unknown>;
 
+const MAX_TEXT = 200;
+
+/**
+ * Text read from the repository ends up in an instruction file, so it is untrusted: collapse it to one
+ * plain line (no newlines, control characters, backticks or markdown heading/quote openers) and cap its length.
+ */
+export function oneLine(value: string): string | null {
+  const text = value
+    // biome-ignore lint/suspicious/noControlCharactersInRegex: stripping control characters is the point
+    .replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029`]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/^[#>*+\-=|<[]+\s*/, '')
+    .slice(0, MAX_TEXT)
+    .trim();
+  return text === '' ? null : text;
+}
+
+/** A path segment that is safe to print inside backticks in markdown. */
+const SAFE_SEGMENT = /^[\w.-]+$/;
+
 function asRecord(value: unknown): Json | null {
   return value && typeof value === 'object' && !Array.isArray(value) ? (value as Json) : null;
 }
@@ -60,9 +81,8 @@ const NODE_SCRIPTS: Array<[DetectedCommand['label'], string[]]> = [
 function nodeFacts(ctx: ScanContext, facts: RepoFacts): void {
   const pkg = readJson(ctx, 'package.json');
   if (!pkg) return;
-  if (typeof pkg.name === 'string' && pkg.name.trim()) facts.name = pkg.name.trim();
-  if (typeof pkg.description === 'string' && pkg.description.trim())
-    facts.description = pkg.description.trim();
+  if (typeof pkg.name === 'string') facts.name = oneLine(pkg.name) ?? facts.name;
+  if (typeof pkg.description === 'string') facts.description = oneLine(pkg.description);
   const manager = nodeManager(ctx, pkg);
   facts.commands.push({
     label: 'Install',
@@ -86,7 +106,10 @@ function nodeFacts(ctx: ScanContext, facts: RepoFacts): void {
     facts.notes.push(
       'This is a workspaces monorepo; run commands from the repository root unless a package says otherwise.',
     );
-  const ts = ctx.matching(/(^|\/)tsconfig\.json$/).find((f) => /"strict"\s*:\s*true/.test(ctx.read(f) ?? ''));
+  const ts = ctx
+    .matching(/(^|\/)tsconfig\.json$/)
+    .filter((f) => f.split('/').every((x) => SAFE_SEGMENT.test(x)))
+    .find((f) => /"strict"\s*:\s*true/.test(ctx.read(f) ?? ''));
   if (ts)
     facts.notes.push(`TypeScript runs in strict mode (\`${ts}\`); do not loosen it to silence an error.`);
   if (ctx.matching(/(^|\/)\.husky\//).length > 0) {
@@ -100,9 +123,9 @@ function pythonFacts(ctx: ScanContext, facts: RepoFacts): void {
   const pyproject = ctx.read('pyproject.toml') ?? '';
   const runner = ctx.has('uv.lock') ? 'uv run ' : ctx.has('poetry.lock') ? 'poetry run ' : '';
   const name = /^\s*name\s*=\s*"([^"]+)"/m.exec(pyproject)?.[1];
-  if (name) facts.name = name;
+  if (name) facts.name = oneLine(name) ?? facts.name;
   const description = /^\s*description\s*=\s*"([^"]+)"/m.exec(pyproject)?.[1];
-  if (description) facts.description = description;
+  if (description) facts.description = oneLine(description);
   if (ctx.has('uv.lock')) facts.commands.push({ label: 'Install', command: 'uv sync', source: 'uv.lock' });
   else if (ctx.has('poetry.lock'))
     facts.commands.push({ label: 'Install', command: 'poetry install', source: 'poetry.lock' });
@@ -127,7 +150,7 @@ function pythonFacts(ctx: ScanContext, facts: RepoFacts): void {
 
 function goFacts(ctx: ScanContext, facts: RepoFacts): void {
   const module = /^module\s+(\S+)/m.exec(ctx.read('go.mod') ?? '')?.[1];
-  if (module) facts.name = module.split('/').pop() ?? module;
+  if (module) facts.name = oneLine(module.split('/').pop() ?? module) ?? facts.name;
   facts.commands.push({ label: 'Build', command: 'go build ./...', source: 'go.mod' });
   if (ctx.matching(/_test\.go$/).length > 0) {
     facts.commands.push({ label: 'Test', command: 'go test ./...', source: '*_test.go files' });
@@ -141,9 +164,9 @@ function goFacts(ctx: ScanContext, facts: RepoFacts): void {
 function rustFacts(ctx: ScanContext, facts: RepoFacts): void {
   const cargo = ctx.read('Cargo.toml') ?? '';
   const name = /^\s*name\s*=\s*"([^"]+)"/m.exec(cargo)?.[1];
-  if (name) facts.name = name;
+  if (name) facts.name = oneLine(name) ?? facts.name;
   const description = /^\s*description\s*=\s*"([^"]+)"/m.exec(cargo)?.[1];
-  if (description) facts.description = description;
+  if (description) facts.description = oneLine(description);
   facts.commands.push({ label: 'Build', command: 'cargo build', source: 'Cargo.toml' });
   facts.commands.push({ label: 'Test', command: 'cargo test', source: 'Cargo.toml' });
   facts.commands.push({
@@ -178,7 +201,7 @@ function rubyFacts(ctx: ScanContext, facts: RepoFacts): void {
 
 function phpFacts(ctx: ScanContext, facts: RepoFacts): void {
   const composer = readJson(ctx, 'composer.json');
-  if (composer && typeof composer.description === 'string') facts.description = composer.description;
+  if (composer && typeof composer.description === 'string') facts.description = oneLine(composer.description);
   facts.commands.push({ label: 'Install', command: 'composer install', source: 'composer.json' });
   const scripts = asRecord(composer?.scripts) ?? {};
   for (const [label, name] of [
@@ -241,11 +264,11 @@ function layoutFacts(ctx: ScanContext, facts: RepoFacts): void {
     if (slash > 0) dirs.add(file.slice(0, slash));
   }
   facts.directories = [...dirs]
-    .filter((d) => !IGNORED_DIRS.has(d))
+    .filter((d) => !IGNORED_DIRS.has(d) && SAFE_SEGMENT.test(d))
     .sort()
     .slice(0, 12)
     .map((name) => ({ name, role: DIR_ROLES[name] ?? null }));
-  const workflows = ctx.matching(/^\.github\/workflows\/[^/]+\.ya?ml$/);
+  const workflows = ctx.matching(/^\.github\/workflows\/[\w.-]+\.ya?ml$/);
   if (workflows.length > 0) {
     facts.notes.push(
       `CI runs from ${workflows
@@ -262,7 +285,7 @@ function readmeDescription(ctx: ScanContext): string | null {
   for (const raw of readme.split(/\r?\n/)) {
     const line = raw.trim();
     if (!line || /^(#|!\[|\[!\[|<|\||```|---|>)/.test(line)) continue;
-    return line.length > 240 ? null : line;
+    return line.length > 240 ? null : oneLine(line);
   }
   return null;
 }

@@ -68,8 +68,8 @@ function claudeSettings(facts: RepoFacts, gitRepo: boolean): GeneratedFile | nul
   }
   const settings: Record<string, unknown> = {};
   if (deny.length > 0) settings.permissions = { deny };
-  const feedback =
-    facts.commands.find((c) => c.label === 'Format') ?? facts.commands.find((c) => c.label === 'Lint');
+  // Lint only: a formatter script may rewrite the whole repository after every single edit.
+  const feedback = facts.commands.find((c) => c.label === 'Lint');
   if (feedback) {
     settings.hooks = {
       PostToolUse: [
@@ -99,7 +99,7 @@ export function planGeneration(facts: RepoFacts, gitRepo: boolean): GenerationPl
     notGenerated.push({
       path: '.claude/settings.json',
       reason:
-        'no linter or formatter, no .env file and no git repository were detected, so there is nothing real to gate or run',
+        'no linter, no .env file and no git repository were detected, so there is nothing real to gate or run',
     });
   }
   return { files, notGenerated };

@@ -65,7 +65,21 @@ function existsAsFile(abs: string): 'file' | 'symlink' | 'none' {
   }
 }
 
+/** True when the file's parent directories stay inside the root, with no symbolic link on the way. */
+function parentsAreReal(root: string, rel: string): boolean {
+  let current = root;
+  for (const segment of path.dirname(rel).split('/')) {
+    if (segment === '.') continue;
+    current = path.join(current, segment);
+    const state = existsAsFile(current);
+    if (state === 'none') return true;
+    if (state === 'symlink') return false;
+  }
+  return true;
+}
+
 function actionFor(root: string, file: GeneratedFile, force: boolean): FileAction {
+  if (!parentsAreReal(root, file.path)) return 'skip-symlink';
   const state = existsAsFile(path.join(root, file.path));
   if (state === 'none') return 'create';
   if (state === 'symlink') return 'skip-symlink';
@@ -136,7 +150,7 @@ export function renderInit(result: InitResult): string {
     } else if (f.action === 'skip-exists') {
       out.push(`Skipped ${f.path}: already exists (use --force to overwrite)`);
     } else {
-      out.push(`Skipped ${f.path}: is a symbolic link`);
+      out.push(`Skipped ${f.path}: it or a parent directory is a symbolic link`);
     }
     out.push('');
   }
