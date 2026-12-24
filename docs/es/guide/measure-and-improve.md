@@ -726,7 +726,7 @@ At least one actual test file in the tree.
 #### CI-01 · CI pipeline configured — 4 pts {#ci-01}
 También se detectan pipelines YAML de Buildkite a cualquier profundidad: `buildkite.yml`, `.buildkite/pipeline.yml` o `buildkite/pipeline.yml` (incluidas las variantes `.yaml`).
 
-También se detectan a cualquier profundidad: GitLab CI (`.gitlab-ci.yml` y los archivos `include:` en `.gitlab/ci/` o `.gitlab-ci/`), Azure Pipelines (`azure-pipelines.yml|yaml`, `.azure-pipelines/`, `.azuredevops/`), CircleCI (`.circleci/*.yml`), Jenkins (`Jenkinsfile`, `Jenkinsfile.<sufijo>`, `<nombre>.Jenkinsfile`), Bitbucket Pipelines, Semaphore, AppVeyor, Cirrus CI, Codefresh, Travis, Woodpecker/Drone y Cloud Build. CI-02 y CI-03 leen solo las claves de comandos de cada proveedor, así que un repo en cualquiera de ellos obtiene los mismos puntos de CI que uno en GitHub Actions.
+También se detectan a cualquier profundidad: GitLab CI (`.gitlab-ci.yml` y los archivos `include:` en `.gitlab-ci/`), Azure Pipelines (`azure-pipelines.yml`), CircleCI (`.circleci/config.yml`), Jenkins (`Jenkinsfile`), Bitbucket Pipelines, Semaphore (`.semaphore/*.yml`), AppVeyor, Cirrus CI (`.cirrus.yml`), Codefresh, Travis, Woodpecker/Drone y Cloud Build. CI-02 y CI-03 leen solo las claves de comandos de cada proveedor, así que un repo en cualquiera de ellos obtiene los mismos puntos de CI que uno en GitHub Actions.
 Flujo de trabajo de GitHub Actions (o equivalente de GitLab/CircleCI/Jenkins),
 incluida una configuración de Google Cloud Build en `cloudbuild/` o un `cloudbuild.yaml` en la raíz.
 También cuentan los archivos de Gitea Actions (`.gitea/workflows/`), Travis CI, Woodpecker

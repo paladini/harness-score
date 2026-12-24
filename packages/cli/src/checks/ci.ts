@@ -27,21 +27,14 @@ const LEFTHOOK_CONFIGS = ['yml', 'yaml', 'toml', 'json', 'jsonc'].flatMap((ext) 
   `.lefthook.${ext}`,
   `.config/lefthook.${ext}`,
 ]);
-/** GitLab `include:` targets conventionally live in `.gitlab/ci/` or `.gitlab-ci/`. */
-const GITLAB_RES = [/(^|\/)\.gitlab-ci\.yml$/, /(^|\/)\.gitlab(?:-ci|\/ci)\/.+\.(yml|yaml)$/];
-/** Azure Pipelines: `azure-pipelines.yml|yaml` and template folders `.azure-pipelines/` and `.azuredevops/`. */
-const AZURE_RES = [
-  /(^|\/)azure-pipelines\.(yml|yaml)$/,
-  /(^|\/)\.(azure-pipelines|azuredevops)\/.+\.(yml|yaml)$/,
-];
-/** CircleCI needs `config.yml`; dynamic-config continuations sit next to it in `.circleci/`. */
-const CIRCLECI_RE = /(^|\/)\.circleci\/[^/]+\.(yml|yaml)$/;
-/** Jenkins: `Jenkinsfile`, `Jenkinsfile.ci`, `ci.Jenkinsfile`, `Jenkinsfile.groovy`. */
-const JENKINS_RE =
-  /(^|\/)(Jenkinsfile(?:\.(?!(?:md|mdx|txt|rst|html?|json|ya?ml|png|svg)$)[\w.-]+)?|[\w.-]+\.[Jj]enkinsfile)$/;
+/** GitLab's docs show local includes under `/.gitlab-ci/` (https://docs.gitlab.com/ci/yaml/includes/). */
+const GITLAB_RES = [/(^|\/)\.gitlab-ci\.yml$/, /(^|\/)\.gitlab-ci\/.+\.(yml|yaml)$/];
+const AZURE_RES = [/(^|\/)azure-pipelines\.yml$/];
+const CIRCLECI_RE = /(^|\/)\.circleci\/config\.yml$/;
+const JENKINS_RE = /(^|\/)Jenkinsfile$/;
 const SEMAPHORE_RE = /(^|\/)\.semaphore\/[^/]+\.(yml|yaml)$/;
 const APPVEYOR_RE = /(^|\/)\.?appveyor\.(yml|yaml)$/;
-const CIRRUS_RE = /(^|\/)\.cirrus\.(yml|yaml)$/;
+const CIRRUS_RE = /(^|\/)\.cirrus\.yml$/;
 const CODEFRESH_RE = /(^|\/)codefresh\.(yml|yaml)$/;
 const OTHER_CI_RES = [
   ...GITLAB_RES,
