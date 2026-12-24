@@ -67,6 +67,8 @@ harness-score [path]              # human-readable report (default: cwd)
 harness-score --json              # full report as JSON
 harness-score --md report.md      # markdown report ("-" for stdout)
 harness-score --badge badge.svg   # SVG pill: harness + detected level (L0–L4)
+harness-score --card card.svg     # 1200x630 SVG share card with your level and dimensions (light + dark)
+harness-score --badge-snippet     # print README badge markdown + a workflow that keeps it current
 harness-score --min-level 3       # exit 1 if below L3 — the CI gate
 harness-score --repos ~/work      # team mode: every Git repository in ~/work
 harness-score --references        # also check the references written in AGENTS.md, rules, skills and specs
@@ -95,7 +97,7 @@ scored and counted; `--enforce-min-level` ignores that setting. Details:
 To see how the team moved, save a run with `--json > last-month.json` and later
 run `harness-score --repos ~/work --diff last-month.json`: it lists which
 repositories improved or regressed and which fixes now reach more or fewer
-repositories. `--badge` describes one repository and is not available in team
+repositories. `--badge` and `--card` describe one repository and are not available in team
 mode. Details: [Team mode guide](https://paladini.github.io/harness-score/guide/measure-and-improve#team-mode).
 
 ### Reference check (`--references`)

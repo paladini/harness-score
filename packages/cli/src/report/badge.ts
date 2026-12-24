@@ -53,3 +53,36 @@ export function renderBadge(report: Report): string {
 </svg>
 `;
 }
+
+/** Markdown plus a ready-to-commit workflow that keeps the README badge current. Pure text, no I/O. */
+export function renderBadgeSnippet(slug: string | null): string {
+  const repo = slug ?? '<owner>/<repo>';
+  const [owner = '<owner>'] = repo.split('/');
+  const name = repo.split('/')[1] ?? '<repo>';
+  return `# 1. Paste in your README (updates itself on every push to the default branch):
+[![Harness Score](https://raw.githubusercontent.com/${repo}/badges/harness-badge.svg)](https://github.com/paladini/harness-score)
+
+# 2. Save as .github/workflows/harness-badge.yml in ${owner}/${name}:
+name: harness-badge
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: write
+jobs:
+  badge:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: paladini/harness-score@v1
+        with: { badge: harness-badge.svg }
+      - run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout --orphan badges
+          git rm -rf --quiet . || true
+          git add -f harness-badge.svg
+          git commit -qm "update harness badge"
+          git push -f origin badges
+`;
+}
