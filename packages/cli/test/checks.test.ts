@@ -2085,6 +2085,70 @@ describe('sensor checks', () => {
     // a Makefile used as a task runner in a JavaScript repo, even with a few native sources, is not a C repo
     expect(await passes('SNS-03', { Makefile: 'test:\n\tnpm test', 'package.json': '{}', ...c })).toBe(false);
     expect(await passes('SNS-01', { Makefile: 'test:\n\tpytest', 'pyproject.toml': '', ...c })).toBe(false);
+    // Python/Ruby/Node repositories whose manifest is not on the usual list, with native extensions
+    for (const manifest of [
+      'requirements.txt',
+      'requirements-dev.txt',
+      'Pipfile',
+      'setup.cfg',
+      'tox.ini',
+      'x.gemspec',
+      'Rakefile',
+      'deno.json',
+    ]) {
+      expect(
+        await passes('SNS-03', {
+          Makefile: 'test:\n\tpytest',
+          [manifest]: '',
+          'ext/a.c': '',
+          'ext/b.c': '',
+          'ext/c.c': '',
+        }),
+      ).toBe(false);
+      // tox.ini is itself pytest configuration for SNS-01, independent of the C detection
+      if (manifest === 'tox.ini') continue;
+      expect(
+        await passes('SNS-01', {
+          Makefile: 'test:\n\tpytest',
+          [manifest]: '',
+          'ext/a.c': '',
+          'ext/b.c': '',
+          'ext/c.c': '',
+        }),
+      ).toBe(false);
+    }
+    // no root manifest at all, but the code is mostly Python or JavaScript
+    const py = { 'pkg/a.py': '', 'pkg/b.py': '', 'pkg/c.py': '', 'pkg/d.py': '' };
+    expect(
+      await passes('SNS-03', {
+        Makefile: 'test:\n\tpytest',
+        'ext/a.c': '',
+        'ext/b.c': '',
+        'ext/c.c': '',
+        ...py,
+      }),
+    ).toBe(false);
+    expect(
+      await passes('SNS-03', {
+        'configure.ac': '',
+        'Makefile.am': '',
+        'ext/a.c': '',
+        'ext/b.c': '',
+        'ext/c.c': '',
+        ...py,
+      }),
+    ).toBe(false);
+    // Lua/jq style: C with a few scripts or tests in other languages still counts
+    expect(
+      await passes('SNS-03', {
+        Makefile: 'all:',
+        'a.c': '',
+        'b.c': '',
+        'c.c': '',
+        'd.c': '',
+        'tools/x.py': '',
+      }),
+    ).toBe(true);
     // too few sources, and vendored sources
     expect(await passes('SNS-03', { Makefile: 'all:', 'a.c': '' })).toBe(false);
     expect(

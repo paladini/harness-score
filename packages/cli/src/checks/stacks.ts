@@ -17,7 +17,7 @@ function runsTerraformFmt(ctx: ScanContext): boolean {
 }
 
 const OTHER_ROOT_MANIFEST_RE =
-  /^(package\.json|pyproject\.toml|setup\.py|go\.mod|Cargo\.toml|pom\.xml|build\.gradle(\.kts)?|pubspec\.yaml|mix\.exs|Package\.swift|composer\.json|Gemfile|build\.sbt|[^/]+\.(cs|vb|fs)proj|[^/]+\.sln)$/;
+  /^(package\.json|pyproject\.toml|setup\.py|go\.mod|Cargo\.toml|pom\.xml|build\.gradle(\.kts)?|pubspec\.yaml|mix\.exs|Package\.swift|composer\.json|Gemfile|build\.sbt|Pipfile|setup\.cfg|tox\.ini|requirements[^/]*\.txt|[^/]+\.gemspec|Rakefile|deno\.jsonc?|bun\.lockb?|[^/]+\.(cs|vb|fs)proj|[^/]+\.sln)$/;
 
 /**
  * C projects built with plain Make or autotools (Lua, jq, git, Redis). A bare `Makefile` is a task runner in
@@ -29,7 +29,13 @@ function isMakeOnlyC(ctx: ScanContext): boolean {
   const make = ctx.has('Makefile') || ctx.has('GNUmakefile') || ctx.has('makefile');
   if (!autotools && !make) return false;
   if (!autotools && ctx.files.some((f) => !f.includes('/') && OTHER_ROOT_MANIFEST_RE.test(f))) return false;
-  return own(ctx.matching(/\.(c|cc|cpp|cxx)$/)).length >= 3;
+  const cSources = own(ctx.matching(/\.(c|cc|cpp|cxx)$/)).length;
+  if (cSources < 3) return false;
+  // C must be the largest source group, so a Python or Node package with a native extension is not a C project.
+  const others = own(
+    ctx.matching(/\.(py|js|mjs|cjs|jsx|ts|tsx|rb|php|go|rs|java|kt|cs|swift|dart|ex|exs|scala)$/),
+  ).length;
+  return cSources > others;
 }
 
 const MAKE_TEST_RE = /^(check|test|tests|unittest|unit-test)\s*:|^\s*TESTS\s*\+?=|^check-local\s*:/m;
