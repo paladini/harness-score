@@ -20,6 +20,8 @@ export interface VerifyCommandItem {
   args: string[];
   /** Where the command was detected, e.g. `package.json scripts.test`. */
   source: string;
+  /** What the command really runs, e.g. the script body, so the confirmation shows what executes. */
+  details: string[];
 }
 
 /** A hook command from a hook configuration file. */
@@ -37,6 +39,8 @@ export interface VerifyHookItem {
   /** True for events that can block a tool call (PreToolUse, beforeShellExecution…). */
   gate: boolean;
   flavor: 'claude' | 'cursor';
+  /** Repository scripts the command line names, with size and first line. */
+  details: string[];
 }
 
 export type VerifyItem = VerifyCommandItem | VerifyHookItem;
@@ -90,7 +94,7 @@ export interface VerifyReport {
   timeoutSeconds: number;
   plan: VerifyPlan;
   results: VerifyResult[];
-  /** Paths git reports as changed by the run (null when the repository is not a git checkout). */
-  changedByRun: string[] | null;
+  /** Files the run created, deleted or modified, compared by size and modification time. */
+  changedByRun: string[];
   summary: { total: number; pass: number; fail: number; unavailable: number; timeout: number };
 }

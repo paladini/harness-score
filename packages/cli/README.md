@@ -152,11 +152,17 @@ harness-score --verify --yes    # no prompt (required in CI and other non-intera
 ```
 
 **This executes code from the repository.** Use it only on repositories you
-trust. It is never part of a normal scan, team mode or the `/try/` page; without
-`--yes` it refuses to run outside an interactive terminal. Every process is
-stopped after `--verify-timeout` seconds (default 120) and receives a reduced
-environment (no tokens or cloud credentials), but it is **not sandboxed**. The
-report also lists any path the run changed in the git working tree.
+trust. It is never part of a normal scan, team mode or the `/try/` page, and it
+can only be switched on from the command line (no config key). Before running,
+it prints every command, the body of each package script (including `pre` and
+`post` scripts) and the scripts a hook names; text from the repository is
+stripped of control and direction characters so it cannot disguise itself. Without
+`--yes` it refuses to run outside an interactive terminal. Every process
+(and everything it started) is stopped after `--verify-timeout` seconds (default
+120). Environment variables that hold tokens or credentials are withheld, but it
+is **not sandboxed**: files in your home directory (`~/.npmrc`, `~/.aws`,
+`~/.ssh`…) stay readable by that code. The report lists the files the run
+created or changed.
 
 Results depend on the machine (installed tools, network, time), so they are
 reported in their own section and the JSON `verify` field. The score, the level

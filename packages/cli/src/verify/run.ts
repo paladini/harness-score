@@ -2,6 +2,7 @@ import { spawnSync } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
+import { createScanContext } from '../scan.js';
 import type { ScanContext } from '../types.js';
 import { benignEvent, hookText, isBlocked, plainEvent, probesFor } from './gate.js';
 import type {
@@ -18,7 +19,7 @@ export const DEFAULT_TIMEOUT_SECONDS = 120;
 const OUTPUT_LIMIT = 64 * 1024;
 const TAIL_LINES = 8;
 
-/** Variables a run may see. Everything else, tokens and cloud credentials above all, is withheld. */
+/** Variables a run may see. Everything else, above all variables that hold tokens or cloud credentials, is withheld. HOME stays set (npm and compilers need it), so files in the home directory remain readable. */
 const ENV_ALLOW = [
   'PATH',
   'HOME',
@@ -304,15 +305,21 @@ function runHook(hook: VerifyHookItem, ctx: ScanContext, root: string, timeoutMs
   };
 }
 
-/** Paths git reports as modified or untracked. Null when `root` is not a git checkout or git is missing. */
-function gitStatus(root: string): string[] | null {
-  const res = spawnSync('git', ['status', '--porcelain', '-uall'], {
-    cwd: root,
-    encoding: 'utf8',
-    timeout: 15_000,
-  });
-  if (res.status !== 0 || typeof res.stdout !== 'string') return null;
-  return res.stdout.split('\n').filter(Boolean).sort();
+/**
+ * Size and modification time of every scanned file. Compared before and after the run to report what the
+ * run touched. Deliberately not `git status`: git can execute helpers named in the repository's own config.
+ */
+function snapshot(root: string, files: string[]): Map<string, string> {
+  const out = new Map<string, string>();
+  for (const rel of files) {
+    try {
+      const st = fs.statSync(path.join(root, rel));
+      out.set(rel, `${st.size}:${Math.floor(st.mtimeMs)}`);
+    } catch {
+      // vanished or unreadable: absent from the snapshot
+    }
+  }
+  return out;
 }
 
 export interface RunOptions {
@@ -324,13 +331,14 @@ export function runVerify(ctx: ScanContext, plan: VerifyPlan, options: RunOption
   const timeoutSeconds = options.timeoutSeconds ?? DEFAULT_TIMEOUT_SECONDS;
   const timeoutMs = timeoutSeconds * 1000;
   const root = ctx.root;
-  const before = gitStatus(root);
+  const before = snapshot(root, ctx.files);
   const results = plan.items.map((item) =>
     item.kind === 'command' ? runCommand(item, root, timeoutMs) : runHook(item, ctx, root, timeoutMs),
   );
-  const after = gitStatus(root);
-  const changedByRun =
-    before && after ? after.filter((line) => !before.includes(line)).map((line) => line.slice(3)) : null;
+  const after = snapshot(root, createScanContext(root).files);
+  const changedByRun = [...new Set([...before.keys(), ...after.keys()])]
+    .filter((rel) => before.get(rel) !== after.get(rel))
+    .sort();
   const count = (s: VerifyStatus) => results.filter((r) => r.status === s).length;
   return {
     informational: true,

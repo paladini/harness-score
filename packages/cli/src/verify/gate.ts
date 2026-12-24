@@ -1,5 +1,6 @@
 import * as path from 'node:path';
 import type { ScanContext } from '../types.js';
+import { safeText } from './sanitize.js';
 import type { VerifyHookItem } from './types.js';
 
 /**
@@ -39,21 +40,46 @@ export const GATE_PROBES: GateProbe[] = [
   },
 ];
 
-const SCRIPT_TOKEN = /[^\s"'`;|&<>()]+\.(?:sh|bash|zsh|py|js|mjs|cjs|ts|rb|ps1|pl)\b/g;
+const SCRIPT_EXT = '(?:sh|bash|zsh|py|js|mjs|cjs|ts|rb|ps1|pl)';
+/** A script path: quoted (may hold spaces) or bare. */
+const SCRIPT_TOKEN = new RegExp(
+  `"[^"]+\\.${SCRIPT_EXT}"|'[^']+\\.${SCRIPT_EXT}'|[^\\s"'\`;|&<>()]+\\.${SCRIPT_EXT}\\b`,
+  'g',
+);
 
-/** Hook command line plus the contents of repository scripts it names (read through the scan, never outside the root). */
-export function hookText(hook: VerifyHookItem, ctx: ScanContext): string {
-  const line = [hook.command, ...(hook.args ?? [])].join(' ');
-  let text = line;
-  for (const token of line.match(SCRIPT_TOKEN) ?? []) {
-    const rel = token
+function scriptPaths(hook: VerifyHookItem, ctx: ScanContext): { path: string; content: string }[] {
+  const line = [hook.command, ...(hook.args ?? [])]
+    .join(' ')
+    .replace(/"?\$\{?(?:CLAUDE|CURSOR|CODEX)_PROJECT_DIR\}?"?\/?/g, '');
+  const out: { path: string; content: string }[] = [];
+  const seen = new Set<string>();
+  for (const raw of line.match(SCRIPT_TOKEN) ?? []) {
+    const rel = raw
+      .replace(/^["']|["']$/g, '')
       .replace(/^\$\{?(?:CLAUDE|CURSOR|CODEX)_PROJECT_DIR\}?\/?/, '')
       .replace(/^"?\$\{?\w+\}?"?\//, '')
       .replace(/^\.\//, '');
-    if (path.isAbsolute(rel) || rel.split('/').includes('..')) continue;
+    if (path.isAbsolute(rel) || rel.split('/').includes('..') || seen.has(rel)) continue;
     const content = ctx.read(rel);
-    if (content) text += `\n${content.slice(0, 64_000)}`;
+    if (content === null) continue;
+    seen.add(rel);
+    out.push({ path: rel, content });
   }
+  return out;
+}
+
+/** Repository scripts a hook names, as lines for the confirmation screen: path, size and first line. */
+export function hookScripts(hook: VerifyHookItem, ctx: ScanContext): string[] {
+  return scriptPaths(hook, ctx).map((s) => {
+    const first = s.content.split('\n').find((l) => l.trim() !== '' && !l.startsWith('#!')) ?? '';
+    return `${s.path} (${s.content.length} bytes): ${safeText(first.trim(), 100)}`;
+  });
+}
+
+/** Hook command line plus the contents of repository scripts it names (read through the scan, never outside the root). */
+export function hookText(hook: VerifyHookItem, ctx: ScanContext): string {
+  let text = [hook.command, ...(hook.args ?? [])].join(' ');
+  for (const s of scriptPaths(hook, ctx)) text += `\n${s.content.slice(0, 64_000)}`;
   return text;
 }
 

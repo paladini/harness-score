@@ -2,6 +2,8 @@ import type { HarnessArtifact } from '../harness/collectors.js';
 import { collectHookConfigs } from '../harness/collectors.js';
 import type { ScanContext } from '../types.js';
 import { safeJsonParse } from '../util.js';
+import { hookScripts } from './gate.js';
+import { safeText } from './sanitize.js';
 import type {
   VerifyCommandItem,
   VerifyCommandRole,
@@ -32,8 +34,9 @@ function cmd(
   program: string,
   args: string[],
   source: string,
+  details: string[] = [],
 ): VerifyCommandItem {
-  return { kind: 'command', id, role, display: [program, ...args].join(' '), program, args, source };
+  return { kind: 'command', id, role, display: [program, ...args].join(' '), program, args, source, details };
 }
 
 /** Test, lint and type commands the scanner detects from root manifests. Nothing is inferred beyond that. */
@@ -50,7 +53,11 @@ function detectCommands(ctx: ScanContext): VerifyCommandItem[] {
     const name = SCRIPT_NAMES[role].find((n) => typeof scripts[n] === 'string');
     if (!name) continue;
     if (role === 'test' && String(scripts[name]).includes('no test specified')) continue;
-    out.push(cmd(`cmd:${role}`, role, pm, ['run', name], `package.json scripts.${name}`));
+    // npm-style runners also run pre<name> and post<name>, so show those bodies too.
+    const details = [`pre${name}`, name, `post${name}`]
+      .filter((n) => typeof scripts[n] === 'string')
+      .map((n) => `scripts.${n}: ${safeText(scripts[n], 160)}`);
+    out.push(cmd(`cmd:${role}`, role, pm, ['run', name], `package.json scripts.${name}`, details));
   }
   const hasPy = ctx.has('pyproject.toml') || ctx.has('pytest.ini') || ctx.has('tox.ini');
   if (ctx.has('go.mod')) out.push(cmd('cmd:test:go', 'test', 'go', ['test', './...'], 'go.mod'));
@@ -104,6 +111,7 @@ function claudeShapedHooks(
           ...(args && { args }),
           gate: CLAUDE_GATE.has(event),
           flavor: 'claude',
+          details: [],
         });
       }
     }
@@ -137,6 +145,7 @@ function cursorHooks(
         ...(args && { args }),
         gate: CURSOR_GATE.has(event),
         flavor: 'cursor',
+        details: [],
       });
     }
   }
@@ -178,6 +187,9 @@ export function buildVerifyPlan(ctx: ScanContext): VerifyPlan {
         ? cursorHooks(artifact, hooks, counter)
         : claudeShapedHooks(artifact, hooks, counter)),
     );
+  }
+  for (const item of items) {
+    if (item.kind === 'hook') item.details = hookScripts(item, ctx);
   }
   return { items, skipped };
 }

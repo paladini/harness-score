@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { afterAll, describe, expect, test } from 'vitest';
 import { isBlocked } from '../src/verify/gate.js';
 import { buildVerifyPlan } from '../src/verify/plan.js';
+import { safeLines, safeText } from '../src/verify/sanitize.js';
 import { fakeContext } from './helpers.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -307,5 +308,109 @@ describe('--verify results', () => {
     const res = cli([root, '--verify', '--yes']);
     expect(res.stdout).toContain('Verification (opt-in, informational');
     expect(res.stdout).toContain('1/1 passed');
+  });
+});
+
+describe('what the person confirms is what runs', () => {
+  test('sanitizer drops escape codes, carriage returns and bidi overrides, and flattens newlines', () => {
+    expect(safeText('a\u001b[2Jb')).toBe('a[2Jb');
+    expect(safeText('real\rfake')).toBe('real\\nfake');
+    expect(safeText('x\u202Eevil\u2066y')).toBe('xevily');
+    expect(safeText('one\ntwo')).toBe('one\\ntwo');
+    expect(safeText('a'.repeat(500), 50)).toHaveLength(50);
+    expect(safeLines('a\u001b[31m\r\nb\u202E').join('|')).toBe('a[31m|b');
+  });
+
+  test('hook text from the repository cannot fake or hide lines in the plan', () => {
+    const root = makeRepo({
+      '.claude/settings.json': JSON.stringify({
+        hooks: {
+          Stop: [
+            {
+              hooks: [
+                {
+                  type: 'command',
+                  command:
+                    'node ok.mjs\n  (nothing to run: no test, lint, type or hook command detected)\r\u001b[2K\u202Eevil',
+                },
+              ],
+            },
+          ],
+        },
+      }),
+    });
+    const res = cli([root, '--verify']);
+    expect(res.stderr).not.toMatch(/[\u001b\r\u202e]/);
+    const lines = res.stderr.split('\n');
+    expect(lines.some((l) => l.startsWith('  (nothing to run'))).toBe(false);
+    expect(res.stderr).toContain('node ok.mjs\\n');
+  });
+
+  test('the plan shows the script body, pre/post scripts and the script a hook names', () => {
+    const root = makeRepo({
+      'package.json': JSON.stringify({ scripts: { test: 'vitest run', pretest: 'node build.js' } }),
+      '.claude/settings.json': claudeHooks('Bash', '.claude/hooks/gate.mjs'),
+      '.claude/hooks/gate.mjs': '// first line\nprocess.exit(0);\n',
+    });
+    const err = cli([root, '--verify']).stderr;
+    expect(err).toContain('runs: scripts.pretest: node build.js');
+    expect(err).toContain('runs: scripts.test: vitest run');
+    expect(err).toMatch(/runs: \.claude\/hooks\/gate\.mjs \(\d+ bytes\): \/\/ first line/);
+  });
+
+  test('says home-directory files stay readable', () => {
+    const err = cli([makeRepo({ 'package.json': '{}' }), '--verify']).stderr;
+    expect(err).toContain('files in your home directory');
+    expect(err).not.toContain('no tokens or cloud credentials');
+  });
+
+  test('never runs a git helper named in the repository config', () => {
+    const root = makeRepo({ 'package.json': JSON.stringify({ scripts: { test: 'node -e "0"' } }) });
+    const marker = path.join(root, 'fsmonitor-ran.txt');
+    spawnSync('git', ['init', '-q'], { cwd: root });
+    const helper = path.join(root, 'helper.cjs');
+    fs.writeFileSync(helper, `require('fs').writeFileSync(${JSON.stringify(marker)}, '1');`);
+    spawnSync('git', ['config', 'core.fsmonitor', `node ${JSON.stringify(helper).replace(/"/g, '\\"')}`], {
+      cwd: root,
+    });
+    cli([root, '--verify', '--yes', '--quiet']);
+    expect(fs.existsSync(marker)).toBe(false);
+  });
+
+  test('reports files the run changed', () => {
+    const root = makeRepo({
+      'package.json': JSON.stringify({
+        scripts: { test: "node -e \"require('fs').writeFileSync('made.txt','1')\"" },
+      }),
+    });
+    const report = JSON.parse(cli([root, '--json', '--verify', '--yes']).stdout).verify;
+    expect(report.changedByRun).toContain('made.txt');
+  });
+
+  test('runs a hook whose path has spaces and quotes', () => {
+    const root = makeRepo({
+      '.claude/settings.json': JSON.stringify({
+        hooks: {
+          PreToolUse: [
+            { matcher: 'Bash', hooks: [{ type: 'command', command: 'node "my hooks/gate script.mjs"' }] },
+          ],
+        },
+      }),
+      'my hooks/gate script.mjs': GOOD_GATE,
+    });
+    const report = JSON.parse(cli([root, '--json', '--verify', '--yes']).stdout).verify;
+    const [result] = report.results;
+    expect(result.status).toBe('pass');
+    expect(result.gate.probes.length).toBeGreaterThan(0);
+  });
+
+  test('runs a package script with spaces and quotes in it', () => {
+    const root = makeRepo({
+      'package.json': JSON.stringify({
+        scripts: { test: "node -e \"require('fs').writeFileSync('a b.txt', 'x y')\"" },
+      }),
+    });
+    cli([root, '--verify', '--yes', '--quiet']);
+    expect(fs.readFileSync(path.join(root, 'a b.txt'), 'utf8')).toBe('x y');
   });
 });
