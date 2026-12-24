@@ -301,6 +301,8 @@ The pill looks the same whether CI regenerates it or you pin a static file.
 
 **One command:** `npx harness-score --badge-snippet` prints the README line and a ready workflow for your repository (offline, nothing is sent anywhere). `npx harness-score --card share-card.svg` renders a card with *your* level and dimension scores; it follows the viewer's light or dark mode.
 
+X and LinkedIn do not accept SVG uploads. Convert the card to PNG with any rasterizer you already have, for example `rsvg-convert -w 1200 share-card.svg -o share-card.png` (librsvg) or `inkscape share-card.svg -o share-card.png`; the CLI itself stays dependency-free.
+
 **Auto-updating badge (recommended)** — CI writes `harness-badge.svg` on every run:
 
 ```yaml
