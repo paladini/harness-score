@@ -2025,6 +2025,57 @@ describe('sensor checks', () => {
     expect(await passes('SNS-04', { 'main.tf': '' })).toBe(true);
   });
 
+  test('workspace packages earn sensor credit that the root lacks', async () => {
+    const root = { 'pnpm-workspace.yaml': "packages:\n  - 'libs/*'\n", 'package.json': '{}' };
+    expect(
+      await passes('SNS-01', { ...root, 'libs/a/package.json': '{"scripts":{"test":"vitest run"}}' }),
+    ).toBe(true);
+    expect(
+      await passes('SNS-02', { ...root, 'libs/a/package.json': '{"devDependencies":{"eslint":"9"}}' }),
+    ).toBe(true);
+    expect(
+      await passes('SNS-03', { ...root, 'libs/a/tsconfig.json': '{}', 'libs/a/package.json': '{}' }),
+    ).toBe(true);
+    expect(
+      await passes('SNS-01', {
+        'pkgs/http/pubspec.yaml': 'dev_dependencies:\n  test: ^1.0.0\n',
+        'pkgs/http/lib/a.dart': '',
+      }),
+    ).toBe(true);
+    expect(await passes('SNS-01', { 'services/api/go.mod': 'module x', 'services/api/a_test.go': '' })).toBe(
+      true,
+    );
+    // repository with no root manifest at all: backend/ and frontend/
+    expect(await passes('SNS-02', { 'frontend/package.json': '{"devDependencies":{"eslint":"9"}}' })).toBe(
+      true,
+    );
+  });
+
+  test('workspace package credit ignores examples, vendored trees and unrelated folders', async () => {
+    const root = { 'package.json': '{}' };
+    expect(
+      await passes('SNS-01', { ...root, 'examples/a/package.json': '{"scripts":{"test":"vitest"}}' }),
+    ).toBe(false);
+    expect(
+      await passes('SNS-01', {
+        ...root,
+        'packages/x/node_modules/y/package.json': '{"scripts":{"test":"vitest"}}',
+      }),
+    ).toBe(false);
+    expect(await passes('SNS-01', { ...root, 'tools/a/package.json': '{"scripts":{"test":"vitest"}}' })).toBe(
+      false,
+    );
+    expect(
+      await passes('SNS-01', { ...root, 'packages/a/b/c/package.json': '{"scripts":{"test":"vitest"}}' }),
+    ).toBe(false);
+  });
+
+  test('a vendored .sln or .csproj does not make a repository .NET', async () => {
+    expect(await passes('SNS-03', { 'deps/lib/lib.sln': '' })).toBe(false);
+    expect(await passes('SNS-03', { 'src/App.sln': '' })).toBe(true);
+    expect(await passes('SNS-04', { 'deps/lib/lib.csproj': '' })).toBe(false);
+  });
+
   test('C/C++ sensors ignore vendored dependency trees', async () => {
     expect(
       await passes('SNS-01', {
