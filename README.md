@@ -25,7 +25,10 @@
 ```bash
 npx harness-score                 # one repository
 npx harness-score --repos ~/work  # every repository in a folder
+npx harness-score init            # preview the AGENTS.md and settings it would write for you
 ```
+
+No terminal handy? **[Score any public GitHub repository in your browser](https://paladini.github.io/harness-score/try/)**. It runs the same scanner client-side and reads the repo straight from GitHub (so, unlike the CLI, that mode uses the network; there is no server, account or tracking).
 
 That's the whole setup. One command, and you get:
 
@@ -107,6 +110,8 @@ harness-score ./api ./web ./mobile            # explicit list
 harness-score --repos ~/work --md team.md     # markdown team report
 harness-score --repos ~/work --json           # aggregate JSON
 harness-score --repos ~/work --min-level 2    # exit 1 if any repo is below L2
+harness-score --repos ~/work --teams teams.json --html report.html   # per-team averages + one shareable HTML file
+harness-score --repos ~/work --history ~/.harness-history            # save a snapshot, compare with the last one
 ```
 
 Each repository keeps its own `.harness-score.json`. A legacy repository can set
@@ -177,12 +182,18 @@ harness-score            # or: npx harness-score
 harness-score --json
 harness-score --md report.md
 harness-score --badge harness-badge.svg
+harness-score --card share-card.svg   # 1200x630 share card for your own repo, light + dark
+harness-score --badge-snippet         # README line + workflow that keeps the badge current
 
 # gate CI: fail below L3
 harness-score --min-level 3
 
 # team mode: one summary for every repository in a folder
 harness-score --repos ~/work
+harness-score --repos ~/work --teams teams.json --html report.html --history ~/.harness-history
+
+# generate the missing files (preview first; --write applies)
+harness-score init
 ```
 
 Or in CI:
@@ -282,7 +293,7 @@ with a concrete definition of what counts as public API:
 | Piece | What | Where |
 |---|---|---|
 | 📖 **The Guide** | Harness engineering for AI coding agents: guides (feedforward), sensors (feedback), guardrails, and the 5-level maturity model. Consolidates Birgitta Böckeler's harness engineering articles (on martinfowler.com), LangChain's harness lessons, and Cursor's own docs. | [paladini.github.io/harness-score](https://paladini.github.io/harness-score/) |
-| 🔍 **The CLI** | `npx harness-score` — 36 checks across 6 dimensions, maturity level L0–L4, JSON/markdown/badge output, `--diff` mode, `--min-level` CI gate, team mode (`--repos`) for many repositories at once, opt-in `--references` check. Recognizes configuration from Claude Code, Cursor / Grok Build, Devin Local (including legacy Windsurf files), Cline, Continue, GitHub Copilot, Codex, OpenCode, Antigravity, Gemini CLI, JetBrains Junie, Kilo Code, Kiro, Zed, and shared harness files via OR semantics. Zero runtime dependencies, fully-typed programmatic API. | [packages/cli](packages/cli) |
+| 🔍 **The CLI** | `npx harness-score` — 36 checks across 6 dimensions, maturity level L0–L4, JSON/markdown/badge output, `--diff` mode, `--min-level` CI gate, team mode (`--repos`) for many repositories at once, opt-in `--references` check and `--conflicts` check for contradicting instruction files. Recognizes configuration from Claude Code, Cursor / Grok Build, Devin Local (including legacy Windsurf files), Cline, Continue, GitHub Copilot, Codex, OpenCode, Antigravity, Gemini CLI, JetBrains Junie, Kilo Code, Kiro, Zed, and shared harness files via OR semantics. Zero runtime dependencies, fully-typed programmatic API. | [packages/cli](packages/cli) |
 | ⚙️ **The GitHub Action** | Run the scan on every push, gate on a minimum level, comment the score on PRs, emit the badge. Multi-harness aware. | [Marketplace](https://github.com/marketplace/actions/harness-score) · [action](action) |
 
 ## Show your maturity in your README
@@ -296,6 +307,10 @@ shields.io subscription:
 | **Share card** (`card-l0`–`l4`) | Full banner with level name | Social posts, repo hero |
 
 The pill looks the same whether CI regenerates it or you pin a static file.
+
+**One command:** `npx harness-score --badge-snippet` prints the README line and a ready workflow for your repository (offline, nothing is sent anywhere). `npx harness-score --card share-card.svg` renders a card with *your* level and dimension scores; it follows the viewer's light or dark mode.
+
+X and LinkedIn do not accept SVG uploads. Convert the card to PNG with any rasterizer you already have, for example `rsvg-convert -w 1200 share-card.svg -o share-card.png` (librsvg) or `inkscape share-card.svg -o share-card.png`; the CLI itself stays dependency-free.
 
 **Auto-updating badge (recommended)** — CI writes `harness-badge.svg` on every run:
 

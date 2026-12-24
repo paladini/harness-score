@@ -3,6 +3,7 @@ import { hreflangPath, LOCALES, localeFromRelativePath, neutralPagePath } from '
 
 const SITE = 'https://paladini.github.io/harness-score';
 const BASE = '/harness-score/';
+const TRY = `${SITE}/try/`;
 const SHOWCASE = 'https://paladini.io/harness-maturity-showcase/';
 const FOOTER_COPYRIGHT =
   'Copyright © 2026 <a href="https://paladini.github.io" target="_blank" rel="noopener">Fernando Paladini</a>';
@@ -19,7 +20,8 @@ const guideItemsEn: SidebarItem[] = [
   { text: '7 · The Maturity Model', link: '/guide/maturity-model' },
   { text: '8 · Measure & Improve', link: '/guide/measure-and-improve' },
   { text: '9 · Metrics & Codes', link: '/guide/metrics-and-codes' },
-  { text: '10 · References', link: '/guide/references' },
+  { text: '10 · Supported stacks', link: '/guide/supported-stacks' },
+  { text: '11 · References', link: '/guide/references' },
 ];
 
 const guideItemsPt: SidebarItem[] = [
@@ -32,7 +34,8 @@ const guideItemsPt: SidebarItem[] = [
   { text: '7 · O modelo de maturidade', link: '/guide/maturity-model' },
   { text: '8 · Medir e melhorar', link: '/guide/measure-and-improve' },
   { text: '9 · Métricas e códigos', link: '/guide/metrics-and-codes' },
-  { text: '10 · Referências', link: '/guide/references' },
+  { text: '10 · Stacks suportadas', link: '/guide/supported-stacks' },
+  { text: '11 · Referências', link: '/guide/references' },
 ];
 
 const guideItemsEs: SidebarItem[] = [
@@ -45,7 +48,8 @@ const guideItemsEs: SidebarItem[] = [
   { text: '7 · El modelo de madurez', link: '/guide/maturity-model' },
   { text: '8 · Medir y mejorar', link: '/guide/measure-and-improve' },
   { text: '9 · Métricas y códigos', link: '/guide/metrics-and-codes' },
-  { text: '10 · Referencias', link: '/guide/references' },
+  { text: '10 · Stacks compatibles', link: '/guide/supported-stacks' },
+  { text: '11 · Referencias', link: '/guide/references' },
 ];
 
 const guideItemsZh: SidebarItem[] = [
@@ -58,7 +62,8 @@ const guideItemsZh: SidebarItem[] = [
   { text: '7 · 成熟度模型', link: '/guide/maturity-model' },
   { text: '8 · 测量与改进', link: '/guide/measure-and-improve' },
   { text: '9 · 指标与代码', link: '/guide/metrics-and-codes' },
-  { text: '10 · 参考资料', link: '/guide/references' },
+  { text: '10 · 支持的技术栈', link: '/guide/supported-stacks' },
+  { text: '11 · 参考资料', link: '/guide/references' },
 ];
 
 const guideItemsHi: SidebarItem[] = [
@@ -71,7 +76,8 @@ const guideItemsHi: SidebarItem[] = [
   { text: '7 · परिपक्वता मॉडल', link: '/guide/maturity-model' },
   { text: '8 · मापें और सुधारें', link: '/guide/measure-and-improve' },
   { text: '9 · Metrics & Codes', link: '/guide/metrics-and-codes' },
-  { text: '10 · संदर्भ', link: '/guide/references' },
+  { text: '10 · समर्थित स्टैक', link: '/guide/supported-stacks' },
+  { text: '11 · संदर्भ', link: '/guide/references' },
 ];
 
 const sharedTheme = {
@@ -113,6 +119,7 @@ export default defineConfig({
           { text: 'Guide', link: '/guide/what-is-harness-engineering' },
           { text: 'Maturity Model', link: '/guide/maturity-model' },
           { text: 'Showcase', link: SHOWCASE, target: '_self' },
+          { text: 'Try it', link: TRY, target: '_self' },
         ],
         sidebar: [{ text: 'The Guide', items: guideItemsEn.map((i) => ({ ...i })) }],
         footer: {
@@ -140,6 +147,7 @@ export default defineConfig({
           { text: 'Guia', link: '/pt-BR/guide/what-is-harness-engineering' },
           { text: 'Maturidade', link: '/pt-BR/guide/maturity-model' },
           { text: 'Showcase', link: SHOWCASE, target: '_self' },
+          { text: 'Experimente', link: TRY, target: '_self' },
         ],
         sidebar: [
           { text: 'O guia', items: guideItemsPt.map((i) => ({ text: i.text, link: `/pt-BR${i.link}` })) },
@@ -169,6 +177,7 @@ export default defineConfig({
           { text: 'Guía', link: '/es/guide/what-is-harness-engineering' },
           { text: 'Madurez', link: '/es/guide/maturity-model' },
           { text: 'Showcase', link: SHOWCASE, target: '_self' },
+          { text: 'Pruébalo', link: TRY, target: '_self' },
         ],
         sidebar: [
           { text: 'La guía', items: guideItemsEs.map((i) => ({ text: i.text, link: `/es${i.link}` })) },
@@ -197,6 +206,7 @@ export default defineConfig({
           { text: '指南', link: '/zh-CN/guide/what-is-harness-engineering' },
           { text: '成熟度', link: '/zh-CN/guide/maturity-model' },
           { text: 'Showcase', link: SHOWCASE, target: '_self' },
+          { text: '在线试用', link: TRY, target: '_self' },
         ],
         sidebar: [
           { text: '指南', items: guideItemsZh.map((i) => ({ text: i.text, link: `/zh-CN${i.link}` })) },
@@ -225,6 +235,7 @@ export default defineConfig({
           { text: 'गाइड', link: '/hi-IN/guide/what-is-harness-engineering' },
           { text: 'परिपक्वता', link: '/hi-IN/guide/maturity-model' },
           { text: 'Showcase', link: SHOWCASE, target: '_self' },
+          { text: 'आज़माएँ', link: TRY, target: '_self' },
         ],
         sidebar: [
           { text: 'गाइड', items: guideItemsHi.map((i) => ({ text: i.text, link: `/hi-IN${i.link}` })) },

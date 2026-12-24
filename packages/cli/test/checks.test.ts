@@ -1215,9 +1215,49 @@ describe('ci checks', () => {
     expect((await check('CI-02')).run(ctx).passed).toBe(false);
   });
 
+  test('CI-02 does not treat the shell test builtin as a test run', async () => {
+    for (const run of [
+      'run: test -f dist/index.js',
+      'run: |\n  make build\n  if test -n "$CI"; then echo ok; fi',
+      'run: go build ./... && test -z "$(gofmt -l .)"',
+      'run: "! test -d node_modules"',
+    ]) {
+      const ctx = fakeContext({ '.github/workflows/ci.yml': run });
+      expect((await check('CI-02')).run(ctx).passed, run).toBe(false);
+    }
+  });
+
+  test('CI-02 still matches test commands next to the shell test builtin', async () => {
+    const npm = fakeContext({ '.github/workflows/ci.yml': 'run: test -f package.json && npm test' });
+    expect((await check('CI-02')).run(npm).evidence).toBe('CI invokes tests ("npm test").');
+
+    for (const run of ['run: make test', 'run: ./scripts/test.sh', 'run: just test']) {
+      const ctx = fakeContext({ '.github/workflows/ci.yml': run });
+      expect((await check('CI-02')).run(ctx).passed, run).toBe(true);
+    }
+  });
+
   test('CI-03 fails when CI does not run lint/typecheck', async () => {
     const ctx = fakeContext({ '.github/workflows/ci.yml': 'run: npm test' });
     expect((await check('CI-03')).run(ctx).passed).toBe(false);
+  });
+
+  test('CI-03 does not read "directory" as a Rector run', async () => {
+    for (const run of [
+      'run: dotnet test --results-directory TestResults',
+      'run: uv run --directory api pytest',
+      'run: tar -xzf build.tgz --directory dist',
+    ]) {
+      const ctx = fakeContext({ '.github/workflows/ci.yml': run });
+      expect((await check('CI-03')).run(ctx).passed, run).toBe(false);
+    }
+  });
+
+  test('CI-03 still recognizes Rector commands', async () => {
+    for (const run of ['run: vendor/bin/rector process --dry-run', 'run: rector --dry-run']) {
+      const ctx = fakeContext({ '.github/workflows/ci.yml': run });
+      expect((await check('CI-03')).run(ctx).evidence, run).toBe('CI invokes static checks ("rector").');
+    }
   });
 
   test('CI-03 passes when CI runs eslint/tsc', async () => {
@@ -1936,6 +1976,311 @@ describe('sensor checks', () => {
     expect(await passes('SNS-04', { 'App.sln': '', 'App.vbproj': '<Project />' })).toBe(true);
     // dotnet format does not support C++ or F#, so a solution alone proves nothing.
     expect(await passes('SNS-04', { 'Engine.sln': '', 'Engine.vcxproj': '<Project />' })).toBe(false);
+  });
+
+  test('SNS-05 counts test files of Kotlin, Swift, Scala, Dart, Elixir, C/C++, PHP and Terraform', async () => {
+    for (const file of [
+      'okio/src/commonTest/kotlin/okio/BufferTest.kt',
+      'Tests/AlamofireTests/SessionTests.swift',
+      'os/test/src/WatchTests.scala',
+      'src/FooSpec.scala',
+      'pkgs/http/test/http_test.dart',
+      'installer/test/phx_test.exs',
+      'src/parser_test.cpp',
+      'tests/test_parser.c',
+      'tests/UserTest.php',
+      'tests/vpc.tftest.hcl',
+      'src/JavaTests.java',
+    ]) {
+      expect(await passes('SNS-05', { [file]: '' })).toBe(true);
+    }
+    for (const file of ['src/Latest.kt', 'src/Contest.scala', 'lib/attest.swift', 'src/protest.c']) {
+      expect(await passes('SNS-05', { [file]: '' })).toBe(false);
+    }
+  });
+
+  test('sensors give credit in Swift, Dart, C/C++, Elixir, Scala and Terraform repositories', async () => {
+    const cases: Array<[string, Record<string, string>, boolean]> = [
+      ['SNS-01', { 'Package.swift': '.testTarget(name: "T")' }, true],
+      ['SNS-01', { 'Package.swift': '.target(name: "T")' }, false],
+      ['SNS-01', { 'pubspec.yaml': 'dev_dependencies:\n  test: ^1.0.0\n', 'lib/a.dart': '' }, true],
+      ['SNS-01', { 'pubspec.yaml': 'name: x\n', 'lib/a.dart': '' }, false],
+      ['SNS-01', { 'CMakeLists.txt': 'enable_testing()\nadd_test(a b)', 'src/a.c': '' }, true],
+      ['SNS-01', { 'CMakeLists.txt': 'project(x)', 'src/a.c': '' }, false],
+      ['SNS-01', { 'mix.exs': '', 'test/a_test.exs': '' }, true],
+      ['SNS-01', { 'mix.exs': '' }, false],
+      ['SNS-01', { 'build.sbt': 'libraryDependencies += "org.scalatest" %% "scalatest" % "3"' }, true],
+      ['SNS-01', { 'main.tf': '', 'tests/a.tftest.hcl': '' }, true],
+      ['SNS-01', { 'main.tf': '' }, false],
+      ['SNS-02', { '.swiftlint.yml': '' }, true],
+      ['SNS-02', { '.clang-tidy': '' }, true],
+      ['SNS-02', { '.credo.exs': '' }, true],
+      ['SNS-02', { 'pubspec.yaml': '', 'analysis_options.yaml': '', 'lib/a.dart': '' }, true],
+      ['SNS-02', { 'analysis_options.yaml': '' }, false],
+      ['SNS-02', { '.tflint.hcl': '' }, true],
+      ['SNS-03', { 'Package.swift': '' }, true],
+      ['SNS-03', { 'pubspec.yaml': '', 'lib/a.dart': '' }, true],
+      ['SNS-03', { 'CMakeLists.txt': '', 'src/a.c': '' }, true],
+      ['SNS-03', { 'build.sbt': '' }, true],
+      ['SNS-03', { 'mix.exs': 'deps: [{:dialyxir, "~> 1.0"}]' }, true],
+      ['SNS-03', { 'mix.exs': '' }, false],
+      ['SNS-03', { 'main.tf': '' }, false],
+      ['SNS-04', { '.swiftformat': '' }, true],
+      ['SNS-04', { '.clang-format': '' }, true],
+      ['SNS-04', { '.formatter.exs': '' }, true],
+      ['SNS-04', { '.scalafmt.conf': '' }, true],
+      ['SNS-04', { 'pubspec.yaml': '', 'lib/a.dart': '' }, true],
+      ['SNS-04', { 'main.tf': '' }, true],
+      ['SNS-04', { 'CMakeLists.txt': '', 'src/a.c': '' }, false],
+    ];
+    for (const [id, files, expected] of cases) {
+      expect(await passes(id, files), `${id} ${JSON.stringify(files)}`).toBe(expected);
+    }
+  });
+
+  test('mixed-stack repos do not earn credit for a stray manifest', async () => {
+    const node = { 'package.json': '{}' };
+    // Terraform folder inside an application repo, formatter never run
+    expect(await passes('SNS-04', { ...node, 'infra/main.tf': '' })).toBe(false);
+    expect(
+      await passes('SNS-04', {
+        ...node,
+        'infra/main.tf': '',
+        '.github/workflows/ci.yml': 'run: terraform fmt -check',
+      }),
+    ).toBe(true);
+    expect(await passes('SNS-04', { ...node, 'deploy/envs/prod/main.tf': '' })).toBe(false);
+    // CMakeLists.txt with no C/C++ sources, and a vendored one
+    expect(await passes('SNS-03', { ...node, 'CMakeLists.txt': 'project(x)' })).toBe(false);
+    expect(await passes('SNS-03', { 'requirements.txt': '', 'CMakeLists.txt': '', 'native/a.cpp': '' })).toBe(
+      true,
+    );
+    expect(await passes('SNS-03', { ...node, 'CMakeLists.txt': '', 'deps/z/a.c': '' })).toBe(false);
+    // pubspec.yaml without Dart sources, and a nested one
+    expect(await passes('SNS-04', { ...node, 'pubspec.yaml': '' })).toBe(false);
+    expect(await passes('SNS-04', { ...node, 'app/pubspec.yaml': '', 'app/lib/a.dart': '' })).toBe(false);
+    expect(await passes('SNS-04', { 'pubspec.yaml': '', 'lib/a.dart': '' })).toBe(true);
+    expect(await passes('SNS-03', { ...node, 'ios/Runner.xcodeproj/project.pbxproj': '' })).toBe(false);
+    expect(await passes('SNS-03', { 'App.xcodeproj/project.pbxproj': '' })).toBe(true);
+    expect(await passes('SNS-04', { 'main.tf': '' })).toBe(true);
+  });
+
+  test('workspace packages earn sensor credit that the root lacks', async () => {
+    const root = { 'pnpm-workspace.yaml': "packages:\n  - 'libs/*'\n", 'package.json': '{}' };
+    expect(
+      await passes('SNS-01', { ...root, 'libs/a/package.json': '{"scripts":{"test":"vitest run"}}' }),
+    ).toBe(true);
+    expect(
+      await passes('SNS-02', { ...root, 'libs/a/package.json': '{"devDependencies":{"eslint":"9"}}' }),
+    ).toBe(true);
+    expect(
+      await passes('SNS-03', { ...root, 'libs/a/tsconfig.json': '{}', 'libs/a/package.json': '{}' }),
+    ).toBe(true);
+    expect(
+      await passes('SNS-01', {
+        'pkgs/http/pubspec.yaml': 'dev_dependencies:\n  test: ^1.0.0\n',
+        'pkgs/http/lib/a.dart': '',
+      }),
+    ).toBe(true);
+    expect(await passes('SNS-01', { 'services/api/go.mod': 'module x', 'services/api/a_test.go': '' })).toBe(
+      true,
+    );
+    // repository with no root manifest at all: backend/ and frontend/
+    expect(await passes('SNS-02', { 'frontend/package.json': '{"devDependencies":{"eslint":"9"}}' })).toBe(
+      true,
+    );
+  });
+
+  test('workspace package credit ignores examples, vendored trees and unrelated folders', async () => {
+    const root = { 'package.json': '{}' };
+    expect(
+      await passes('SNS-01', { ...root, 'examples/a/package.json': '{"scripts":{"test":"vitest"}}' }),
+    ).toBe(false);
+    expect(
+      await passes('SNS-01', {
+        ...root,
+        'packages/x/node_modules/y/package.json': '{"scripts":{"test":"vitest"}}',
+      }),
+    ).toBe(false);
+    expect(await passes('SNS-01', { ...root, 'tools/a/package.json': '{"scripts":{"test":"vitest"}}' })).toBe(
+      false,
+    );
+    expect(
+      await passes('SNS-01', { ...root, 'packages/a/b/c/package.json': '{"scripts":{"test":"vitest"}}' }),
+    ).toBe(false);
+  });
+
+  test('a vendored .sln or .csproj does not make a repository .NET', async () => {
+    expect(await passes('SNS-03', { 'deps/lib/lib.sln': '' })).toBe(false);
+    expect(await passes('SNS-03', { 'src/App.sln': '' })).toBe(true);
+    expect(await passes('SNS-04', { 'deps/lib/lib.csproj': '' })).toBe(false);
+  });
+
+  test('Make and autotools C projects earn type and test credit', async () => {
+    const c = { 'src/a.c': '', 'src/b.c': '', 'src/c.c': '' };
+    expect(await passes('SNS-03', { Makefile: 'all:', ...c })).toBe(true);
+    expect(await passes('SNS-01', { Makefile: 'all:\ncheck:\n\t./run', ...c })).toBe(true);
+    expect(await passes('SNS-01', { Makefile: 'all:', ...c })).toBe(false);
+    expect(await passes('SNS-01', { 'Makefile.am': 'TESTS = t1', 'configure.ac': '', ...c })).toBe(true);
+    // a Makefile used as a task runner in a JavaScript repo, even with a few native sources, is not a C repo
+    expect(await passes('SNS-03', { Makefile: 'test:\n\tnpm test', 'package.json': '{}', ...c })).toBe(false);
+    expect(await passes('SNS-01', { Makefile: 'test:\n\tpytest', 'pyproject.toml': '', ...c })).toBe(false);
+    // Python/Ruby/Node repositories whose manifest is not on the usual list, with native extensions
+    for (const manifest of [
+      'requirements.txt',
+      'requirements-dev.txt',
+      'Pipfile',
+      'setup.cfg',
+      'tox.ini',
+      'x.gemspec',
+      'Rakefile',
+      'deno.json',
+    ]) {
+      expect(
+        await passes('SNS-03', {
+          Makefile: 'test:\n\tpytest',
+          [manifest]: '',
+          'ext/a.c': '',
+          'ext/b.c': '',
+          'ext/c.c': '',
+        }),
+      ).toBe(false);
+      // tox.ini is itself pytest configuration for SNS-01, independent of the C detection
+      if (manifest === 'tox.ini') continue;
+      expect(
+        await passes('SNS-01', {
+          Makefile: 'test:\n\tpytest',
+          [manifest]: '',
+          'ext/a.c': '',
+          'ext/b.c': '',
+          'ext/c.c': '',
+        }),
+      ).toBe(false);
+    }
+    // no root manifest at all, but the code is mostly Python or JavaScript
+    const py = { 'pkg/a.py': '', 'pkg/b.py': '', 'pkg/c.py': '', 'pkg/d.py': '' };
+    expect(
+      await passes('SNS-03', {
+        Makefile: 'test:\n\tpytest',
+        'ext/a.c': '',
+        'ext/b.c': '',
+        'ext/c.c': '',
+        ...py,
+      }),
+    ).toBe(false);
+    expect(
+      await passes('SNS-03', {
+        'configure.ac': '',
+        'Makefile.am': '',
+        'ext/a.c': '',
+        'ext/b.c': '',
+        'ext/c.c': '',
+        ...py,
+      }),
+    ).toBe(false);
+    // Lua/jq style: C with a few scripts or tests in other languages still counts
+    expect(
+      await passes('SNS-03', {
+        Makefile: 'all:',
+        'a.c': '',
+        'b.c': '',
+        'c.c': '',
+        'd.c': '',
+        'tools/x.py': '',
+      }),
+    ).toBe(true);
+    // too few sources, and vendored sources
+    expect(await passes('SNS-03', { Makefile: 'all:', 'a.c': '' })).toBe(false);
+    expect(
+      await passes('SNS-03', { Makefile: 'all:', 'deps/x/a.c': '', 'deps/x/b.c': '', 'deps/x/c.c': '' }),
+    ).toBe(false);
+  });
+
+  test('.NET analyzers and a centrally declared test SDK earn credit', async () => {
+    const proj = { 'src/App.csproj': '<Project/>' };
+    expect(
+      await passes('SNS-02', { ...proj, '.editorconfig': 'dotnet_diagnostic.CA1062.severity = warning' }),
+    ).toBe(true);
+    expect(
+      await passes('SNS-02', { ...proj, '.editorconfig': 'dotnet_style_qualification_for_field = false' }),
+    ).toBe(false);
+    expect(
+      await passes('SNS-02', {
+        ...proj,
+        'Directory.Build.props': '<PackageReference Include="StyleCop.Analyzers" />',
+      }),
+    ).toBe(true);
+    expect(
+      await passes('SNS-02', {
+        ...proj,
+        'Directory.Build.props': '<EnableNETAnalyzers>true</EnableNETAnalyzers>',
+      }),
+    ).toBe(true);
+    expect(
+      await passes('SNS-02', {
+        ...proj,
+        'Directory.Build.props': '<TreatWarningsAsErrors>true</TreatWarningsAsErrors>',
+      }),
+    ).toBe(false);
+    // an .editorconfig with analyzer rules in a repository that is not .NET, or only in a vendored tree
+    expect(
+      await passes('SNS-02', {
+        'package.json': '{}',
+        '.editorconfig': 'dotnet_diagnostic.CA1062.severity = warning',
+      }),
+    ).toBe(false);
+    expect(
+      await passes('SNS-02', {
+        ...proj,
+        'deps/x/.editorconfig': 'dotnet_diagnostic.CA1062.severity = warning',
+      }),
+    ).toBe(false);
+    expect(
+      await passes('SNS-01', {
+        ...proj,
+        'tests/T.Tests/T.Tests.csproj': '<Project/>',
+        'Directory.Packages.props': '<PackageVersion Include="Microsoft.NET.Test.Sdk" Version="17" />',
+      }),
+    ).toBe(true);
+    expect(
+      await passes('SNS-01', {
+        ...proj,
+        'Directory.Packages.props': '<PackageVersion Include="Newtonsoft.Json" Version="13" />',
+      }),
+    ).toBe(false);
+    expect(
+      await passes('SNS-01', {
+        'package.json': '{}',
+        'Directory.Packages.props': '<PackageVersion Include="Microsoft.NET.Test.Sdk" />',
+      }),
+    ).toBe(false);
+  });
+
+  test('Ruby static type checkers earn SNS-03', async () => {
+    const gem = { Gemfile: 'source "https://rubygems.org"\n' };
+    expect(await passes('SNS-03', { ...gem, 'sorbet/config': '--dir=.' })).toBe(true);
+    expect(await passes('SNS-03', { ...gem, Steepfile: '' })).toBe(true);
+    expect(await passes('SNS-03', { Gemfile: 'gem "sorbet", group: :development' })).toBe(true);
+    expect(await passes('SNS-03', { Gemfile: 'gem "steep"' })).toBe(true);
+    expect(await passes('SNS-03', { ...gem, 'x.gemspec': "spec.add_development_dependency 'sorbet'" })).toBe(
+      true,
+    );
+    // runtime-only checks, comments, and non-Ruby repositories
+    expect(await passes('SNS-03', { Gemfile: 'gem "sorbet-runtime"' })).toBe(false);
+    expect(await passes('SNS-03', { Gemfile: '# gem "sorbet"' })).toBe(false);
+    expect(await passes('SNS-03', gem)).toBe(false);
+    expect(await passes('SNS-03', { 'package.json': '{}', 'sorbet/config': '' })).toBe(false);
+  });
+
+  test('C/C++ sensors ignore vendored dependency trees', async () => {
+    expect(
+      await passes('SNS-01', {
+        'CMakeLists.txt': 'project(x)',
+        'deps/hiredis/CMakeLists.txt': 'enable_testing()',
+      }),
+    ).toBe(false);
+    expect(await passes('SNS-04', { 'CMakeLists.txt': '', 'deps/jemalloc/.clang-format': '' })).toBe(false);
+    expect(await passes('SNS-04', { 'CMakeLists.txt': '', 'src/.clang-format': '' })).toBe(true);
   });
 
   test('SNS-05 counts Ruby *_test.rb and .NET *Tests.cs files', async () => {

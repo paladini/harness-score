@@ -10,6 +10,7 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { checkIsScored } from './score.js';
+import type { TeamGroupSummary } from './team-groups.js';
 import type { EnforcementInfo, Report } from './types.js';
 import { reportScopeIsComplete } from './verdict.js';
 
@@ -49,6 +50,8 @@ export interface TeamReport {
   kind: 'team';
   gate: Report['gate'];
   repos: TeamRepoSummary[];
+  /** Present only when a teams file was given (`--teams`). */
+  groups?: TeamGroupSummary[];
   summary: {
     repoCount: number;
     /** Repositories whose gated snapshot is complete; only these enter the aggregates. */

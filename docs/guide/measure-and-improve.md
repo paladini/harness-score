@@ -125,12 +125,43 @@ harness-score ./api ./web ./mobile            # explicit list
 harness-score --repos ~/work --md team.md     # markdown team report
 harness-score --repos ~/work --json           # aggregate JSON
 harness-score --repos ~/work --min-level 2    # exit 1 if any repo is below L2
+harness-score --repos ~/work --diff last-month.json   # what moved since a saved run
 ```
 
 Each repository keeps its own `.harness-score.json`, where it can also declare
-itself [report-only](#report-only). `--diff` and `--badge`
-describe one repository and are not available in team mode. An incomplete scan
-is listed but left out of the summary, and the run exits 2.
+itself [report-only](#report-only). `--badge` describes one repository and is
+not available in team mode. An incomplete scan is listed but left out of the
+summary, and the run exits 2.
+
+To see how the team moved, save a run with `--json > last-month.json`, then
+later pass it to `--diff`. The report lists which repositories improved or
+regressed (with the checks that now fail or were fixed), how the level spread
+shifted, and which fixes now reach more or fewer repositories. Repositories are
+matched by folder name; ones added or removed are listed. If the two runs used
+different `harness-score` versions, the report warns that part of the movement
+may come from the scoring model, not from your repositories.
+
+
+**Keep a history.** Add `--history <dir>` and each run saves `<dir>/YYYY-MM-DD.json`
+(plain files you own; a second run on the same day replaces that day's file). The
+next run compares itself with the latest earlier snapshot, so a weekly CI job
+gives you "what moved since last week" with no extra flag. Commit the folder, or
+keep it as a CI artifact. Snapshots contain repository paths, so think before committing them to a public repository. A snapshot that cannot be read or compared (corrupt, from an old version, or measured with another gate) is skipped with a warning and the run still saves today's snapshot.
+
+**Group repositories by team.** `--teams teams.json` reads
+`{"teams": {"Payments": ["api", "ledger"], "Web": ["site", "app"]}}` (folder names)
+and adds a per-team average, lowest level and level spread. Repositories listed
+nowhere appear under "Unassigned"; a name that was not scanned is flagged. A team list can also be written as `[{"name": "Payments", "repos": ["api"]}]` when the exact order of teams matters (a JSON object always lists numeric names such as `2024` first).
+
+**One page to share.** `--html report.html` writes a single self-contained page:
+level spread, teams, what moved since the baseline, the fixes that help the most
+repositories and, with `--history`, the average score over time. It has no scripts
+and loads nothing from the internet, so you can email it, attach it to a ticket or
+open it offline.
+
+```bash
+harness-score --repos ~/work --teams teams.json --history ./harness-history --html report.html
+```
 
 ### Tracking score over time {#diff-mode}
 
@@ -156,6 +187,22 @@ harness-score --diff baseline.json     # see what moved
 payload) and `--md` (adds a "Compared to baseline" section) too — this is
 what the GitHub Action uses to post "harness score moved from L2 to L3"
 comments on pull requests.
+
+## Generate the missing files {#init}
+
+```bash
+npx harness-score init            # preview: files, evidence, level before and after
+npx harness-score init --write    # create the files that do not exist yet
+npx harness-score init --force    # also overwrite existing files (explicit, never the default)
+```
+
+`init` goes from the score to the fix. It reads facts from the repository (`package.json` scripts and lockfile, `pyproject.toml`, `go.mod`, `Cargo.toml`, `Makefile` targets, linter configs, top-level directories, CI workflow names) and writes an `AGENTS.md` with the real commands, and a `.claude/settings.json` with a deny rule for force pushes (when `.git` exists), a deny rule for `.env` reads (when such files exist) and a feedback hook that runs the detected formatter or linter after each edit.
+
+For the tools a repository already uses, `init` writes that tool's file instead: `.cursor/hooks.json` with a lint feedback hook when `.cursor/` or `.cursorrules` exists, and `.codex/rules/default.rules` with a `forbidden` force-push rule when `.codex/` exists. Claude Code is the default when no tool is visible. Cursor gates need a script, so none is invented.
+
+Gemini CLI (`GEMINI.md` or `.gemini/`) gets `.gemini/settings.json` with an `AfterTool` lint hook, and GitHub Copilot (`.github/copilot-instructions.md` or `.github/hooks/`) gets `.github/hooks/lint-after-edit.json` with a `postToolUse` lint hook. Only a fast linter (eslint, ruff, rubocop, composer lint) is wired to run after every edit; compile-bound ones such as clippy or golangci-lint stay in the `AGENTS.md` checklist. Kiro is not written yet because its hook format is not confirmed.
+
+It is deterministic (no LLM, no network) and conservative: a file with nothing real to say is not generated, sections without detected facts are left out instead of padded, and the preview shows the score before and after, computed on the files it would write. Anything it cannot read from the repository (architecture, non-negotiables, scoped rules, skills) is listed as still needing a human. An existing file is never overwritten without `--force`, and symbolic links are never written through. To scan a directory literally named `init`, pass `./init`.
 
 ## The Cursor plugin {#the-cursor-plugin}
 
