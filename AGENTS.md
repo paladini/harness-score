@@ -11,6 +11,7 @@ own scanner and must stay at **L4** (`npm run scan`; CI gates it).
 
 - `packages/cli/` — the scanner (TypeScript, ESM). One file per dimension in
   `src/checks/`; the maturity model in `src/score.ts`.
+- `packages/cli/web/` — esbuild bundle of the same scanner for the browser page `docs/public/try/` (in-memory `fs`/`path` shims, GitHub fetcher). `npm run web:build`; `test/web.test.ts` keeps its reports identical to the CLI's. Do not fork scoring logic there.
 - `docs/` — the guide, in five locales (en, pt-BR, es, zh-CN, hi-IN).
   `docs/guide/measure-and-improve.md` is the check catalog.
 - `plugins/` — one directory per tool plus `shared/`, the single prose source

@@ -27,6 +27,8 @@ npx harness-score                 # one repository
 npx harness-score --repos ~/work  # every repository in a folder
 ```
 
+No terminal handy? **[Score any public GitHub repository in your browser](https://paladini.github.io/harness-score/try/)**. It runs the same scanner client-side and reads the repo straight from GitHub (so, unlike the CLI, that mode uses the network; there is no server, account or tracking).
+
 That's the whole setup. One command, and you get:
 
 - a **maturity level** from L0 to L4 and a 108-point breakdown across six dimensions,
