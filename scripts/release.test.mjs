@@ -213,3 +213,16 @@ test('formats versioned JSON through the repository-local Biome CLI without a sh
   assert.match(syncScript, /path\.join\(ROOT, 'node_modules', '@biomejs', 'biome', 'bin', 'biome'\)/);
   assert.doesNotMatch(syncScript, /shell:\s*process\.platform\s*===\s*'win32'/);
 });
+
+test('pre-commit hooks pin the released CLI version', () => {
+  const version = JSON.parse(
+    readFileSync(path.join(ROOT, 'packages', 'cli', 'package.json'), 'utf8'),
+  ).version;
+  const hooks = readFileSync(path.join(ROOT, '.pre-commit-hooks.yaml'), 'utf8');
+  assert.match(hooks, /- id: harness-score\n/);
+  assert.match(hooks, /- id: harness-score-gate\n/);
+  assert.match(hooks, new RegExp(`rev: v${version.replaceAll('.', '\\.')}`));
+  const pins = [...hooks.matchAll(/harness-score@(\d+\.\d+\.\d+)/g)].map((m) => m[1]);
+  assert.equal(pins.length, 2);
+  for (const pin of pins) assert.equal(pin, version);
+});
