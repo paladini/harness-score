@@ -18,6 +18,7 @@ import {
 import { computeDiff } from './diff.js';
 import { renderBadge } from './report/badge.js';
 import { renderMarkdown } from './report/markdown.js';
+import { renderSarif } from './report/sarif.js';
 import { renderTeamMarkdown, renderTeamTerminal } from './report/team.js';
 import { renderTerminal } from './report/terminal.js';
 import { buildReport, TOOL_VERSION } from './score.js';
@@ -41,6 +42,7 @@ Usage:
 Options:
   --json               Print the full report as JSON instead of the terminal view
   --md <file|->        Write a markdown report to <file> (or stdout with "-")
+  --sarif <file|->     Write a SARIF 2.1.0 report (GitHub Code Scanning) to <file> (or stdout with "-")
   --badge <file>       Write an SVG maturity badge to <file>
   --min-level <0-4>    Exit with code 1 when the gated score is below <n> (CI gate)
   --enforce-min-level  Apply --min-level even to repositories whose configuration sets
@@ -77,6 +79,7 @@ interface Args {
   repoDirs: string[];
   json: boolean;
   md: string | null;
+  sarif: string | null;
   badge: string | null;
   minLevel: number | null;
   enforceMinLevel: boolean;
@@ -95,6 +98,7 @@ function parseArgs(argv: string[]): Args {
     repoDirs: [],
     json: false,
     md: null,
+    sarif: null,
     badge: null,
     minLevel: null,
     enforceMinLevel: false,
@@ -134,6 +138,12 @@ function parseArgs(argv: string[]): Args {
       case '--md':
         args.md = argv[++i] ?? '-';
         break;
+      case '--sarif': {
+        const value = argv[++i];
+        if (!value) return fail('--sarif requires a file path or "-"');
+        args.sarif = value;
+        break;
+      }
       case '--badge': {
         const value = argv[++i];
         if (!value) return fail('--badge requires a file path');
@@ -282,6 +292,7 @@ function runTeam(args: Args): number {
   } else if (!args.quiet) {
     process.stdout.write(`${renderTeamTerminal(team)}\n`);
   }
+  if (args.sarif !== null) return fail('--sarif is not supported in team mode; run it per repository');
   if (args.md !== null) {
     const markdown = renderTeamMarkdown(team);
     if (args.md === '-') process.stdout.write(markdown);
@@ -379,6 +390,16 @@ function runSingle(args: Args): void {
     } else {
       fs.writeFileSync(args.md, markdown, 'utf8');
       if (!args.quiet) process.stderr.write(`markdown report written to ${args.md}\n`);
+    }
+  }
+
+  if (args.sarif !== null) {
+    const sarif = renderSarif(report);
+    if (args.sarif === '-') {
+      process.stdout.write(sarif);
+    } else {
+      fs.writeFileSync(args.sarif, sarif, 'utf8');
+      if (!args.quiet) process.stderr.write(`SARIF report written to ${args.sarif}\n`);
     }
   }
 
