@@ -125,12 +125,22 @@ harness-score ./api ./web ./mobile            # lista explícita
 harness-score --repos ~/work --md equipo.md   # informe del equipo en markdown
 harness-score --repos ~/work --json           # JSON agregado
 harness-score --repos ~/work --min-level 2    # sale con 1 si algún repo está por debajo de L2
+harness-score --repos ~/work --diff mes-pasado.json   # qué cambió desde una ejecución guardada
 ```
 
 Cada repositorio conserva su propio `.harness-score.json`, donde también puede
-declararse [solo de reporte](#report-only). `--diff` y `--badge`
-describen un solo repositorio y no están disponibles en modo equipo. Un escaneo
-incompleto aparece en la lista, queda fuera del resumen y la ejecución sale con 2.
+declararse [solo de reporte](#report-only). `--badge` describe un solo
+repositorio y no está disponible en modo equipo. Un escaneo incompleto aparece en
+la lista, queda fuera del resumen y la ejecución sale con 2.
+
+Para ver cómo evolucionó el equipo, guarda una ejecución con
+`--json > mes-pasado.json` y después pásala a `--diff`. El informe indica qué
+repositorios mejoraron o retrocedieron (con los checks que ahora fallan o se
+corrigieron), cómo cambió la distribución de niveles y qué correcciones alcanzan
+ahora a más o menos repositorios. Los repositorios se emparejan por nombre de
+carpeta; los añadidos o eliminados se listan. Si las dos ejecuciones usaron
+versiones distintas de `harness-score`, el informe avisa de que parte del cambio
+puede venir del modelo de puntuación y no de tus repositorios.
 
 ### Seguir puntuación en el tiempo {#diff-mode}
 
