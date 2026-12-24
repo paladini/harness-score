@@ -572,7 +572,7 @@ Claude Code/Codex：`PostToolUse`；Devin：`PostToolUse` 或 `Stop`；Copilot�
 ### Sensors & Feedback (20 pts)
 
 #### SNS-01 · Test runner configured — 6 pts {#sns-01}
-存在真实的测试脚本/配置（vitest、jest、pytest、go test、cargo test、
+存在真实的测试脚本/配置（vitest、jest、pytest、go test、cargo test、rspec/minitest、dotnet test、
 文件加载 `node:test` 时的 `node --test`、phpunit.xml、pest.php 等），或在 Composer 中声明的测试包
 （`phpunit/phpunit`、`pestphp/pest` 等）。
 对于根目录包含 `Cargo.toml` 的 Cargo 项目，`src/**/*.rs` 中由 `#[test]` 标记的
@@ -595,7 +595,7 @@ tsconfig（理想情况下 `strict: true`）、mypy/pyright/ty、phpstan/psalm�
 [第 4 章](./sensors-feedback#type-checking-the-free-sensor)。
 
 #### SNS-04 · Formatter configured — 3 pts {#sns-04}
-prettier/biome/oxfmt、black/ruff-format、gofmt/rustfmt、pint 或 php-cs-fixer
+prettier/biome/oxfmt、black/ruff-format、gofmt/rustfmt/dotnet format、rubocop、pint 或 php-cs-fixer
 （无配置文件时，`composer.json` 中的 `laravel/pint` 也算）。
 在 `build.gradle.kts` 中应用 Spotless 插件也可通过此检查。Gradle 传感器检查覆盖根项目以及通过字面量 `include(...)` 声明的子项目，包括用 `projectDir = file("...")` 映射的目录。检查可解析 `gradle/libs.versions.toml` 中的 `libs.plugins` 别名，以及 `testImplementation(...)` 所用的 JUnit 或 Kotlin Test 别名。
 **修复：** diff 中的格式噪音会掩盖审查中的真实错误。

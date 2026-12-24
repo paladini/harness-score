@@ -636,7 +636,7 @@ Leading shell `NAME=value` assignments and recognized output options such as
 ### Sensors & Feedback (20 pts)
 
 #### SNS-01 · Test runner configured — 6 pts {#sns-01}
-A real test script/config (vitest, jest, pytest, go test, cargo test,
+A real test script/config (vitest, jest, pytest, go test, cargo test, rspec/minitest, dotnet test,
 `node --test` when a file loads `node:test`, phpunit.xml, pest.php, …) or a declared Composer test package
 (`phpunit/phpunit`, `pestphp/pest`, …).
 For Cargo projects with a root `Cargo.toml`, Rust functions marked with `#[test]` in
@@ -660,7 +660,7 @@ An applied JVM or Android plugin in a Gradle Kotlin subproject also counts when 
 for free — [chapter 4](/guide/sensors-feedback#type-checking-the-free-sensor).
 
 #### SNS-04 · Formatter configured — 3 pts {#sns-04}
-prettier/biome/oxfmt, black/ruff-format, gofmt/rustfmt, pint, or php-cs-fixer
+prettier/biome/oxfmt, black/ruff-format, gofmt/rustfmt/dotnet format, rubocop, pint, or php-cs-fixer
 (including `laravel/pint` in `composer.json` when no config file exists).
 An applied Spotless plugin in `build.gradle.kts` also counts. Gradle sensor checks read the root build and subprojects declared with literal `include(...)` entries, including directories mapped with `projectDir = file("...")`. The checks resolve `libs.plugins` aliases and JUnit or Kotlin Test aliases used in `testImplementation(...)` from `gradle/libs.versions.toml`.
 **Fix:** formatting noise in diffs hides real mistakes from review.
