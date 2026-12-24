@@ -2156,6 +2156,66 @@ describe('sensor checks', () => {
     ).toBe(false);
   });
 
+  test('.NET analyzers and a centrally declared test SDK earn credit', async () => {
+    const proj = { 'src/App.csproj': '<Project/>' };
+    expect(
+      await passes('SNS-02', { ...proj, '.editorconfig': 'dotnet_diagnostic.CA1062.severity = warning' }),
+    ).toBe(true);
+    expect(
+      await passes('SNS-02', { ...proj, '.editorconfig': 'dotnet_style_qualification_for_field = false' }),
+    ).toBe(false);
+    expect(
+      await passes('SNS-02', {
+        ...proj,
+        'Directory.Build.props': '<PackageReference Include="StyleCop.Analyzers" />',
+      }),
+    ).toBe(true);
+    expect(
+      await passes('SNS-02', {
+        ...proj,
+        'Directory.Build.props': '<EnableNETAnalyzers>true</EnableNETAnalyzers>',
+      }),
+    ).toBe(true);
+    expect(
+      await passes('SNS-02', {
+        ...proj,
+        'Directory.Build.props': '<TreatWarningsAsErrors>true</TreatWarningsAsErrors>',
+      }),
+    ).toBe(false);
+    // an .editorconfig with analyzer rules in a repository that is not .NET, or only in a vendored tree
+    expect(
+      await passes('SNS-02', {
+        'package.json': '{}',
+        '.editorconfig': 'dotnet_diagnostic.CA1062.severity = warning',
+      }),
+    ).toBe(false);
+    expect(
+      await passes('SNS-02', {
+        ...proj,
+        'deps/x/.editorconfig': 'dotnet_diagnostic.CA1062.severity = warning',
+      }),
+    ).toBe(false);
+    expect(
+      await passes('SNS-01', {
+        ...proj,
+        'tests/T.Tests/T.Tests.csproj': '<Project/>',
+        'Directory.Packages.props': '<PackageVersion Include="Microsoft.NET.Test.Sdk" Version="17" />',
+      }),
+    ).toBe(true);
+    expect(
+      await passes('SNS-01', {
+        ...proj,
+        'Directory.Packages.props': '<PackageVersion Include="Newtonsoft.Json" Version="13" />',
+      }),
+    ).toBe(false);
+    expect(
+      await passes('SNS-01', {
+        'package.json': '{}',
+        'Directory.Packages.props': '<PackageVersion Include="Microsoft.NET.Test.Sdk" />',
+      }),
+    ).toBe(false);
+  });
+
   test('C/C++ sensors ignore vendored dependency trees', async () => {
     expect(
       await passes('SNS-01', {

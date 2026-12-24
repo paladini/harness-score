@@ -9,7 +9,7 @@ harness-score 只读取仓库中的文件，从不运行你的工具，因此当
 | Go | `*_test.go` | golangci-lint | compiler | `gofmt` (built in) |
 | Rust | `tests/`, `#[test]` | `clippy.toml` | compiler | `rustfmt` (built in) |
 | Java / Kotlin | Maven or Gradle test setup | Checkstyle, Gradle linters (detekt, ktlint) | compiler, Gradle type checkers | Spotless |
-| C# / .NET | `.csproj` with `Microsoft.NET.Test.Sdk` / MSTest.Sdk | not read yet | compiler | `dotnet format` (built in) |
+| C# / .NET | `Microsoft.NET.Test.Sdk` / MSTest.Sdk in a `.csproj` or `Directory.Packages.props` | Roslyn analyzers (StyleCop, Roslynator, SonarAnalyzer, `EnableNETAnalyzers`, `dotnet_diagnostic` rules) | compiler | `dotnet format` (built in) |
 | PHP | PHPUnit, Pest, Codeception, Behat | PHP_CodeSniffer, ECS, Rector | PHPStan, Larastan, Psalm | Pint, PHP-CS-Fixer |
 | Ruby | RSpec, Minitest, test-unit | RuboCop, Standard | not read yet | RuboCop, Standard |
 | Swift | SwiftPM `testTarget`, `.xctestplan`, `Tests/` | SwiftLint | compiler | swift-format, SwiftFormat |
@@ -36,4 +36,4 @@ CLI 需要 Node 18 或更高版本，没有运行时依赖。它在 Linux、macO
 
 ## 尚未覆盖
 
-只在 CI 命令中出现的 linter 和类型检查器、只有 Makefile 的 C 项目（没有 CMake 或 Meson）、在 `.editorconfig` 中配置的 .NET 分析器、Sorbet 等 Ruby 类型检查器，以及作为测试信号的 notebook（`.ipynb`）。如果有仓库应该得分却没有，请[提交 issue](https://github.com/paladini/harness-score/issues)。
+只在 CI 命令中出现的 linter 和类型检查器、Sorbet 等 Ruby 类型检查器，以及作为测试信号的 notebook（`.ipynb`）。如果有仓库应该得分却没有，请[提交 issue](https://github.com/paladini/harness-score/issues)。

@@ -9,7 +9,7 @@ harness-score आपकी रिपॉज़िटरी की फ़ाइल
 | Go | `*_test.go` | golangci-lint | compiler | `gofmt` (built in) |
 | Rust | `tests/`, `#[test]` | `clippy.toml` | compiler | `rustfmt` (built in) |
 | Java / Kotlin | Maven or Gradle test setup | Checkstyle, Gradle linters (detekt, ktlint) | compiler, Gradle type checkers | Spotless |
-| C# / .NET | `.csproj` with `Microsoft.NET.Test.Sdk` / MSTest.Sdk | not read yet | compiler | `dotnet format` (built in) |
+| C# / .NET | `Microsoft.NET.Test.Sdk` / MSTest.Sdk in a `.csproj` or `Directory.Packages.props` | Roslyn analyzers (StyleCop, Roslynator, SonarAnalyzer, `EnableNETAnalyzers`, `dotnet_diagnostic` rules) | compiler | `dotnet format` (built in) |
 | PHP | PHPUnit, Pest, Codeception, Behat | PHP_CodeSniffer, ECS, Rector | PHPStan, Larastan, Psalm | Pint, PHP-CS-Fixer |
 | Ruby | RSpec, Minitest, test-unit | RuboCop, Standard | not read yet | RuboCop, Standard |
 | Swift | SwiftPM `testTarget`, `.xctestplan`, `Tests/` | SwiftLint | compiler | swift-format, SwiftFormat |
@@ -36,4 +36,4 @@ CLI को Node 18 या नया चाहिए और इसमें क�
 
 ## अभी कवर नहीं
 
-ऐसे लिंटर और टाइप चेकर जिनका एकमात्र निशान CI कमांड है, सिर्फ़ Makefile वाले C प्रोजेक्ट (CMake या Meson के बिना), `.editorconfig` में कॉन्फ़िगर किए .NET एनालाइज़र, Sorbet जैसे Ruby टाइप चेकर, और टेस्ट सिग्नल के रूप में notebook (`.ipynb`)। जिस रिपॉज़िटरी को क्रेडिट मिलना चाहिए पर नहीं मिल रहा, उसके साथ [issue खोलें](https://github.com/paladini/harness-score/issues)।
+ऐसे लिंटर और टाइप चेकर जिनका एकमात्र निशान CI कमांड है, Sorbet जैसे Ruby टाइप चेकर, और टेस्ट सिग्नल के रूप में notebook (`.ipynb`)। जिस रिपॉज़िटरी को क्रेडिट मिलना चाहिए पर नहीं मिल रहा, उसके साथ [issue खोलें](https://github.com/paladini/harness-score/issues)।

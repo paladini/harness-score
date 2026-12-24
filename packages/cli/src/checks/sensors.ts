@@ -85,11 +85,41 @@ const RUBY_STYLE_GEMS = ['rubocop', 'rubocop-rails-omakase', 'standard'];
 const DOTNET_TEST_PROJECT_RE =
   /Include\s*=\s*["']Microsoft\.NET\.Test\.Sdk["']|\bSdk\s*=\s*["']MSTest\.Sdk[/"']/i;
 
+const DOTNET_PROPS_RE = /(^|\/)(Directory\.(Build|Packages)\.(props|targets)|Packages\.props)$/i;
+const DOTNET_ANALYZER_RE =
+  /StyleCop\.Analyzers|Roslynator|SonarAnalyzer|Meziantou\.Analyzer|Microsoft\.CodeAnalysis\.(NetAnalyzers|Analyzers)|\bEnableNETAnalyzers\b|\bAnalysisMode\b|\bAnalysisLevel\b|\bEnforceCodeStyleInBuild\b/;
+const DOTNET_EDITORCONFIG_RULE_RE =
+  /^\s*(dotnet_diagnostic\.|dotnet_analyzer_diagnostic\.|dotnet_code_quality)/m;
+
+/** Roslyn analyzers: packages or properties in MSBuild files, or rule severities in `.editorconfig` / `.globalconfig`. */
+export function dotnetAnalyzerEvidence(ctx: ScanContext): string | null {
+  if (own(ctx.matching(/\.(cs|vb)proj$/)).length === 0) return null;
+  const msbuild = own(ctx.matching(/(\.(cs|vb)proj|\.props|\.targets)$/)).find(
+    (path) =>
+      (path.endsWith('proj') || DOTNET_PROPS_RE.test(path)) && DOTNET_ANALYZER_RE.test(ctx.read(path) ?? ''),
+  );
+  if (msbuild) return `.NET analyzers configured in ${msbuild}`;
+  const config = own(ctx.matching(/(^|\/)(\.editorconfig|\.globalconfig|[^/]+\.globalconfig)$/)).find(
+    (path) => DOTNET_EDITORCONFIG_RULE_RE.test(ctx.read(path) ?? ''),
+  );
+  return config ? `.NET analyzer rule severities in ${config}` : null;
+}
+
+/** A test SDK declared once for all projects (central package management or Directory.Build.props). */
+function dotnetCentralTestSdk(ctx: ScanContext): string | null {
+  if (own(ctx.matching(/\.(cs|vb)proj$/)).length === 0) return null;
+  const props = own(ctx.matching(/\.(props|targets)$/)).find(
+    (path) =>
+      DOTNET_PROPS_RE.test(path) && /Microsoft\.NET\.Test\.Sdk|MSTest\.Sdk/.test(ctx.read(path) ?? ''),
+  );
+  return props ? `.NET test SDK declared in ${props} (dotnet test)` : null;
+}
+
 function dotnetTestEvidence(ctx: ScanContext): string | null {
   const project = own(ctx.matching(/\.csproj$/)).find((path) =>
     DOTNET_TEST_PROJECT_RE.test((ctx.read(path) ?? '').replace(/<!--[\s\S]*?(?:-->|$)/g, '')),
   );
-  return project ? `.NET test project ${project} (dotnet test)` : null;
+  return project ? `.NET test project ${project} (dotnet test)` : dotnetCentralTestSdk(ctx);
 }
 
 const TEST_FILE_RE =
@@ -277,6 +307,8 @@ export const sensorChecks: Check[] = [
       if (pyprojectHas(ctx, '[tool.ruff')) configs.push('pyproject.toml [tool.ruff]');
       const rubyLinter = gemfileGem(ctx, RUBY_STYLE_GEMS);
       if (rubyLinter) configs.push(`${rubyLinter} in Gemfile`);
+      const dotnetLinter = dotnetAnalyzerEvidence(ctx);
+      if (dotnetLinter) configs.push(dotnetLinter);
       const gradleLinter = gradleKotlinEvidence(ctx, 'lint');
       if (gradleLinter) configs.push(gradleLinter);
       for (const pkg of ['squizlabs/php_codesniffer', 'symplify/easy-coding-standard', 'rector/rector']) {

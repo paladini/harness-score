@@ -9,7 +9,7 @@ harness-score lee los archivos del repositorio y nunca ejecuta tus herramientas,
 | Go | `*_test.go` | golangci-lint | compiler | `gofmt` (built in) |
 | Rust | `tests/`, `#[test]` | `clippy.toml` | compiler | `rustfmt` (built in) |
 | Java / Kotlin | Maven or Gradle test setup | Checkstyle, Gradle linters (detekt, ktlint) | compiler, Gradle type checkers | Spotless |
-| C# / .NET | `.csproj` with `Microsoft.NET.Test.Sdk` / MSTest.Sdk | not read yet | compiler | `dotnet format` (built in) |
+| C# / .NET | `Microsoft.NET.Test.Sdk` / MSTest.Sdk in a `.csproj` or `Directory.Packages.props` | Roslyn analyzers (StyleCop, Roslynator, SonarAnalyzer, `EnableNETAnalyzers`, `dotnet_diagnostic` rules) | compiler | `dotnet format` (built in) |
 | PHP | PHPUnit, Pest, Codeception, Behat | PHP_CodeSniffer, ECS, Rector | PHPStan, Larastan, Psalm | Pint, PHP-CS-Fixer |
 | Ruby | RSpec, Minitest, test-unit | RuboCop, Standard | not read yet | RuboCop, Standard |
 | Swift | SwiftPM `testTarget`, `.xctestplan`, `Tests/` | SwiftLint | compiler | swift-format, SwiftFormat |
@@ -36,4 +36,4 @@ La CLI necesita Node 18 o superior y no tiene dependencias en tiempo de ejecuci�
 
 ## Aún no cubierto
 
-Linters y verificadores de tipos que solo aparecen en un comando de CI, proyectos C solo con Makefile (sin CMake ni Meson), analizadores .NET configurados en `.editorconfig`, verificadores de tipos de Ruby como Sorbet y notebooks (`.ipynb`) como señal de test. [Abre una issue](https://github.com/paladini/harness-score/issues) con un repositorio que debería tener crédito y no lo tiene.
+Linters y verificadores de tipos que solo aparecen en un comando de CI, verificadores de tipos de Ruby como Sorbet y notebooks (`.ipynb`) como señal de test. [Abre una issue](https://github.com/paladini/harness-score/issues) con un repositorio que debería tener crédito y no lo tiene.
