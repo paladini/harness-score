@@ -59,11 +59,7 @@ export interface ScanDiagnostic {
 
 /** Machine-readable reason why a scan could not be completed. */
 export type ScanIncompleteReasonCode =
-  | 'file-count-limit'
-  | 'depth-limit'
-  | 'unreadable-directory'
-  | 'unreadable-path'
-  | 'outside-root-symlink';
+  'file-count-limit' | 'depth-limit' | 'unreadable-directory' | 'unreadable-path' | 'outside-root-symlink';
 
 /** Details of an incomplete filesystem scan. */
 export interface ScanIncompleteReason {
