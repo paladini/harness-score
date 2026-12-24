@@ -61,8 +61,33 @@ function phpstanConfigEvidence(ctx: ScanContext): string | null {
   return levelMatch ? `${path} (level: ${levelMatch[1]})` : path;
 }
 
+/** First of `names` declared with `gem "name"` in the root Gemfile (commented-out declarations do not count). */
+function gemfileGem(ctx: ScanContext, names: string[]): string | null {
+  // An unclosed block comment runs to the end of the file.
+  const content = (ctx.read('Gemfile') ?? '').replace(/^=begin\b[\s\S]*?(?:^=end\b|(?![\s\S]))/gm, '');
+  // [ \t]*, not \s*: crossing newlines makes a long run of blank lines quadratic.
+  return names.find((name) => new RegExp(`^[ \\t]*gem[\\s(]+['"]${name}['"]`, 'm').test(content)) ?? null;
+}
+
+const RUBY_TEST_GEMS = ['rspec', 'rspec-rails', 'rspec-core', 'minitest', 'test-unit'];
+/** RuboCop is both a linter and a formatter; Standard wraps it with a fixed config. */
+const RUBY_STYLE_GEMS = ['rubocop', 'rubocop-rails-omakase', 'standard'];
+
+/** A test project references Microsoft.NET.Test.Sdk or uses the MSTest.Sdk project SDK. */
+const DOTNET_TEST_PROJECT_RE =
+  /Include\s*=\s*["']Microsoft\.NET\.Test\.Sdk["']|\bSdk\s*=\s*["']MSTest\.Sdk[/"']/i;
+
+function dotnetTestEvidence(ctx: ScanContext): string | null {
+  const project = ctx
+    .matching(/\.csproj$/)
+    .find((path) =>
+      DOTNET_TEST_PROJECT_RE.test((ctx.read(path) ?? '').replace(/<!--[\s\S]*?(?:-->|$)/g, '')),
+    );
+  return project ? `.NET test project ${project} (dotnet test)` : null;
+}
+
 const TEST_FILE_RE =
-  /(\.(test|spec)\.[jt]sx?$)|(_test\.go$)|((^|\/)test_[^/]+\.py$)|([^/]+_test\.py$)|(Test\.java$)|(_spec\.rb$)|((^|\/)tests?\/[^/]+)/;
+  /(\.(test|spec)\.[jt]sx?$)|(_test\.go$)|(_test\.rb$)|(Tests?\.cs$)|((^|\/)test_[^/]+\.py$)|([^/]+_test\.py$)|(Test\.java$)|(_spec\.rb$)|((^|\/)tests?\/[^/]+)/;
 
 const JS_SOURCE_EXT = '(?:js|mjs|cjs|ts|mts|cts|jsx|tsx)';
 
@@ -194,6 +219,11 @@ export const sensorChecks: Check[] = [
         if (ctx.has(f)) evidence.push(f);
       }
       if (ctx.has('tests/Pest.php')) evidence.push('tests/Pest.php');
+      if (ctx.has('.rspec')) evidence.push('.rspec');
+      const rubyTestGem = gemfileGem(ctx, RUBY_TEST_GEMS);
+      if (rubyTestGem) evidence.push(`${rubyTestGem} in Gemfile`);
+      const dotnetTest = dotnetTestEvidence(ctx);
+      if (dotnetTest) evidence.push(dotnetTest);
       const nodeBuiltin = nodeBuiltinTestEvidence(ctx);
       if (nodeBuiltin) evidence.push(nodeBuiltin);
       for (const runner of ['phpunit/phpunit', 'pestphp/pest', 'codeception/codeception', 'behat/behat']) {
@@ -237,6 +267,8 @@ export const sensorChecks: Check[] = [
         ...ctx.matching(/(^|\/)rector\.php$/),
       ];
       if (pyprojectHas(ctx, '[tool.ruff')) configs.push('pyproject.toml [tool.ruff]');
+      const rubyLinter = gemfileGem(ctx, RUBY_STYLE_GEMS);
+      if (rubyLinter) configs.push(`${rubyLinter} in Gemfile`);
       const gradleLinter = gradleKotlinEvidence(ctx, 'lint');
       if (gradleLinter) configs.push(gradleLinter);
       for (const pkg of ['squizlabs/php_codesniffer', 'symplify/easy-coding-standard', 'rector/rector']) {
@@ -325,6 +357,15 @@ export const sensorChecks: Check[] = [
       if (pyprojectHas(ctx, '[tool.black') || pyprojectHas(ctx, '[tool.ruff')) {
         evidence.push('python formatter via pyproject.toml');
       }
+      if (ctx.matching(/(^|\/)\.?ruff\.toml$/).length > 0)
+        evidence.push('ruff configuration (formats + lints)');
+      if (ctx.matching(/(^|\/)\.rubocop\.yml$/).length > 0) {
+        evidence.push('rubocop configuration (formats + lints)');
+      }
+      const rubyFormatter = gemfileGem(ctx, RUBY_STYLE_GEMS);
+      if (rubyFormatter) evidence.push(`${rubyFormatter} in Gemfile`);
+      // Not the `dotnet` ecosystem: a solution can hold only C++ or F#, which dotnet format does not support.
+      if (ctx.matching(/\.(cs|vb)proj$/).length > 0) evidence.push('dotnet format (built into .NET SDK)');
       if (ecosystems.includes('go')) evidence.push('gofmt (built into Go toolchain)');
       if (ecosystems.includes('rust')) evidence.push('rustfmt (built into Rust toolchain)');
       if (

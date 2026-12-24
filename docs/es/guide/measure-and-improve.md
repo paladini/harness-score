@@ -631,7 +631,7 @@ Los prefijos de shell `NOMBRE=valor` y las opciones de salida reconocidas, como
 ### Sensors & Feedback (20 pts)
 
 #### SNS-01 · Test runner configured — 6 pts {#sns-01}
-A real test script/config (vitest, jest, pytest, go test, cargo test,
+A real test script/config (vitest, jest, pytest, go test, cargo test, rspec/minitest, dotnet test,
 `node --test` when a file loads `node:test`, phpunit.xml, pest.php, …) or a declared Composer test package
 (`phpunit/phpunit`, `pestphp/pest`, …).
 En proyectos Cargo con un `Cargo.toml` en la raíz, las funciones Rust marcadas con
@@ -656,7 +656,7 @@ Un plugin aplicado de JVM o Android en un subproyecto de Gradle Kotlin también 
 for free — [capítulo 4](./sensors-feedback#type-checking-the-free-sensor).
 
 #### SNS-04 · Formatter configured — 3 pts {#sns-04}
-prettier/biome/oxfmt, black/ruff-format, gofmt/rustfmt, pint, or php-cs-fixer
+prettier/biome/oxfmt, black/ruff-format, gofmt/rustfmt/dotnet format, rubocop, pint, or php-cs-fixer
 (including `laravel/pint` in `composer.json` when no config file exists).
 También cuenta el plugin Spotless aplicado en `build.gradle.kts`. Las comprobaciones de Gradle leen el proyecto raíz y los subproyectos declarados mediante `include(...)` literales, incluidos los directorios asignados mediante `projectDir = file("...")`. Las comprobaciones resuelven los alias `libs.plugins` y los alias de JUnit o Kotlin Test usados en `testImplementation(...)` a partir de `gradle/libs.versions.toml`.
 **Corrección:** formatting noise in diffs hides real mistakes from review.

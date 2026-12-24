@@ -633,7 +633,7 @@ não são tratados como scripts de entrada.
 ### Sensors & Feedback (20 pts)
 
 #### SNS-01 · Test runner configured — 6 pts {#sns-01}
-A real test script/config (vitest, jest, pytest, go test, cargo test,
+A real test script/config (vitest, jest, pytest, go test, cargo test, rspec/minitest, dotnet test,
 `node --test` when a file loads `node:test`, phpunit.xml, pest.php, …) or a declared Composer test package
 (`phpunit/phpunit`, `pestphp/pest`, …).
 Em projetos Cargo com um `Cargo.toml` na raiz, funções Rust marcadas com `#[test]`
@@ -658,7 +658,7 @@ Um plugin JVM ou Android aplicado em um subprojeto Gradle Kotlin também conta q
 for free — [capítulo 4](./sensors-feedback#type-checking-the-free-sensor).
 
 #### SNS-04 · Formatter configured — 3 pts {#sns-04}
-prettier/biome/oxfmt, black/ruff-format, gofmt/rustfmt, pint, or php-cs-fixer
+prettier/biome/oxfmt, black/ruff-format, gofmt/rustfmt/dotnet format, rubocop, pint, or php-cs-fixer
 (including `laravel/pint` in `composer.json` when no config file exists).
 O plugin Spotless aplicado em `build.gradle.kts` também conta. Os checks de sensores do Gradle leem o build da raiz e os subprojetos declarados em `include(...)` literais, incluindo diretórios mapeados com `projectDir = file("...")`. Os checks resolvem aliases `libs.plugins` e aliases de JUnit ou Kotlin Test usados em `testImplementation(...)` a partir de `gradle/libs.versions.toml`.
 **Correção:** formatting noise in diffs hides real mistakes from review.
