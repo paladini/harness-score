@@ -1,6 +1,7 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { ALL_CHECKS } from './checks/index.js';
+import { ALL_MODEL_CHECK_IDS, type ModelId } from './model/index.js';
 
 /** Snapshot used to decide whether a maturity gate passes. */
 export type GateMode = 'maturity' | 'effective';
@@ -42,6 +43,8 @@ export interface HarnessScoreConfig {
   rules: Record<string, Severity>;
   /** When true, a level below `--min-level` is reported but does not fail the run. */
   reportOnly?: boolean;
+  /** Scoring model; absent means model 1. */
+  model?: ModelId;
 }
 
 /** Configuration after defaults and command-line overrides have been applied. */
@@ -59,6 +62,8 @@ export interface ResolvedScanConfig {
   rules: Record<string, Severity>;
   /** The configuration in use declares `reportOnly: true`. */
   reportOnly?: boolean;
+  /** Scoring model in use; absent means model 1. */
+  model?: ModelId;
   /** The caller enforces `--min-level` even when the configuration declares `reportOnly`. */
   enforceMinLevel?: boolean;
 }
@@ -89,11 +94,21 @@ export const PRESET_REGISTRY: Record<string, Record<string, Severity>> = {
   ),
 };
 
-const ALLOWED_TOP_KEYS = new Set(['scan', 'scopes', 'extraRoots', 'gate', 'extends', 'rules', 'reportOnly']);
+const ALLOWED_TOP_KEYS = new Set([
+  'scan',
+  'scopes',
+  'extraRoots',
+  'gate',
+  'extends',
+  'rules',
+  'reportOnly',
+  'model',
+]);
 const ALLOWED_SCOPE_KEYS = new Set(['user', 'system']);
 const ALLOWED_SCAN_KEYS = new Set(['includePaths']);
 const VALID_SEVERITIES = new Set(['off', 'error']);
-const CHECK_IDS = new Set(ALL_CHECKS.map((c) => c.id));
+/** Ids from every scoring model, so a shared config can name model 2 checks while model 1 stays the default. */
+const CHECK_IDS = ALL_MODEL_CHECK_IDS;
 
 /**
  * Checks that detect actively leaked/exposed credentials — never eligible for
@@ -112,6 +127,8 @@ export interface CliConfigOverrides {
   gate?: GateMode | null;
   /** Enforce the minimum level even when the configuration declares `reportOnly`. */
   enforceMinLevel?: boolean;
+  /** Scoring model from `--model`; wins over the configuration file. */
+  model?: ModelId | null;
 }
 
 function configError(message: string): never {
@@ -121,6 +138,11 @@ function configError(message: string): never {
 function parseGate(value: unknown, source: string): GateMode {
   if (value === 'maturity' || value === 'effective') return value;
   configError(`${source}: gate must be "maturity" or "effective"`);
+}
+
+function parseModel(value: unknown, source: string): ModelId {
+  if (value === 1 || value === 2) return value;
+  configError(`${source}: model must be 1 or 2`);
 }
 
 function parseReportOnly(value: unknown, source: string): boolean {
@@ -285,6 +307,7 @@ export function parseConfigObject(raw: unknown, source: string): HarnessScoreCon
     extends: parseExtends(obj.extends, source),
     rules: parseRules(obj.rules, source),
     ...(obj.reportOnly !== undefined && { reportOnly: parseReportOnly(obj.reportOnly, source) }),
+    ...(obj.model !== undefined && { model: parseModel(obj.model, source) }),
   };
 }
 
@@ -390,8 +413,11 @@ export function resolveScanConfig(repoRoot: string, overrides: CliConfigOverride
     if (!effectiveScopes.includes(extra.id)) effectiveScopes.push(extra.id);
   }
 
+  const model = overrides.model ?? base.model;
+
   return {
     scan: base.scan,
+    ...(model === 2 && { model }),
     scopes: { user, system },
     extraRoots: base.extraRoots,
     gate,

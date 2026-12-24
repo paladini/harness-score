@@ -1,15 +1,17 @@
-import { ALL_CHECKS } from './checks/index.js';
 import type { ResolvedScanConfig, ResolvedSeverity } from './config.js';
 import { resolveSeverities } from './config.js';
 import { buildConflictReport } from './conflicts/detect.js';
 import { buildOverlays } from './harness/global-paths.js';
 import { detectHarnesses } from './harness/index.js';
+import { type ModelId, modelChecks, modelDimensions } from './model/index.js';
 import { buildReferenceReport } from './references/report.js';
 import { createScanContext } from './scan.js';
 import type {
+  Check,
   CheckOutcome,
   CheckResult,
   DimensionId,
+  DimensionInfo,
   DimensionScore,
   LevelInfo,
   Report,
@@ -18,7 +20,6 @@ import type {
   ScanVerdict,
   ScoreSnapshot,
 } from './types.js';
-import { DIMENSIONS } from './types.js';
 
 /** Base URL for check documentation links in reports. */
 export const DOCS_BASE_URL = 'https://paladini.github.io/harness-score/guide/measure-and-improve';
@@ -33,8 +34,12 @@ export function checkIsScored(check: { severity: string; applicable?: boolean })
   return check.severity !== 'off' && check.applicable !== false;
 }
 
-function runChecks(ctx: ScanContext, severities: Map<string, ResolvedSeverity>): CheckResult[] {
-  return ALL_CHECKS.map((check) => {
+function runChecks(
+  ctx: ScanContext,
+  severities: Map<string, ResolvedSeverity>,
+  catalog: Check[],
+): CheckResult[] {
+  return catalog.map((check) => {
     let outcome: CheckOutcome;
     try {
       outcome = check.run(ctx);
@@ -60,8 +65,8 @@ function runChecks(ctx: ScanContext, severities: Map<string, ResolvedSeverity>):
 }
 
 /** Checks with severity 'off' or applicable false are excluded from both the numerator and denominator — structurally removed, never scored as failing. */
-function scoreDimensions(checks: CheckResult[]): DimensionScore[] {
-  return DIMENSIONS.map((dim) => {
+function scoreDimensions(checks: CheckResult[], dimensions: DimensionInfo[]): DimensionScore[] {
+  return dimensions.map((dim) => {
     const own = checks.filter((c) => c.dimension === dim.id);
     const scored = own.filter((c) => checkIsScored(c));
     const earned = scored.reduce((sum, c) => sum + c.earned, 0);
@@ -147,9 +152,13 @@ function computeLevel(dimensions: DimensionScore[], totalPercent: number): Level
   return { index, name: LEVEL_NAMES[index]!, nextLevelGaps: gaps, capped, capReason };
 }
 
-function buildSnapshot(ctx: ScanContext, severities: Map<string, ResolvedSeverity>): ScoreSnapshot {
-  const checks = runChecks(ctx, severities);
-  const dimensions = scoreDimensions(checks);
+function buildSnapshot(
+  ctx: ScanContext,
+  severities: Map<string, ResolvedSeverity>,
+  model: ModelId,
+): ScoreSnapshot {
+  const checks = runChecks(ctx, severities, modelChecks(model));
+  const dimensions = scoreDimensions(checks, modelDimensions(model));
   const scored = checks.filter((c) => checkIsScored(c));
   const earned = scored.reduce((sum, c) => sum + c.earned, 0);
   const max = scored.reduce((sum, c) => sum + c.points, 0);
@@ -189,6 +198,8 @@ export interface ReportOptions {
   references?: boolean;
   /** Also compare the always-on instruction files for contradictions (informational, not scored). */
   conflicts?: boolean;
+  /** Scoring model; defaults to the configuration's, then to 1. */
+  model?: ModelId;
 }
 
 /** Build a report from prepared repository and effective scan contexts. */
@@ -199,11 +210,12 @@ export function buildReportFromContext(
   resolvedRoots: Report['resolvedRoots'],
   options: ReportOptions = {},
 ): Report {
+  const model: ModelId = options.model ?? config.model ?? 1;
   const severities = resolveSeverities(config);
-  const maturity = buildSnapshot(maturityCtx, severities);
+  const maturity = buildSnapshot(maturityCtx, severities, model);
   let effective = maturity;
   if (effectiveCtx !== maturityCtx) {
-    const effSnapshot = buildSnapshot(effectiveCtx, severities);
+    const effSnapshot = buildSnapshot(effectiveCtx, severities, model);
     if (!snapshotsEqual(maturity, effSnapshot)) {
       effective = effSnapshot;
     }
@@ -217,6 +229,7 @@ export function buildReportFromContext(
 
   const report: Report = {
     tool: { name: 'harness-score', version: TOOL_VERSION },
+    ...(model === 2 && { model: 2 as const }),
     root: maturityCtx.root,
     truncated: maturityVerdict.status === 'incomplete' || effectiveVerdict.status === 'incomplete',
     verdicts: { maturity: maturityVerdict, effective: effectiveVerdict },

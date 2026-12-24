@@ -1,3 +1,4 @@
+import { assertSameModel } from './model/index.js';
 import type { DimensionId, Report } from './types.js';
 import { reportScopeIsComplete } from './verdict.js';
 
@@ -69,6 +70,7 @@ function catalogShape(checks: Array<{ id: string; points: number }>): string {
  * regression or improvement in the scanned repository.
  */
 export function computeDiff(baseline: Report, current: Report): ReportDiff {
+  assertSameModel(baseline, current);
   if (!reportScopeIsComplete(baseline, 'maturity') || !reportScopeIsComplete(current, 'maturity')) {
     throw new Error('Cannot compare incomplete maturity reports.');
   }

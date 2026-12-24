@@ -1,5 +1,6 @@
 import type { ReportDiff } from '../diff.js';
 import { toolDisplayName } from '../harness/registry.js';
+import { modelLabel } from '../model/index.js';
 import { label, referenceOverview } from '../references/format.js';
 import { checkIsScored } from '../score.js';
 import type { CheckResult, ConflictReport, ReferenceReport, Report } from '../types.js';
@@ -207,6 +208,11 @@ export function renderTerminal(report: Report, diff?: ReportDiff | null): string
   const showEffective = hasEffectiveScope(report) || effectiveDiffers(report);
   lines.push('');
   lines.push(bold(`  harness-score v${report.tool.version}`) + dim(`  ${report.root}`));
+  if (report.model === 2) {
+    lines.push(
+      yellow(`  ${WARN} ${modelLabel(2)}: scores are not comparable with model 1 or earlier reports`),
+    );
+  }
   lines.push('');
   if (!maturityComplete) {
     lines.push(

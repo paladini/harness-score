@@ -22,6 +22,7 @@ const guideItemsEn: SidebarItem[] = [
   { text: '9 · Metrics & Codes', link: '/guide/metrics-and-codes' },
   { text: '10 · Supported stacks', link: '/guide/supported-stacks' },
   { text: '11 · References', link: '/guide/references' },
+  { text: '12 · Scoring model 2 (experimental)', link: '/guide/scoring-model-2' },
 ];
 
 const guideItemsPt: SidebarItem[] = [
@@ -36,6 +37,7 @@ const guideItemsPt: SidebarItem[] = [
   { text: '9 · Métricas e códigos', link: '/guide/metrics-and-codes' },
   { text: '10 · Stacks suportadas', link: '/guide/supported-stacks' },
   { text: '11 · Referências', link: '/guide/references' },
+  { text: '12 · Modelo de pontuação 2 (experimental)', link: '/guide/scoring-model-2' },
 ];
 
 const guideItemsEs: SidebarItem[] = [
@@ -50,6 +52,7 @@ const guideItemsEs: SidebarItem[] = [
   { text: '9 · Métricas y códigos', link: '/guide/metrics-and-codes' },
   { text: '10 · Stacks compatibles', link: '/guide/supported-stacks' },
   { text: '11 · Referencias', link: '/guide/references' },
+  { text: '12 · Modelo de puntuación 2 (experimental)', link: '/guide/scoring-model-2' },
 ];
 
 const guideItemsZh: SidebarItem[] = [
@@ -64,6 +67,7 @@ const guideItemsZh: SidebarItem[] = [
   { text: '9 · 指标与代码', link: '/guide/metrics-and-codes' },
   { text: '10 · 支持的技术栈', link: '/guide/supported-stacks' },
   { text: '11 · 参考资料', link: '/guide/references' },
+  { text: '12 · 评分模型 2（实验性）', link: '/guide/scoring-model-2' },
 ];
 
 const guideItemsHi: SidebarItem[] = [
@@ -78,6 +82,7 @@ const guideItemsHi: SidebarItem[] = [
   { text: '9 · Metrics & Codes', link: '/guide/metrics-and-codes' },
   { text: '10 · समर्थित स्टैक', link: '/guide/supported-stacks' },
   { text: '11 · संदर्भ', link: '/guide/references' },
+  { text: '12 · स्कोरिंग मॉडल 2 (प्रायोगिक)', link: '/guide/scoring-model-2' },
 ];
 
 const sharedTheme = {
