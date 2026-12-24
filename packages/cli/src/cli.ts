@@ -23,6 +23,7 @@ import { renderTerminal } from './report/terminal.js';
 import { buildReport, TOOL_VERSION } from './score.js';
 import { buildTeamReport, discoverRepositories, type TeamReport } from './team.js';
 import { computeTeamDiff, looksLikeTeamReport, type TeamDiff } from './team-diff.js';
+import { groupTeamReport, readTeamsFile } from './team-groups.js';
 import { earlierSnapshots, saveSnapshot } from './team-history.js';
 import type { Report } from './types.js';
 import {
@@ -50,6 +51,7 @@ Options:
   --diff <file>        Compare against a baseline report (a previous --json output). In team mode
                        the baseline is a previous team --json output: shows which repositories
                        improved or regressed and which fixes now reach fewer repositories
+  --teams <file>       Team mode: group repositories by team from {"teams": {"Name": ["repo", ...]}}
   --history <dir>      Team mode: save this run as <dir>/<YYYY-MM-DD>.json (plain files you own) and,
                        without --diff, compare with the latest earlier snapshot in <dir>
   --config <file>      Load scan configuration from a JSON file
@@ -93,6 +95,7 @@ interface Args {
   gate: GateMode | null;
   references: boolean;
   history: string | null;
+  teams: string | null;
 }
 
 function parseArgs(argv: string[]): Args {
@@ -112,6 +115,7 @@ function parseArgs(argv: string[]): Args {
     gate: null,
     references: false,
     history: null,
+    teams: null,
   };
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i]!;
@@ -158,6 +162,12 @@ function parseArgs(argv: string[]): Args {
         const value = argv[++i];
         if (!value) return fail('--diff requires a path to a baseline JSON report');
         args.diff = value;
+        break;
+      }
+      case '--teams': {
+        const value = argv[++i];
+        if (!value) return fail('--teams requires a JSON file');
+        args.teams = value;
         break;
       }
       case '--history': {
@@ -296,6 +306,13 @@ function runTeam(args: Args): number {
     team = buildTeamReport(entries);
   } catch (error) {
     fail(String(error).replace(/^Error: /, ''));
+  }
+  if (args.teams !== null) {
+    try {
+      team.groups = groupTeamReport(team, readTeamsFile(args.teams));
+    } catch (error) {
+      fail(`--teams: ${String(error).replace(/^Error: /, '')}`);
+    }
   }
   const readBaseline = (file: string): TeamReport => {
     let parsed: unknown;

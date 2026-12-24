@@ -150,6 +150,12 @@ el snapshot anterior más reciente, así que un job semanal en CI te da "qué ca
 desde la semana pasada" sin ninguna opción extra. Versiona la carpeta o guárdala
 como artefacto de CI. Los snapshots contienen rutas de repositorios; piénsalo antes de versionarlos en un repositorio público. Un snapshot ilegible o no comparable (corrupto, de una versión antigua o medido con otro gate) se omite con un aviso y la ejecución igualmente guarda el snapshot de hoy.
 
+**Agrupa repositorios por equipo.** `--teams equipos.json` lee
+`{"teams": {"Pagos": ["api", "ledger"], "Web": ["site", "app"]}}` (nombres de
+carpeta) y añade promedio, nivel más bajo y distribución de niveles por equipo.
+Los repositorios que no aparecen en ningún equipo van a "Unassigned"; un nombre
+que no se escaneó se señala.
+
 ### Seguir puntuación en el tiempo {#diff-mode}
 
 `--diff <file>` compara el scan actual contra reporte baseline guardado de

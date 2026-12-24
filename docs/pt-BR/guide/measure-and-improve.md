@@ -150,6 +150,12 @@ snapshot anterior mais recente, então um job semanal no CI mostra "o que mudou
 desde a semana passada" sem nenhuma flag extra. Versione a pasta ou guarde-a como
 artefato do CI. Os snapshots contêm caminhos de repositórios; pense antes de versioná-los em um repositório público. Um snapshot ilegível ou não comparável (corrompido, de uma versão antiga ou medido com outro gate) é ignorado com um aviso, e a execução ainda salva o snapshot de hoje.
 
+**Agrupe repositórios por time.** `--teams times.json` lê
+`{"teams": {"Pagamentos": ["api", "ledger"], "Web": ["site", "app"]}}` (nomes de
+pasta) e adiciona média, nível mais baixo e distribuição de níveis por time.
+Repositórios que não aparecem em nenhum time ficam em "Unassigned"; um nome que
+não foi escaneado é sinalizado.
+
 ### Acompanhar pontuação no tempo {#diff-mode}
 
 `--diff <file>` compara o scan atual contra relatório baseline salvo de
