@@ -31,7 +31,7 @@ harness-score 只读取仓库中的文件，从不运行你的工具，因此当
 
 ## 平台
 
-CLI 需要 Node 18 或更高版本，没有运行时依赖。它在 Linux、macOS 和 Windows 上执行相同的扫描；自身测试套件在 CI 中运行于 Linux 和 Windows。扫描完全本地且确定：无网络，无 AI。
+CLI 需要 Node 18 或更高版本，没有运行时依赖。它在 Linux、macOS 和 Windows 上执行相同的扫描；自身测试套件在 CI 中运行于 Linux、Windows 和 macOS。扫描完全本地且确定：无网络，无 AI。
 
 ## 尚未覆盖
 

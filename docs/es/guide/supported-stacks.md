@@ -31,7 +31,7 @@ Cuando una comprobación falla en la raíz, se repite dentro de cada paquete del
 
 ## Plataformas
 
-La CLI necesita Node 18 o superior y no tiene dependencias en tiempo de ejecución. Hace el mismo análisis en Linux, macOS y Windows; su suite de tests corre en Linux y Windows en CI. El análisis es local y determinista: sin red, sin IA.
+La CLI necesita Node 18 o superior y no tiene dependencias en tiempo de ejecución. Hace el mismo análisis en Linux, macOS y Windows; su suite de tests corre en Linux, Windows y macOS en CI. El análisis es local y determinista: sin red, sin IA.
 
 ## Aún no cubierto
 

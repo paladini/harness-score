@@ -31,7 +31,7 @@ When a check fails at the root, it is retried inside each workspace package (at 
 
 ## Platforms
 
-The CLI needs Node 18 or newer and has no runtime dependencies. It runs the same scan on Linux, macOS and Windows; its own test suite runs on Linux and Windows in CI. Scans are local and deterministic: no network, no AI.
+The CLI needs Node 18 or newer and has no runtime dependencies. It runs the same scan on Linux, macOS and Windows; its own test suite runs on Linux, Windows and macOS in CI. Scans are local and deterministic: no network, no AI.
 
 ## Not covered yet
 

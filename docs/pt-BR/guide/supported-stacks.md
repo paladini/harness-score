@@ -31,7 +31,7 @@ Quando uma checagem falha na raiz, ela é repetida dentro de cada pacote do work
 
 ## Plataformas
 
-A CLI exige Node 18 ou superior e não tem dependências em tempo de execução. Faz a mesma análise em Linux, macOS e Windows; a suíte de testes roda em Linux e Windows no CI. A análise é local e determinística: sem rede, sem IA.
+A CLI exige Node 18 ou superior e não tem dependências em tempo de execução. Faz a mesma análise em Linux, macOS e Windows; a suíte de testes roda em Linux, Windows e macOS no CI. A análise é local e determinística: sem rede, sem IA.
 
 ## Ainda não coberto
 
