@@ -1575,6 +1575,45 @@ describe('hygiene checks', () => {
     expect((await check('HYG-08')).run(ctx).passed).toBe(true);
   });
 
+  test('HYG-08 reads Codex env_http_headers values as variable names', async () => {
+    const run = async (toml: string) =>
+      (await check('HYG-08')).run(fakeContext({ '.codex/config.toml': toml })).passed;
+    const server = '[mcp_servers.svc]\nurl = "https://example.com/mcp"\n';
+    const envHeaders = '[mcp_servers.svc.env_http_headers]\nX-Api-Key = "SVC_KEY"\n';
+    const literalHeaders = '[mcp_servers.svc.http_headers]\nX-Api-Key = "literal-value"\n';
+
+    expect(await run(server + envHeaders)).toBe(true);
+    expect(await run('[mcp_servers."my.svc".env_http_headers] # from env\n"X-Api-Key" = "SVC_KEY"\n')).toBe(
+      true,
+    );
+    expect(await run(server + literalHeaders)).toBe(false);
+    // The exemption ends with its table.
+    expect(await run(server + envHeaders + literalHeaders)).toBe(false);
+  });
+
+  test.each([
+    ['a value that cannot be a variable name', 'X-Api-Key = "9f3c-77ab-literal"\n'],
+    [
+      'a next table whose quoted id holds "="',
+      'X-Api-Key = "SVC_KEY"\n[mcp_servers."team=b".http_headers]\nX-Api-Key = "literal"\n',
+    ],
+    [
+      'a next table whose quoted id holds "]"',
+      'X-Api-Key = "SVC_KEY"\r\n[mcp_servers."b]".http_headers]\r\nX-Api-Key = "literal"\r\n',
+    ],
+    ['a next array of tables', 'X-Api-Key = "SVC_KEY"\n[[other]]\napi_key = "literal"\n'],
+  ])('HYG-08 still fails after an env_http_headers table with %s', async (_label, rest) => {
+    const toml = `[mcp_servers.svc.env_http_headers]\n${rest}`;
+    expect((await check('HYG-08')).run(fakeContext({ '.codex/config.toml': toml })).passed).toBe(false);
+  });
+
+  test('HYG-08 does not exempt a server that is itself named env_http_headers', async () => {
+    for (const id of ['env_http_headers', '"x.env_http_headers"']) {
+      const toml = `[mcp_servers.${id}]\napi_key = "literal"\n`;
+      expect((await check('HYG-08')).run(fakeContext({ '.codex/config.toml': toml })).passed).toBe(false);
+    }
+  });
+
   test.each([
     ['an unknown ${prefix:NAME} form', '${foo:API_TOKEN}'],
     ['an unterminated reference', '${env:API_TOKEN'],

@@ -743,7 +743,7 @@ Cuando existe config MCP (`.cursor/mcp.json`, `.mcp.json`, `.agents/mcp_config.j
 credencial (token, key, secret, password…) referencia una variable de entorno
 o un secreto en lugar de un literal. Vale la sintaxis documentada de cada
 cliente: `${VAR}`, `${VAR:-}`, `${env:VAR}`, `${input:id}`, `{env:VAR}`, <code v-pre>${{ secrets.NAME }}</code>, y las claves
-`*_env_var` de Codex, que nombran una variable. El complemento positivo de HYG-04.
+`*_env_var` y las tablas `env_http_headers` de Codex, que nombran una variable. El complemento positivo de HYG-04.
 Un fallback no vacío como `${VAR:-valor}` falla, porque el fallback es un
 literal commiteado en el repositorio.
 **No aplica** cuando el repositorio no tiene config MCP. No usar MCP no es
