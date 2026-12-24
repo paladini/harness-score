@@ -252,3 +252,66 @@ describe('shared inherited matches', () => {
     expect(ctx.read('AGENTS.md')).toBe('own');
   });
 });
+
+describe('more workspace definitions and report edge cases', () => {
+  test('lerna, rush, bazel, melos-less dart and brace globs', () => {
+    expect(
+      names({
+        'lerna.json': '{"packages":["mods/*"]}',
+        'mods/a/package.json': '{}',
+        'mods/b/package.json': '{}',
+      }),
+    ).toEqual(['mods/a', 'mods/b']);
+    expect(names({ 'lerna.json': '{}', 'packages/a/package.json': '{}' })).toEqual(['packages/a']);
+    expect(
+      names({ 'rush.json': '{"projects":[{"projectFolder":"apps/web"}]}', 'apps/web/package.json': '{}' }),
+    ).toEqual(['apps/web']);
+    expect(
+      names({ 'MODULE.bazel': '', 'svc/BUILD.bazel': '', 'svc/api/BUILD': '', 'top/BUILD': '' }),
+    ).toEqual(['svc', 'svc/api', 'top']);
+    expect(
+      names({
+        'pubspec.yaml': 'name: r\nworkspace:\n  - pkgs/a\n',
+        'pkgs/a/pubspec.yaml': '',
+      }),
+    ).toEqual(['pkgs/a']);
+    expect(
+      names({
+        'package.json': '{"workspaces":["{web,api}/*"]}',
+        'web/x/package.json': '{}',
+        'api/y/package.json': '{}',
+        'cli/z/package.json': '{}',
+      }),
+    ).toEqual(['api/y', 'web/x']);
+  });
+
+  test('a definition that declares nothing that exists says so', () => {
+    const plain = fs.mkdtempSync(path.join(os.tmpdir(), 'hs-empty-'));
+    fs.writeFileSync(path.join(plain, 'package.json'), '{"workspaces":["nope/*"]}');
+    const report = score(plain, { packages: true });
+    expect(report.packages?.tools).toEqual(['npm']);
+    expect(renderMarkdown(report)).toContain('declares no package folder');
+    expect(renderTerminal(report)).toContain('declares no package folder');
+    fs.rmSync(plain, { recursive: true, force: true });
+  });
+
+  test('long package lists are cut in the terminal but complete in Markdown', () => {
+    const many = fs.mkdtempSync(path.join(os.tmpdir(), 'hs-many-'));
+    fs.writeFileSync(path.join(many, 'package.json'), '{"workspaces":["p/*"]}');
+    for (let i = 0; i < 35; i += 1) {
+      fs.mkdirSync(path.join(many, 'p', `n${i}`), { recursive: true });
+      fs.writeFileSync(path.join(many, 'p', `n${i}`, 'package.json'), '{}');
+    }
+    const report = score(many, { packages: true });
+    expect(renderTerminal(report)).toContain('and 5 more');
+    expect(renderMarkdown(report).match(/\| `p\/n\d+` \|/g)).toHaveLength(35);
+    fs.rmSync(many, { recursive: true, force: true });
+  });
+
+  test('flags an incomplete repository scan', () => {
+    const report = score(dir, { packages: true });
+    report.packages!.complete = false;
+    expect(renderMarkdown(report)).toContain('scan was incomplete');
+    expect(renderTerminal(report)).toContain('scan was incomplete');
+  });
+});
