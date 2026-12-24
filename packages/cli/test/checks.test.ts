@@ -1696,6 +1696,8 @@ describe('sensor checks', () => {
     );
     expect(await passes('SNS-01', { Gemfile: 'gem "minitest"\n' })).toBe(true);
     expect(await passes('SNS-01', { Gemfile: "# gem 'rspec'\ngem 'rspec-benchmark'\n" })).toBe(false);
+    expect(await passes('SNS-01', { Gemfile: "=begin\ngem 'rspec'\n=end\n" })).toBe(false);
+    expect(await passes('SNS-01', { Gemfile: "=begin\nold\n=end\ngem 'rspec'\n" })).toBe(true);
   });
 
   test('SNS-01 recognizes .NET test projects', async () => {
@@ -1703,7 +1705,22 @@ describe('sensor checks', () => {
     expect(await passes('SNS-01', { 'test/App.Tests.csproj': `<Project>${ref}</Project>` })).toBe(true);
     expect(await passes('SNS-01', { 'T.csproj': '<Project Sdk="MSTest.Sdk/4.1.0"></Project>' })).toBe(true);
     expect(await passes('SNS-01', { 'T.csproj': '<Project Sdk="MSTest.Sdk"></Project>' })).toBe(true);
+    expect(
+      await passes('SNS-01', { 'T.csproj': "<PackageReference Include='Microsoft.NET.Test.Sdk' />" }),
+    ).toBe(true);
     expect(await passes('SNS-01', { 'App.csproj': `<Project><!-- ${ref} --></Project>` })).toBe(false);
+  });
+
+  test('SNS-01 matches a blank-line Gemfile in linear time', async () => {
+    const started = performance.now();
+    expect(await passes('SNS-01', { Gemfile: '\n'.repeat(32 * 1024) })).toBe(false);
+    expect(performance.now() - started).toBeLessThan(1000);
+  });
+
+  test('SNS-01 strips unclosed .csproj comments in linear time', async () => {
+    const started = performance.now();
+    expect(await passes('SNS-01', { 'App.csproj': '<!--'.repeat(128 * 1024) })).toBe(false);
+    expect(performance.now() - started).toBeLessThan(1000);
   });
 
   test('SNS-02 and SNS-04 credit RuboCop and Standard as linter and formatter', async () => {
@@ -1721,6 +1738,9 @@ describe('sensor checks', () => {
     expect(await passes('SNS-04', { 'ruff.toml': 'line-length = 100\n' })).toBe(true);
     expect(await passes('SNS-04', { '.ruff.toml': '' })).toBe(true);
     expect(await passes('SNS-04', { 'App.csproj': '<Project />' })).toBe(true);
+    expect(await passes('SNS-04', { 'App.sln': '', 'App.vbproj': '<Project />' })).toBe(true);
+    // dotnet format does not support C++ or F#, so a solution alone proves nothing.
+    expect(await passes('SNS-04', { 'Engine.sln': '', 'Engine.vcxproj': '<Project />' })).toBe(false);
   });
 
   test('SNS-05 counts Ruby *_test.rb and .NET *Tests.cs files', async () => {

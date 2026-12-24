@@ -61,10 +61,12 @@ function phpstanConfigEvidence(ctx: ScanContext): string | null {
   return levelMatch ? `${path} (level: ${levelMatch[1]})` : path;
 }
 
-/** First of `names` declared with `gem "name"` in the root Gemfile (a commented-out line does not count). */
+/** First of `names` declared with `gem "name"` in the root Gemfile (commented-out declarations do not count). */
 function gemfileGem(ctx: ScanContext, names: string[]): string | null {
-  const content = ctx.read('Gemfile') ?? '';
-  return names.find((name) => new RegExp(`^\\s*gem[\\s(]+['"]${name}['"]`, 'm').test(content)) ?? null;
+  // An unclosed block comment runs to the end of the file.
+  const content = (ctx.read('Gemfile') ?? '').replace(/^=begin\b[\s\S]*?(?:^=end\b|(?![\s\S]))/gm, '');
+  // [ \t]*, not \s*: crossing newlines makes a long run of blank lines quadratic.
+  return names.find((name) => new RegExp(`^[ \\t]*gem[\\s(]+['"]${name}['"]`, 'm').test(content)) ?? null;
 }
 
 const RUBY_TEST_GEMS = ['rspec', 'rspec-rails', 'rspec-core', 'minitest', 'test-unit'];
@@ -72,12 +74,15 @@ const RUBY_TEST_GEMS = ['rspec', 'rspec-rails', 'rspec-core', 'minitest', 'test-
 const RUBY_STYLE_GEMS = ['rubocop', 'rubocop-rails-omakase', 'standard'];
 
 /** A test project references Microsoft.NET.Test.Sdk or uses the MSTest.Sdk project SDK. */
-const DOTNET_TEST_PROJECT_RE = /Include\s*=\s*"Microsoft\.NET\.Test\.Sdk"|\bSdk\s*=\s*"MSTest\.Sdk[/"]/i;
+const DOTNET_TEST_PROJECT_RE =
+  /Include\s*=\s*["']Microsoft\.NET\.Test\.Sdk["']|\bSdk\s*=\s*["']MSTest\.Sdk[/"']/i;
 
 function dotnetTestEvidence(ctx: ScanContext): string | null {
   const project = ctx
     .matching(/\.csproj$/)
-    .find((path) => DOTNET_TEST_PROJECT_RE.test((ctx.read(path) ?? '').replace(/<!--[\s\S]*?-->/g, '')));
+    .find((path) =>
+      DOTNET_TEST_PROJECT_RE.test((ctx.read(path) ?? '').replace(/<!--[\s\S]*?(?:-->|$)/g, '')),
+    );
   return project ? `.NET test project ${project} (dotnet test)` : null;
 }
 
@@ -359,7 +364,8 @@ export const sensorChecks: Check[] = [
       }
       const rubyFormatter = gemfileGem(ctx, RUBY_STYLE_GEMS);
       if (rubyFormatter) evidence.push(`${rubyFormatter} in Gemfile`);
-      if (ecosystems.includes('dotnet')) evidence.push('dotnet format (built into .NET SDK)');
+      // Not the `dotnet` ecosystem: a solution can hold only C++ or F#, which dotnet format does not support.
+      if (ctx.matching(/\.(cs|vb)proj$/).length > 0) evidence.push('dotnet format (built into .NET SDK)');
       if (ecosystems.includes('go')) evidence.push('gofmt (built into Go toolchain)');
       if (ecosystems.includes('rust')) evidence.push('rustfmt (built into Rust toolchain)');
       if (
