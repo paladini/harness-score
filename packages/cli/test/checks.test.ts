@@ -1007,6 +1007,76 @@ describe('ci checks', () => {
     }
   });
 
+  // A test/lint step whose failure cannot turn CI red is not a sensor:
+  // continue-on-error (GitHub/Forgejo), allow_failure (GitLab) and
+  // soft_fail (Buildkite) neutralise the step/job they belong to.
+  test('CI-02 and CI-03 ignore commands neutralised by continue-on-error / allow_failure / soft_fail', async () => {
+    const cases = [
+      // GitHub Actions, step level
+      [
+        '.github/workflows/ci.yml',
+        'jobs:\n  check:\n    steps:\n      - run: npm test\n        continue-on-error: true\n      - run: npm run lint\n        continue-on-error: true',
+      ],
+      // GitHub Actions, job level
+      [
+        '.github/workflows/ci.yml',
+        'jobs:\n  check:\n    continue-on-error: true\n    steps:\n      - run: npm test\n      - run: npm run lint',
+      ],
+      // GitLab CI, job level (script list form)
+      [
+        '.gitlab-ci.yml',
+        'test:\n  script:\n    - npm test\n  allow_failure: true\nlint:\n  script: npm run lint\n  allow_failure: true',
+      ],
+      // GitLab CI, default block inherited by every job
+      [
+        '.gitlab-ci.yml',
+        'default:\n  allow_failure: true\ntest:\n  script: npm test\nlint:\n  script: npm run lint',
+      ],
+      // Buildkite, step level
+      [
+        'buildkite.yml',
+        'steps:\n  - command: go test ./...\n    soft_fail: true\n  - command: npm run lint\n    soft_fail: true',
+      ],
+    ] as const;
+
+    for (const [file, content] of cases) {
+      const ctx = fakeContext({ [file]: content });
+      expect((await check('CI-02')).run(ctx).passed, file).toBe(false);
+      expect((await check('CI-03')).run(ctx).passed, file).toBe(false);
+    }
+  });
+
+  test('CI-02 and CI-03 still count non-neutralised commands beside neutralised ones', async () => {
+    const cases = [
+      // Neutralised step plus a gating step in the same job
+      [
+        '.github/workflows/ci.yml',
+        'jobs:\n  check:\n    steps:\n      - run: npm test\n        continue-on-error: true\n      - run: npm test\n      - run: npm run lint',
+      ],
+      // Explicit false and expression values do not neutralise
+      [
+        '.github/workflows/ci.yml',
+        'jobs:\n  check:\n    steps:\n      - run: npm test\n        continue-on-error: false\n      - run: npm run lint\n        continue-on-error: ${{ matrix.experimental }}',
+      ],
+      // GitLab job opts back out of a neutralising default
+      [
+        '.gitlab-ci.yml',
+        'default:\n  allow_failure: true\ntest:\n  script: npm test\n  allow_failure: false\nlint:\n  script: npm run lint\n  allow_failure: false',
+      ],
+      // Buildkite gating step beside a soft-fail step
+      [
+        'buildkite.yml',
+        'steps:\n  - command: go test ./...\n    soft_fail: true\n  - command: go test ./...\n  - command: npm run lint',
+      ],
+    ] as const;
+
+    for (const [file, content] of cases) {
+      const ctx = fakeContext({ [file]: content });
+      expect((await check('CI-02')).run(ctx).passed, file).toBe(true);
+      expect((await check('CI-03')).run(ctx).passed, file).toBe(true);
+    }
+  });
+
   test('CI-02 recognizes an Azure DotNetCoreCLI test task', async () => {
     const ctx = fakeContext({
       'azure-pipelines.yml': 'steps:\n  - task: DotNetCoreCLI@2\n    inputs:\n      command: test',
