@@ -643,6 +643,7 @@ MCP 配置（`.cursor/mcp.json`、`.mcp.json`、`.agents/mcp_config.json`、`.co
 
 #### HYG-05 · License present — 2 pts {#hyg-05}
 仓库根目录存在 `LICENSE`、`LICENSE.md`、`LICENSE.txt` 或 `COPYING`。
+`LICENSE-MIT`、`LICENCE`、`UNLICENSE` 等变体同样计入。
 **不适用：** 该文件不存在，且根目录 `composer.json` 或 `package.json` 的
 `license` 为 `proprietary` 或 `UNLICENSED`（闭源声明）。该 check 同时退出
 分数的分子和分母。`"private": true` 与 Cargo 的 `publish = false` 不会触发

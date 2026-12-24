@@ -1632,6 +1632,40 @@ describe('hygiene checks', () => {
     expect(outcome.applicable).not.toBe(false);
   });
 
+  test.each([
+    'LICENSE-MIT',
+    'LICENSE-APACHE-2.0',
+    'LICENSE-APACHE.txt',
+    'LICENSE-BSD-3-Clause',
+    'LICENSE-GPLv3.md',
+    'LICENSE-GPL-2.0-or-later',
+    'LICENSE-CC-BY-4.0',
+    'LICENSE.rst',
+    'LICENCE',
+    'license.md',
+    'UNLICENSE',
+    'COPYING',
+  ])('HYG-05 passes with a root %s', async (file) => {
+    const outcome = (await check('HYG-05')).run(fakeContext({ [file]: 'text' }));
+    expect(outcome).toEqual({ passed: true, evidence: `Found ${file}.` });
+  });
+
+  test.each([
+    'license.ts',
+    'license-checker.js',
+    'license-checker',
+    'LICENSE-THIRD-PARTY.txt',
+    'LICENSE-HEADER.txt',
+    'license-template.md',
+    'license-mitigation.md',
+    'LICENSE-MIT.ts',
+    'packages/a/LICENSE',
+    'LICENSES/MIT.txt',
+    'LICENSES.csv',
+  ])('HYG-05 does not count %s as the repository license', async (file) => {
+    expect((await check('HYG-05')).run(fakeContext({ [file]: 'text' })).passed).toBe(false);
+  });
+
   test('HYG-05 passes with a LICENSE file', async () => {
     const ctx = fakeContext({ LICENSE: 'MIT' });
     expect((await check('HYG-05')).run(ctx).passed).toBe(true);

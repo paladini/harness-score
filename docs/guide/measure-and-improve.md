@@ -723,7 +723,8 @@ No credential signatures in MCP config (`.cursor/mcp.json`, `.mcp.json`,
 secret published to every clone.
 
 #### HYG-05 · License present — 2 pts {#hyg-05}
-A root `LICENSE`, `LICENSE.md`, `LICENSE.txt`, or `COPYING` file.
+A root `LICENSE`, `LICENSE.md`, `LICENSE.txt`, or `COPYING` file. Variants such as
+`LICENSE-MIT`, `LICENCE`, and `UNLICENSE` count too.
 **Not applicable** when that file is absent and the root `composer.json` or
 `package.json` `license` is `proprietary` or `UNLICENSED` (a closed-source
 declaration). The check drops out of the score numerator and denominator.

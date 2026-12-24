@@ -721,6 +721,7 @@ secret published to every clone.
 
 #### HYG-05 · License present — 2 pts {#hyg-05}
 Arquivo `LICENSE`, `LICENSE.md`, `LICENSE.txt` ou `COPYING` na raiz.
+Variantes como `LICENSE-MIT`, `LICENCE` e `UNLICENSE` também contam.
 **Não se aplica** quando esse arquivo está ausente e o `license` do
 `composer.json` ou `package.json` da raiz é `proprietary` ou `UNLICENSED`
 (declaração de código fechado). O check sai do numerador e do denominador.
