@@ -14,7 +14,7 @@ harness-score reads the files of your repository and never runs your tools, so a
 | Ruby | RSpec, Minitest, test-unit | RuboCop, Standard | not read yet | RuboCop, Standard |
 | Swift | SwiftPM `testTarget`, `.xctestplan`, `Tests/` | SwiftLint | compiler | swift-format, SwiftFormat |
 | Dart / Flutter | `test` / `flutter_test` dependency, `test/` | analyzer (`analysis_options.yaml`) | compiler + analyzer | `dart format` (built in) |
-| C / C++ | CTest (`enable_testing`, `add_test`), Meson `test()` | clang-tidy, cppcheck, cpplint | compiler | clang-format |
+| C / C++ | CTest (`enable_testing`, `add_test`), Meson `test()`, a `check` / `test` target in the root Makefile or `Makefile.am` | clang-tidy, cppcheck, cpplint | compiler | clang-format |
 | Elixir | ExUnit `test/*_test.exs` | Credo | Dialyzer / dialyxir | `mix format` (`.formatter.exs`) |
 | Scala | ScalaTest, MUnit, utest, specs2, ZIO Test, mill `TestModule` | scalafix, Scalastyle | compiler | scalafmt |
 | Terraform / OpenTofu | `*.tftest.hcl` | TFLint, checkov, trivy | not credited | `terraform fmt` (built in, root `.tf` files) |
@@ -24,6 +24,7 @@ harness-score reads the files of your repository and never runs your tools, so a
 - A statically typed language (Go, Rust, Java, .NET, Swift, Dart, C/C++, Scala) earns SNS-03 from the compiler; the same goes for tools that ship a formatter (`gofmt`, `rustfmt`, `dotnet format`, `dart format`, `terraform fmt`).
 - The manifest must be at the repository root, plus at least one source file of that language for C/C++ and Dart. A stray `CMakeLists.txt`, `pubspec.yaml` or Xcode project inside a JavaScript or Python repository earns nothing. Terraform in a nested folder only counts when CI, a hook or a Makefile runs `terraform fmt`.
 - Vendored folders (`deps/`, `third_party/`, `vendor/`, `external/`) never count for C/C++ or .NET.
+- C projects built with plain Make or autotools (`Makefile`, `configure.ac`, `Makefile.am`) are recognised from at least three non-vendored C/C++ sources. A bare `Makefile` only counts when no other ecosystem manifest owns the root, because many JavaScript and Python repositories use a Makefile as a task runner.
 
 ## Monorepos
 

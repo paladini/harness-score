@@ -14,7 +14,7 @@ O harness-score lê os arquivos do repositório e nunca executa suas ferramentas
 | Ruby | RSpec, Minitest, test-unit | RuboCop, Standard | not read yet | RuboCop, Standard |
 | Swift | SwiftPM `testTarget`, `.xctestplan`, `Tests/` | SwiftLint | compiler | swift-format, SwiftFormat |
 | Dart / Flutter | `test` / `flutter_test` dependency, `test/` | analyzer (`analysis_options.yaml`) | compiler + analyzer | `dart format` (built in) |
-| C / C++ | CTest (`enable_testing`, `add_test`), Meson `test()` | clang-tidy, cppcheck, cpplint | compiler | clang-format |
+| C / C++ | CTest (`enable_testing`, `add_test`), Meson `test()`, a `check` / `test` target in the root Makefile or `Makefile.am` | clang-tidy, cppcheck, cpplint | compiler | clang-format |
 | Elixir | ExUnit `test/*_test.exs` | Credo | Dialyzer / dialyxir | `mix format` (`.formatter.exs`) |
 | Scala | ScalaTest, MUnit, utest, specs2, ZIO Test, mill `TestModule` | scalafix, Scalastyle | compiler | scalafmt |
 | Terraform / OpenTofu | `*.tftest.hcl` | TFLint, checkov, trivy | not credited | `terraform fmt` (built in, root `.tf` files) |
@@ -24,6 +24,7 @@ O harness-score lê os arquivos do repositório e nunca executa suas ferramentas
 - Uma linguagem de tipagem estática (Go, Rust, Java, .NET, Swift, Dart, C/C++, Scala) ganha a SNS-03 pelo compilador; o mesmo vale para ferramentas que já trazem formatador (`gofmt`, `rustfmt`, `dotnet format`, `dart format`, `terraform fmt`).
 - O manifesto precisa estar na raiz do repositório, e em C/C++ e Dart também ao menos um arquivo-fonte da linguagem. Um `CMakeLists.txt`, `pubspec.yaml` ou projeto Xcode solto num repositório JavaScript ou Python não dá crédito. Terraform em pasta aninhada só conta quando o CI, um hook ou um Makefile roda `terraform fmt`.
 - Pastas vendorizadas (`deps/`, `third_party/`, `vendor/`, `external/`) nunca contam para C/C++ ou .NET.
+- Projetos C com Make puro ou autotools (`Makefile`, `configure.ac`, `Makefile.am`) são reconhecidos a partir de ao menos três fontes C/C++ não vendorizadas. Um `Makefile` sozinho só conta quando nenhum outro manifesto de ecossistema ocupa a raiz, porque muitos repositórios JavaScript e Python usam o Makefile como executor de tarefas.
 
 ## Monorepos
 

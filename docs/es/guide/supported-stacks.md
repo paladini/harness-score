@@ -14,7 +14,7 @@ harness-score lee los archivos del repositorio y nunca ejecuta tus herramientas,
 | Ruby | RSpec, Minitest, test-unit | RuboCop, Standard | not read yet | RuboCop, Standard |
 | Swift | SwiftPM `testTarget`, `.xctestplan`, `Tests/` | SwiftLint | compiler | swift-format, SwiftFormat |
 | Dart / Flutter | `test` / `flutter_test` dependency, `test/` | analyzer (`analysis_options.yaml`) | compiler + analyzer | `dart format` (built in) |
-| C / C++ | CTest (`enable_testing`, `add_test`), Meson `test()` | clang-tidy, cppcheck, cpplint | compiler | clang-format |
+| C / C++ | CTest (`enable_testing`, `add_test`), Meson `test()`, a `check` / `test` target in the root Makefile or `Makefile.am` | clang-tidy, cppcheck, cpplint | compiler | clang-format |
 | Elixir | ExUnit `test/*_test.exs` | Credo | Dialyzer / dialyxir | `mix format` (`.formatter.exs`) |
 | Scala | ScalaTest, MUnit, utest, specs2, ZIO Test, mill `TestModule` | scalafix, Scalastyle | compiler | scalafmt |
 | Terraform / OpenTofu | `*.tftest.hcl` | TFLint, checkov, trivy | not credited | `terraform fmt` (built in, root `.tf` files) |
@@ -24,6 +24,7 @@ harness-score lee los archivos del repositorio y nunca ejecuta tus herramientas,
 - Un lenguaje de tipado estático (Go, Rust, Java, .NET, Swift, Dart, C/C++, Scala) obtiene SNS-03 por el compilador; lo mismo ocurre con las herramientas que incluyen formateador (`gofmt`, `rustfmt`, `dotnet format`, `dart format`, `terraform fmt`).
 - El manifiesto debe estar en la raíz del repositorio y, en C/C++ y Dart, además al menos un archivo fuente del lenguaje. Un `CMakeLists.txt`, `pubspec.yaml` o proyecto Xcode suelto en un repositorio JavaScript o Python no da crédito. Terraform en una carpeta anidada solo cuenta cuando el CI, un hook o un Makefile ejecuta `terraform fmt`.
 - Las carpetas vendorizadas (`deps/`, `third_party/`, `vendor/`, `external/`) nunca cuentan para C/C++ o .NET.
+- Los proyectos C con Make puro o autotools (`Makefile`, `configure.ac`, `Makefile.am`) se reconocen a partir de al menos tres fuentes C/C++ no vendorizadas. Un `Makefile` suelto solo cuenta cuando ningún otro manifiesto de ecosistema ocupa la raíz, porque muchos repositorios JavaScript y Python usan el Makefile como ejecutor de tareas.
 
 ## Monorepos
 

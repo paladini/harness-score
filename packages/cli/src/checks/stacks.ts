@@ -16,6 +16,30 @@ function runsTerraformFmt(ctx: ScanContext): boolean {
   );
 }
 
+const OTHER_ROOT_MANIFEST_RE =
+  /^(package\.json|pyproject\.toml|setup\.py|go\.mod|Cargo\.toml|pom\.xml|build\.gradle(\.kts)?|pubspec\.yaml|mix\.exs|Package\.swift|composer\.json|Gemfile|build\.sbt|Pipfile|setup\.cfg|tox\.ini|requirements[^/]*\.txt|[^/]+\.gemspec|Rakefile|deno\.jsonc?|bun\.lockb?|[^/]+\.(cs|vb|fs)proj|[^/]+\.sln)$/;
+
+/**
+ * C projects built with plain Make or autotools (Lua, jq, git, Redis). A bare `Makefile` is a task runner in
+ * many JavaScript or Python repositories, so it only identifies C when no other ecosystem owns the root and
+ * at least three non-vendored C/C++ sources exist; autotools files (`configure.ac`, `Makefile.am`) are C-specific.
+ */
+function isMakeOnlyC(ctx: ScanContext): boolean {
+  const autotools = ctx.has('configure.ac') || ctx.has('configure.in') || ctx.has('Makefile.am');
+  const make = ctx.has('Makefile') || ctx.has('GNUmakefile') || ctx.has('makefile');
+  if (!autotools && !make) return false;
+  if (!autotools && ctx.files.some((f) => !f.includes('/') && OTHER_ROOT_MANIFEST_RE.test(f))) return false;
+  const cSources = own(ctx.matching(/\.(c|cc|cpp|cxx)$/)).length;
+  if (cSources < 3) return false;
+  // C must be the largest source group, so a Python or Node package with a native extension is not a C project.
+  const others = own(
+    ctx.matching(/\.(py|js|mjs|cjs|jsx|ts|tsx|rb|php|go|rs|java|kt|cs|swift|dart|ex|exs|scala)$/),
+  ).length;
+  return cSources > others;
+}
+
+const MAKE_TEST_RE = /^(check|test|tests|unittest|unit-test)\s*:|^\s*TESTS\s*\+?=|^check-local\s*:/m;
+
 export function detectStackEcosystems(ctx: ScanContext): StackEcosystem[] {
   const found: StackEcosystem[] = [];
   // Root manifest only: an example/ios Xcode project inside a Flutter or React Native repo is not a Swift repo.
@@ -33,6 +57,8 @@ export function detectStackEcosystems(ctx: ScanContext): StackEcosystem[] {
       ctx.has('vcpkg.json')) &&
     own(ctx.matching(/\.(c|cc|cpp|cxx|h|hh|hpp|hxx)$/)).length > 0
   ) {
+    found.push('cpp');
+  } else if (isMakeOnlyC(ctx)) {
     found.push('cpp');
   }
   if (ctx.has('mix.exs')) found.push('elixir');
@@ -80,6 +106,10 @@ export function stackTestEvidence(ctx: ScanContext): string[] {
       ),
     );
     if (cmake) out.push(`CTest in ${cmake} (ctest)`);
+    const make = ['Makefile', 'GNUmakefile', 'makefile', 'Makefile.am'].find((f) =>
+      mentions(ctx, f, MAKE_TEST_RE),
+    );
+    if (make) out.push(`${make} test target (make check)`);
     const meson = own(ctx.matching(/(^|\/)meson\.build$/)).find((p) =>
       /^\s*test\s*\(/m.test(ctx.read(p) ?? ''),
     );
