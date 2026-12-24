@@ -73,6 +73,7 @@ describe('parseConfigObject', () => {
       gate: 'effective',
       extends: [],
       rules: {},
+      waivers: [],
     });
   });
 

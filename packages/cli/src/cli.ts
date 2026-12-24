@@ -17,6 +17,7 @@ import {
 } from './config.js';
 import { computeDiff } from './diff.js';
 import { applyInit, planInit, renderInit } from './init/run.js';
+import { isIsoDate } from './policy.js';
 import { renderBadge, renderBadgeSnippet } from './report/badge.js';
 import { renderCard } from './report/card.js';
 import { renderMarkdown } from './report/markdown.js';
@@ -75,6 +76,10 @@ Options:
   --history <dir>      Team mode: save this run as <dir>/<YYYY-MM-DD>.json (plain files you own) and,
                        without --diff, compare with the latest earlier snapshot in <dir>
   --config <file>      Load scan configuration from a JSON file
+  --policy <file>      Apply a shared company policy (local JSON: required checks, minimum level, waiver
+                       limits). Replaces the "policy" path in the config. Violations exit 1; waivers
+                       listed in the config never change the score. See the guide, "Policies and waivers"
+  --as-of <date>       Judge waiver expiry against YYYY-MM-DD instead of today (UTC)
   --scope <scopes>     Include global harness scopes: user, system (comma-separated)
   --gate <mode>        Score used for --min-level: maturity (repo-only, default) or effective
   --repos <dir>        Team mode: scan each Git repository directly inside <dir> and print one
@@ -91,7 +96,7 @@ Options:
   --version            Print version
   --help               Show this help
 
-Exit codes: 0 complete/pass (or report-only), 1 complete scan below --min-level, 2 invalid usage or incomplete gated scan.
+Exit codes: 0 complete/pass (or report-only), 1 complete scan below --min-level or with policy violations, 2 invalid usage or incomplete gated scan.
 
 Configuration file (optional): .harness-score.json in the scan root.
 See the guide: https://paladini.github.io/harness-score/guide/measure-and-improve
@@ -116,6 +121,8 @@ interface Args {
   diff: string | null;
   quiet: boolean;
   configPath: string | null;
+  policyPath: string | null;
+  asOf: string | null;
   scopeFlags: ScopeFlag[] | null;
   gate: GateMode | null;
   references: boolean;
@@ -153,6 +160,8 @@ function parseArgs(argv: string[]): Args {
     diff: null,
     quiet: false,
     configPath: null,
+    policyPath: null,
+    asOf: null,
     scopeFlags: null,
     gate: null,
     references: false,
@@ -242,6 +251,18 @@ function parseArgs(argv: string[]): Args {
         const value = argv[++i];
         if (!value) return fail('--config requires a file path');
         args.configPath = value;
+        break;
+      }
+      case '--policy': {
+        const value = argv[++i];
+        if (!value) return fail('--policy requires a file path');
+        args.policyPath = value;
+        break;
+      }
+      case '--as-of': {
+        const value = argv[++i];
+        if (!value || !isIsoDate(value)) return fail('--as-of requires a date like 2027-03-31');
+        args.asOf = value;
         break;
       }
       case '--scope': {
@@ -356,6 +377,8 @@ function runTeam(args: Args): number {
         scopeFlags: args.scopeFlags,
         gate: args.gate,
         enforceMinLevel: args.enforceMinLevel,
+        policyPath: args.policyPath,
+        asOf: args.asOf,
       });
     } catch (error) {
       fail(`${repoPath}: ${String(error).replace(/^Error: /, '')}`);
@@ -449,6 +472,13 @@ function runTeam(args: Args): number {
     );
   }
   if (incomplete.length > 0) return 2;
+  const policyFailing = entries.filter((entry) => entry.report.policy && !entry.report.policy.passed);
+  for (const entry of policyFailing) {
+    for (const v of entry.report.policy!.violations) {
+      process.stderr.write(`harness-score: ${entry.path}: policy: ${v.message}\n`);
+    }
+  }
+  const policyExit = policyFailing.length > 0 ? 1 : 0;
   if (args.minLevel !== null) {
     const allBelow = team.repos.filter((repo) => repo.level.index < args.minLevel!);
     const list = (repos: TeamReport['repos']) =>
@@ -469,7 +499,7 @@ function runTeam(args: Args): number {
       return 1;
     }
   }
-  return 0;
+  return policyExit;
 }
 
 function runSingle(args: Args): void {
@@ -485,6 +515,8 @@ function runSingle(args: Args): void {
       scopeFlags: args.scopeFlags,
       gate: args.gate,
       enforceMinLevel: args.enforceMinLevel,
+      policyPath: args.policyPath,
+      asOf: args.asOf,
     });
   } catch (error) {
     fail(String(error).replace(/^Error: /, ''));
@@ -560,6 +592,10 @@ function runSingle(args: Args): void {
   const exitCode = gateExitCode(report, args.minLevel);
   if (exitCode === 2) {
     process.exit(2);
+  }
+  if (report.policy && !report.policy.passed) {
+    for (const v of report.policy.violations) process.stderr.write(`harness-score: policy: ${v.message}\n`);
+    process.exitCode = 1;
   }
 
   const level = gatedLevel(report);

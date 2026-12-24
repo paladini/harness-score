@@ -15,6 +15,14 @@ export type * from './diff.js';
 export { computeDiff } from './diff.js';
 export type { ToolId } from './harness/registry.js';
 export { TOOL_DISPLAY_NAMES, toolDisplayName } from './harness/registry.js';
+export type * from './policy.js';
+export {
+  describePolicy,
+  evaluatePolicy,
+  loadPolicyFile,
+  parsePolicyObject,
+  parseWaivers,
+} from './policy.js';
 export type { SourcePosition } from './references/markdown.js';
 export type {
   ReferenceForm,

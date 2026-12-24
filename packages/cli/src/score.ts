@@ -4,6 +4,7 @@ import { resolveSeverities } from './config.js';
 import { buildConflictReport } from './conflicts/detect.js';
 import { buildOverlays } from './harness/global-paths.js';
 import { detectHarnesses } from './harness/index.js';
+import { evaluatePolicy, todayUtc } from './policy.js';
 import { buildReferenceReport } from './references/report.js';
 import { createScanContext } from './scan.js';
 import type {
@@ -237,6 +238,13 @@ export function buildReportFromContext(
     preset: { extends: config.extends, rules: config.rules, resolved: resolvedEntries },
     scan: { includePaths: config.scan?.includePaths ?? [] },
   };
+  if (config.policy || (config.waivers && config.waivers.length > 0)) {
+    report.policy = evaluatePolicy(report, {
+      policy: config.policy,
+      waivers: config.waivers ?? [],
+      asOf: config.asOf ?? todayUtc(),
+    });
+  }
   // Informational and opt-in: it is the last key and never feeds the score above.
   if (options.references) report.references = buildReferenceReport(maturityCtx);
   if (options.conflicts) report.conflicts = buildConflictReport(maturityCtx);

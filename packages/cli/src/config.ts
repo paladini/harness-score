@@ -1,6 +1,7 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { ALL_CHECKS } from './checks/index.js';
+import { type LoadedPolicy, loadPolicyFile, parseWaivers, todayUtc, type Waiver } from './policy.js';
 
 /** Snapshot used to decide whether a maturity gate passes. */
 export type GateMode = 'maturity' | 'effective';
@@ -42,6 +43,12 @@ export interface HarnessScoreConfig {
   rules: Record<string, Severity>;
   /** When true, a level below `--min-level` is reported but does not fail the run. */
   reportOnly?: boolean;
+  /** Justified, time-boxed exceptions. They never change the score (see policy.ts). */
+  waivers: Waiver[];
+  /** Path of a local shared policy file, relative to the directory of this config file. */
+  policy?: string;
+  /** Directory of the file this was read from; set by loadConfigFile. */
+  configDir?: string;
 }
 
 /** Configuration after defaults and command-line overrides have been applied. */
@@ -61,6 +68,10 @@ export interface ResolvedScanConfig {
   reportOnly?: boolean;
   /** The caller enforces `--min-level` even when the configuration declares `reportOnly`. */
   enforceMinLevel?: boolean;
+  waivers?: Waiver[];
+  policy?: LoadedPolicy;
+  /** Date (YYYY-MM-DD, UTC) that waiver expiry is judged against. */
+  asOf?: string;
 }
 
 /** Default configuration when the repository supplies no overrides. */
@@ -71,6 +82,7 @@ export const DEFAULT_CONFIG: HarnessScoreConfig = {
   gate: 'maturity',
   extends: [],
   rules: {},
+  waivers: [],
 };
 
 /** Name of the repository configuration file. */
@@ -89,7 +101,17 @@ export const PRESET_REGISTRY: Record<string, Record<string, Severity>> = {
   ),
 };
 
-const ALLOWED_TOP_KEYS = new Set(['scan', 'scopes', 'extraRoots', 'gate', 'extends', 'rules', 'reportOnly']);
+const ALLOWED_TOP_KEYS = new Set([
+  'scan',
+  'scopes',
+  'extraRoots',
+  'gate',
+  'extends',
+  'rules',
+  'reportOnly',
+  'waivers',
+  'policy',
+]);
 const ALLOWED_SCOPE_KEYS = new Set(['user', 'system']);
 const ALLOWED_SCAN_KEYS = new Set(['includePaths']);
 const VALID_SEVERITIES = new Set(['off', 'error']);
@@ -112,6 +134,10 @@ export interface CliConfigOverrides {
   gate?: GateMode | null;
   /** Enforce the minimum level even when the configuration declares `reportOnly`. */
   enforceMinLevel?: boolean;
+  /** Shared policy file given on the command line; replaces the config file's `policy`. */
+  policyPath?: string | null;
+  /** Date (YYYY-MM-DD, UTC) for waiver expiry; defaults to today. */
+  asOf?: string | null;
 }
 
 function configError(message: string): never {
@@ -266,6 +292,16 @@ function parseRules(value: unknown, source: string): Record<string, Severity> {
   return rules;
 }
 
+function parsePolicyPath(value: unknown, source: string): string {
+  if (typeof value !== 'string' || value.trim() === '') {
+    configError(`${source}: policy must be a path to a local JSON file`);
+  }
+  if (/^[a-z][a-z0-9+.-]*:\/\//i.test(value)) {
+    configError(`${source}: policy must be a local file path; harness-score never fetches from the network`);
+  }
+  return value;
+}
+
 /** Parse and validate a config object (strict — unknown keys are rejected). */
 export function parseConfigObject(raw: unknown, source: string): HarnessScoreConfig {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
@@ -285,6 +321,8 @@ export function parseConfigObject(raw: unknown, source: string): HarnessScoreCon
     extends: parseExtends(obj.extends, source),
     rules: parseRules(obj.rules, source),
     ...(obj.reportOnly !== undefined && { reportOnly: parseReportOnly(obj.reportOnly, source) }),
+    waivers: parseWaivers(obj.waivers, source, PROTECTED_CHECKS),
+    ...(obj.policy !== undefined && { policy: parsePolicyPath(obj.policy, source) }),
   };
 }
 
@@ -329,7 +367,7 @@ export function loadConfigFile(configPath: string): HarnessScoreConfig {
   } catch (error) {
     configError(`could not read/parse ${configPath}: ${String(error)}`);
   }
-  return parseConfigObject(raw, configPath);
+  return { ...parseConfigObject(raw, configPath), configDir: path.dirname(path.resolve(configPath)) };
 }
 
 /** Load the repository's configuration file, or return null if it does not exist. */
@@ -364,6 +402,7 @@ export function resolveScanConfig(repoRoot: string, overrides: CliConfigOverride
     extraRoots: [],
     extends: [],
     rules: {},
+    waivers: [],
   };
 
   const explicitConfigPath = overrides.configPath;
@@ -390,6 +429,14 @@ export function resolveScanConfig(repoRoot: string, overrides: CliConfigOverride
     if (!effectiveScopes.includes(extra.id)) effectiveScopes.push(extra.id);
   }
 
+  let policy: LoadedPolicy | undefined;
+  if (overrides.policyPath) {
+    policy = loadPolicyFile(path.resolve(overrides.policyPath), overrides.policyPath);
+  } else if (base.policy !== undefined) {
+    policy = loadPolicyFile(path.resolve(base.configDir ?? repoRoot, base.policy), base.policy);
+  }
+  const asOf = overrides.asOf ?? todayUtc();
+
   return {
     scan: base.scan,
     scopes: { user, system },
@@ -400,5 +447,8 @@ export function resolveScanConfig(repoRoot: string, overrides: CliConfigOverride
     rules: base.rules,
     reportOnly: base.reportOnly === true,
     enforceMinLevel: overrides.enforceMinLevel === true,
+    waivers: base.waivers,
+    ...(policy && { policy }),
+    asOf,
   };
 }

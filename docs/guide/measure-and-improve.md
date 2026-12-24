@@ -293,6 +293,82 @@ pin that scans the repository, and only then commit the key. An older pinned
 Action running a newer CLI through `version` ignores the declaration and keeps
 enforcing the minimum. `enforce-min-level: 'true'` also needs 1.17.0 or later.
 
+### Company policy and waivers {#policies-and-waivers}
+
+A company can set its own bar and record justified exceptions, without touching
+the score. There are two pieces.
+
+**A shared policy** is a local JSON file that many repositories reuse:
+
+```json
+{
+  "name": "Acme engineering baseline",
+  "require": ["CTX-01", "HKS-03", "CI-02"],
+  "minLevel": 2,
+  "maxWaiverDays": 90,
+  "noWaiver": ["HKS-03"]
+}
+```
+
+Point to it with `--policy ../policies/acme.json`, or in a repository's
+`.harness-score.json` with `"policy": "../policies/acme.json"` (relative to that
+file). `--policy` replaces the config's path. The file is read from disk only:
+harness-score never fetches it and never runs code from a scanned repository.
+
+**Waivers** live in the repository's `.harness-score.json`. Each one needs a
+check, a reason, an owner and an expiry date:
+
+```json
+{
+  "waivers": [
+    {
+      "check": "HKS-03",
+      "reason": "Vendor sandbox blocks hooks until the migration ends",
+      "owner": "platform-team",
+      "expires": "2027-03-31"
+    }
+  ]
+}
+```
+
+What each one does:
+
+- `require` lists checks that must pass in every repository. A required check
+  that fails is a policy violation and the run exits 1.
+- A waiver excuses one failing required check until its `expires` date,
+  inclusive. After that day the violation returns, so exceptions cannot linger.
+- `maxWaiverDays` rejects waivers that expire too far ahead. `noWaiver` lists
+  checks nobody may waive. `HYG-03`, `HYG-04` and `HYG-06` (leaked credentials)
+  can never be waived.
+- Turning a required check `off` in `rules` is a violation, not an exemption.
+- `minLevel` is the level the repository must really reach.
+
+**The score never moves.** A waiver changes only the policy verdict. Points,
+percent, level, dimensions and every check result stay exactly as measured, so
+two repositories stay comparable. Every terminal, Markdown and JSON report lists
+each waiver with its owner, expiry date, reason and status (`active`, `expired`,
+`unused` or `rejected`) in a `policy` block. Waivers that no longer excuse
+anything are flagged `unused` so they get removed.
+
+**The result depends on the day.** Expiry is judged against today's date (UTC),
+and the report records it as `policy.asOf`. To get the same answer on any day,
+for tests or to see what breaks next month, pass `--as-of 2027-04-01`. Nothing
+else in harness-score reads the clock.
+
+```bash
+harness-score --policy ../policies/acme.json --min-level 2
+harness-score --policy ../policies/acme.json --as-of 2027-04-01   # what expires by April
+```
+
+In team mode (`--repos`), each repository is judged against its own waivers and
+every violation is listed on stderr with the repository path.
+
+**Governance.** Whoever can edit `.harness-score.json` can add a waiver, in the
+pull request being checked too. Review that file with `CODEOWNERS`, and pass
+`--policy` from a workflow the pull request cannot edit, so `maxWaiverDays` and
+`noWaiver` hold. `reportOnly` relaxes `--min-level` only; policy violations
+still fail the run.
+
 ## Show your maturity {#show-your-maturity}
 
 Harness Score ships **two branded SVG formats** in the same visual language

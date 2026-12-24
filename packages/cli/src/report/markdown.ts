@@ -1,5 +1,6 @@
 import type { ReportDiff } from '../diff.js';
 import { toolDisplayName } from '../harness/registry.js';
+import { describePolicy } from '../policy.js';
 import { label, referenceOverview } from '../references/format.js';
 import { checkIsScored } from '../score.js';
 import type { CheckResult, ConflictReport, ReferenceReport, Report } from '../types.js';
@@ -195,6 +196,13 @@ export function renderMarkdown(report: Report, diff?: ReportDiff | null): string
     const offIds = report.preset.resolved.filter((r) => r.severity === 'off').map((r) => r.id);
     const offText = offIds.length > 0 ? ` — ${offIds.join(', ')} → off` : '';
     lines.push(`**Preset:** ${extendsLabel}${offText}`);
+  }
+  if (report.policy) {
+    const { heading, lines: details } = describePolicy(report.policy);
+    lines.push(`**${heading}**`);
+    lines.push('');
+    for (const detail of details) lines.push(`- ${detail}`);
+    lines.push('');
   }
   const includePaths = report.scan?.includePaths ?? [];
   if (includePaths.length > 0) {
