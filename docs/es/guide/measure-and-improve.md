@@ -148,7 +148,7 @@ puede venir del modelo de puntuación y no de tus repositorios.
 mismo día reemplaza el archivo de ese día). La siguiente ejecución se compara con
 el snapshot anterior más reciente, así que un job semanal en CI te da "qué cambió
 desde la semana pasada" sin ninguna opción extra. Versiona la carpeta o guárdala
-como artefacto de CI.
+como artefacto de CI. Los snapshots contienen rutas de repositorios; piénsalo antes de versionarlos en un repositorio público. Un snapshot ilegible o no comparable (corrupto, de una versión antigua o medido con otro gate) se omite con un aviso y la ejecución igualmente guarda el snapshot de hoy.
 
 ### Seguir puntuación en el tiempo {#diff-mode}
 

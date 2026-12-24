@@ -44,6 +44,14 @@ export function latestBefore(dir: string, date: string): string | null {
   return earlier.length === 0 ? null : earlier[earlier.length - 1]!.file;
 }
 
+/** Paths of the snapshots dated strictly before `date`, newest first. */
+export function earlierSnapshots(dir: string, date: string): string[] {
+  return snapshotFiles(dir)
+    .filter((entry) => entry.date < date)
+    .reverse()
+    .map((entry) => entry.file);
+}
+
 /** Every readable snapshot in the folder, oldest first. Files that are not team reports are skipped. */
 export function loadSnapshots(dir: string): TeamSnapshot[] {
   const out: TeamSnapshot[] = [];

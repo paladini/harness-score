@@ -148,7 +148,7 @@ modelo de pontuação, e não dos seus repositórios.
 mesmo dia substitui o arquivo do dia). A próxima execução se compara com o
 snapshot anterior mais recente, então um job semanal no CI mostra "o que mudou
 desde a semana passada" sem nenhuma flag extra. Versione a pasta ou guarde-a como
-artefato do CI.
+artefato do CI. Os snapshots contêm caminhos de repositórios; pense antes de versioná-los em um repositório público. Um snapshot ilegível ou não comparável (corrompido, de uma versão antiga ou medido com outro gate) é ignorado com um aviso, e a execução ainda salva o snapshot de hoje.
 
 ### Acompanhar pontuação no tempo {#diff-mode}
 

@@ -23,7 +23,7 @@ import { renderTerminal } from './report/terminal.js';
 import { buildReport, TOOL_VERSION } from './score.js';
 import { buildTeamReport, discoverRepositories, type TeamReport } from './team.js';
 import { computeTeamDiff, looksLikeTeamReport, type TeamDiff } from './team-diff.js';
-import { latestBefore, saveSnapshot } from './team-history.js';
+import { earlierSnapshots, saveSnapshot } from './team-history.js';
 import type { Report } from './types.js';
 import {
   formatEnforcement,
@@ -297,31 +297,43 @@ function runTeam(args: Args): number {
   } catch (error) {
     fail(String(error).replace(/^Error: /, ''));
   }
-  let baselineFile = args.diff;
-  let autoBaseline = false;
-  if (baselineFile === null && args.history !== null) {
-    baselineFile = latestBefore(args.history, todayUtc());
-    autoBaseline = baselineFile !== null;
-  }
-  if (baselineFile !== null) {
+  const readBaseline = (file: string): TeamReport => {
     let parsed: unknown;
     try {
-      parsed = JSON.parse(fs.readFileSync(baselineFile, 'utf8'));
+      parsed = JSON.parse(fs.readFileSync(file, 'utf8'));
     } catch (error) {
-      fail(`--diff: could not read/parse baseline at ${baselineFile}: ${String(error)}`);
+      throw new Error(`could not read/parse baseline at ${file}: ${String(error)}`);
     }
     if (!looksLikeTeamReport(parsed)) {
-      fail(
-        `--diff: ${baselineFile} is not a team report (expected the JSON output of a previous team-mode run, ` +
+      throw new Error(
+        `${file} is not a team report (expected the JSON output of a previous team-mode run, ` +
           'for example harness-score --repos <dir> --json).',
       );
     }
-    baseline = parsed;
-    if (autoBaseline) process.stderr.write(`harness-score: compared with ${baselineFile}\n`);
+    return parsed;
+  };
+  if (args.diff !== null) {
+    // An explicit baseline is a request: any problem with it is a hard failure.
     try {
+      baseline = readBaseline(args.diff);
       teamDiff = computeTeamDiff(baseline, team);
     } catch (error) {
       fail(`--diff: ${String(error).replace(/^Error: /, '')}`);
+    }
+  } else if (args.history !== null) {
+    // An automatic baseline never blocks the run: skip unusable snapshots so the history can heal.
+    for (const file of earlierSnapshots(args.history, todayUtc())) {
+      try {
+        const candidate = readBaseline(file);
+        teamDiff = computeTeamDiff(candidate, team);
+        baseline = candidate;
+        process.stderr.write(`harness-score: compared with ${file}\n`);
+        break;
+      } catch (error) {
+        process.stderr.write(
+          `harness-score: history: skipped ${file}: ${String(error).replace(/^Error: /, '')}\n`,
+        );
+      }
     }
   }
   if (args.history !== null) {

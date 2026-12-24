@@ -60,3 +60,63 @@ describe('history folder', () => {
     expect(fs.readdirSync(dir).length).toBe(2);
   });
 });
+
+describe('automatic baseline robustness', () => {
+  const repos = () => path.join(tmp, 'repos');
+  const good = () => run(['--repos', repos(), '--json']).stdout;
+
+  test('skips a corrupt newest snapshot, uses an older good one, and still saves today', () => {
+    const dir = path.join(tmp, 'h3');
+    fs.mkdirSync(dir);
+    fs.writeFileSync(path.join(dir, '2020-01-01.json'), good());
+    fs.writeFileSync(path.join(dir, '2020-02-01.json'), '{"truncated":');
+    const result = run(['--repos', repos(), '--history', dir]);
+    expect(result.status).toBe(0);
+    expect(result.stderr).toContain('history: skipped');
+    expect(result.stderr).toContain('2020-02-01.json');
+    expect(result.stderr).toContain('compared with');
+    expect(result.stderr).toContain('2020-01-01.json');
+    expect(fs.readdirSync(dir).length).toBe(3);
+  });
+
+  test('runs without a comparison when no snapshot is usable', () => {
+    const dir = path.join(tmp, 'h4');
+    fs.mkdirSync(dir);
+    fs.writeFileSync(path.join(dir, '2020-01-01.json'), '[]');
+    const result = run(['--repos', repos(), '--history', dir]);
+    expect(result.status).toBe(0);
+    expect(result.stdout).not.toContain('Since the baseline');
+    expect(fs.readdirSync(dir).length).toBe(2);
+  });
+
+  test('skips an old-shape snapshot instead of aborting', () => {
+    const dir = path.join(tmp, 'h5');
+    fs.mkdirSync(dir);
+    const old = JSON.parse(good());
+    delete old.summary.topFailingChecks;
+    old.summary.levels = undefined;
+    fs.writeFileSync(path.join(dir, '2020-01-01.json'), JSON.stringify(old));
+    const result = run(['--repos', repos(), '--history', dir]);
+    expect(result.status).toBe(0);
+    expect(result.stderr).toContain('history: skipped');
+    expect(fs.existsSync(path.join(dir, `${new Date().toISOString().slice(0, 10)}.json`))).toBe(true);
+  });
+
+  test('skips a snapshot measured with a different gate', () => {
+    const dir = path.join(tmp, 'h6');
+    fs.mkdirSync(dir);
+    fs.writeFileSync(
+      path.join(dir, '2020-01-01.json'),
+      run(['--repos', repos(), '--gate', 'effective', '--json']).stdout,
+    );
+    const result = run(['--repos', repos(), '--history', dir]);
+    expect(result.status).toBe(0);
+    expect(result.stderr).toContain('same gate');
+  });
+
+  test('an explicit --diff still fails hard on a bad baseline', () => {
+    const file = path.join(tmp, 'bad.json');
+    fs.writeFileSync(file, '{"truncated":');
+    expect(run(['--repos', repos(), '--diff', file]).status).toBe(2);
+  });
+});
