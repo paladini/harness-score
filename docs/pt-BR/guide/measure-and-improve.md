@@ -125,12 +125,22 @@ harness-score ./api ./web ./mobile            # lista explícita
 harness-score --repos ~/work --md time.md     # relatório do time em markdown
 harness-score --repos ~/work --json           # JSON agregado
 harness-score --repos ~/work --min-level 2    # sai com 1 se algum repo estiver abaixo de L2
+harness-score --repos ~/work --diff mes-passado.json   # o que mudou desde uma execução salva
 ```
 
 Cada repositório mantém o seu próprio `.harness-score.json`, no qual também pode
-se declarar [somente em relatório](#report-only). `--diff` e
-`--badge` descrevem um único repositório e não estão disponíveis no modo time.
-Um scan incompleto aparece na lista, fica fora do resumo e a execução sai com 2.
+se declarar [somente em relatório](#report-only). `--badge` descreve um único
+repositório e não está disponível no modo time. Um scan incompleto aparece na
+lista, fica fora do resumo e a execução sai com 2.
+
+Para ver como o time evoluiu, salve uma execução com `--json > mes-passado.json`
+e depois passe o arquivo para `--diff`. O relatório mostra quais repositórios
+melhoraram ou regrediram (com as verificações que passaram a falhar ou foram
+corrigidas), como a distribuição de níveis mudou e quais correções agora alcançam
+mais ou menos repositórios. Os repositórios são pareados pelo nome da pasta; os
+adicionados ou removidos aparecem na lista. Se as duas execuções usaram versões
+diferentes do `harness-score`, o relatório avisa que parte da variação pode vir do
+modelo de pontuação, e não dos seus repositórios.
 
 ### Acompanhar pontuação no tempo {#diff-mode}
 
