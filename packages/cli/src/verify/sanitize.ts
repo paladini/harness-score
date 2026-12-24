@@ -3,6 +3,7 @@
  * whether to run it, so it must not be able to rewrite the screen: no escape codes, carriage returns,
  * bidirectional overrides or extra lines. Newlines are shown as `\n`, other controls are dropped.
  */
+// biome-ignore lint/suspicious/noControlCharactersInRegex: matching control characters is the point
 const CONTROLS =
   /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]/g;
 
