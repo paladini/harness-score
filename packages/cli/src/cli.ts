@@ -16,14 +16,10 @@ import {
   type ScopeFlag,
 } from './config.js';
 import { computeDiff } from './diff.js';
-<<<<<<< HEAD
-import { renderBadge } from './report/badge.js';
-import { renderCodeQuality } from './report/codequality.js';
-=======
 import { applyInit, planInit, renderInit } from './init/run.js';
 import { renderBadge, renderBadgeSnippet } from './report/badge.js';
 import { renderCard } from './report/card.js';
->>>>>>> origin/main
+import { renderCodeQuality } from './report/codequality.js';
 import { renderMarkdown } from './report/markdown.js';
 import { renderTeamMarkdown, renderTeamTerminal } from './report/team.js';
 import { renderTeamHtml } from './report/team-html.js';
