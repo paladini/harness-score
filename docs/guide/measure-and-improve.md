@@ -153,6 +153,16 @@ keep it as a CI artifact. Snapshots contain repository paths, so think before co
 and adds a per-team average, lowest level and level spread. Repositories listed
 nowhere appear under "Unassigned"; a name that was not scanned is flagged. A team list can also be written as `[{"name": "Payments", "repos": ["api"]}]` when the exact order of teams matters (a JSON object always lists numeric names such as `2024` first).
 
+**One page to share.** `--html report.html` writes a single self-contained page:
+level spread, teams, what moved since the baseline, the fixes that help the most
+repositories and, with `--history`, the average score over time. It has no scripts
+and loads nothing from the internet, so you can email it, attach it to a ticket or
+open it offline.
+
+```bash
+harness-score --repos ~/work --teams teams.json --history ./harness-history --html report.html
+```
+
 ### Tracking score over time {#diff-mode}
 
 `--diff <file>` compares the current scan against a baseline report saved

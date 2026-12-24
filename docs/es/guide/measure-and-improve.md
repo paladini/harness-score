@@ -156,6 +156,16 @@ carpeta) y añade promedio, nivel más bajo y distribución de niveles por equip
 Los repositorios que no aparecen en ningún equipo van a "Unassigned"; un nombre
 que no se escaneó se señala. La lista de equipos también puede escribirse como `[{"name": "Pagos", "repos": ["api"]}]` cuando importa el orden exacto (un objeto JSON siempre lista primero los nombres numéricos como `2024`).
 
+**Una página para compartir.** `--html informe.html` escribe una sola página
+autocontenida: distribución de niveles, equipos, qué cambió desde la referencia,
+las correcciones que ayudan a más repositorios y, con `--history`, la puntuación
+media a lo largo del tiempo. No tiene scripts y no carga nada de internet, así que
+puedes enviarla por correo, adjuntarla a un ticket o abrirla sin conexión.
+
+```bash
+harness-score --repos ~/work --teams equipos.json --history ./harness-history --html informe.html
+```
+
 ### Seguir puntuación en el tiempo {#diff-mode}
 
 `--diff <file>` compara el scan actual contra reporte baseline guardado de
