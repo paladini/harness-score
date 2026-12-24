@@ -431,9 +431,16 @@ export function resolveScanConfig(repoRoot: string, overrides: CliConfigOverride
 
   let policy: LoadedPolicy | undefined;
   if (overrides.policyPath) {
-    policy = loadPolicyFile(path.resolve(overrides.policyPath), overrides.policyPath);
+    policy = loadPolicyFile(path.resolve(overrides.policyPath), overrides.policyPath, {
+      protectedChecks: PROTECTED_CHECKS,
+    });
   } else if (base.policy !== undefined) {
-    policy = loadPolicyFile(path.resolve(base.configDir ?? repoRoot, base.policy), base.policy);
+    // A config found inside the scanned repository is untrusted input: its policy path must stay inside that
+    // repository. A config the caller named with --config is as trusted as --policy itself.
+    policy = loadPolicyFile(path.resolve(base.configDir ?? repoRoot, base.policy), base.policy, {
+      ...(!explicitConfigPath && { insideRoot: repoRoot }),
+      protectedChecks: PROTECTED_CHECKS,
+    });
   }
   const asOf = overrides.asOf ?? todayUtc();
 

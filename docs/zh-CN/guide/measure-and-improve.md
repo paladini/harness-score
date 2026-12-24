@@ -260,11 +260,13 @@ pull request 中这样做。请要求对该文件进行审查（例如使用 `CO
   "require": ["CTX-01", "HKS-03", "CI-02"],
   "minLevel": 2,
   "maxWaiverDays": 90,
-  "noWaiver": ["HKS-03"]
+  "noWaiver": ["HKS-03"],
+  "allowRepoWaivers": false,
+  "approvedWaivers": []
 }
 ```
 
-用 `--policy ../policies/acme.json` 指定，或在仓库的 `.harness-score.json` 中写 `"policy": "../policies/acme.json"`（相对于该文件）。`--policy` 会替换配置中的路径。该文件只从磁盘读取：harness-score 从不下载它，也从不运行被扫描仓库中的代码。
+用 `--policy ../policies/acme.json` 应用。仓库也可以在自己的 `.harness-score.json` 中写 `"policy": "policies/acme.json"`，但该路径必须位于仓库内部（指向仓库外的符号链接会被拒绝），因为该文件由能编辑仓库的人控制。该文件只从磁盘读取：harness-score 从不下载它，从不运行被扫描仓库中的代码，也从不在错误中打印策略文件的内容。
 
 **豁免（`waivers`）**写在仓库的 `.harness-score.json` 中。每条必须包含 check、原因、负责人和到期日期：
 
@@ -288,6 +290,7 @@ pull request 中这样做。请要求对该文件进行审查（例如使用 `CO
 - `maxWaiverDays` 拒绝到期日过远的豁免。`noWaiver` 列出任何人都不能豁免的 check。`HYG-03`、`HYG-04` 和 `HYG-06`（凭据泄露）永远不能被豁免。
 - 在 `rules` 中把必需 check 设为 `off` 是违规，而不是豁免。
 - `minLevel` 是仓库必须真正达到的等级。
+- `allowRepoWaivers: false` 让策略忽略写在仓库自身配置中的豁免（显示为 `rejected`）。只有策略自己的 `approvedWaivers`（字段与豁免相同，适用于所有使用该策略的仓库）有效。当豁免必须由公司而不是被检查的团队批准时使用。
 
 **分数从不改变。**豁免只改变策略结论。得分、百分比、等级、各维度和每个 check 的结果都保持测量时的样子，因此不同仓库仍然可以比较。每份报告（终端、Markdown、JSON）都会在 `policy` 块中列出每条豁免的负责人、到期日、原因和状态（`active`、`expired`、`unused` 或 `rejected`）。不再免除任何内容的豁免会被标为 `unused`，以便删除。
 
@@ -300,7 +303,7 @@ harness-score --policy ../policies/acme.json --as-of 2027-04-01   # 到四月前
 
 在团队模式（`--repos`）下，每个仓库按自己的豁免判断，所有违规会连同仓库路径一起列在 stderr 上。
 
-**治理。**任何能编辑 `.harness-score.json` 的人都可以添加豁免，包括在正在检查的 pull request 里。请用 `CODEOWNERS` 要求审查该文件，并在 pull request 无法编辑的 workflow 中传入 `--policy`，这样 `maxWaiverDays` 和 `noWaiver` 才能生效。`reportOnly` 只放宽 `--min-level`；策略违规仍会使运行失败。
+**治理。**任何能编辑 `.harness-score.json` 的人都可以添加豁免，包括在正在检查的 pull request 里。每条生效的仓库内豁免都会在 stderr 上打印为 "waiver granted by repo config"，但这不等于批准：评审者必须批准对该文件的修改，最好在 `.harness-score.json` 上设置 `CODEOWNERS`。若要把决定权从仓库手中拿走，请在 pull request 无法编辑的 workflow 中传入 `--policy`，并设置 `"allowRepoWaivers": false`。`reportOnly` 只放宽 `--min-level`；策略违规仍会使运行失败。
 
 ## 展示成熟度 {#show-your-maturity}
 

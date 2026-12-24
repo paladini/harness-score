@@ -306,14 +306,18 @@ the score. There are two pieces.
   "require": ["CTX-01", "HKS-03", "CI-02"],
   "minLevel": 2,
   "maxWaiverDays": 90,
-  "noWaiver": ["HKS-03"]
+  "noWaiver": ["HKS-03"],
+  "allowRepoWaivers": false,
+  "approvedWaivers": []
 }
 ```
 
-Point to it with `--policy ../policies/acme.json`, or in a repository's
-`.harness-score.json` with `"policy": "../policies/acme.json"` (relative to that
-file). `--policy` replaces the config's path. The file is read from disk only:
-harness-score never fetches it and never runs code from a scanned repository.
+Apply it with `--policy ../policies/acme.json`. A repository can also name one in
+its `.harness-score.json` with `"policy": "policies/acme.json"`, but that path must stay
+inside the repository (symlinks that leave it are refused), because the file is
+controlled by whoever edits the repository. The file is read from disk only:
+harness-score never fetches it, never runs code from a scanned repository and
+never prints a policy file's content in an error.
 
 **Waivers** live in the repository's `.harness-score.json`. Each one needs a
 check, a reason, an owner and an expiry date:
@@ -342,6 +346,11 @@ What each one does:
   can never be waived.
 - Turning a required check `off` in `rules` is a violation, not an exemption.
 - `minLevel` is the level the repository must really reach.
+- `allowRepoWaivers: false` makes the policy ignore waivers written in a
+  repository's own config (they are shown as `rejected`). Only the policy's own
+  `approvedWaivers` (same fields as a waiver, applied to every repository that uses
+  the policy) count. Use it when waivers must be approved by the company, not by
+  the team being checked.
 
 **The score never moves.** A waiver changes only the policy verdict. Points,
 percent, level, dimensions and every check result stay exactly as measured, so
@@ -364,9 +373,12 @@ In team mode (`--repos`), each repository is judged against its own waivers and
 every violation is listed on stderr with the repository path.
 
 **Governance.** Whoever can edit `.harness-score.json` can add a waiver, in the
-pull request being checked too. Review that file with `CODEOWNERS`, and pass
-`--policy` from a workflow the pull request cannot edit, so `maxWaiverDays` and
-`noWaiver` hold. `reportOnly` relaxes `--min-level` only; policy violations
+pull request being checked too. Every active repo-local waiver is printed on
+stderr as "waiver granted by repo config", but that is not approval: reviewers
+must approve edits to this file, ideally with `CODEOWNERS` on
+`.harness-score.json`. To take the decision away from the repository, pass
+`--policy` from a workflow the pull request cannot edit, with
+`"allowRepoWaivers": false`. `reportOnly` relaxes `--min-level` only; policy violations
 still fail the run.
 
 ## Show your maturity {#show-your-maturity}

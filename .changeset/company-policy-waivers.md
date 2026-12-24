@@ -6,5 +6,5 @@
 
 - **Scores:** unchanged for every repository. A waiver never alters points, percent, level or any check result; it only changes the new `policy` verdict, which every terminal, Markdown and JSON report lists with each waiver's owner, expiry and status.
 - **Dates:** expiry is judged against today's date (UTC), recorded as `policy.asOf`. `--as-of YYYY-MM-DD` pins it, so results are reproducible and testable.
-- **Safety:** the policy is read from disk only. harness-score never fetches it and never runs code from a scanned repository. Leaked-credential checks (`HYG-03`, `HYG-04`, `HYG-06`) can never be waived, and turning a required check off is a violation.
+- **Safety:** the policy is read from disk only, never fetched, and a policy path in a repository's own config must stay inside that repository. harness-score never runs code from a scanned repository or prints a policy file's content in an error. Leaked-credential checks (`HYG-03`, `HYG-04`, `HYG-06`) can never be waived, turning a required check off is a violation, and `allowRepoWaivers: false` makes a policy ignore waivers written in the repository itself.
 - **Compatibility:** repositories without `policy` or `waivers` get the same reports as before; the `policy` key is simply absent.

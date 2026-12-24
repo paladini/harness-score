@@ -593,6 +593,13 @@ function runSingle(args: Args): void {
   if (exitCode === 2) {
     process.exit(2);
   }
+  for (const w of report.policy?.waivers ?? []) {
+    if (w.source === 'repo' && w.status === 'active') {
+      process.stderr.write(
+        `harness-score: waiver granted by repo config: ${w.check} until ${w.expires}, owner ${w.owner}\n`,
+      );
+    }
+  }
   if (report.policy && !report.policy.passed) {
     for (const v of report.policy.violations) process.stderr.write(`harness-score: policy: ${v.message}\n`);
     process.exitCode = 1;

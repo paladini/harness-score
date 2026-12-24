@@ -307,11 +307,13 @@ Uma empresa pode definir o próprio padrão e registrar exceções justificadas,
   "require": ["CTX-01", "HKS-03", "CI-02"],
   "minLevel": 2,
   "maxWaiverDays": 90,
-  "noWaiver": ["HKS-03"]
+  "noWaiver": ["HKS-03"],
+  "allowRepoWaivers": false,
+  "approvedWaivers": []
 }
 ```
 
-Aponte para ela com `--policy ../policies/acme.json` ou, no `.harness-score.json` do repositório, com `"policy": "../policies/acme.json"` (relativo a esse arquivo). `--policy` substitui o caminho da configuração. O arquivo é lido só do disco: o harness-score nunca o baixa e nunca executa código de um repositório escaneado.
+Aplique-a com `--policy ../policies/acme.json`. Um repositório também pode indicar uma no seu `.harness-score.json` com `"policy": "policies/acme.json"`, mas esse caminho deve ficar dentro do repositório (links simbólicos que saem dele são recusados), porque o arquivo é controlado por quem edita o repositório. O arquivo é lido só do disco: o harness-score nunca o baixa, nunca executa código de um repositório escaneado e nunca imprime o conteúdo de um arquivo de política em um erro.
 
 **Dispensas (`waivers`)** ficam no `.harness-score.json` do repositório. Cada uma exige um check, um motivo, um responsável e uma data de validade:
 
@@ -335,6 +337,7 @@ O que cada parte faz:
 - `maxWaiverDays` rejeita dispensas que vencem longe demais. `noWaiver` lista checks que ninguém pode dispensar. `HYG-03`, `HYG-04` e `HYG-06` (credenciais vazadas) nunca podem ser dispensados.
 - Desligar (`off`) um check exigido em `rules` é uma violação, não uma isenção.
 - `minLevel` é o nível que o repositório precisa realmente atingir.
+- `allowRepoWaivers: false` faz a política ignorar dispensas escritas na configuração do próprio repositório (aparecem como `rejected`). Só contam as `approvedWaivers` da política (mesmos campos de uma dispensa, aplicadas a todo repositório que usa a política). Use quando as dispensas devem ser aprovadas pela empresa, e não pela equipe verificada.
 
 **A pontuação nunca muda.** Uma dispensa altera só o veredito da política. Pontos, percentual, nível, dimensões e cada resultado de check continuam exatamente como medidos, então dois repositórios seguem comparáveis. Todo relatório (terminal, Markdown e JSON) lista cada dispensa com responsável, validade, motivo e status (`active`, `expired`, `unused` ou `rejected`) no bloco `policy`. Dispensas que não perdoam mais nada aparecem como `unused` para serem removidas.
 
@@ -347,7 +350,7 @@ harness-score --policy ../policies/acme.json --as-of 2027-04-01   # o que vence 
 
 No modo equipe (`--repos`), cada repositório é julgado pelas próprias dispensas e toda violação é listada no stderr com o caminho do repositório.
 
-**Governança.** Quem pode editar o `.harness-score.json` pode adicionar uma dispensa, inclusive no pull request que está sendo verificado. Exija revisão desse arquivo com `CODEOWNERS` e passe `--policy` de um workflow que o pull request não consiga editar, para que `maxWaiverDays` e `noWaiver` valham. `reportOnly` relaxa apenas `--min-level`; violações de política continuam falhando a execução.
+**Governança.** Quem pode editar o `.harness-score.json` pode adicionar uma dispensa, inclusive no pull request que está sendo verificado. Toda dispensa ativa vinda do repositório é impressa no stderr como "waiver granted by repo config", mas isso não é aprovação: revisores devem aprovar as edições desse arquivo, de preferência com `CODEOWNERS` em `.harness-score.json`. Para tirar a decisão do repositório, passe `--policy` de um workflow que o pull request não consiga editar, com `"allowRepoWaivers": false`. `reportOnly` relaxa apenas `--min-level`; violações de política continuam falhando a execução.
 
 ## Mostre sua maturidade {#show-your-maturity}
 

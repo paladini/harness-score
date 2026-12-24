@@ -91,7 +91,7 @@ describe('waivers never change the score', () => {
       owner: 'platform-team',
     });
     expect(plain.policy).toBeUndefined();
-    expect(renderTerminal(waived)).toContain('waiver HKS-01 [active]');
+    expect(renderTerminal(waived)).toContain('waiver HKS-01 [active, granted by repo config]');
     expect(renderMarkdown(waived)).toContain('platform-team');
     expect(renderMarkdown(waived)).toContain('score and level above are unchanged');
   });
@@ -158,9 +158,10 @@ describe('policy evaluation', () => {
 
 describe('command line', () => {
   test('policy path in config is relative to the config file; violations exit 1', () => {
-    const dir = repo({ policy: '../shared-policy.json' });
+    const dir = repo({ policy: 'company/policy.json' });
+    fs.mkdirSync(path.join(dir, 'company'));
     fs.writeFileSync(
-      path.join(path.dirname(dir), 'shared-policy.json'),
+      path.join(dir, 'company', 'policy.json'),
       JSON.stringify({ name: 'Acme', require: ['HKS-01'] }),
     );
     const r = run(dir, '--as-of', '2027-01-01', '--quiet');
@@ -169,10 +170,55 @@ describe('command line', () => {
     const json = JSON.parse(run(dir, '--as-of', '2027-01-01', '--json').stdout);
     expect(json.policy).toMatchObject({
       name: 'Acme',
-      source: '../shared-policy.json',
+      source: 'company/policy.json',
       asOf: '2027-01-01',
       passed: false,
     });
+  });
+  test('a config inside the repo cannot read a policy from outside it, and never echoes file content', () => {
+    for (const p of ['/etc/passwd', '../outside.json']) {
+      const dir = repo({ policy: p });
+      fs.writeFileSync(path.join(path.dirname(dir), 'outside.json'), 'SECRET-LINE not json');
+      const r = run(dir, '--quiet');
+      expect(r.status).toBe(2);
+      expect(r.stderr).toContain('outside the scanned repository');
+      expect(r.stderr).not.toContain('root:');
+      expect(r.stderr).not.toContain('SECRET-LINE');
+    }
+  });
+  test('a symlink inside the repo cannot escape it', () => {
+    const dir = repo({ policy: 'link.json' });
+    const target = path.join(ws, 'escape.json');
+    fs.writeFileSync(target, JSON.stringify({ require: ['CTX-01'] }));
+    fs.symlinkSync(target, path.join(dir, 'link.json'));
+    expect(run(dir, '--quiet').stderr).toContain('outside the scanned repository');
+  });
+  test('invalid JSON in a policy never echoes its content', () => {
+    const file = path.join(ws, 'bad.json');
+    fs.writeFileSync(file, 'SECRET-LINE {');
+    const r = run(repo({}), '--policy', file);
+    expect(r.status).toBe(2);
+    expect(r.stderr).toContain('is not valid JSON');
+    expect(r.stderr).not.toContain('SECRET-LINE');
+  });
+  test('allowRepoWaivers false: repo waivers are rejected, approvedWaivers count', () => {
+    const strict = { require: ['HKS-01'], allowRepoWaivers: false };
+    const dir = repo({ waivers: [waiver()] });
+    const r = run(dir, '--policy', policyFile(strict), '--as-of', '2027-01-01', '--quiet');
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain('does not accept waivers from a repository config');
+    const approved = { ...strict, approvedWaivers: [waiver({ owner: 'cto' })] };
+    const ok = run(repo({}), '--policy', policyFile(approved), '--as-of', '2027-01-01', '--json');
+    expect(ok.status).toBe(0);
+    expect(JSON.parse(ok.stdout).policy.waivers[0]).toMatchObject({
+      source: 'policy',
+      status: 'active',
+      owner: 'cto',
+    });
+  });
+  test('repo waivers are announced on stderr', () => {
+    const r = run(repo({ waivers: [waiver()] }), '--as-of', '2027-01-01', '--quiet');
+    expect(r.stderr).toContain('waiver granted by repo config: HKS-01 until 2027-03-31, owner platform-team');
   });
   test('--policy replaces the config policy, waiver clears it, exit 0', () => {
     const dir = repo({ waivers: [waiver()] });

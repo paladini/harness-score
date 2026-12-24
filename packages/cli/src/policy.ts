@@ -1,4 +1,5 @@
 import * as fs from 'node:fs';
+import * as path from 'node:path';
 import { ALL_CHECKS } from './checks/index.js';
 import type { CheckResult, Report } from './types.js';
 
@@ -33,11 +34,17 @@ export interface Policy {
   maxWaiverDays?: number;
   /** Check IDs that can never be waived. */
   noWaiver: string[];
+  /** When false, waivers in a repository's own config do not count; only `approvedWaivers` do. Default true. */
+  allowRepoWaivers: boolean;
+  /** Waivers granted by the policy itself, for every repository that uses it. */
+  approvedWaivers: Waiver[];
 }
 
 export type WaiverStatus = 'active' | 'expired' | 'unused' | 'rejected';
 
 export interface WaiverEntry extends Waiver {
+  /** Who granted it: the scanned repository's config, or the shared policy. */
+  source: 'repo' | 'policy';
   status: WaiverStatus;
   /** Why the waiver is not active, or what it is currently excusing. */
   note: string;
@@ -71,7 +78,15 @@ export interface LoadedPolicy extends Policy {
 }
 
 const CHECK_IDS = new Set(ALL_CHECKS.map((c) => c.id));
-const POLICY_KEYS = new Set(['name', 'require', 'minLevel', 'maxWaiverDays', 'noWaiver']);
+const POLICY_KEYS = new Set([
+  'name',
+  'require',
+  'minLevel',
+  'maxWaiverDays',
+  'noWaiver',
+  'allowRepoWaivers',
+  'approvedWaivers',
+]);
 const WAIVER_KEYS = new Set(['check', 'reason', 'owner', 'expires']);
 const MAX_TEXT = 500;
 const DAY_MS = 86_400_000;
@@ -148,7 +163,11 @@ export function parseWaivers(value: unknown, source: string, protectedChecks: Re
 }
 
 /** Parse a policy object, rejecting unknown keys. */
-export function parsePolicyObject(raw: unknown, source: string): Policy {
+export function parsePolicyObject(
+  raw: unknown,
+  source: string,
+  protectedChecks: ReadonlySet<string> = new Set(),
+): Policy {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) policyError(`${source}: must be a JSON object`);
   const obj = raw as Record<string, unknown>;
   for (const key of Object.keys(obj)) {
@@ -157,7 +176,14 @@ export function parsePolicyObject(raw: unknown, source: string): Policy {
   const policy: Policy = {
     require: parseCheckList(obj.require, source, 'require'),
     noWaiver: parseCheckList(obj.noWaiver, source, 'noWaiver'),
+    allowRepoWaivers: true,
+    approvedWaivers: parseWaivers(obj.approvedWaivers, `${source}.approvedWaivers`, protectedChecks),
   };
+  if (obj.allowRepoWaivers !== undefined) {
+    if (typeof obj.allowRepoWaivers !== 'boolean')
+      policyError(`${source}: allowRepoWaivers must be a boolean`);
+    policy.allowRepoWaivers = obj.allowRepoWaivers;
+  }
   if (obj.name !== undefined) {
     if (typeof obj.name !== 'string' || obj.name.trim() === '')
       policyError(`${source}: name must be a non-empty string`);
@@ -179,14 +205,35 @@ export function parsePolicyObject(raw: unknown, source: string): Policy {
 }
 
 /** Read a policy from a local file. Never fetches anything. */
-export function loadPolicyFile(file: string, source: string = file): LoadedPolicy {
+export function loadPolicyFile(
+  file: string,
+  source: string = file,
+  options: { insideRoot?: string; protectedChecks?: ReadonlySet<string> } = {},
+): LoadedPolicy {
+  let text: string;
+  try {
+    const real = fs.realpathSync(file);
+    if (options.insideRoot !== undefined) {
+      const root = fs.realpathSync(options.insideRoot);
+      if (real !== root && !real.startsWith(root + path.sep)) {
+        policyError(
+          `policy ${source} is outside the scanned repository; use --policy to apply a shared policy from elsewhere`,
+        );
+      }
+    }
+    text = fs.readFileSync(real, 'utf8');
+  } catch (error) {
+    if (error instanceof Error && error.message.startsWith('harness-score config:')) throw error;
+    policyError(`could not read policy ${source}`);
+  }
   let raw: unknown;
   try {
-    raw = JSON.parse(fs.readFileSync(file, 'utf8'));
-  } catch (error) {
-    policyError(`could not read/parse policy ${source}: ${String(error)}`);
+    raw = JSON.parse(text);
+  } catch {
+    // Never echo the parser message: it can quote the file's content.
+    policyError(`policy ${source} is not valid JSON`);
   }
-  return { ...parsePolicyObject(raw, source), source };
+  return { ...parsePolicyObject(raw, source, options.protectedChecks), source };
 }
 
 function gatedChecks(report: Pick<Report, 'gate' | 'checks' | 'effective'>): CheckResult[] {
@@ -208,13 +255,22 @@ export function evaluatePolicy(
   const violations: PolicyViolation[] = [];
   const today = dayNumber(asOf);
 
-  const entries: WaiverEntry[] = [...waivers]
-    .sort((a, b) => a.check.localeCompare(b.check))
+  const all: Array<Waiver & { source: 'repo' | 'policy' }> = [
+    ...(policy?.approvedWaivers ?? []).map((w) => ({ ...w, source: 'policy' as const })),
+    ...waivers.map((w) => ({ ...w, source: 'repo' as const })),
+  ];
+  const entries: WaiverEntry[] = all
+    .sort((a, b) => a.check.localeCompare(b.check) || a.source.localeCompare(b.source))
     .map((w) => {
       const result = checks.get(w.check);
       const base = { ...w };
       const fails =
         result !== undefined && result.applicable !== false && result.severity !== 'off' && !result.passed;
+      if (w.source === 'repo' && policy && !policy.allowRepoWaivers) {
+        const note = 'the policy does not accept waivers from a repository config; add it to approvedWaivers';
+        violations.push({ kind: 'waiver-rejected', check: w.check, message: `${w.check}: ${note}` });
+        return { ...base, status: 'rejected' as const, note };
+      }
       if (noWaiver.has(w.check)) {
         const note = `policy does not allow waiving ${w.check}`;
         violations.push({ kind: 'waiver-rejected', check: w.check, message: `${w.check}: ${note}` });
@@ -285,8 +341,9 @@ export function describePolicy(policy: PolicyReport): { heading: string; lines: 
   const lines: string[] = [];
   for (const v of policy.violations) lines.push(`violation: ${v.message}`);
   for (const w of policy.waivers) {
+    const by = w.source === 'repo' ? 'granted by repo config' : 'granted by policy';
     lines.push(
-      `waiver ${w.check} [${w.status}] owner ${w.owner}, until ${w.expires}: ${w.reason} (${w.note})`,
+      `waiver ${w.check} [${w.status}, ${by}] owner ${w.owner}, until ${w.expires}: ${w.reason} (${w.note})`,
     );
   }
   if (policy.waivers.length > 0)
