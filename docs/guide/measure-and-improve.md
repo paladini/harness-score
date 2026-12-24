@@ -125,12 +125,21 @@ harness-score ./api ./web ./mobile            # explicit list
 harness-score --repos ~/work --md team.md     # markdown team report
 harness-score --repos ~/work --json           # aggregate JSON
 harness-score --repos ~/work --min-level 2    # exit 1 if any repo is below L2
+harness-score --repos ~/work --diff last-month.json   # what moved since a saved run
 ```
 
 Each repository keeps its own `.harness-score.json`, where it can also declare
-itself [report-only](#report-only). `--diff` and `--badge`
-describe one repository and are not available in team mode. An incomplete scan
-is listed but left out of the summary, and the run exits 2.
+itself [report-only](#report-only). `--badge` describes one repository and is
+not available in team mode. An incomplete scan is listed but left out of the
+summary, and the run exits 2.
+
+To see how the team moved, save a run with `--json > last-month.json`, then
+later pass it to `--diff`. The report lists which repositories improved or
+regressed (with the checks that now fail or were fixed), how the level spread
+shifted, and which fixes now reach more or fewer repositories. Repositories are
+matched by folder name; ones added or removed are listed. If the two runs used
+different `harness-score` versions, the report warns that part of the movement
+may come from the scoring model, not from your repositories.
 
 ### Tracking score over time {#diff-mode}
 

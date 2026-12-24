@@ -107,10 +107,16 @@ harness-score ./api ./web ./mobile            # 显式列表
 harness-score --repos ~/work --md team.md     # Markdown 团队报告
 harness-score --repos ~/work --json           # 汇总 JSON
 harness-score --repos ~/work --min-level 2    # 任一仓库低于 L2 时以 1 退出
+harness-score --repos ~/work --diff last-month.json   # 自上次保存的运行以来发生了什么变化
 ```
 
-每个仓库保留自己的 `.harness-score.json`，也可以在其中声明为[仅报告](#report-only)。`--diff` 和 `--badge` 只描述单个仓库，
+每个仓库保留自己的 `.harness-score.json`，也可以在其中声明为[仅报告](#report-only)。`--badge` 只描述单个仓库，
 在团队模式下不可用。不完整的扫描会列出，但不计入汇总，且运行以 2 退出。
+
+要查看团队的变化，先用 `--json > last-month.json` 保存一次运行，之后把该文件传给 `--diff`。
+报告会列出哪些仓库进步或退步（以及新失败或已修复的检查项）、级别分布如何变化，
+以及哪些修复现在覆盖更多或更少的仓库。仓库按文件夹名称匹配；新增或移除的仓库会单独列出。
+如果两次运行使用了不同版本的 `harness-score`，报告会提示部分变化可能来自评分模型，而不是你的仓库。
 
 ### 随时间跟踪分数 {#diff-mode}
 
