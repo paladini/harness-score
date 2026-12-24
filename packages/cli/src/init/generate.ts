@@ -82,6 +82,29 @@ function claudeSettings(facts: RepoFacts, gitRepo: boolean): GeneratedFile | nul
   return { path: '.claude/settings.json', content: `${JSON.stringify(settings, null, 2)}\n`, basis };
 }
 
+function cursorHooks(facts: RepoFacts): GeneratedFile | null {
+  // Cursor gates need a script, so only the feedback hook can be written without inventing code.
+  const lint = facts.commands.find((c) => c.label === 'Lint');
+  if (!lint) return null;
+  const hooks = { version: 1, hooks: { afterFileEdit: [{ command: lint.command, timeout: 60 }] } };
+  return {
+    path: '.cursor/hooks.json',
+    content: `${JSON.stringify(hooks, null, 2)}\n`,
+    basis: [`lint command \`${lint.command}\` (${lint.source})`],
+  };
+}
+
+function codexRules(gitRepo: boolean): GeneratedFile | null {
+  if (!gitRepo) return null;
+  const rule = (flag: string) =>
+    `prefix_rule(\n    pattern = ["git", "push", "${flag}"],\n    decision = "forbidden",\n    justification = "Force pushes rewrite shared history; push without ${flag} or ask a maintainer.",\n)\n`;
+  return {
+    path: '.codex/rules/default.rules',
+    content: `# Codex execpolicy rules (Starlark). Most restrictive matching decision wins.\n${rule('--force')}\n${rule('-f')}`,
+    basis: ['a .git directory (force pushes rewrite shared history)'],
+  };
+}
+
 /** Decide which files to generate from detected facts. A file with nothing real to say is not generated. */
 export function planGeneration(facts: RepoFacts, gitRepo: boolean): GenerationPlan {
   const files: GeneratedFile[] = [];
@@ -93,14 +116,25 @@ export function planGeneration(facts: RepoFacts, gitRepo: boolean): GenerationPl
       path: 'AGENTS.md',
       reason: 'no build, test or layout facts were detected to write down',
     });
-  const settings = claudeSettings(facts, gitRepo);
-  if (settings) files.push(settings);
-  else {
-    notGenerated.push({
-      path: '.claude/settings.json',
-      reason:
-        'no linter, no .env file and no git repository were detected, so there is nothing real to gate or run',
-    });
+  // Write for the tools the repository already uses; Claude Code is the default when none is visible.
+  const tools: RepoFacts['tools'] = facts.tools.length > 0 ? facts.tools : ['claude'];
+  const generators: Array<[string, GeneratedFile | null, string]> = [];
+  if (tools.includes('claude')) {
+    generators.push([
+      '.claude/settings.json',
+      claudeSettings(facts, gitRepo),
+      'no linter, no .env file and no git repository were detected',
+    ]);
+  }
+  if (tools.includes('cursor')) {
+    generators.push(['.cursor/hooks.json', cursorHooks(facts), 'no linter was detected to run after edits']);
+  }
+  if (tools.includes('codex')) {
+    generators.push(['.codex/rules/default.rules', codexRules(gitRepo), 'no git repository was detected']);
+  }
+  for (const [path, file, why] of generators) {
+    if (file) files.push(file);
+    else notGenerated.push({ path, reason: `${why}, so there is nothing real to gate or run` });
   }
   return { files, notGenerated };
 }

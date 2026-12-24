@@ -188,6 +188,8 @@ npx harness-score init --force    # also overwrite existing files (explicit, nev
 
 `init` goes from the score to the fix. It reads facts from the repository (`package.json` scripts and lockfile, `pyproject.toml`, `go.mod`, `Cargo.toml`, `Makefile` targets, linter configs, top-level directories, CI workflow names) and writes an `AGENTS.md` with the real commands, and a `.claude/settings.json` with a deny rule for force pushes (when `.git` exists), a deny rule for `.env` reads (when such files exist) and a feedback hook that runs the detected formatter or linter after each edit.
 
+For the tools a repository already uses, `init` writes that tool's file instead: `.cursor/hooks.json` with a lint feedback hook when `.cursor/` or `.cursorrules` exists, and `.codex/rules/default.rules` with a `forbidden` force-push rule when `.codex/` exists. Claude Code is the default when no tool is visible. Cursor gates need a script, so none is invented.
+
 It is deterministic (no LLM, no network) and conservative: a file with nothing real to say is not generated, sections without detected facts are left out instead of padded, and the preview shows the score before and after, computed on the files it would write. Anything it cannot read from the repository (architecture, non-negotiables, scoped rules, skills) is listed as still needing a human. An existing file is never overwritten without `--force`, and symbolic links are never written through. To scan a directory literally named `init`, pass `./init`.
 
 ## The Cursor plugin {#the-cursor-plugin}

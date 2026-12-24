@@ -20,6 +20,8 @@ export interface RepoFacts {
   /** Other facts worth stating once: strict TypeScript, workspaces, pre-commit tooling, CI files. */
   notes: string[];
   hasEnvFiles: boolean;
+  /** Tools whose native files already exist in the repository. Empty when none is visible. */
+  tools: Array<'claude' | 'cursor' | 'codex'>;
 }
 
 type Json = Record<string, unknown>;
@@ -290,6 +292,15 @@ function readmeDescription(ctx: ScanContext): string | null {
   return null;
 }
 
+/** A tool counts as present only when it already has native files here; AGENTS.md alone is tool-neutral. */
+function detectTools(ctx: ScanContext): RepoFacts['tools'] {
+  const tools: RepoFacts['tools'] = [];
+  if (ctx.has('CLAUDE.md') || ctx.matching(/^\.claude\//).length > 0) tools.push('claude');
+  if (ctx.has('.cursorrules') || ctx.matching(/^\.cursor\//).length > 0) tools.push('cursor');
+  if (ctx.matching(/^\.codex\//).length > 0) tools.push('codex');
+  return tools;
+}
+
 /** Read facts about the repository from the scan context only: deterministic, no network, no execution. */
 export function detectFacts(ctx: ScanContext, fallbackName: string): RepoFacts {
   const facts: RepoFacts = {
@@ -299,6 +310,7 @@ export function detectFacts(ctx: ScanContext, fallbackName: string): RepoFacts {
     commands: [],
     directories: [],
     notes: [],
+    tools: detectTools(ctx),
     hasEnvFiles: ctx
       .matching(/(^|\/)\.env(\.[\w.-]+)?$/)
       .some((f) => !/\.(example|sample|template)$/.test(f)),
