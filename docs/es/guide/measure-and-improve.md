@@ -209,7 +209,7 @@ imprime ni se guarda. Sin token solo hay acceso a repositorios públicos, con el
   de cada repositorio y nunca se leen archivos de harness a nivel de usuario.
 
 - **Una ejecución parcial lo dice.** Si falta algún repositorio seleccionado, el
-  JSON incluye `coverage` (con `incomplete`, `failed`, `notScanned` y los
+  JSON incluye `coverage` (con `scanComplete`, `failed`, `notScanned` y los
   repositorios omitidos con su motivo) y los informes de terminal, Markdown y HTML
   empiezan con "INCOMPLETE: N of M repositories", para que un informe parcial no pase por completo.
 - **La caché guarda datos privados.** `--org-cache` almacena el informe de cada
