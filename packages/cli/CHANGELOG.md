@@ -1,5 +1,11 @@
 # harness-score
 
+## 1.22.1
+
+### Patch Changes
+
+- **The Action's `verify` and scan reports no longer break the repository's own lint.** The Action wrote `harness-verify.json` (and the scan JSON) inside the workspace, where a repository's formatter or linter picked it up and failed the job (affects 1.21.0 and 1.22.0). Both files are now written to the runner's temporary directory. Scores and CLI output are unchanged.
+
 ## 1.22.0
 
 ### Minor Changes
