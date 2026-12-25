@@ -1,10 +1,13 @@
 import { ALL_CHECKS } from './checks/index.js';
 import type { ResolvedScanConfig, ResolvedSeverity } from './config.js';
 import { resolveSeverities } from './config.js';
+import { buildConflictReport } from './conflicts/detect.js';
+import { fixFor } from './explain/guide.js';
 import { buildOverlays } from './harness/global-paths.js';
 import { detectHarnesses } from './harness/index.js';
 import { buildReferenceReport } from './references/report.js';
 import { createScanContext } from './scan.js';
+import { SCHEMA_VERSION } from './schema-version.js';
 import type {
   CheckOutcome,
   CheckResult,
@@ -22,7 +25,7 @@ import { DIMENSIONS } from './types.js';
 /** Base URL for check documentation links in reports. */
 export const DOCS_BASE_URL = 'https://paladini.github.io/harness-score/guide/measure-and-improve';
 /** Version embedded in generated reports. */
-export const TOOL_VERSION = '1.16.0';
+export const TOOL_VERSION = '1.17.0';
 
 /** Maturity level names indexed from L0 through L4. */
 export const LEVEL_NAMES = ['Unharnessed', 'Documented', 'Guided', 'Sensing', 'Self-correcting'] as const;
@@ -41,6 +44,8 @@ function runChecks(ctx: ScanContext, severities: Map<string, ResolvedSeverity>):
       outcome = { passed: false, evidence: `Check failed to execute: ${String(error)}` };
     }
     const applicable = outcome.applicable !== false;
+    const severity = severities.get(check.id)?.severity ?? 'error';
+    const fix = !outcome.passed && applicable && severity !== 'off' ? fixFor(check.id) : undefined;
     return {
       id: check.id,
       dimension: check.dimension,
@@ -51,9 +56,10 @@ function runChecks(ctx: ScanContext, severities: Map<string, ResolvedSeverity>):
       evidence: outcome.evidence,
       remediation: outcome.remediation ?? check.remediation,
       docsUrl: `${DOCS_BASE_URL}#${check.id.toLowerCase()}`,
-      severity: severities.get(check.id)?.severity ?? 'error',
+      severity,
       applicable,
       ...(outcome.warnings ? { warnings: outcome.warnings } : {}),
+      ...(fix ? { fix } : {}),
     };
   });
 }
@@ -186,6 +192,8 @@ function contextVerdict(ctx: ScanContext): ScanVerdict {
 export interface ReportOptions {
   /** Also check the references in operational documents (informational, not scored). */
   references?: boolean;
+  /** Also compare the always-on instruction files for contradictions (informational, not scored). */
+  conflicts?: boolean;
 }
 
 /** Build a report from prepared repository and effective scan contexts. */
@@ -213,6 +221,8 @@ export function buildReportFromContext(
     .map(([id, v]) => ({ id, severity: v.severity, source: v.source }));
 
   const report: Report = {
+    schemaVersion: SCHEMA_VERSION,
+    kind: 'report',
     tool: { name: 'harness-score', version: TOOL_VERSION },
     root: maturityCtx.root,
     truncated: maturityVerdict.status === 'incomplete' || effectiveVerdict.status === 'incomplete',
@@ -236,6 +246,7 @@ export function buildReportFromContext(
   };
   // Informational and opt-in: it is the last key and never feeds the score above.
   if (options.references) report.references = buildReferenceReport(maturityCtx);
+  if (options.conflicts) report.conflicts = buildConflictReport(maturityCtx);
   return report;
 }
 

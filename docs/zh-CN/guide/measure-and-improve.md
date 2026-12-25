@@ -123,6 +123,18 @@ harness-score --repos ~/work --diff last-month.json   # 自上次保存的运行
 （属于你自己的普通文件；同一天再次运行会替换当天的文件）。下一次运行会自动与最近的更早快照比较，
 因此每周的 CI 任务无需额外参数就能告诉你"相比上周发生了什么变化"。可以把该文件夹提交到仓库，或作为 CI 产物保存。快照包含仓库路径，提交到公开仓库前请三思。无法读取或比较的快照（损坏、来自旧版本或使用了其他 gate）会带警告被跳过，运行仍会保存今天的快照。
 
+**按团队分组仓库。** `--teams teams.json` 读取
+`{"teams": {"Payments": ["api", "ledger"], "Web": ["site", "app"]}}`（使用文件夹名称），
+并为每个团队补充平均分、最低级别和级别分布。未出现在任何团队中的仓库归入 "Unassigned"；未被扫描的名称会被标出。 团队列表也可以写成 `[{"name": "Payments", "repos": ["api"]}]`，以便精确控制团队顺序（JSON 对象总会把 `2024` 这类数字名称排在最前）。
+
+**一个可分享的页面。** `--html report.html` 生成单个自包含页面：级别分布、各团队、相对基线的变化、
+惠及最多仓库的修复，以及（配合 `--history`）平均分随时间的趋势。页面不含脚本，也不加载任何网络资源，
+可以直接发邮件、附到工单或离线打开。
+
+```bash
+harness-score --repos ~/work --teams teams.json --history ./harness-history --html report.html
+```
+
 ### 随时间跟踪分数 {#diff-mode}
 
 `--diff <file>` 将当前扫描与较早一次 `--json` 运行保存的基线报告对比 — 等级与分数的增量、各维度变动，以及具体哪些检查项发生了变化：
@@ -142,6 +154,22 @@ harness-score --diff baseline.json     # see what moved
 ```
 
 `--diff` 可与 `--json`（向 payload 添加 `current`/`baseline`/`diff`）及 `--md`（添加「Compared to baseline」章节）配合使用 — GitHub Action 借此在 PR 上评论「harness 分数从 L2 升到 L3」。
+
+## 生成缺失的文件 {#init}
+
+```bash
+npx harness-score init            # 预览：文件、依据、前后等级
+npx harness-score init --write    # 创建尚不存在的文件
+npx harness-score init --force    # 同时覆盖已有文件（需显式指定，绝非默认）
+```
+
+`init` 把评分变成修复。它从仓库中读取事实（`package.json` 的 scripts 与 lockfile、`pyproject.toml`、`go.mod`、`Cargo.toml`、`Makefile` 目标、linter 配置、顶层目录、CI 工作流名称），并写出包含真实命令的 `AGENTS.md`，以及 `.claude/settings.json`：对 force push 的 deny 规则（存在 `.git` 时）、对读取 `.env` 的 deny 规则（存在此类文件时），以及每次编辑后运行检测到的格式化器或 linter 的反馈 hook。
+
+对于仓库已在使用的工具，`init` 会写入该工具自己的文件：存在 `.cursor/` 或 `.cursorrules` 时写入带 lint 反馈 hook 的 `.cursor/hooks.json`；存在 `.codex/` 时写入带 force push `forbidden` 规则的 `.codex/rules/default.rules`。看不到任何工具时默认使用 Claude Code。Cursor 的门禁需要脚本，因此不会凭空编造。
+
+Gemini CLI（`GEMINI.md` 或 `.gemini/`）会得到带 `AfterTool` lint hook 的 `.gemini/settings.json`，GitHub Copilot（`.github/copilot-instructions.md` 或 `.github/hooks/`）会得到带 `postToolUse` lint hook 的 `.github/hooks/lint-after-edit.json`。只有快速的 linter（eslint、ruff、rubocop、composer lint）会在每次编辑后运行；依赖编译的（如 clippy、golangci-lint）留在 `AGENTS.md` 清单中。Kiro 暂不写入，因为其 hook 格式尚未确认。
+
+它是确定性的（无 LLM、无网络）且保守：没有真实内容可写的文件不会生成，没有检测到事实的小节会被省略而不是凑数，预览会显示基于将写入文件计算的前后评分。无法从仓库读取的内容（架构、不可妥协的规则、限定范围的规则、skills）会列为仍需人工处理。未加 `--force` 时绝不覆盖已有文件，写入时也绝不跟随符号链接。若要扫描名为 `init` 的目录，请使用 `./init`。
 
 ## Cursor 插件 {#the-cursor-plugin}
 

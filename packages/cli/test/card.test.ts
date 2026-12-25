@@ -35,6 +35,25 @@ describe('renderCard', () => {
     expect(renderCard(makeReport(1), { name: '<b>"x"&' })).not.toContain('<b>');
   });
 
+  test('long and non-Latin names stay inside the left column', () => {
+    for (const name of [
+      'an-extremely-long-organization/an-extremely-long-repository-name',
+      '日本語のとても長いリポジトリ名前です',
+      'WWWWWWWWWWWWWWWWWWWWWWWW',
+    ]) {
+      const svg = renderCard(makeReport(2), { name: name });
+      const m = /class="t ink" style="font-size:(\d+)px">([^<]*)</.exec(svg);
+      expect(m).not.toBeNull();
+      const chars = [...(m?.[2] ?? '')];
+      const em = chars.reduce(
+        (w, c) =>
+          w + ((c.codePointAt(0) ?? 0) >= 0x1100 || /[WMmw@]/.test(c) ? 1 : /[A-Z]/.test(c) ? 0.82 : 0.66),
+        0,
+      );
+      expect(em * Number(m?.[1])).toBeLessThanOrEqual(335 + 1);
+    }
+  });
+
   test('strips control characters from the name', () => {
     // biome-ignore lint/suspicious/noControlCharactersInRegex: asserting they are removed
     expect(renderCard(makeReport(1), { name: 'a\u0001b' })).not.toMatch(/[\u0000-\u0008]/);

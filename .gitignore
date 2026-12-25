@@ -4,6 +4,7 @@ node_modules/
 # Build output
 dist/
 docs/.vitepress/dist/
+docs/public/schemas/
 docs/.vitepress/cache/
 *.tsbuildinfo
 
@@ -26,3 +27,4 @@ Thumbs.db
 # Marketing drafts (not part of the product, not for the public repo)
 marketing/
 docs/public/try/harness-score-web.js
+*.tgz

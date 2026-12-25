@@ -19,6 +19,26 @@ function esc(text: string): string {
   );
 }
 
+/** Rough rendered width in em: wide (CJK, fullwidth, emoji) characters are 1em, uppercase 0.82em, the rest 0.66em in bold. */
+function widthEm(text: string): number {
+  let w = 0;
+  for (const ch of text) {
+    const cp = ch.codePointAt(0) ?? 0;
+    w += cp >= 0x1100 ? 1 : /[WMmw@]/.test(ch) ? 1 : /[A-Z]/.test(ch) ? 0.82 : 0.66;
+  }
+  return w;
+}
+
+/** Title that always fits the left column (x 90 to the divider at 470, with a margin): shrink first, then truncate. */
+function fitTitle(text: string): { text: string; size: number } {
+  const room = 335;
+  let out = text;
+  let size = 34;
+  while (size > 22 && widthEm(out) * size > room) size -= 2;
+  while (out.length > 1 && widthEm(out) * size > room) out = `${[...out].slice(0, -2).join('')}…`;
+  return { text: out, size };
+}
+
 function clamp(text: string, max: number): string {
   return text.length > max ? `${text.slice(0, max - 1)}…` : text;
 }
@@ -33,7 +53,8 @@ export function renderCard(report: Report, options: { name?: string } = {}): str
   const level = complete ? `L${report.level.index}` : '?';
   const levelName = complete ? report.level.name : 'incomplete scan';
   const percent = complete ? Math.round(report.score.percent) : 0;
-  const title = options.name ? clamp(options.name, 40) : 'Harness Score';
+  const title = options.name ?? 'Harness Score';
+  const fit = fitTitle(title);
   const label = complete ? `${level} ${levelName}, ${percent}%` : 'incomplete';
 
   const rows = report.dimensions
@@ -64,7 +85,7 @@ export function renderCard(report: Report, options: { name?: string } = {}): str
   </style>
   <rect class="bg" width="${W}" height="${H}"/>
   <rect class="card" x="40" y="40" width="${W - 80}" height="${H - 80}" rx="28" stroke-width="2"/>
-  <text x="90" y="110" class="t ink">${esc(title)}</text>
+  <text x="90" y="110" class="t ink" style="font-size:${fit.size}px">${esc(fit.text)}</text>
   <text x="90" y="146" class="sub mute">AI-harness maturity</text>
   <text x="90" y="350" class="lvl big">${level}</text>
   <text x="94" y="410" class="nm ink">${esc(clamp(levelName, 22))}</text>

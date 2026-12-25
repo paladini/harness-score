@@ -98,7 +98,7 @@ describe('team mode --diff', () => {
     expect(first.status).toBe(0);
     expect(first.stdout).toBe(second.stdout);
     const payload = JSON.parse(first.stdout);
-    expect(Object.keys(payload)).toEqual(['current', 'baseline', 'diff']);
+    expect(Object.keys(payload)).toEqual(['schemaVersion', 'kind', 'current', 'baseline', 'diff']);
     expect(payload.diff.summary.regressed).toBe(1);
     const text = run(['--repos', workspace, '--diff', baselineFile]);
     expect(text.stdout).toContain('Since the baseline');
@@ -111,5 +111,24 @@ describe('team mode --diff', () => {
     const result = run(['--repos', workspace, '--diff', file]);
     expect(result.status).toBe(2);
     expect(result.stderr).toContain('not a team report');
+  });
+});
+
+describe('team diff edge cases', () => {
+  test('refuses a baseline in an older report shape', () => {
+    const old = team(['level-2']) as unknown as { repos: Array<Record<string, unknown>> };
+    delete old.repos[0]!.failedChecks;
+    expect(() => computeTeamDiff(old as never, team(['level-2']))).toThrow('older report shape');
+  });
+
+  test('does not compare a repository whose scan is incomplete on either side', () => {
+    const baseline = team(['level-2']);
+    const current = team(['level-2']);
+    current.repos[0]!.complete = false;
+    const diff = computeTeamDiff(baseline, current);
+    expect(diff.repos[0]!.change).toBe('incomplete');
+    expect(diff.summary.incomplete).toBe(1);
+    expect(renderTeamTerminal(current, diff)).toContain('not comparable');
+    expect(renderTeamMarkdown(current, diff)).toContain('not comparable');
   });
 });

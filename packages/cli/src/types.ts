@@ -1,4 +1,5 @@
 import type { ReferenceState, ResolvedReference, SourceArtifactKind } from './references/types.js';
+import type { SCHEMA_VERSION } from './schema-version.js';
 
 /** Stable identifiers for the six dimensions of the maturity model. */
 export type DimensionId = 'context' | 'skills' | 'hooks' | 'sensors' | 'ci' | 'hygiene';
@@ -126,6 +127,11 @@ export interface CheckResult {
   applicable: boolean;
   /** Non-fatal diagnostics emitted while evaluating this check. */
   warnings?: ScanDiagnostic[];
+  /**
+   * Paste-ready instruction that fixes the check: imperative, self-contained, the same on every run (a template,
+   * never model output). Present only on checks that failed, apply and are not switched off.
+   */
+  fix?: string;
 }
 
 /** Points and applicability for a single maturity dimension. */
@@ -184,6 +190,10 @@ export interface EnforcementInfo {
 
 /** Complete scan report, including repository and effective snapshots. */
 export interface Report {
+  /** Version of the JSON contract this document follows; see docs/guide/json-contract.md. */
+  schemaVersion: typeof SCHEMA_VERSION;
+  /** Document type; lets a consumer tell a report from a team report or a diff without guessing. */
+  kind: 'report';
   tool: { name: string; version: string };
   root: string;
   /** Compatibility alias: true whenever the maturity or effective snapshot is incomplete. */
@@ -216,6 +226,46 @@ export interface Report {
    * (`--references`); informational, never part of the score, level or exit code.
    */
   references?: ReferenceReport;
+  /**
+   * Contradictions between always-on instruction files. Present only when requested
+   * (`--conflicts`); informational, never part of the score, level or exit code.
+   */
+  conflicts?: ConflictReport;
+}
+
+/** What two instruction files disagree about. */
+export type ConflictKind = 'package-manager' | 'indentation' | 'runtime-version' | 'command';
+
+/** One statement taking part in a conflict. */
+export interface ConflictSide {
+  file: string;
+  line: number;
+  column: number;
+  /** The line as written, trimmed and truncated. */
+  text: string;
+  /** The value this statement prescribes, such as `pnpm` or `Node.js 20+`. */
+  value: string;
+}
+
+/** Two instruction files that prescribe incompatible values for the same topic. */
+export interface ConflictFinding {
+  kind: ConflictKind;
+  subject: string;
+  message: string;
+  sides: ConflictSide[];
+}
+
+/** Outcome of comparing the always-on instruction files with each other. */
+export interface ConflictReport {
+  summary: {
+    documentsCompared: number;
+    conflicts: number;
+    byKind: Record<string, number>;
+    scanComplete: boolean;
+  };
+  /** Instruction files that were compared, in path order. */
+  documents: string[];
+  findings: ConflictFinding[];
 }
 
 /** Outcome of checking the references written in a repository's operational documents. */

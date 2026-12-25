@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { score } from '../src/index.js';
 import { buildTeamReport } from '../src/team.js';
-import { latestBefore, loadSnapshots, saveSnapshot } from '../src/team-history.js';
+import { earlierSnapshots, latestBefore, loadSnapshots, saveSnapshot } from '../src/team-history.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const CLI = path.join(here, '..', 'dist', 'cli.js');
@@ -118,5 +118,16 @@ describe('automatic baseline robustness', () => {
     const file = path.join(tmp, 'bad.json');
     fs.writeFileSync(file, '{"truncated":');
     expect(run(['--repos', repos(), '--diff', file]).status).toBe(2);
+  });
+});
+
+describe('earlierSnapshots', () => {
+  test('lists earlier snapshots newest first', () => {
+    const dir = path.join(tmp, 'h7');
+    for (const d of ['2026-01-01', '2026-02-01', '2026-03-01']) saveSnapshot(dir, team(['level-2']), d);
+    expect(earlierSnapshots(dir, '2026-03-01').map((f) => path.basename(f))).toEqual([
+      '2026-02-01.json',
+      '2026-01-01.json',
+    ]);
   });
 });

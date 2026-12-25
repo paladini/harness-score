@@ -25,6 +25,7 @@
 ```bash
 npx harness-score                 # one repository
 npx harness-score --repos ~/work  # every repository in a folder
+npx harness-score init            # preview the AGENTS.md and settings it would write for you
 ```
 
 No terminal handy? **[Score any public GitHub repository in your browser](https://paladini.github.io/harness-score/try/)**. It runs the same scanner client-side and reads the repo straight from GitHub (so, unlike the CLI, that mode uses the network; there is no server, account or tracking).
@@ -109,6 +110,8 @@ harness-score ./api ./web ./mobile            # explicit list
 harness-score --repos ~/work --md team.md     # markdown team report
 harness-score --repos ~/work --json           # aggregate JSON
 harness-score --repos ~/work --min-level 2    # exit 1 if any repo is below L2
+harness-score --repos ~/work --teams teams.json --html report.html   # per-team averages + one shareable HTML file
+harness-score --repos ~/work --history ~/.harness-history            # save a snapshot, compare with the last one
 ```
 
 Each repository keeps its own `.harness-score.json`. A legacy repository can set
@@ -140,8 +143,9 @@ hooks or subagents scored yet), so see the
 | **0** | LLM calls, network requests or sign-ups |
 
 Every release runs on a public corpus of open-source projects pinned to exact
-commits, and a sample was checked against a blind human review. All reports are
-public, so you can see how projects like yours score:
+commits. All reports are public, so you can see how projects like yours score.
+Independent human validation of the maturity levels is still open (see the
+[methodology](https://github.com/paladini/harness-maturity-analysis/blob/main/METHODOLOGY.md#limitations)):
 **[browse the showcase](https://paladini.io/harness-maturity-showcase/)** ·
 **[read the analysis](https://github.com/paladini/harness-maturity-analysis)**.
 
@@ -187,6 +191,10 @@ harness-score --min-level 3
 
 # team mode: one summary for every repository in a folder
 harness-score --repos ~/work
+harness-score --repos ~/work --teams teams.json --html report.html --history ~/.harness-history
+
+# generate the missing files (preview first; --write applies)
+harness-score init
 ```
 
 Or in CI:
@@ -286,7 +294,7 @@ with a concrete definition of what counts as public API:
 | Piece | What | Where |
 |---|---|---|
 | 📖 **The Guide** | Harness engineering for AI coding agents: guides (feedforward), sensors (feedback), guardrails, and the 5-level maturity model. Consolidates Birgitta Böckeler's harness engineering articles (on martinfowler.com), LangChain's harness lessons, and Cursor's own docs. | [paladini.github.io/harness-score](https://paladini.github.io/harness-score/) |
-| 🔍 **The CLI** | `npx harness-score` — 36 checks across 6 dimensions, maturity level L0–L4, JSON/markdown/badge output, `--diff` mode, `--min-level` CI gate, team mode (`--repos`) for many repositories at once, opt-in `--references` check. Recognizes configuration from Claude Code, Cursor / Grok Build, Devin Local (including legacy Windsurf files), Cline, Continue, GitHub Copilot, Codex, OpenCode, Antigravity, Gemini CLI, JetBrains Junie, Kilo Code, Kiro, Zed, and shared harness files via OR semantics. Zero runtime dependencies, fully-typed programmatic API. | [packages/cli](packages/cli) |
+| 🔍 **The CLI** | `npx harness-score` — 36 checks across 6 dimensions, maturity level L0–L4, JSON/markdown/badge output, `--diff` mode, `--min-level` CI gate, team mode (`--repos`) for many repositories at once, opt-in `--references` check and `--conflicts` check for contradicting instruction files. Recognizes configuration from Claude Code, Cursor / Grok Build, Devin Local (including legacy Windsurf files), Cline, Continue, GitHub Copilot, Codex, OpenCode, Antigravity, Gemini CLI, JetBrains Junie, Kilo Code, Kiro, Zed, and shared harness files via OR semantics. Zero runtime dependencies, fully-typed programmatic API. | [packages/cli](packages/cli) |
 | ⚙️ **The GitHub Action** | Run the scan on every push, gate on a minimum level, comment the score on PRs, emit the badge. Multi-harness aware. | [Marketplace](https://github.com/marketplace/actions/harness-score) · [action](action) |
 
 ## Show your maturity in your README

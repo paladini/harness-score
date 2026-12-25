@@ -2076,6 +2076,162 @@ describe('sensor checks', () => {
     expect(await passes('SNS-04', { 'deps/lib/lib.csproj': '' })).toBe(false);
   });
 
+  test('Make and autotools C projects earn type and test credit', async () => {
+    const c = { 'src/a.c': '', 'src/b.c': '', 'src/c.c': '' };
+    expect(await passes('SNS-03', { Makefile: 'all:', ...c })).toBe(true);
+    expect(await passes('SNS-01', { Makefile: 'all:\ncheck:\n\t./run', ...c })).toBe(true);
+    expect(await passes('SNS-01', { Makefile: 'all:', ...c })).toBe(false);
+    expect(await passes('SNS-01', { 'Makefile.am': 'TESTS = t1', 'configure.ac': '', ...c })).toBe(true);
+    // a Makefile used as a task runner in a JavaScript repo, even with a few native sources, is not a C repo
+    expect(await passes('SNS-03', { Makefile: 'test:\n\tnpm test', 'package.json': '{}', ...c })).toBe(false);
+    expect(await passes('SNS-01', { Makefile: 'test:\n\tpytest', 'pyproject.toml': '', ...c })).toBe(false);
+    // Python/Ruby/Node repositories whose manifest is not on the usual list, with native extensions
+    for (const manifest of [
+      'requirements.txt',
+      'requirements-dev.txt',
+      'Pipfile',
+      'setup.cfg',
+      'tox.ini',
+      'x.gemspec',
+      'Rakefile',
+      'deno.json',
+    ]) {
+      expect(
+        await passes('SNS-03', {
+          Makefile: 'test:\n\tpytest',
+          [manifest]: '',
+          'ext/a.c': '',
+          'ext/b.c': '',
+          'ext/c.c': '',
+        }),
+      ).toBe(false);
+      // tox.ini is itself pytest configuration for SNS-01, independent of the C detection
+      if (manifest === 'tox.ini') continue;
+      expect(
+        await passes('SNS-01', {
+          Makefile: 'test:\n\tpytest',
+          [manifest]: '',
+          'ext/a.c': '',
+          'ext/b.c': '',
+          'ext/c.c': '',
+        }),
+      ).toBe(false);
+    }
+    // no root manifest at all, but the code is mostly Python or JavaScript
+    const py = { 'pkg/a.py': '', 'pkg/b.py': '', 'pkg/c.py': '', 'pkg/d.py': '' };
+    expect(
+      await passes('SNS-03', {
+        Makefile: 'test:\n\tpytest',
+        'ext/a.c': '',
+        'ext/b.c': '',
+        'ext/c.c': '',
+        ...py,
+      }),
+    ).toBe(false);
+    expect(
+      await passes('SNS-03', {
+        'configure.ac': '',
+        'Makefile.am': '',
+        'ext/a.c': '',
+        'ext/b.c': '',
+        'ext/c.c': '',
+        ...py,
+      }),
+    ).toBe(false);
+    // Lua/jq style: C with a few scripts or tests in other languages still counts
+    expect(
+      await passes('SNS-03', {
+        Makefile: 'all:',
+        'a.c': '',
+        'b.c': '',
+        'c.c': '',
+        'd.c': '',
+        'tools/x.py': '',
+      }),
+    ).toBe(true);
+    // too few sources, and vendored sources
+    expect(await passes('SNS-03', { Makefile: 'all:', 'a.c': '' })).toBe(false);
+    expect(
+      await passes('SNS-03', { Makefile: 'all:', 'deps/x/a.c': '', 'deps/x/b.c': '', 'deps/x/c.c': '' }),
+    ).toBe(false);
+  });
+
+  test('.NET analyzers and a centrally declared test SDK earn credit', async () => {
+    const proj = { 'src/App.csproj': '<Project/>' };
+    expect(
+      await passes('SNS-02', { ...proj, '.editorconfig': 'dotnet_diagnostic.CA1062.severity = warning' }),
+    ).toBe(true);
+    expect(
+      await passes('SNS-02', { ...proj, '.editorconfig': 'dotnet_style_qualification_for_field = false' }),
+    ).toBe(false);
+    expect(
+      await passes('SNS-02', {
+        ...proj,
+        'Directory.Build.props': '<PackageReference Include="StyleCop.Analyzers" />',
+      }),
+    ).toBe(true);
+    expect(
+      await passes('SNS-02', {
+        ...proj,
+        'Directory.Build.props': '<EnableNETAnalyzers>true</EnableNETAnalyzers>',
+      }),
+    ).toBe(true);
+    expect(
+      await passes('SNS-02', {
+        ...proj,
+        'Directory.Build.props': '<TreatWarningsAsErrors>true</TreatWarningsAsErrors>',
+      }),
+    ).toBe(false);
+    // an .editorconfig with analyzer rules in a repository that is not .NET, or only in a vendored tree
+    expect(
+      await passes('SNS-02', {
+        'package.json': '{}',
+        '.editorconfig': 'dotnet_diagnostic.CA1062.severity = warning',
+      }),
+    ).toBe(false);
+    expect(
+      await passes('SNS-02', {
+        ...proj,
+        'deps/x/.editorconfig': 'dotnet_diagnostic.CA1062.severity = warning',
+      }),
+    ).toBe(false);
+    expect(
+      await passes('SNS-01', {
+        ...proj,
+        'tests/T.Tests/T.Tests.csproj': '<Project/>',
+        'Directory.Packages.props': '<PackageVersion Include="Microsoft.NET.Test.Sdk" Version="17" />',
+      }),
+    ).toBe(true);
+    expect(
+      await passes('SNS-01', {
+        ...proj,
+        'Directory.Packages.props': '<PackageVersion Include="Newtonsoft.Json" Version="13" />',
+      }),
+    ).toBe(false);
+    expect(
+      await passes('SNS-01', {
+        'package.json': '{}',
+        'Directory.Packages.props': '<PackageVersion Include="Microsoft.NET.Test.Sdk" />',
+      }),
+    ).toBe(false);
+  });
+
+  test('Ruby static type checkers earn SNS-03', async () => {
+    const gem = { Gemfile: 'source "https://rubygems.org"\n' };
+    expect(await passes('SNS-03', { ...gem, 'sorbet/config': '--dir=.' })).toBe(true);
+    expect(await passes('SNS-03', { ...gem, Steepfile: '' })).toBe(true);
+    expect(await passes('SNS-03', { Gemfile: 'gem "sorbet", group: :development' })).toBe(true);
+    expect(await passes('SNS-03', { Gemfile: 'gem "steep"' })).toBe(true);
+    expect(await passes('SNS-03', { ...gem, 'x.gemspec': "spec.add_development_dependency 'sorbet'" })).toBe(
+      true,
+    );
+    // runtime-only checks, comments, and non-Ruby repositories
+    expect(await passes('SNS-03', { Gemfile: 'gem "sorbet-runtime"' })).toBe(false);
+    expect(await passes('SNS-03', { Gemfile: '# gem "sorbet"' })).toBe(false);
+    expect(await passes('SNS-03', gem)).toBe(false);
+    expect(await passes('SNS-03', { 'package.json': '{}', 'sorbet/config': '' })).toBe(false);
+  });
+
   test('C/C++ sensors ignore vendored dependency trees', async () => {
     expect(
       await passes('SNS-01', {

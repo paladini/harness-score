@@ -16,15 +16,21 @@ import {
   type ScopeFlag,
 } from './config.js';
 import { computeDiff } from './diff.js';
+import { runExplain } from './explain/index.js';
+import { applyInit, planInit, renderInit } from './init/run.js';
+import { initDocument, reportDiffDocument, teamDiffDocument } from './json-documents.js';
 import { renderBadge, renderBadgeSnippet } from './report/badge.js';
 import { renderCard } from './report/card.js';
 import { renderMarkdown } from './report/markdown.js';
 import { renderTeamMarkdown, renderTeamTerminal } from './report/team.js';
+import { renderTeamHtml } from './report/team-html.js';
 import { renderTerminal } from './report/terminal.js';
+import { newerSchemaMessage, newerSchemaVersion } from './schema-version.js';
 import { buildReport, TOOL_VERSION } from './score.js';
 import { buildTeamReport, discoverRepositories, type TeamReport } from './team.js';
 import { computeTeamDiff, looksLikeTeamReport, type TeamDiff } from './team-diff.js';
-import { earlierSnapshots, saveSnapshot } from './team-history.js';
+import { groupTeamReport, readTeamsFile } from './team-groups.js';
+import { earlierSnapshots, loadSnapshots, saveSnapshot } from './team-history.js';
 import type { Report } from './types.js';
 import {
   formatEnforcement,
@@ -34,6 +40,14 @@ import {
   reportVerdict,
 } from './verdict.js';
 
+// A closed pipe (`harness-score | head`) is not an error: stop writing and exit quietly.
+for (const stream of [process.stdout, process.stderr]) {
+  stream.on('error', (error: NodeJS.ErrnoException) => {
+    if (error.code === 'EPIPE') process.exit(process.exitCode ?? 0);
+    throw error;
+  });
+}
+
 const HELP = `harness-score — deterministic harness-maturity scanner for AI-assisted repositories
 
 Usage:
@@ -41,8 +55,18 @@ Usage:
   harness-score <path> <path> [...] [options]   Team mode: scan several repositories
   harness-score --repos <dir> [options]         Team mode: scan every Git repository in <dir>
 
+Init (generate missing harness files from facts read in the repo):
+  harness-score init [path] [--write] [--force] [--json]
+                       Preview by default. --write creates files that do not exist yet,
+                       --force also overwrites existing ones. Run "harness-score ./init" to scan a directory named init.
+
+Explain (what a check looks for, why it matters to an agent, how to pass it):
+  harness-score explain <check> [--json]   For example: harness-score explain CTX-01
+  harness-score --list-checks [--json]     Every check with its points. Run "harness-score ./explain" to scan a directory named explain.
+
 Options:
-  --json               Print the full report as JSON instead of the terminal view
+  --json               Print the full report as JSON instead of the terminal view. Every document carries
+                       "schemaVersion"; the schemas are in the package under schemas/
   --md <file|->        Write a markdown report to <file> (or stdout with "-")
   --badge <file>       Write an SVG maturity badge to <file>
   --card <file>        Write a 1200x630 SVG share card (light and dark mode) for social posts
@@ -53,6 +77,9 @@ Options:
   --diff <file>        Compare against a baseline report (a previous --json output). In team mode
                        the baseline is a previous team --json output: shows which repositories
                        improved or regressed and which fixes now reach fewer repositories
+  --teams <file>       Team mode: group repositories by team from {"teams": {"Name": ["repo", ...]}}
+  --html <file>        Team mode: write one self-contained HTML report (works offline, easy to share);
+                       with --history it also draws the average score over the saved snapshots
   --history <dir>      Team mode: save this run as <dir>/<YYYY-MM-DD>.json (plain files you own) and,
                        without --diff, compare with the latest earlier snapshot in <dir>
   --config <file>      Load scan configuration from a JSON file
@@ -65,6 +92,9 @@ Options:
   --references         Also check the file, directory, glob and anchor references written in
                        AGENTS.md, rules, skills and specs (informational: never changes the
                        score, the level or the exit code)
+  --conflicts          Also compare AGENTS.md, CLAUDE.md, Copilot instructions and always-on rules and
+                       report contradictions (package manager, indentation, runtime version,
+                       test/lint/build commands). Informational: never changes the score or exit code
   --quiet              Suppress the terminal report
   --version            Print version
   --help               Show this help
@@ -97,7 +127,10 @@ interface Args {
   scopeFlags: ScopeFlag[] | null;
   gate: GateMode | null;
   references: boolean;
+  conflicts: boolean;
   history: string | null;
+  teams: string | null;
+  html: string | null;
 }
 
 /** `owner/repo` from .git/config origin, read locally; null when absent or not GitHub. */
@@ -131,7 +164,10 @@ function parseArgs(argv: string[]): Args {
     scopeFlags: null,
     gate: null,
     references: false,
+    conflicts: false,
     history: null,
+    teams: null,
+    html: null,
   };
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i]!;
@@ -151,6 +187,9 @@ function parseArgs(argv: string[]): Args {
         break;
       case '--enforce-min-level':
         args.enforceMinLevel = true;
+        break;
+      case '--conflicts':
+        args.conflicts = true;
         break;
       case '--references':
         args.references = true;
@@ -187,6 +226,18 @@ function parseArgs(argv: string[]): Args {
         const value = argv[++i];
         if (!value) return fail('--diff requires a path to a baseline JSON report');
         args.diff = value;
+        break;
+      }
+      case '--teams': {
+        const value = argv[++i];
+        if (!value) return fail('--teams requires a JSON file');
+        args.teams = value;
+        break;
+      }
+      case '--html': {
+        const value = argv[++i];
+        if (!value) return fail('--html requires a file path');
+        args.html = value;
         break;
       }
       case '--history': {
@@ -317,7 +368,10 @@ function runTeam(args: Args): number {
     } catch (error) {
       fail(`${repoPath}: ${String(error).replace(/^Error: /, '')}`);
     }
-    entries.push({ path: repoPath, report: buildReport(abs, config, { references: args.references }) });
+    entries.push({
+      path: repoPath,
+      report: buildReport(abs, config, { references: args.references, conflicts: args.conflicts }),
+    });
   }
   let team: TeamReport;
   let teamDiff: TeamDiff | null = null;
@@ -327,6 +381,13 @@ function runTeam(args: Args): number {
   } catch (error) {
     fail(String(error).replace(/^Error: /, ''));
   }
+  if (args.teams !== null) {
+    try {
+      team.groups = groupTeamReport(team, readTeamsFile(args.teams));
+    } catch (error) {
+      fail(`--teams: ${String(error).replace(/^Error: /, '')}`);
+    }
+  }
   const readBaseline = (file: string): TeamReport => {
     let parsed: unknown;
     try {
@@ -334,6 +395,8 @@ function runTeam(args: Args): number {
     } catch (error) {
       throw new Error(`could not read/parse baseline at ${file}: ${String(error)}`);
     }
+    const newer = newerSchemaVersion(parsed);
+    if (newer !== null) throw new Error(newerSchemaMessage(file, newer));
     if (!looksLikeTeamReport(parsed)) {
       throw new Error(
         `${file} is not a team report (expected the JSON output of a previous team-mode run, ` +
@@ -370,8 +433,13 @@ function runTeam(args: Args): number {
     const saved = saveSnapshot(args.history, team, todayUtc());
     if (!args.quiet) process.stderr.write(`snapshot saved to ${saved}\n`);
   }
+  if (args.html !== null) {
+    const trend = args.history !== null ? loadSnapshots(args.history) : [];
+    fs.writeFileSync(args.html, renderTeamHtml(team, teamDiff, trend), 'utf8');
+    if (!args.quiet) process.stderr.write(`HTML report written to ${args.html}\n`);
+  }
   if (args.json) {
-    const payload = teamDiff ? { current: team, baseline, diff: teamDiff } : team;
+    const payload = teamDiff ? teamDiffDocument(team, baseline, teamDiff) : team;
     process.stdout.write(`${JSON.stringify(payload, null, 2)}\n`);
   } else if (!args.quiet) {
     process.stdout.write(`${renderTeamTerminal(team, teamDiff)}\n`);
@@ -432,7 +500,7 @@ function runSingle(args: Args): void {
     fail(String(error).replace(/^Error: /, ''));
   }
 
-  const report = buildReport(rootAbs, scanConfig, { references: args.references });
+  const report = buildReport(rootAbs, scanConfig, { references: args.references, conflicts: args.conflicts });
 
   let baseline: Report | null = null;
   let diff: ReturnType<typeof computeDiff> | null = null;
@@ -443,6 +511,8 @@ function runSingle(args: Args): void {
     } catch (error) {
       fail(`--diff: could not read/parse baseline report at ${args.diff}: ${String(error)}`);
     }
+    const newer = newerSchemaVersion(parsed);
+    if (newer !== null) fail(`--diff: ${newerSchemaMessage(args.diff, newer)}`);
     if (!looksLikeReport(parsed)) {
       fail(
         `--diff: ${args.diff} does not look like a harness-score report ` +
@@ -460,7 +530,7 @@ function runSingle(args: Args): void {
   }
 
   if (args.json) {
-    const payload = diff ? { current: report, baseline, diff } : report;
+    const payload = diff ? reportDiffDocument(report, baseline, diff) : report;
     process.stdout.write(`${JSON.stringify(payload, null, 2)}\n`);
   } else if (!args.quiet) {
     process.stdout.write(`${renderTerminal(report, diff)}\n`);
@@ -520,9 +590,42 @@ function runSingle(args: Args): void {
   }
 }
 
-const args = parseArgs(process.argv.slice(2));
-if (args.repoDirs.length > 0 || args.roots.length > 1) {
-  process.exitCode = runTeam(args);
+function runInit(argv: string[]): void {
+  let write = false;
+  let force = false;
+  let json = false;
+  const paths: string[] = [];
+  for (const arg of argv) {
+    if (arg === '--write') write = true;
+    else if (arg === '--force') force = true;
+    else if (arg === '--json') json = true;
+    else if (arg === '--help' || arg === '-h') {
+      process.stdout.write(HELP);
+      return;
+    } else if (arg.startsWith('-')) fail(`init: unknown option: ${arg}`);
+    else paths.push(arg);
+  }
+  if (paths.length > 1) fail('init takes a single path');
+  const root = path.resolve(paths[0] ?? '.');
+  if (!fs.existsSync(root) || !fs.statSync(root).isDirectory()) fail(`not a directory: ${root}`);
+  let result = planInit({ root, write, force });
+  if (write) result = applyInit(result);
+  process.stdout.write(json ? `${JSON.stringify(initDocument(result), null, 2)}\n` : renderInit(result));
+}
+
+const rawArgv = process.argv.slice(2);
+const stdio = { out: (t: string) => process.stdout.write(t), err: (t: string) => process.stderr.write(t) };
+if (rawArgv[0] === 'init') {
+  runInit(rawArgv.slice(1));
+} else if (rawArgv[0] === 'explain') {
+  process.exitCode = runExplain(rawArgv.slice(1), stdio);
+} else if (rawArgv.includes('--list-checks')) {
+  process.exitCode = runExplain(rawArgv, stdio, true);
 } else {
-  runSingle(args);
+  const args = parseArgs(rawArgv);
+  if (args.repoDirs.length > 0 || args.roots.length > 1) {
+    process.exitCode = runTeam(args);
+  } else {
+    runSingle(args);
+  }
 }
