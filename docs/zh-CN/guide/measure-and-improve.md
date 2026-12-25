@@ -181,6 +181,7 @@ harness-score --org acme --org-cache ./.org-cache   # 可续跑：中断的运�
   保存为仅所有者可读的文件，绝不保存令牌。请勿把它放进会提交的仓库。仅当提交、扫描器构建
   和设置都相同时才复用缓存条目。没有缓存时，每个仓库需要两到三次请求（无令牌时每小时 60 次）。 不再需要时请删除该文件夹（`rm -r <dir>`）。
 - **各仓库自己的配置。** 与本地扫描一样，会遵守每个仓库自己的 `.harness-score.json`（包括 `reportOnly`）。
+- **随时间查看。** `--html`、`--history` 和 `--diff` 的用法与团队模式相同。若某次运行漏掉了仓库，则不会保存历史快照（否则下次对比会把它们当作已移除），其 diff 带有 `scanComplete: false` 和 `coverage`。`--org-group-by topics` 按 GitHub 主题分组；要自定义分组请用 `--teams <文件>`（二者不能同时使用）。
 
 ### 随时间跟踪分数 {#diff-mode}
 

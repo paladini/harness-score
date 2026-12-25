@@ -73,6 +73,8 @@ export interface OrgScanResult {
   entries: Array<{ path: string; report: Report }>;
   /** Repositories the filters selected for scanning (the denominator of the report). */
   selected: number;
+  /** Topic name to the names of the scanned repositories that carry it, for `--org-group-by topics`. */
+  topics: Map<string, string[]>;
   skipped: OrgSkip[];
   failed: OrgFailure[];
   /** Repositories not reached because a rate limit stopped the run. */
@@ -249,8 +251,15 @@ export async function scanOrganization(options: OrgScanOptions): Promise<OrgScan
           : '; use --org-cache <dir> to resume.'),
     );
   }
+  const topics = new Map<string, string[]>();
+  const scannedNames = new Set(entries.map((e) => e.path));
+  for (const repo of queue) {
+    if (!scannedNames.has(repo.fullName)) continue;
+    for (const topic of repo.topics) topics.set(topic, [...(topics.get(topic) ?? []), repo.name]);
+  }
   return {
     entries,
+    topics,
     selected: queue.length,
     skipped,
     failed,

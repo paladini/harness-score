@@ -85,6 +85,7 @@ function fakeGithub(org: string, repos: FakeRepo[], log: Array<{ url: string; au
               fork: r.fork ?? false,
               private: r.private ?? false,
               default_branch: 'main',
+              topics: r.name === 'alpha' ? ['web', 'api'] : r.name === 'beta' ? ['web'] : [],
             })),
       );
     }
@@ -187,6 +188,20 @@ describe('scanOrganization', () => {
       'acme/off:disabled',
     ]);
     expect(messages.join('\n')).toMatch(/no GitHub token/);
+  });
+
+  test('groups scanned repositories by topic', async () => {
+    const result = await scanOrganization({
+      ...baseOptions,
+      org: 'acme',
+      env: {},
+      fetch: fakeGithub('acme', repos),
+      engines: await engines(1),
+    });
+    expect([...result.topics.entries()]).toEqual([
+      ['api', ['alpha']],
+      ['web', ['alpha', 'beta']],
+    ]);
   });
 
   test('includes archived repositories and forks on request', async () => {

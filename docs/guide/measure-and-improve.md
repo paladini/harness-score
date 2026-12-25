@@ -223,6 +223,7 @@ public repositories are reachable, at GitHub's 60 requests per hour.
   each repository costs two to three requests (60 per hour unauthenticated).
 - **Per-repository configuration.** Each repository's own `.harness-score.json`
   (including `reportOnly`) is honored, as in a local scan.
+- **Reports over time.** `--html`, `--history` and `--diff` work as in team mode. A run that left repositories out does not save a history snapshot (the next comparison would report them as removed), and a diff made from it carries `scanComplete: false` and `coverage`. `--org-group-by topics` groups repositories by their GitHub topics; use `--teams <file>` instead for your own grouping (not both).
 
 ### Tracking score over time {#diff-mode}
 

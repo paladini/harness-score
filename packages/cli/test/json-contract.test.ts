@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import Ajv2020 from 'ajv/dist/2020.js';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { SCHEMA_BASE_URL, SCHEMA_VERSION } from '../src/index.js';
-import { orgReportDocument } from '../src/json-documents.js';
+import { orgReportDocument, teamDiffDocument } from '../src/json-documents.js';
 import type { TeamReport } from '../src/team.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -305,6 +305,23 @@ describe('JSON contract: real output validates against the strict schemas', () =
     expectValid('org-report.schema.json', partial as unknown as Json);
     expect(partial.scanComplete).toBe(false);
     expect(looseCheck('org-report.schema.json', { ...complete, kind: 'team' }).ok).toBe(false);
+  });
+
+  test('org team-diff carries coverage and validates; a plain team-diff does not', () => {
+    const team = runJson(['--repos', repos]) as unknown as TeamReport;
+    const coverage = {
+      source: 'acme',
+      selected: 2,
+      scanned: 1,
+      scanComplete: false,
+      notScanned: ['acme/b'],
+      failed: [],
+      skipped: [],
+    };
+    const diff = { baselineTool: 'x', currentTool: 'x', maturityModelChanged: false } as never;
+    const doc = teamDiffDocument(team, {}, diff, coverage);
+    expect(doc).toMatchObject({ org: 'acme', scanComplete: false, coverage: { notScanned: ['acme/b'] } });
+    expect(teamDiffDocument(team, {}, diff)).not.toHaveProperty('coverage');
   });
 
   test('team report, grouped team report, snapshot and team diff', () => {

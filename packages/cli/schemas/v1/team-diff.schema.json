@@ -21,6 +21,69 @@
     },
     "diff": {
       "$ref": "#/$defs/teamDiff"
+    },
+    "org": {
+      "type": "string",
+      "description": "Present only for `--org`: the GitHub organization or user scanned."
+    },
+    "scanComplete": {
+      "type": "boolean",
+      "description": "Present only for `--org`. When false, repositories listed in `coverage.notScanned` or `coverage.failed` are missing from this run and are not removals."
+    },
+    "coverage": {
+      "type": "object",
+      "properties": {
+        "selected": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Repositories selected for scanning after the archived, fork and disabled filters."
+        },
+        "scanned": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Repositories that are in `team`."
+        },
+        "notScanned": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "owner/repo of repositories not reached because a rate limit stopped the run."
+        },
+        "failed": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "repo": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string",
+                "description": "Human text; do not parse it."
+              }
+            },
+            "required": ["repo", "message"]
+          }
+        },
+        "skipped": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "repo": {
+                "type": "string"
+              },
+              "reason": {
+                "type": "string",
+                "description": "Open set. Today: archived, fork, disabled, empty."
+              }
+            },
+            "required": ["repo", "reason"]
+          }
+        }
+      },
+      "required": ["selected", "scanned", "notScanned", "failed", "skipped"]
     }
   },
   "required": ["schemaVersion", "kind", "current", "baseline", "diff"],
