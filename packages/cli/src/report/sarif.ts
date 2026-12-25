@@ -4,10 +4,12 @@ import type { Report } from '../types.js';
 /**
  * SARIF 2.1.0 for GitHub Code Scanning (and any SARIF viewer). One rule per
  * check, one result per failed scored check. Harness findings are repository
- * level, so every result is anchored on a root file: `AGENTS.md` (the harness
- * entry point), which keeps GitHub's required location valid.
+ * level, so every result is anchored on one existing file, `anchor` (a path
+ * relative to the repository root): the first of AGENTS.md, CLAUDE.md,
+ * GEMINI.md, .github/copilot-instructions.md, README.md, package.json.
+ * GitHub shows these as alerts on that file, line 1.
  */
-export function renderSarif(report: Report): string {
+export function renderSarif(report: Report, anchor = 'AGENTS.md'): string {
   const checks = report.checks;
   const failed = checks.filter((c) => checkIsScored(c) && !c.passed);
   const sarif = {
@@ -39,7 +41,7 @@ export function renderSarif(report: Report): string {
           locations: [
             {
               physicalLocation: {
-                artifactLocation: { uri: 'AGENTS.md', uriBaseId: '%SRCROOT%' },
+                artifactLocation: { uri: anchor },
                 region: { startLine: 1 },
               },
             },

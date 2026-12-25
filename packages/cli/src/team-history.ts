@@ -8,6 +8,7 @@
  */
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { newerSchemaVersion } from './schema-version.js';
 import type { TeamReport } from './team.js';
 import { looksLikeTeamReport } from './team-diff.js';
 
@@ -58,7 +59,8 @@ export function loadSnapshots(dir: string): TeamSnapshot[] {
   for (const { date, file } of snapshotFiles(dir)) {
     try {
       const parsed: unknown = JSON.parse(fs.readFileSync(file, 'utf8'));
-      if (looksLikeTeamReport(parsed)) out.push({ date, team: parsed });
+      if (newerSchemaVersion(parsed) === null && looksLikeTeamReport(parsed))
+        out.push({ date, team: parsed });
     } catch {
       // an unreadable file is not a snapshot
     }

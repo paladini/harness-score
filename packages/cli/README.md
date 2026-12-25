@@ -172,6 +172,26 @@ Example:
   To reach L3: sensors ≥ 60%; ci ≥ 50%
 ```
 
+## Explain a check
+
+_Available from 1.18.0._
+
+```bash
+harness-score explain CTX-01     # what it looks for, which files count, why it matters to an agent, how to pass
+harness-score --list-checks      # every check with its points
+```
+
+Both accept `--json`. (`explain` and `--list-checks` are new in 1.18.0.)
+
+## JSON contract
+
+_Available from 1.18.0; earlier versions print no `schemaVersion`, `kind` or `fix`._
+
+Every `--json` document carries `schemaVersion` and `kind`, and a JSON Schema for each ships in the package
+(`harness-score/schemas/v1/*.schema.json`). Failed checks carry a paste-ready `fix`. Within one
+`schemaVersion` fields are only added, never removed or retyped. See the
+[JSON contract](https://paladini.github.io/harness-score/reference/json-contract).
+
 ## Programmatic API
 
 ```ts
