@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import * as path from 'node:path';
@@ -186,10 +187,40 @@ test('publishes only after a release event and moves the stable tag after regist
   const workflow = readFileSync(path.join(ROOT, '.github', 'workflows', 'release.yml'), 'utf8');
 
   assert.match(workflow, /types: \[published\]/);
-  assert.doesNotMatch(workflow, /workflow_dispatch/);
+  // The only manual entry point is a backfill of an already published release.
+  assert.match(workflow, /workflow_dispatch:\n {4}inputs:\n {6}tag:/);
   assert.match(workflow, /needs: \[validate, npm, github-packages, jsr\]/);
   assert.match(workflow, /Verify Marketplace publication/);
   assert.match(workflow, /git push origin "refs\/tags\/\$MAJOR_TAG" --force/);
+});
+
+test('publishing several releases at once cannot move latest, the stable tag or Marketplace backwards', () => {
+  const workflow = readFileSync(path.join(ROOT, '.github', 'workflows', 'release.yml'), 'utf8');
+
+  // Only the highest stable tag gets npm `latest`; older ones use another dist-tag.
+  assert.match(workflow, /DIST_TAG=latest; else DIST_TAG=older/);
+  assert.match(workflow, /npm publish -w harness-score --provenance --access public --tag "\$DIST_TAG"/);
+  assert.match(workflow, /npm publish -w packages\/cli --tag "\$DIST_TAG"/);
+  // The stable Action tag only moves for the highest release of its major.
+  assert.match(workflow, /leaving \$MAJOR_TAG where it is/);
+  // The Marketplace check only binds the highest stable tag.
+  assert.match(workflow, /skipping the Marketplace check/);
+
+  // The shared "highest stable tag" pipeline picks by version, not by name or date.
+  const pipeline = `sed 's#.*refs/tags/##' | grep -E '^v[0-9]+\\.[0-9]+\\.[0-9]+$' | sort -V | tail -1`;
+  assert.ok(workflow.includes(pipeline), 'workflow keeps the highest-tag pipeline');
+  const out = execFileSync('bash', ['-c', pipeline], {
+    input: [
+      'refs/tags/v1.9.0',
+      'refs/tags/v1.22.0',
+      'refs/tags/v1.3.0',
+      'refs/tags/v1',
+      'refs/tags/v1.22.0-rc.1',
+      '',
+    ].join('\n'),
+    encoding: 'utf8',
+  }).trim();
+  assert.equal(out, 'v1.22.0');
 });
 
 test('prepares a reviewed draft instead of publishing directly', () => {
