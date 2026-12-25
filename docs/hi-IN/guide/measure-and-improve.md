@@ -92,6 +92,9 @@ harness-score [path]              # human report (default: current directory)
 harness-score --json              # full report as JSON
 harness-score --md report.md      # markdown report (use "-" for stdout)
 harness-score --sarif harness.sarif   # SARIF 2.1.0 for Code Scanning; findings sit on AGENTS.md (or CLAUDE.md, README.md…) line 1
+harness-score --html report.html  # एक आत्मनिर्भर HTML पेज: ऑफ़लाइन खुलता है, कोई स्क्रिप्ट नहीं, साझा करना आसान. एक रिपॉज़िटरी के लिए 1.19.0 से उपलब्ध (टीम मोड: 1.17.0)
+harness-score --junit junit.xml       # JUnit XML for the CI test-report tab (available from 1.18.0)
+harness-score --codequality gl-code-quality-report.json   # GitLab Code Quality widget (available from 1.18.0)
 harness-score --badge badge.svg   # SVG pill: harness + detected level (L0–L4)
 harness-score --min-level 3       # exit 1 if below L3 — the CI gate (uses gate mode)
 harness-score --diff base.json    # compare maturity against a previous --json report
@@ -265,6 +268,68 @@ scan करने वाले CLI और Action के सभी pinned version
 करें। अगर पुराना Action `version` के ज़रिए नया CLI चलाता है, तो वह इस घोषणा को अनदेखा करके
 न्यूनतम स्तर लागू करता रहता है। `enforce-min-level: 'true'` के लिए भी 1.17.0 या उससे नया
 version चाहिए।
+
+### कंपनी नीति और छूट {#policies-and-waivers}
+
+_1.20.0 से उपलब्ध।_ पुराने संस्करण `policy`, `waivers` और `--policy` को अज्ञात मानकर अस्वीकार कर देते हैं।
+
+कंपनी अपना मानक तय कर सकती है और स्कोर को छुए बिना उचित कारण वाले अपवाद दर्ज कर सकती है। इसके दो हिस्से हैं।
+
+**साझा नीति** एक लोकल JSON फ़ाइल है जिसे कई रिपॉज़िटरी दोबारा उपयोग करती हैं:
+
+```json
+{
+  "name": "Acme engineering baseline",
+  "require": ["CTX-01", "HKS-03", "CI-02"],
+  "minLevel": 2,
+  "maxWaiverDays": 90,
+  "noWaiver": ["HKS-03"],
+  "allowRepoWaivers": false,
+  "approvedWaivers": []
+}
+```
+
+इसे `--policy ../policies/acme.json` से लागू करें। रिपॉज़िटरी अपनी `.harness-score.json` में `"policy": "policies/acme.json"` से भी एक नीति बता सकती है, पर वह पाथ रिपॉज़िटरी के भीतर ही रहना चाहिए (बाहर जाने वाले symlink अस्वीकार हैं), क्योंकि उस फ़ाइल को रिपॉज़िटरी संपादित करने वाला नियंत्रित करता है। फ़ाइल केवल डिस्क से पढ़ी जाती है: harness-score इसे कभी डाउनलोड नहीं करता, `--verify` दिए बिना स्कैन की जा रही रिपॉज़िटरी का कोड कभी नहीं चलाता और किसी त्रुटि में नीति फ़ाइल की सामग्री कभी नहीं छापता।
+
+**छूट (`waivers`)** रिपॉज़िटरी की `.harness-score.json` में रहती हैं। हर छूट में check, कारण, ज़िम्मेदार व्यक्ति और समाप्ति तिथि ज़रूरी हैं:
+
+```json
+{
+  "waivers": [
+    {
+      "check": "HKS-03",
+      "reason": "Vendor sandbox blocks hooks until the migration ends",
+      "owner": "platform-team",
+      "expires": "2027-03-31"
+    }
+  ]
+}
+```
+
+हर हिस्सा क्या करता है:
+
+- `require` उन checks की सूची है जो हर रिपॉज़िटरी में पास होने चाहिए। विफल होने वाला ज़रूरी check नीति का उल्लंघन है और रन कोड 1 के साथ समाप्त होता है।
+- छूट किसी विफल ज़रूरी check को `expires` तिथि तक (उसी दिन सहित) माफ़ करती है। उसके बाद उल्लंघन लौट आता है, इसलिए अपवाद हमेशा नहीं टिकते।
+- `maxWaiverDays` बहुत दूर की समाप्ति वाली छूट को अस्वीकार करता है। `noWaiver` उन checks की सूची है जिन्हें कोई माफ़ नहीं कर सकता। `HYG-03`, `HYG-04` और `HYG-06` (लीक हुए क्रेडेंशियल) को कभी माफ़ नहीं किया जा सकता।
+- `rules` में किसी ज़रूरी check को `off` करना उल्लंघन है, छूट नहीं।
+- `minLevel` वह स्तर है जो रिपॉज़िटरी को सचमुच हासिल करना होगा।
+- `allowRepoWaivers: false` नीति को रिपॉज़िटरी की अपनी कॉन्फ़िग में लिखी छूटों को अनदेखा करवाता है (वे `rejected` दिखती हैं)। केवल नीति की अपनी `approvedWaivers` (छूट जैसे ही फ़ील्ड, नीति इस्तेमाल करने वाली हर रिपॉज़िटरी पर लागू) गिनी जाती हैं। इसका उपयोग तब करें जब छूट जाँची जा रही टीम के बजाय कंपनी द्वारा स्वीकृत होनी चाहिए।
+- `noExclude: true` से `scan.exclude` सेट करने वाली कोई भी रिपॉज़िटरी नीति का उल्लंघन करती है। इसके बिना, जो ज़रूरी check विफल होता है और केवल इसलिए पास होता है कि `scan.exclude` प्रमाण छिपा देता है, वह `required-excluded` उल्लंघन है (1.21.0 से उपलब्ध)।
+
+**स्कोर कभी नहीं बदलता।** छूट केवल नीति का निर्णय बदलती है। अंक, प्रतिशत, स्तर, आयाम और हर check का परिणाम ठीक वैसा ही रहता है जैसा मापा गया, इसलिए दो रिपॉज़िटरी तुलनीय रहती हैं। हर रिपोर्ट (टर्मिनल, Markdown और JSON) `policy` ब्लॉक में हर छूट को ज़िम्मेदार व्यक्ति, समाप्ति, कारण और स्थिति (`active`, `expired`, `unused` या `rejected`) के साथ दिखाती है। जो छूट अब कुछ माफ़ नहीं करती वह `unused` चिह्नित होती है ताकि उसे हटाया जाए।
+
+**परिणाम दिन पर निर्भर करता है।** समाप्ति की जाँच आज की तिथि (UTC) से होती है और रिपोर्ट उसे `policy.asOf` में दर्ज करती है। किसी भी दिन वही उत्तर पाने के लिए (टेस्ट में, या यह देखने के लिए कि अगले महीने क्या समाप्त होगा) `--as-of 2027-04-01` दें। harness-score में और कहीं घड़ी नहीं पढ़ी जाती।
+
+```bash
+harness-score --policy ../policies/acme.json --min-level 2
+harness-score --policy ../policies/acme.json --as-of 2027-04-01   # अप्रैल तक क्या समाप्त होगा
+```
+
+टीम मोड (`--repos`) में हर रिपॉज़िटरी को उसकी अपनी छूटों से परखा जाता है और हर उल्लंघन रिपॉज़िटरी पाथ के साथ stderr पर सूचीबद्ध होता है।
+
+**गवर्नेंस।** जो भी `.harness-score.json` संपादित कर सकता है वह छूट जोड़ सकता है, जाँचे जा रहे pull request में भी। रिपॉज़िटरी की हर सक्रिय छूट stderr पर "waiver granted by repo config" के रूप में छपती है, पर यह स्वीकृति नहीं है: समीक्षकों को इस फ़ाइल के बदलाव स्वीकृत करने होंगे, बेहतर हो कि `.harness-score.json` पर `CODEOWNERS` हो। निर्णय रिपॉज़िटरी से हटाने के लिए `--policy` ऐसे workflow से दें जिसे pull request बदल न सके, और `"allowRepoWaivers": false` रखें। `reportOnly` केवल `--min-level` को ढीला करता है; नीति के उल्लंघन फिर भी रन को विफल करते हैं।
+
+`--json` में `policy` ब्लॉक ([JSON अनुबंध](/reference/json-contract) में वर्णित) हर छूट और हर उल्लंघन को एक finding के रूप में सूचीबद्ध करता है, जिसमें स्थिर `id` (जैसे `required-failing:HKS-01`), `severity`, `message`, चिपकाने योग्य `fix` और `docsUrl` होते हैं। यह एकमात्र वैकल्पिक भाग है जो एग्ज़िट कोड बदलता है, और `policy.asOf` रिपोर्ट की एकमात्र तिथि है: वह दिन जिससे समाप्ति जाँची गई, टाइमस्टैम्प नहीं।
 
 ## अपनी परिपक्वता दिखाएँ {#show-your-maturity}
 
@@ -590,7 +655,7 @@ deprecated single-file फ़ॉर्मेट absent है (या modern sco
 ### Skills & Commands (17 pts)
 
 #### SKL-01 · At least one skill — 4 pts {#skl-01}
-`.cursor/skills/<name>/`, `.claude/skills/<name>/`, `.agents/skills/<name>/`, `.cline/skills/<name>/`, `.clinerules/skills/<name>/`, `.devin/skills/<name>/`, `.junie/skills/<name>/`, `.kilo/skills/<name>/`, `.kiro/skills/<name>/`, `.grok/skills/<name>/`, `.gemini/skills/<name>/`, `.github/skills/<name>/` या `.opencode/skills/<name>/` के अंतर्गत `SKILL.md`; या जब scan root Claude Code / Cursor plugin repository हो — default plugin `skills/<name>/` के अंतर्गत (scan root पर `.claude-plugin/plugin.json` या `.cursor-plugin/plugin.json`)।
+`.cursor/skills/<name>/`, `.claude/skills/<name>/`, `.commandcode/skills/**/`, `.agents/skills/<name>/`, `.cline/skills/<name>/`, `.clinerules/skills/<name>/`, `.devin/skills/<name>/`, `.junie/skills/<name>/`, `.kilo/skills/<name>/`, `.kiro/skills/<name>/`, `.grok/skills/<name>/`, `.gemini/skills/<name>/`, `.github/skills/<name>/` या `.opencode/skills/<name>/` के अंतर्गत `SKILL.md`; या जब scan root Claude Code / Cursor plugin repository हो — default plugin `skills/<name>/` के अंतर्गत (scan root पर `.claude-plugin/plugin.json` या `.cursor-plugin/plugin.json`)।
 **सुधार:** अपनी सबसे बार-बार दोहराई procedure (deploy, release, migration)
 को skill के रूप में package करें — [अध्याय 3](./guides-feedforward#skills-the-procedural-layer)।
 
@@ -601,7 +666,7 @@ deprecated single-file फ़ॉर्मेट absent है (या modern sco
 
 #### SKL-03 · Explicit workflows/commands defined — 3 pts {#skl-03}
 Command या workflow फ़ाइलें (`.cursor/commands/`, `.windsurf/workflows/`,
-`.claude/commands/`, `.continue/prompts/`, `.zed/commands/`, `.agents/workflows/`, `.github/prompts/`, `.opencode/commands/`, `.devin/workflows/`, `.cline/workflows/`, `.clinerules/workflows/`, `.gemini/commands/`, `.junie/commands/`, `.kilo/commands/`, `.kiro/workflows/`, या scan root पर plugin `commands/`)।
+`.claude/commands/`, `.commandcode/commands/**/*.md`, `.continue/prompts/`, `.zed/commands/`, `.agents/workflows/`, `.github/prompts/`, `.opencode/commands/`, `.devin/workflows/`, `.cline/workflows/`, `.clinerules/workflows/`, `.gemini/commands/`, `.junie/commands/`, `.kilo/commands/`, `.kiro/workflows/`, या scan root पर plugin `commands/`)।
 **सुधार:** workflows जिन्हें आप जानबूझकर trigger करते हैं (`/review`, `/release`)
 को command/workflow फ़ाइलों के रूप में encode करें।
 
@@ -641,7 +706,7 @@ feedback, और folder की बाकी files ignore होती हैं�
 में OpenCode plugins code हैं: वे OpenCode को पहचानते हैं, पर इस dimension में नहीं गिने जाते।
 
 #### HKS-01 · Hooks configuration present and valid JSON — 4 pts {#hks-01}
-`.cursor/hooks.json`, `.claude/settings.json` (`hooks` key), `.github/hooks/*.json`, `.gemini/settings.json` (`hooks` key), `.agents/hooks.json` (Antigravity), `.kiro/hooks/*.json`, `.cline/hooks/<Event>` / `.clinerules/hooks/<Event>`, `.codex/hooks.json` या `.codex/config.toml` में inline `[[hooks.*]]`, scan root पर plugin `hooks/hooks.json`, `.devin/hooks.v1.json` (standalone
+`.cursor/hooks.json`, `.claude/settings.json` (`hooks` key), `.commandcode/settings.json` (`hooks` key), `.github/hooks/*.json`, `.gemini/settings.json` (`hooks` key), `.agents/hooks.json` (Antigravity), `.kiro/hooks/*.json`, `.cline/hooks/<Event>` / `.clinerules/hooks/<Event>`, `.codex/hooks.json` या `.codex/config.toml` में inline `[[hooks.*]]`, scan root पर plugin `hooks/hooks.json`, `.devin/hooks.v1.json` (standalone
 event map), या `.devin/config.json` (`hooks` key) मौजूद है और JSON के रूप में parse होता है। कई configs होने पर valid non-empty config जीतता है; native-root depth,
 gate और feedback coverage (gate का वज़न feedback से ज़्यादा), मौजूद hook scripts, event count, और lexical path deterministic tie-breakers हैं। Gitignored `.devin/config.local.json` scan नहीं होता।
 **सुधार:** hooks config बनाएँ और

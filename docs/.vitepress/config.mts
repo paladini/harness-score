@@ -21,8 +21,9 @@ const guideItemsEn: SidebarItem[] = [
   { text: '8 · Measure & Improve', link: '/guide/measure-and-improve' },
   { text: '9 · Metrics & Codes', link: '/guide/metrics-and-codes' },
   { text: '10 · Supported stacks', link: '/guide/supported-stacks' },
-  { text: '11 · MCP server', link: '/guide/mcp-server' },
-  { text: '12 · References', link: '/guide/references' },
+  { text: '11 · CI recipes', link: '/guide/ci-recipes' },
+  { text: '12 · MCP server', link: '/guide/mcp-server' },
+  { text: '13 · References', link: '/guide/references' },
 ];
 
 const guideItemsPt: SidebarItem[] = [
@@ -36,8 +37,9 @@ const guideItemsPt: SidebarItem[] = [
   { text: '8 · Medir e melhorar', link: '/guide/measure-and-improve' },
   { text: '9 · Métricas e códigos', link: '/guide/metrics-and-codes' },
   { text: '10 · Stacks suportadas', link: '/guide/supported-stacks' },
-  { text: '11 · Servidor MCP', link: '/guide/mcp-server' },
-  { text: '12 · Referências', link: '/guide/references' },
+  { text: '11 · Receitas de CI', link: '/guide/ci-recipes' },
+  { text: '12 · Servidor MCP', link: '/guide/mcp-server' },
+  { text: '13 · Referências', link: '/guide/references' },
 ];
 
 const guideItemsEs: SidebarItem[] = [
@@ -51,8 +53,9 @@ const guideItemsEs: SidebarItem[] = [
   { text: '8 · Medir y mejorar', link: '/guide/measure-and-improve' },
   { text: '9 · Métricas y códigos', link: '/guide/metrics-and-codes' },
   { text: '10 · Stacks compatibles', link: '/guide/supported-stacks' },
-  { text: '11 · Servidor MCP', link: '/guide/mcp-server' },
-  { text: '12 · Referencias', link: '/guide/references' },
+  { text: '11 · Recetas de CI', link: '/guide/ci-recipes' },
+  { text: '12 · Servidor MCP', link: '/guide/mcp-server' },
+  { text: '13 · Referencias', link: '/guide/references' },
 ];
 
 const guideItemsZh: SidebarItem[] = [
@@ -66,8 +69,9 @@ const guideItemsZh: SidebarItem[] = [
   { text: '8 · 测量与改进', link: '/guide/measure-and-improve' },
   { text: '9 · 指标与代码', link: '/guide/metrics-and-codes' },
   { text: '10 · 支持的技术栈', link: '/guide/supported-stacks' },
-  { text: '11 · MCP 服务器', link: '/guide/mcp-server' },
-  { text: '12 · 参考资料', link: '/guide/references' },
+  { text: '11 · CI 配方', link: '/guide/ci-recipes' },
+  { text: '12 · MCP 服务器', link: '/guide/mcp-server' },
+  { text: '13 · 参考资料', link: '/guide/references' },
 ];
 
 const guideItemsHi: SidebarItem[] = [
@@ -81,8 +85,9 @@ const guideItemsHi: SidebarItem[] = [
   { text: '8 · मापें और सुधारें', link: '/guide/measure-and-improve' },
   { text: '9 · Metrics & Codes', link: '/guide/metrics-and-codes' },
   { text: '10 · समर्थित स्टैक', link: '/guide/supported-stacks' },
-  { text: '11 · MCP सर्वर', link: '/guide/mcp-server' },
-  { text: '12 · संदर्भ', link: '/guide/references' },
+  { text: '11 · CI रेसिपी', link: '/guide/ci-recipes' },
+  { text: '12 · MCP सर्वर', link: '/guide/mcp-server' },
+  { text: '13 · संदर्भ', link: '/guide/references' },
 ];
 
 const sharedTheme = {

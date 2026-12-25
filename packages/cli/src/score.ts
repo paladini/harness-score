@@ -1,10 +1,12 @@
 import { ALL_CHECKS } from './checks/index.js';
 import type { ResolvedScanConfig, ResolvedSeverity } from './config.js';
-import { resolveSeverities } from './config.js';
+import { PROTECTED_CHECKS, resolveSeverities } from './config.js';
 import { buildConflictReport } from './conflicts/detect.js';
 import { fixFor } from './explain/guide.js';
 import { buildOverlays } from './harness/global-paths.js';
 import { detectHarnesses } from './harness/index.js';
+import { buildPackageReport } from './package-scores.js';
+import { evaluatePolicy, todayUtc } from './policy.js';
 import { buildReferenceReport } from './references/report.js';
 import { createScanContext } from './scan.js';
 import { SCHEMA_VERSION } from './schema-version.js';
@@ -25,7 +27,7 @@ import { DIMENSIONS } from './types.js';
 /** Base URL for check documentation links in reports. */
 export const DOCS_BASE_URL = 'https://paladini.github.io/harness-score/guide/measure-and-improve';
 /** Version embedded in generated reports. */
-export const TOOL_VERSION = '1.17.0';
+export const TOOL_VERSION = '1.21.0';
 
 /** Maturity level names indexed from L0 through L4. */
 export const LEVEL_NAMES = ['Unharnessed', 'Documented', 'Guided', 'Sensing', 'Self-correcting'] as const;
@@ -35,11 +37,16 @@ export function checkIsScored(check: { severity: string; applicable?: boolean })
   return check.severity !== 'off' && check.applicable !== false;
 }
 
-function runChecks(ctx: ScanContext, severities: Map<string, ResolvedSeverity>): CheckResult[] {
+/** Checks that look for leaked credentials. They scan the unexcluded tree even when `scan.exclude` is set. */
+const FULL_TREE_CHECKS: ReadonlySet<string> = new Set([...PROTECTED_CHECKS, 'HYG-08']);
+
+export function runChecks(ctx: ScanContext, severities: Map<string, ResolvedSeverity>): CheckResult[] {
   return ALL_CHECKS.map((check) => {
     let outcome: CheckOutcome;
+    // Credential checks always look at everything: no exclusion can hide a leak.
+    const target = ctx.unexcluded && FULL_TREE_CHECKS.has(check.id) ? ctx.unexcluded() : ctx;
     try {
-      outcome = check.run(ctx);
+      outcome = check.run(target);
     } catch (error) {
       outcome = { passed: false, evidence: `Check failed to execute: ${String(error)}` };
     }
@@ -65,7 +72,7 @@ function runChecks(ctx: ScanContext, severities: Map<string, ResolvedSeverity>):
 }
 
 /** Checks with severity 'off' or applicable false are excluded from both the numerator and denominator — structurally removed, never scored as failing. */
-function scoreDimensions(checks: CheckResult[]): DimensionScore[] {
+export function scoreDimensions(checks: CheckResult[]): DimensionScore[] {
   return DIMENSIONS.map((dim) => {
     const own = checks.filter((c) => c.dimension === dim.id);
     const scored = own.filter((c) => checkIsScored(c));
@@ -122,7 +129,7 @@ export const LEVEL_REQUIREMENTS: Requirement[][] = [
   ],
 ];
 
-function computeLevel(dimensions: DimensionScore[], totalPercent: number): LevelInfo {
+export function computeLevel(dimensions: DimensionScore[], totalPercent: number): LevelInfo {
   const dims = new Map<DimensionId, DimensionScore>(dimensions.map((d) => [d.id, d]));
   let index = 0;
   let gaps: string[] = [];
@@ -168,6 +175,33 @@ function buildSnapshot(ctx: ScanContext, severities: Map<string, ResolvedSeverit
   };
 }
 
+function resultOf(check: { passed: boolean; applicable?: boolean }): 'pass' | 'fail' | 'not-applicable' {
+  if (check.applicable === false) return 'not-applicable';
+  return check.passed ? 'pass' : 'fail';
+}
+
+/** Which check results `scan.exclude` changed, found by scanning once more with nothing excluded. */
+function excludeChanges(
+  ctx: ScanContext,
+  snapshot: ScoreSnapshot,
+  severities: Map<string, ResolvedSeverity>,
+): Array<{
+  id: string;
+  without: 'pass' | 'fail' | 'not-applicable';
+  with: 'pass' | 'fail' | 'not-applicable';
+}> {
+  if (!ctx.unexcluded) return [];
+  const full = new Map(runChecks(ctx.unexcluded(), severities).map((c) => [c.id, c]));
+  const changes = [];
+  for (const check of snapshot.checks) {
+    const before = full.get(check.id);
+    if (before && resultOf(before) !== resultOf(check)) {
+      changes.push({ id: check.id, without: resultOf(before), with: resultOf(check) });
+    }
+  }
+  return changes;
+}
+
 function snapshotsEqual(a: ScoreSnapshot, b: ScoreSnapshot): boolean {
   if (a.level.index !== b.level.index || a.score.percent !== b.score.percent) return false;
   if (a.checks.length !== b.checks.length) return false;
@@ -194,6 +228,8 @@ export interface ReportOptions {
   references?: boolean;
   /** Also compare the always-on instruction files for contradictions (informational, not scored). */
   conflicts?: boolean;
+  /** Also score each workspace package (additional to the repository score, never part of it). */
+  packages?: boolean;
 }
 
 /** Build a report from prepared repository and effective scan contexts. */
@@ -242,11 +278,28 @@ export function buildReportFromContext(
     checks: maturity.checks,
     effective,
     preset: { extends: config.extends, rules: config.rules, resolved: resolvedEntries },
-    scan: { includePaths: config.scan?.includePaths ?? [] },
+    scan: {
+      includePaths: config.scan?.includePaths ?? [],
+      ...(config.scan?.exclude &&
+        config.scan.exclude.length > 0 && {
+          exclude: {
+            paths: config.scan.exclude,
+            changedChecks: excludeChanges(maturityCtx, maturity, severities),
+          },
+        }),
+    },
   };
+  if (config.policy || (config.waivers && config.waivers.length > 0)) {
+    report.policy = evaluatePolicy(report, {
+      policy: config.policy,
+      waivers: config.waivers ?? [],
+      asOf: config.asOf ?? todayUtc(),
+    });
+  }
   // Informational and opt-in: it is the last key and never feeds the score above.
   if (options.references) report.references = buildReferenceReport(maturityCtx);
   if (options.conflicts) report.conflicts = buildConflictReport(maturityCtx);
+  if (options.packages) report.packages = buildPackageReport(maturityCtx, severities);
   return report;
 }
 
@@ -268,7 +321,8 @@ export function buildReport(
   };
 
   const includePaths = resolved.scan?.includePaths ?? [];
-  const maturityCtx = createScanContext(root, { includePaths });
+  const exclude = resolved.scan?.exclude ?? [];
+  const maturityCtx = createScanContext(root, { includePaths, exclude });
   const hasExtraScopes = resolved.scopes.user || resolved.scopes.system || resolved.extraRoots.length > 0;
 
   if (!hasExtraScopes) {
@@ -276,7 +330,7 @@ export function buildReport(
   }
 
   const { overlays, resolvedRoots } = buildOverlays(root, resolved.scopes, resolved.extraRoots);
-  const effectiveCtx = createScanContext(root, { overlays, includePaths });
+  const effectiveCtx = createScanContext(root, { overlays, includePaths, exclude });
   return buildReportFromContext(maturityCtx, effectiveCtx, resolved, resolvedRoots, options);
 }
 

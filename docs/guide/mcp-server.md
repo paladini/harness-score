@@ -97,6 +97,8 @@ gemini mcp add --scope project harness-score npx -y harness-score mcp
 
 Any other client that can launch a stdio server works with the command `npx -y harness-score mcp [folder]`. Installed globally, use `harness-score mcp [folder]`.
 
+**Compatibility:** `mcp` is now a subcommand, so `harness-score mcp` starts the server instead of scanning a folder named `mcp`. Scan that folder with `harness-score ./mcp`.
+
 ## Safety
 
 - The scan is limited to the folder the server was started for. Global scopes (`user`, `system`) stay off even when the repository's `.harness-score.json` asks for them, so a scanned repository cannot make the server read your home directory.

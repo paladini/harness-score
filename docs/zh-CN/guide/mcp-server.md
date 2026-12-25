@@ -97,6 +97,8 @@ gemini mcp add --scope project harness-score npx -y harness-score mcp
 
 其他任何能启动 stdio 服务器的客户端，都可以使用命令 `npx -y harness-score mcp [文件夹]`。全局安装后使用 `harness-score mcp [文件夹]`。
 
+**兼容性：**`mcp` 现在是子命令，因此 `harness-score mcp` 会启动服务器，而不是扫描名为 `mcp` 的文件夹。要扫描该文件夹，请使用 `harness-score ./mcp`。
+
 ## 安全
 
 - 扫描仅限于服务器启动时指定的文件夹。即使仓库的 `.harness-score.json` 要求，全局范围（`user`、`system`）也保持关闭，因此被扫描的仓库无法让服务器读取你的主目录。

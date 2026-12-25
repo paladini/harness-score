@@ -103,6 +103,9 @@ harness-score [path]              # human report (default: current directory)
 harness-score --json              # full report as JSON
 harness-score --md report.md      # markdown report (use "-" for stdout)
 harness-score --sarif harness.sarif   # SARIF 2.1.0 for Code Scanning; findings sit on AGENTS.md (or CLAUDE.md, README.md…) line 1
+harness-score --html report.html  # one self-contained HTML page: opens offline, no scripts, easy to share. Available from 1.19.0 for one repository (team mode: 1.17.0)
+harness-score --junit junit.xml       # JUnit XML for the CI test-report tab (available from 1.18.0)
+harness-score --codequality gl-code-quality-report.json   # GitLab Code Quality widget (available from 1.18.0)
 harness-score --badge badge.svg   # SVG pill: harness + detected level (L0–L4)
 harness-score --min-level 3       # exit 1 if below L3 — the CI gate (uses gate mode)
 harness-score --diff base.json    # compare maturity against a previous --json report
@@ -293,6 +296,99 @@ versions reject unknown keys and exit 2, so first upgrade every CLI and Action
 pin that scans the repository, and only then commit the key. An older pinned
 Action running a newer CLI through `version` ignores the declaration and keeps
 enforcing the minimum. `enforce-min-level: 'true'` also needs 1.17.0 or later.
+
+### Company policy and waivers {#policies-and-waivers}
+
+_Available from 1.20.0._ Older versions reject `policy`, `waivers` and `--policy` as unknown.
+
+A company can set its own bar and record justified exceptions, without touching
+the score. There are two pieces.
+
+**A shared policy** is a local JSON file that many repositories reuse:
+
+```json
+{
+  "name": "Acme engineering baseline",
+  "require": ["CTX-01", "HKS-03", "CI-02"],
+  "minLevel": 2,
+  "maxWaiverDays": 90,
+  "noWaiver": ["HKS-03"],
+  "allowRepoWaivers": false,
+  "approvedWaivers": []
+}
+```
+
+Apply it with `--policy ../policies/acme.json`. A repository can also name one in
+its `.harness-score.json` with `"policy": "policies/acme.json"`, but that path must stay
+inside the repository (symlinks that leave it are refused), because the file is
+controlled by whoever edits the repository. The file is read from disk only:
+harness-score never fetches it, never runs code from a scanned repository (unless you pass `--verify`) and
+never prints a policy file's content in an error.
+
+**Waivers** live in the repository's `.harness-score.json`. Each one needs a
+check, a reason, an owner and an expiry date:
+
+```json
+{
+  "waivers": [
+    {
+      "check": "HKS-03",
+      "reason": "Vendor sandbox blocks hooks until the migration ends",
+      "owner": "platform-team",
+      "expires": "2027-03-31"
+    }
+  ]
+}
+```
+
+What each one does:
+
+- `require` lists checks that must pass in every repository. A required check
+  that fails is a policy violation and the run exits 1.
+- A waiver excuses one failing required check until its `expires` date,
+  inclusive. After that day the violation returns, so exceptions cannot linger.
+- `maxWaiverDays` rejects waivers that expire too far ahead. `noWaiver` lists
+  checks nobody may waive. `HYG-03`, `HYG-04` and `HYG-06` (leaked credentials)
+  can never be waived.
+- Turning a required check `off` in `rules` is a violation, not an exemption.
+- `minLevel` is the level the repository must really reach.
+- `allowRepoWaivers: false` makes the policy ignore waivers written in a
+  repository's own config (they are shown as `rejected`). Only the policy's own
+  `approvedWaivers` (same fields as a waiver, applied to every repository that uses
+  the policy) count. Use it when waivers must be approved by the company, not by
+  the team being checked.
+- `noExclude: true` makes any repository that sets `scan.exclude` violate the policy. Without it, a required check that fails and only passes because `scan.exclude` hides the evidence is a `required-excluded` violation (available from 1.21.0).
+
+**The score never moves.** A waiver changes only the policy verdict. Points,
+percent, level, dimensions and every check result stay exactly as measured, so
+two repositories stay comparable. Every terminal, Markdown and JSON report lists
+each waiver with its owner, expiry date, reason and status (`active`, `expired`,
+`unused` or `rejected`) in a `policy` block. Waivers that no longer excuse
+anything are flagged `unused` so they get removed.
+
+**The result depends on the day.** Expiry is judged against today's date (UTC),
+and the report records it as `policy.asOf`. To get the same answer on any day,
+for tests or to see what breaks next month, pass `--as-of 2027-04-01`. Nothing
+else in harness-score reads the clock.
+
+```bash
+harness-score --policy ../policies/acme.json --min-level 2
+harness-score --policy ../policies/acme.json --as-of 2027-04-01   # what expires by April
+```
+
+In team mode (`--repos`), each repository is judged against its own waivers and
+every violation is listed on stderr with the repository path.
+
+**Governance.** Whoever can edit `.harness-score.json` can add a waiver, in the
+pull request being checked too. Every active repo-local waiver is printed on
+stderr as "waiver granted by repo config", but that is not approval: reviewers
+must approve edits to this file, ideally with `CODEOWNERS` on
+`.harness-score.json`. To take the decision away from the repository, pass
+`--policy` from a workflow the pull request cannot edit, with
+`"allowRepoWaivers": false`. `reportOnly` relaxes `--min-level` only; policy violations
+still fail the run.
+
+In `--json`, the `policy` block (documented in the [JSON contract](/reference/json-contract)) lists each waiver and each violation as a finding with a stable `id` (such as `required-failing:HKS-01`), `severity`, `message`, a paste-ready `fix` and a `docsUrl`. It is the one optional section that changes the exit code, and `policy.asOf` is the one date in a report: the day expiry was judged, not a timestamp.
 
 ## Show your maturity {#show-your-maturity}
 
@@ -575,7 +671,8 @@ stable; the CLI links each failure to its entry here.
 
 #### CTX-01 · Agent context file present — 4 pts {#ctx-01}
 A project guide exists: root `AGENTS.md`, `AGENT.md`, `AGENTS.local.md`, `CLAUDE.md`, or `GEMINI.md`, or Claude
-Code instructions at `.claude/CLAUDE.md` or `.claude/AGENTS.md` (session-start
+Code instructions at `.claude/CLAUDE.md` or `.claude/AGENTS.md`, or Command Code project memory at
+`.commandcode/AGENTS.md` (session-start
 memory — not scoped rules), or JetBrains Junie's legacy `.junie/guidelines.md`. Junie's `.junie/AGENTS.md` counts as a nested
 `AGENTS.md` rule (CTX-03..06), as it did before Junie was a supported tool.
 **Fix:** create `AGENTS.md` answering: what is this project, how do I build
@@ -632,7 +729,7 @@ The deprecated single-file format is absent (or modern scoped rules also exist).
 ### Skills & Commands (17 pts)
 
 #### SKL-01 · At least one skill — 4 pts {#skl-01}
-A `SKILL.md` under `.cursor/skills/<name>/`, `.claude/skills/<name>/`, `.agents/skills/<name>/`, `.cline/skills/<name>/`, `.clinerules/skills/<name>/`, `.devin/skills/<name>/`, `.junie/skills/<name>/`, `.kilo/skills/<name>/`, `.kiro/skills/<name>/`, `.grok/skills/<name>/`, `.gemini/skills/<name>/`, `.github/skills/<name>/`, `.opencode/skills/<name>/`, or — when the scan root is a Claude Code or Cursor plugin repository — under default plugin `skills/<name>/` (manifest at `.claude-plugin/plugin.json` or `.cursor-plugin/plugin.json` at the scan root).
+A `SKILL.md` under `.cursor/skills/<name>/`, `.claude/skills/<name>/`, `.commandcode/skills/**/`, `.agents/skills/<name>/`, `.cline/skills/<name>/`, `.clinerules/skills/<name>/`, `.devin/skills/<name>/`, `.junie/skills/<name>/`, `.kilo/skills/<name>/`, `.kiro/skills/<name>/`, `.grok/skills/<name>/`, `.gemini/skills/<name>/`, `.github/skills/<name>/`, `.opencode/skills/<name>/`, or — when the scan root is a Claude Code or Cursor plugin repository — under default plugin `skills/<name>/` (manifest at `.claude-plugin/plugin.json` or `.cursor-plugin/plugin.json` at the scan root).
 **Fix:** package your most repeated procedure (deploy, release, migration)
 as a skill — [chapter 3](/guide/guides-feedforward#skills-the-procedural-layer).
 
@@ -643,7 +740,7 @@ alone; without them the skill is invisible.
 
 #### SKL-03 · Explicit workflows/commands defined — 3 pts {#skl-03}
 Command or workflow files (`.cursor/commands/`, `.windsurf/workflows/`,
-`.claude/commands/`, `.continue/prompts/`, `.zed/commands/`, `.agents/workflows/`, `.github/prompts/`, `.opencode/commands/`, `.devin/workflows/`, `.cline/workflows/`, `.clinerules/workflows/`, `.gemini/commands/`, `.junie/commands/`, `.kilo/commands/`, `.kiro/workflows/`, or plugin `commands/` at the scan root).
+`.claude/commands/`, `.commandcode/commands/**/*.md`, `.continue/prompts/`, `.zed/commands/`, `.agents/workflows/`, `.github/prompts/`, `.opencode/commands/`, `.devin/workflows/`, `.cline/workflows/`, `.clinerules/workflows/`, `.gemini/commands/`, `.junie/commands/`, `.kilo/commands/`, `.kiro/workflows/`, or plugin `commands/` at the scan root).
 **Fix:** encode workflows you trigger deliberately (`/review`, `/release`)
 as command/workflow files.
 
@@ -685,7 +782,7 @@ and other files in the folder are ignored. The executable bit is not checked. Op
 `.opencode/plugins/*.{ts,js}` are code, so they identify OpenCode but do not count toward this dimension.
 
 #### HKS-01 · Hooks configuration present and valid JSON — 4 pts {#hks-01}
-`.cursor/hooks.json`, `.claude/settings.json` (`hooks` key), `.github/hooks/*.json`, `.gemini/settings.json` (`hooks` key), `.agents/hooks.json` (Antigravity), `.kiro/hooks/*.json`, `.cline/hooks/<Event>` / `.clinerules/hooks/<Event>`,
+`.cursor/hooks.json`, `.claude/settings.json` (`hooks` key), `.commandcode/settings.json` (`hooks` key), `.github/hooks/*.json`, `.gemini/settings.json` (`hooks` key), `.agents/hooks.json` (Antigravity), `.kiro/hooks/*.json`, `.cline/hooks/<Event>` / `.clinerules/hooks/<Event>`,
 `.codex/hooks.json` or inline `[[hooks.*]]` in `.codex/config.toml`, plugin `hooks/hooks.json` at the scan root, `.devin/hooks.v1.json` (standalone
 event map), or `.devin/config.json` (`hooks` key) exists and parses as JSON. When several configs
 exist, a valid non-empty config wins; native-root depth, gate and feedback coverage (a gate counts more than feedback), hook scripts
@@ -710,7 +807,7 @@ standalone map documents `PreToolUse`, `PostToolUse`, `PermissionRequest`, `User
 
 #### HKS-03 · Risky operations are gated — 4 pts {#hks-03}
 A gate hook registered (Cursor: `beforeShellExecution`, `beforeMCPExecution`,
-`preToolUse`, or `beforeReadFile`; Claude Code, Codex, or Devin: `PreToolUse` or
+`preToolUse`, or `beforeReadFile`; Claude Code, Command Code, Codex, or Devin: `PreToolUse` or
 `PermissionRequest`; Copilot: `preToolUse` or `permissionRequest`; Antigravity, Cline: `PreToolUse`; Gemini CLI: `BeforeTool`; Kiro: `PreToolUse` or `PermissionRequest`).
 Or a committed declarative guardrail, which the tool enforces without running repository code: `.claude/settings.json` (`permissions.deny`, `permissions.ask` or `sandbox.enabled: true`), `.codex/rules/*.rules` (`prefix_rule` with `decision = "forbidden"` or `"prompt"`), `opencode.json(c)` (`ask`/`deny` permission rules, global or per agent), `.kiro/settings/sandbox.json` (`"enabled": true`). Rules kept outside the repository (Kiro `permissions.yaml`, user-level Grok Build rules) are not read.
 **Fix:** add the destructive-command deny gate from chapter 5 — prose rules
@@ -718,7 +815,7 @@ are requests; gates are facts.
 
 #### HKS-04 · Feedback hook observes output — 2 pts {#hks-04}
 A feedback hook registered (Cursor: `afterFileEdit`, `postToolUse`, …;
-Claude Code/Codex: `PostToolUse`; Devin: `PostToolUse` or `Stop`; Copilot:
+Claude Code/Codex: `PostToolUse`; Command Code: `PostToolUse` or `Stop`; Devin: `PostToolUse` or `Stop`; Copilot:
 `postToolUse`, `postToolUseFailure`, or `agentStop`; Antigravity: `PostToolUse` or `Stop`; Cline: `PostToolUse` or `TaskComplete`; Gemini CLI: `AfterTool` or `AfterAgent`; Kiro: `PostToolUse`, `PostFileSave`, `Stop` or `SubagentStop`).
 **Fix:** format-and-lint on edit gives the agent instant feedback inside the
 session.

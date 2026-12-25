@@ -1,5 +1,6 @@
 import type { ReferenceState, ResolvedReference, SourceArtifactKind } from './references/types.js';
 import type { SCHEMA_VERSION } from './schema-version.js';
+import type { VerifyReport } from './verify/types.js';
 
 /** Stable identifiers for the six dimensions of the maturity model. */
 export type DimensionId = 'context' | 'skills' | 'hooks' | 'sensors' | 'ci' | 'hygiene';
@@ -49,6 +50,8 @@ export interface ScanContext {
    * check `.gitignore`.
    */
   isTracked?(relPath: string): boolean | undefined;
+  /** Present only when `scan.exclude` removed paths: the same scan with nothing excluded. Built on first use. */
+  unexcluded?(): ScanContext;
 }
 
 /** Non-fatal diagnostic attached to a check result. */
@@ -169,6 +172,7 @@ export interface ScoreSnapshot {
 }
 
 import type { GateMode, Severity } from './config.js';
+import type { PolicyReport } from './policy.js';
 
 /** Local team customization actually applied to this scan, always present and never hidden behind a flag. */
 export interface PresetInfo {
@@ -178,6 +182,21 @@ export interface PresetInfo {
   rules: Record<string, Severity>;
   /** Every check whose resolved severity differs from the 'default' error baseline, with why. */
   resolved: Array<{ id: string; severity: Severity; source: string }>;
+}
+
+/** A check whose result differs because `scan.exclude` hid some paths. */
+export interface ExcludedCheckChange {
+  id: string;
+  /** Result when nothing is excluded. */
+  without: 'pass' | 'fail' | 'not-applicable';
+  /** Result as reported, with the exclusions. */
+  with: 'pass' | 'fail' | 'not-applicable';
+}
+
+/** Paths hidden by `scan.exclude`, and the check results that hiding them changed. */
+export interface ScanExcludeInfo {
+  paths: string[];
+  changedChecks: ExcludedCheckChange[];
 }
 
 /** How a minimum level applies to a repository whose configuration declares `reportOnly: true`. */
@@ -219,8 +238,10 @@ export interface Report {
   effective: ScoreSnapshot;
   /** Team customization (extends/rules) actually applied to this scan. */
   preset: PresetInfo;
+  /** Company policy and waivers; present only when either is configured. Never changes the score. */
+  policy?: PolicyReport;
   /** Extra repo-relative paths made visible inside normally skipped directories. */
-  scan?: { includePaths: string[] };
+  scan?: { includePaths: string[]; exclude?: ScanExcludeInfo };
   /**
    * Reference check of the operational documents. Present only when requested
    * (`--references`); informational, never part of the score, level or exit code.
@@ -231,6 +252,64 @@ export interface Report {
    * (`--conflicts`); informational, never part of the score, level or exit code.
    */
   conflicts?: ConflictReport;
+  /**
+   * Result of actually running the repository's test, lint, type and hook commands. Present only
+   * with `--verify`; it depends on the machine, so it is never part of the score, level or exit code.
+   */
+  verify?: VerifyReport;
+  /**
+   * Score of each workspace package, in addition to the repository score above. Present only when requested
+   * (`--packages`); never part of the repository score, level or exit code.
+   */
+  packages?: PackageReport;
+}
+
+/** Where the evidence for a passing package check lives. */
+export type PackageCheckOrigin = 'package' | 'inherited';
+
+/** The score of one workspace package. */
+export interface PackageResult {
+  /** Package directory relative to the repository root. */
+  path: string;
+  name: string;
+  /** Workspace definition that declared the package, such as `pnpm`, `cargo` or `gradle`. */
+  source: string;
+  /** Files owned by the package (not counting inherited root files). */
+  files: number;
+  level: LevelInfo;
+  score: { earned: number; max: number; percent: number };
+  /** The level the package reaches on its own files alone, without anything inherited from the root. */
+  ownLevel: LevelInfo;
+  /** The score on its own files alone. */
+  ownScore: { earned: number; max: number; percent: number };
+  /** Points of passing checks whose evidence comes from the root. */
+  inheritedPoints: number;
+  /** True when the package has no source file of its own: its score is the root's harness, not its own. */
+  noOwnCode: boolean;
+  dimensions: DimensionScore[];
+  checks: CheckResult[];
+  /** For each passing check id: whether its evidence is in the package or inherited from the root. */
+  origins: Record<string, PackageCheckOrigin>;
+  /** Ids of scored checks that failed. */
+  failedChecks: string[];
+}
+
+/** Per-package scores for a monorepo. */
+export interface PackageReport {
+  /** Workspace tools whose definition was found at the root. */
+  tools: string[];
+  /** Packages that were scored, in path order. */
+  packages: PackageResult[];
+  /** False when the repository scan itself was incomplete, so the list may be missing packages. */
+  complete: boolean;
+  /** Mean package score percent over packages with code of their own, rounded; null when there are none. */
+  averagePercent: number | null;
+  /** Packages with no source file of their own; left out of `averagePercent` and `levels`. */
+  withoutOwnCode: number;
+  /** Count of packages with code of their own at L0..L4. */
+  levels: [number, number, number, number, number];
+  /** What a package inherits from the repository root, stated in the report so it is never implicit. */
+  inheritance: string;
 }
 
 /** What two instruction files disagree about. */

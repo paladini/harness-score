@@ -73,6 +73,7 @@ describe('parseConfigObject', () => {
       gate: 'effective',
       extends: [],
       rules: {},
+      waivers: [],
     });
   });
 
@@ -93,13 +94,16 @@ describe('parseConfigObject', () => {
     expect(() => parseConfigObject({ rules: { 'NOPE-01': 'off' } }, 'test')).toThrow(/unknown check ID/);
   });
 
-  test('rejects "warn" severity with a clear "not supported yet" message', () => {
-    expect(() => parseConfigObject({ rules: { 'HKS-01': 'warn' } }, 'test')).toThrow(/not supported yet/);
+  test('accepts "warn" and still rejects unknown severities', () => {
+    expect(parseConfigObject({ rules: { 'HKS-01': 'warn' } }, 'test').rules).toEqual({ 'HKS-01': 'warn' });
+    expect(() => parseConfigObject({ rules: { 'HKS-01': 'info' } }, 'test')).toThrow(
+      /"off", "warn" or "error"/,
+    );
   });
 
   test('rejects an invalid severity string', () => {
     expect(() => parseConfigObject({ rules: { 'HKS-01': 'disabled' } }, 'test')).toThrow(
-      /severity must be "off" or "error"/,
+      /severity must be "off", "warn" or "error"/,
     );
   });
 

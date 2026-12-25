@@ -1,5 +1,120 @@
 # harness-score
 
+## 1.21.0
+
+### Minor Changes
+
+- cec1290: **GitHub Action: `verify` input.** `verify: 'true'` runs `harness-score --verify` in the Action and reports findings as annotations and in the job summary; `verify-strict` fails the step on a verification error and `verify-timeout` sets the per-process limit. It is off by default. Because it runs repository code, the step skips itself with a warning on pull requests from forks, on `pull_request_target`, `issue_comment`, `workflow_run` and other events that can carry untrusted code, and when the checkout left credentials in `.git/config`. The new `verify-errors` output counts error findings. Needs harness-score 1.20.0 or later (1.21.0 for `verify-strict`). Available from 1.21.0.
+  
+  - **Safety:** this input runs repository code, so keep it off unless you trust the repository's tests and hooks. It is off by default. It has never run in a real GitHub workflow before this release; it is covered by tests only, so try it first on a repository you trust.
+- b821bc5: **`scan.exclude` hides paths from every check.** List exact repo-relative files or directories (for example test fixtures or vendored samples) in `.harness-score.json` under `scan.exclude`. Available from 1.21.0.
+  
+  - **Scores:** unchanged unless you set it. When set, every report lists the excluded paths and the checks whose result they changed (`scan.exclude.changedChecks`), or says that none changed. Exclusions are always listed in reports.
+  - **Safety:** the credential checks (`HYG-03`, `HYG-04`, `HYG-06`, `HYG-08`) always look at every path, so an exclusion cannot hide a leaked secret. A baseline measured with different excluded paths is flagged in diffs.
+  - **Policy and teams:** a policy can set `noExclude: true`, and a required check that passes only because of `scan.exclude` is a `required-excluded` violation. Team reports list `scanExclude` per repository and mark it in the terminal, Markdown and HTML views.
+- 431f8d2: **`--verify-strict`: let a failed verification fail the command.** With `--verify --verify-strict`, harness-score exits 1 when verification finds an error: a command or hook that fails or times out, a gate hook that blocks even a harmless call, or one that lets a risky call it mentions through. Missing tools only warn. It is off by default, so `--verify` alone still never changes the exit code, and the score and level are never affected. Needs `--verify`; not available in team mode. Available from 1.21.0.
+- 9b3500c: **`"warn"` check severity.** `.harness-score.json` `rules` and presets now accept `"warn"`. A warn check is scored exactly like `"error"`, so scores and levels stay comparable between repositories; it is only labelled advisory in the terminal and Markdown reports and as a warning in SARIF and Code Quality. Available from 1.21.0; older versions reject it.
+  
+  - **Scores:** unchanged for every repository. A `warn` check still counts toward the score and level exactly like an `error`; the label is the only difference.
+
+### Patch Changes
+
+- 094c83c: Harness Score now recognizes Command Code project memory, nested skills, slash commands, custom agents, and hook settings as a distinct harness while keeping existing check IDs and score weights unchanged. Hook validation covers Command Code's documented events and command handlers, including project directory environment variables. `.commandcode/AGENTS.md` is treated as project context rather than a Codex rule.
+  
+  A repository without Command Code files scores the same as before; only the remediation text now mentions `.commandcode/` paths. Thanks to [@arianebrandao](https://github.com/arianebrandao) for reporting this feature gap, delivered in [#301](https://github.com/paladini/harness-score/pull/301).
+- ea5f3e0: HYG-08 now treats `Authorization`, `Cookie`, and `credential(s)` fields as credential-shaped: a literal `Authorization: Bearer …` or `Cookie: session=…` header in MCP configuration used to pass the env-interpolation check whenever the value matched no known token signature, even though the whole header value is a committed credential. Interpolated values such as `Bearer ${API_KEY}` still pass.
+  
+  **Scores:** a repository with a literal header value in an MCP config loses the 3 points of HYG-08; configs that use `${VAR}` keep them.
+  
+  Thanks to [@zhaozhan110527-commits](https://github.com/zhaozhan110527-commits) for contributing this change in [#224](https://github.com/paladini/harness-score/pull/224).
+- 4fde592: HYG-08 now fails on credentials embedded in MCP URLs — a userinfo password (`https://user:password@host/mcp`) or a credential-shaped query parameter (`?api_key=…`) — instead of only checking credential-shaped field names. Interpolated values such as `https://user:${PASSWORD}@host/mcp` still pass. **Scores:** a repository with such a literal credential in an MCP URL loses the 3 points of HYG-08.
+- c614b3d: HKS-03 now recognizes declarative guardrails when the tool-native directory itself is the scan root (`.claude/settings.json` permissions/sandbox, `.codex/rules/*.rules`, `.kiro/settings/sandbox.json`), matching how hook configs are already read from native roots (#46). Scores change only when you scan a tool-native directory itself as the root. Thanks to @marcelo-lima-clickbus for the original native-root report in [#46](https://github.com/paladini/harness-score/issues/46), delivered in [#217](https://github.com/paladini/harness-score/pull/217).
+- e1e1a41: CTX-04/CTX-05 now classify rules by their canonical path, so auto-loaded rules without frontmatter (`.claude/rules/*.md`, `.continue/rules/*`, `.cline/rules/*.md`, `.github/copilot-instructions.md`) no longer fail when the tool-native directory itself is the scan root, and path-scoped Claude rules still count as scoped there. Scores change only when you scan a tool-native directory itself as the root, where rules that lacked frontmatter now pass CTX-04. Follow-up to the native-root report in #46 by @marcelo-lima-clickbus, delivered in [#218](https://github.com/paladini/harness-score/pull/218).
+
+## 1.20.0
+
+### Minor Changes
+
+- cab16fc: **Company policies and waivers.** A shared, local policy file (`--policy`, or `"policy"` in `.harness-score.json`) can require checks and a minimum level for every repository, cap how long a waiver may run (`maxWaiverDays`) and forbid waiving chosen checks (`noWaiver`). A repository records justified exceptions in `"waivers"`, each with a check, reason, owner and expiry date. Violations exit 1.
+  
+  - **Scores:** unchanged for every repository. A waiver never alters points, percent, level or any check result; it only changes the new `policy` verdict, which every terminal, Markdown and JSON report lists with each waiver's owner, expiry and status.
+  - **Dates:** expiry is judged against today's date (UTC), recorded as `policy.asOf`. `--as-of YYYY-MM-DD` pins it, so results are reproducible and testable.
+  - **Safety:** the policy is read from disk only, never fetched, and a policy path in a repository's own config must stay inside that repository. Unless you pass `--verify`, harness-score never runs code from a scanned repository, and it never prints a policy file's content in an error. Leaked-credential checks (`HYG-03`, `HYG-04`, `HYG-06`) can never be waived, turning a required check off is a violation, and `allowRepoWaivers: false` makes a policy ignore waivers written in the repository itself.
+  - **Compatibility:** repositories without `policy` or `waivers` get the same reports as before; the `policy` key is simply absent.
+  
+  - **JSON:** `report.policy` lists waivers and violations as findings (`id`, `severity`, `message`, `fix`, `docsUrl`) and is declared in `report.schema.json`. It is the one optional section that changes the exit code; `policy.asOf` is the date expiry was judged, not a timestamp.
+- e662e3f: **`--verify` (available from 1.20.0): check that hooks and test commands really run.** An opt-in flag that executes the detected test, lint and type commands and sends a harmless sample event to each command hook in `.claude/settings.json`, `.codex/hooks.json` and `.cursor/hooks.json`. For gate hooks it also checks that a harmless call passes and that the risky calls the hook mentions (`rm -rf`, `git push --force`, `.env`…) are blocked; those calls are only text in the event and are never run.
+  
+  - **Safety:** off by default and never part of a normal scan, team mode or `/try/`. It lists every command first and asks for confirmation (`--yes` outside an interactive terminal), stops each process after `--verify-timeout` seconds (default 120) and withholds environment variables that hold tokens or credentials. It is not sandboxed (files in your home directory stay readable): use it only on repositories you trust. The confirmation screen shows script bodies and strips control characters from repository text.
+  - **Scores:** unchanged. Results depend on the machine, so they appear in their own section and in the JSON `verify` field, never in the score, level or exit code.
+  - **JSON:** the optional `verify` section follows the JSON contract: `findings` with stable ids (`verify-command-failed`, `verify-gate-misses-risky-call`…), `severity`, `message` and `fix`; durations and raw output are under `experimental`.
+
+## 1.19.0
+
+### Minor Changes
+
+- b560281: Add `--packages`: score each workspace package of a monorepo in addition to the repository score. Packages come from real workspace definitions (npm/Yarn/pnpm workspaces, Lerna, Rush, Nx, Turborepo, Cargo, Go, Gradle, Maven, Bazel, uv, .NET solutions, Dart, Elixir umbrellas). A package inherits root files and hidden root folders such as `.github`, and each passing check says whether its evidence is `package` or `inherited`. Results appear in the terminal, `--json`, `--md` and team reports. The repository score, level and exit code do not change.
+  
+  - **Scores:** unchanged for every repository, with or without workspaces. Package scores appear only with `--packages`. A package with no source of its own is marked "inherits everything" and left out of the package average.
+- 2a20bbd: `--html report.html` now works for a single repository too, not only in team mode (available from 1.19.0 for one repository). It writes one self-contained page with the level and score, the dimensions, what to fix first (each failing check with its fix, biggest first), every check with its evidence and, with `--diff`, the comparison with a baseline. The page has no scripts and loads nothing from the internet, so it can be emailed, attached to a ticket or opened offline; every value from the report is escaped. `renderHtml` is exported.
+  
+  - **Scores:** unchanged.
+- e917d2d: Team mode (`--repos` or several paths) now accepts `--sarif`, `--junit` and `--codequality`, available from 1.19.0. One file covers every repository: one SARIF run for the whole team (`automationDetails.id` is `harness-score/team`; GitHub accepts at most 20 runs per file), with every result anchored on its own repository and labelled in its message, one JUnit suite per repository and dimension, and Code Quality entries prefixed with the repository path and fingerprinted per repository. Like the single-repository outputs they never change the score or the exit code, and only one of `--json`, `--md -`, `--sarif -`, `--junit -` or `--codequality -` may write to stdout.
+  
+  - **Scores:** unchanged.
+
+### Patch Changes
+
+- afd5173: Scoring packages with `--packages` is faster on large monorepos: parsed CI workflow commands are remembered by file content and CI-02 and CI-03 share one parse. Output is unchanged.
+  
+  - **Scores:** unchanged.
+- 5471741: The team HTML report (`--repos --packages --html`) now shows each repository's package count, average and lowest scoring packages under its row.
+  
+  - **Scores:** unchanged.
+
+## 1.18.0
+
+### Minor Changes
+
+- 0000001: **Publish pre-commit hooks.** `harness-score` (report) and `harness-score-gate` (blocks the push below L2), run at pre-push or manually and pinned to the release.
+  
+  - **Scores:** unchanged.
+- 91b6a48: **Add a `sarif` input to the GitHub Action.** `sarif: harness.sarif` writes the SARIF 2.1.0 report next to the badge, ready for `github/codeql-action/upload-sarif`.
+  
+  - **Scores:** unchanged.
+- e234cf8: **Detect more CI providers.** CI-01, CI-02 and CI-03 now read GitLab `include:` files under `.gitlab-ci/`, Semaphore (`.semaphore/*.yml`), AppVeyor, Cirrus CI (`.cirrus.yml`) and Codefresh (`codefresh.yml`).
+  
+  - **Scores:** repositories whose pipeline sits in one of these layouts can gain CI Feedback points. No repository loses points.
+- c3bd11d: **Add `--codequality` output.** `harness-score --codequality <file|->` writes a GitLab Code Quality report with one issue per failed scored check and a stable fingerprint.
+  
+  - **Scores:** unchanged. Not available in team mode.
+- d423314: **Add `--junit` output.** `harness-score --junit <file|->` writes JUnit XML (one suite per dimension, one testcase per check) for the test-report tab of Jenkins, GitLab, Azure Pipelines, CircleCI and others.
+  
+  - **Scores:** unchanged. Not available in team mode.
+- a852838: **Add `--sarif` output.** `harness-score --sarif <file|->` writes a SARIF 2.1.0 report with one rule per check and one result per failed scored check, ready for GitHub Code Scanning.
+  
+  - **Scores:** unchanged. Not available in team mode.
+  
+  - **Anchor:** each finding points at the first existing of `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `.github/copilot-instructions.md`, `README.md` or `package.json`, relative to the Git root. `--sarif -` now suppresses the terminal view and exits 2 when combined with `--json` or `--md -`.
+- 8ee2fca: Make the `--json` output a stable contract and explain every check from the command line.
+  
+  - Every JSON document now starts with `schemaVersion` (1) and `kind` (`report`, `report-diff`, `team`, `team-diff`, `init`, `check-explanation`, `check-list`). Both are new fields: nothing was removed or renamed, so existing consumers keep working. `--json --diff` and team `--diff` now print `kind: "report-diff"` and `kind: "team-diff"` around the same `current`, `baseline` and `diff` keys.
+  - A JSON Schema (draft 2020-12) for each document ships in the package under `schemas/v1/` and is published at `https://paladini.github.io/harness-score/schemas/v1/`. Tests validate real output against strict copies of the schemas, so a field cannot ship without a schema entry.
+  - Each failed, applicable check now carries `fix`: a paste-ready instruction for an agent or a person, the same on every run. Team reports repeat it on `summary.topFailingChecks`.
+  - New `harness-score explain <check>` and `harness-score --list-checks` (both accept `--json`) say what a check looks for and which files count, why it matters to an agent, and how to pass it. The "what it looks for" text is generated from the check table in the English documentation, and a test fails when the two drift apart.
+  - New [JSON contract](https://paladini.github.io/harness-score/reference/json-contract) page with the compatibility promise, the conventions for new fields, and the changes that must wait for 2.0.
+  
+  - **Scores:** unchanged.
+
+### Patch Changes
+
+- 0000002: Docs: add a CI recipes page for GitHub Actions, GitLab, Azure Pipelines, Jenkins, CircleCI, Bitbucket and pre-commit, in all five languages.
+- 0000000: **What was and was not tested.** The SARIF, JUnit and Code Quality files validate against their published schemas, and the CI recipes ran as scripts in the vendors' own container images (GitLab through gitlab-ci-local). The recipes were **not** run in real GitLab, Azure DevOps, Jenkins, CircleCI or Bitbucket pipelines, and the SARIF upload to GitHub Code Scanning was not run either; tracked in [#294](https://github.com/paladini/harness-score/issues/294). Scores on 37 public repositories across many stacks are identical to 1.17.0.
+- 7015fd9: The GitHub Action's sticky pull-request comment now shows how to fix each newly failing check (title, points and the fix) in a collapsible list, and is posted even when the run fails the `min-level` gate, with a line saying so. Before, a failing gate skipped the comment, and a base branch that could not be scanned or compared failed the whole job. The comment steps now never fail the job: if there is nothing to compare against, the comment is skipped and the gate result stands.
+- cbb5c6f: Docs: remove the claim that a sample of the corpus was checked against a blind human review, from the README and the landing page in all five locales. No such review exists yet; the pages now say independent human validation is still open. Requested by Paladini.
+- 8e7615b: The browser scorer at `/try/` can now download the result as a 1200x630 PNG card, drawn from the same SVG card the CLI writes with `--card`.
+- a260e56: The browser scorer at `/try/` now handles large repositories such as Next.js and VS Code. Bodies are fetched in small batches in the order the scanner asks for them, so checks that stop at their first match no longer pull every candidate file. Next.js dropped from over 5,000 file reads to about 1,400, VS Code from over 1,500 to about 300, and both match the CLI's level and score.
+
 ## 1.17.0
 
 ### Minor Changes

@@ -19,11 +19,22 @@ import { computeDiff } from './diff.js';
 import { runExplain } from './explain/index.js';
 import { applyInit, planInit, renderInit } from './init/run.js';
 import { initDocument, reportDiffDocument, teamDiffDocument } from './json-documents.js';
+import { isIsoDate } from './policy.js';
+import { harnessAnchor } from './report/anchor.js';
 import { renderBadge, renderBadgeSnippet } from './report/badge.js';
 import { renderCard } from './report/card.js';
+import { renderCodeQuality } from './report/codequality.js';
+import { renderHtml } from './report/html.js';
+import { renderJunit } from './report/junit.js';
 import { renderMarkdown } from './report/markdown.js';
 import { renderSarif } from './report/sarif.js';
 import { renderTeamMarkdown, renderTeamTerminal } from './report/team.js';
+import {
+  renderTeamCodeQuality,
+  renderTeamJunit,
+  renderTeamSarif,
+  type TeamCiEntry,
+} from './report/team-ci.js';
 import { renderTeamHtml } from './report/team-html.js';
 import { renderTerminal } from './report/terminal.js';
 import { newerSchemaMessage, newerSchemaVersion } from './schema-version.js';
@@ -40,6 +51,7 @@ import {
   reportScopeIsComplete,
   reportVerdict,
 } from './verdict.js';
+import { verifyFlow } from './verify/flow.js';
 
 // A closed pipe (`harness-score | head`) is not an error: stop writing and exit quietly.
 for (const stream of [process.stdout, process.stderr]) {
@@ -74,6 +86,8 @@ Options:
   --json               Print the full report as JSON instead of the terminal view. Every document carries
                        "schemaVersion"; the schemas are in the package under schemas/
   --md <file|->        Write a markdown report to <file> (or stdout with "-")
+  --junit <file|->     Write a JUnit XML report (CI test tabs) to <file> (or stdout with "-")
+  --codequality <file|->  Write a GitLab Code Quality report (JSON) to <file> (or stdout with "-")
   --sarif <file|->     Write a SARIF 2.1.0 report (GitHub Code Scanning) to <file> (or stdout with "-")
   --badge <file>       Write an SVG maturity badge to <file>
   --card <file>        Write a 1200x630 SVG share card (light and dark mode) for social posts
@@ -85,11 +99,16 @@ Options:
                        the baseline is a previous team --json output: shows which repositories
                        improved or regressed and which fixes now reach fewer repositories
   --teams <file>       Team mode: group repositories by team from {"teams": {"Name": ["repo", ...]}}
-  --html <file>        Team mode: write one self-contained HTML report (works offline, easy to share);
-                       with --history it also draws the average score over the saved snapshots
+  --html <file|->      Write one self-contained HTML report (works offline, easy to share). "-" writes it
+                       to stdout (one repository only). In team mode it also shows teams and, with
+                       --history, the trend over saved snapshots
   --history <dir>      Team mode: save this run as <dir>/<YYYY-MM-DD>.json (plain files you own) and,
                        without --diff, compare with the latest earlier snapshot in <dir>
   --config <file>      Load scan configuration from a JSON file
+  --policy <file>      Apply a shared company policy (local JSON: required checks, minimum level, waiver
+                       limits). Replaces the "policy" path in the config. Violations exit 1; waivers
+                       listed in the config never change the score. See the guide, "Policies and waivers"
+  --as-of <date>       Judge waiver expiry against YYYY-MM-DD instead of today (UTC)
   --scope <scopes>     Include global harness scopes: user, system (comma-separated)
   --gate <mode>        Score used for --min-level: maturity (repo-only, default) or effective
   --repos <dir>        Team mode: scan each Git repository directly inside <dir> and print one
@@ -102,11 +121,23 @@ Options:
   --conflicts          Also compare AGENTS.md, CLAUDE.md, Copilot instructions and always-on rules and
                        report contradictions (package manager, indentation, runtime version,
                        test/lint/build commands). Informational: never changes the score or exit code
+  --verify             Opt-in: actually RUN the repository's detected test, lint and type commands and
+                       test its hooks with sample events, then report whether they work. Executes code
+                       from the repository, so use it only on repositories you trust. Lists everything
+                       first and asks for confirmation. Single repository only. Results depend on the
+                       machine and never change the score, level or exit code
+  --verify-strict      With --verify: exit 1 when verification finds a failing or timed-out command or hook,
+                       or a gate hook that blocks everything or lets a risky call through. Without it
+                       verification never changes the exit code
+  --yes                Confirm --verify without asking (required when not in an interactive terminal)
+  --verify-timeout <s> Seconds each --verify process may run before it is stopped (default 120)
+  --packages           Also score each workspace package (npm/pnpm/yarn, Nx, Turborepo, Cargo, Go, Gradle,
+                       Maven, Bazel, uv, ...). Additional to the repository score, which never changes
   --quiet              Suppress the terminal report
   --version            Print version
   --help               Show this help
 
-Exit codes: 0 complete/pass (or report-only), 1 complete scan below --min-level, 2 invalid usage or incomplete gated scan.
+Exit codes: 0 complete/pass (or report-only), 1 complete scan below --min-level or with policy violations, 2 invalid usage or incomplete gated scan.
 
 Configuration file (optional): .harness-score.json in the scan root.
 See the guide: https://paladini.github.io/harness-score/guide/measure-and-improve
@@ -123,6 +154,8 @@ interface Args {
   repoDirs: string[];
   json: boolean;
   md: string | null;
+  junit: string | null;
+  codequality: string | null;
   sarif: string | null;
   badge: string | null;
   card: string | null;
@@ -132,13 +165,20 @@ interface Args {
   diff: string | null;
   quiet: boolean;
   configPath: string | null;
+  policyPath: string | null;
+  asOf: string | null;
   scopeFlags: ScopeFlag[] | null;
   gate: GateMode | null;
   references: boolean;
   conflicts: boolean;
+  packages: boolean;
   history: string | null;
   teams: string | null;
   html: string | null;
+  verify: boolean;
+  verifyStrict: boolean;
+  yes: boolean;
+  verifyTimeout: number | null;
 }
 
 /** `owner/repo` from .git/config origin, read locally; null when absent or not GitHub. */
@@ -161,6 +201,8 @@ function parseArgs(argv: string[]): Args {
     repoDirs: [],
     json: false,
     md: null,
+    junit: null,
+    codequality: null,
     sarif: null,
     badge: null,
     card: null,
@@ -170,13 +212,20 @@ function parseArgs(argv: string[]): Args {
     diff: null,
     quiet: false,
     configPath: null,
+    policyPath: null,
+    asOf: null,
     scopeFlags: null,
     gate: null,
     references: false,
     conflicts: false,
+    packages: false,
     history: null,
     teams: null,
     html: null,
+    verify: false,
+    verifyStrict: false,
+    yes: false,
+    verifyTimeout: null,
   };
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i]!;
@@ -200,9 +249,28 @@ function parseArgs(argv: string[]): Args {
       case '--conflicts':
         args.conflicts = true;
         break;
+      case '--packages':
+        args.packages = true;
+        break;
       case '--references':
         args.references = true;
         break;
+      case '--verify':
+        args.verify = true;
+        break;
+      case '--verify-strict':
+        args.verifyStrict = true;
+        break;
+      case '--yes':
+        args.yes = true;
+        break;
+      case '--verify-timeout': {
+        const value = Number(argv[++i]);
+        if (!Number.isInteger(value) || value < 1)
+          return fail('--verify-timeout requires a whole number of seconds');
+        args.verifyTimeout = value;
+        break;
+      }
       case '--quiet':
       case '-q':
         args.quiet = true;
@@ -210,6 +278,18 @@ function parseArgs(argv: string[]): Args {
       case '--md':
         args.md = argv[++i] ?? '-';
         break;
+      case '--junit': {
+        const value = argv[++i];
+        if (!value) return fail('--junit requires a file path or "-"');
+        args.junit = value;
+        break;
+      }
+      case '--codequality': {
+        const value = argv[++i];
+        if (!value) return fail('--codequality requires a file path or "-"');
+        args.codequality = value;
+        break;
+      }
       case '--sarif': {
         const value = argv[++i];
         if (!value) return fail('--sarif requires a file path or "-"');
@@ -265,6 +345,18 @@ function parseArgs(argv: string[]): Args {
         const value = argv[++i];
         if (!value) return fail('--config requires a file path');
         args.configPath = value;
+        break;
+      }
+      case '--policy': {
+        const value = argv[++i];
+        if (!value) return fail('--policy requires a file path');
+        args.policyPath = value;
+        break;
+      }
+      case '--as-of': {
+        const value = argv[++i];
+        if (!value || !isIsoDate(value)) return fail('--as-of requires a date like 2027-03-31');
+        args.asOf = value;
         break;
       }
       case '--scope': {
@@ -355,6 +447,9 @@ function todayUtc(): string {
 
 /** Run team mode and return its exit code; the caller sets process.exitCode so piped output is flushed. */
 function runTeam(args: Args): number {
+  if (args.verify || args.verifyStrict) {
+    fail('--verify runs one repository you trust; it cannot be combined with team mode');
+  }
   if (args.badge !== null) fail('--badge describes one repository; it cannot be combined with team mode');
   if (args.card !== null) fail('--card describes one repository; it cannot be combined with team mode');
   const paths: string[] = [...args.roots];
@@ -379,13 +474,19 @@ function runTeam(args: Args): number {
         scopeFlags: args.scopeFlags,
         gate: args.gate,
         enforceMinLevel: args.enforceMinLevel,
+        policyPath: args.policyPath,
+        asOf: args.asOf,
       });
     } catch (error) {
       fail(`${repoPath}: ${String(error).replace(/^Error: /, '')}`);
     }
     entries.push({
       path: repoPath,
-      report: buildReport(abs, config, { references: args.references, conflicts: args.conflicts }),
+      report: buildReport(abs, config, {
+        references: args.references,
+        conflicts: args.conflicts,
+        packages: args.packages,
+      }),
     });
   }
   let team: TeamReport;
@@ -448,18 +549,50 @@ function runTeam(args: Args): number {
     const saved = saveSnapshot(args.history, team, todayUtc());
     if (!args.quiet) process.stderr.write(`snapshot saved to ${saved}\n`);
   }
+  if (args.html === '-')
+    fail('--html - (stdout) is only available for a single repository; give the team report a file name');
   if (args.html !== null) {
     const trend = args.history !== null ? loadSnapshots(args.history) : [];
     fs.writeFileSync(args.html, renderTeamHtml(team, teamDiff, trend), 'utf8');
     if (!args.quiet) process.stderr.write(`HTML report written to ${args.html}\n`);
   }
+  const stdoutOutputs = [
+    args.json,
+    args.md === '-',
+    args.sarif === '-',
+    args.junit === '-',
+    args.codequality === '-',
+  ];
+  if (stdoutOutputs.filter(Boolean).length > 1) {
+    fail(
+      '--json, --md -, --sarif -, --junit - and --codequality - each write a document to stdout; choose one.',
+    );
+  }
   if (args.json) {
     const payload = teamDiff ? teamDiffDocument(team, baseline, teamDiff) : team;
     process.stdout.write(`${JSON.stringify(payload, null, 2)}\n`);
-  } else if (!args.quiet) {
+  } else if (!args.quiet && args.sarif !== '-' && args.junit !== '-' && args.codequality !== '-') {
     process.stdout.write(`${renderTeamTerminal(team, teamDiff)}\n`);
   }
-  if (args.sarif !== null) return fail('--sarif is not supported in team mode; run it per repository');
+  const ciEntries: TeamCiEntry[] = entries.map((entry) => {
+    const abs = path.resolve(entry.path);
+    return {
+      label: path.relative(process.cwd(), abs).split(path.sep).join('/') || '.',
+      report: entry.report,
+      anchor: harnessAnchor(abs, process.cwd()),
+    };
+  });
+  const writeCi = (target: string | null, document: () => string, name: string) => {
+    if (target === null) return;
+    if (target === '-') process.stdout.write(document());
+    else {
+      fs.writeFileSync(target, document(), 'utf8');
+      if (!args.quiet) process.stderr.write(`${name} report written to ${target}\n`);
+    }
+  };
+  writeCi(args.junit, () => renderTeamJunit(ciEntries), 'JUnit');
+  writeCi(args.codequality, () => renderTeamCodeQuality(ciEntries), 'Code Quality');
+  writeCi(args.sarif, () => renderTeamSarif(ciEntries), 'SARIF');
   if (args.md !== null) {
     const markdown = renderTeamMarkdown(team, teamDiff);
     if (args.md === '-') process.stdout.write(markdown);
@@ -475,6 +608,13 @@ function runTeam(args: Args): number {
     );
   }
   if (incomplete.length > 0) return 2;
+  const policyFailing = entries.filter((entry) => entry.report.policy && !entry.report.policy.passed);
+  for (const entry of policyFailing) {
+    for (const v of entry.report.policy!.violations) {
+      process.stderr.write(`harness-score: ${entry.path}: policy: ${v.message}\n`);
+    }
+  }
+  const policyExit = policyFailing.length > 0 ? 1 : 0;
   if (args.minLevel !== null) {
     const allBelow = team.repos.filter((repo) => repo.level.index < args.minLevel!);
     const list = (repos: TeamReport['repos']) =>
@@ -495,35 +635,10 @@ function runTeam(args: Args): number {
       return 1;
     }
   }
-  return 0;
+  return policyExit;
 }
 
-/**
- * File a SARIF finding is anchored on: the first existing harness entry point,
- * as a path relative to the Git root (GitHub resolves it against the
- * repository root), so a scan of a sub-folder still points at a real file.
- */
-function sarifAnchor(rootAbs: string): string {
-  let gitRoot = rootAbs;
-  for (let dir = rootAbs; ; dir = path.dirname(dir)) {
-    if (fs.existsSync(path.join(dir, '.git'))) {
-      gitRoot = dir;
-      break;
-    }
-    if (path.dirname(dir) === dir) break;
-  }
-  const candidates = [
-    'AGENTS.md',
-    'CLAUDE.md',
-    'GEMINI.md',
-    '.github/copilot-instructions.md',
-    'README.md',
-    'package.json',
-  ];
-  const found = candidates.find((file) => fs.existsSync(path.join(rootAbs, file))) ?? '.';
-  const relative = path.relative(gitRoot, path.join(rootAbs, found)).split(path.sep).join('/');
-  return relative === '' ? '.' : relative;
-}
+const sarifAnchor = (rootAbs: string): string => harnessAnchor(rootAbs);
 
 function runSingle(args: Args): void {
   const rootAbs = path.resolve(args.root);
@@ -538,18 +653,38 @@ function runSingle(args: Args): void {
       scopeFlags: args.scopeFlags,
       gate: args.gate,
       enforceMinLevel: args.enforceMinLevel,
+      policyPath: args.policyPath,
+      asOf: args.asOf,
     });
   } catch (error) {
     fail(String(error).replace(/^Error: /, ''));
   }
 
-  const stdoutDocuments = [args.json, args.md === '-', args.sarif === '-'].filter(Boolean).length;
+  const stdoutDocuments = [
+    args.json,
+    args.md === '-',
+    args.sarif === '-',
+    args.junit === '-',
+    args.codequality === '-',
+    args.html === '-',
+  ].filter(Boolean).length;
   if (stdoutDocuments > 1) {
     fail(
-      '--json, --md - and --sarif - each write a document to stdout; choose one or write the others to a file.',
+      '--json, --md -, --sarif -, --junit -, --codequality - and --html - each write a document to stdout; choose one or write the others to a file.',
     );
   }
-  const report = buildReport(rootAbs, scanConfig, { references: args.references, conflicts: args.conflicts });
+  const report = buildReport(rootAbs, scanConfig, {
+    references: args.references,
+    conflicts: args.conflicts,
+    packages: args.packages,
+  });
+
+  if (args.verifyStrict && !args.verify) fail('--verify-strict needs --verify');
+  if (args.verify) {
+    const verified = verifyFlow({ root: rootAbs, yes: args.yes, timeoutSeconds: args.verifyTimeout });
+    if (!verified.ok) fail(verified.message);
+    report.verify = verified.report;
+  }
 
   let baseline: Report | null = null;
   let diff: ReturnType<typeof computeDiff> | null = null;
@@ -581,7 +716,13 @@ function runSingle(args: Args): void {
   if (args.json) {
     const payload = diff ? reportDiffDocument(report, baseline, diff) : report;
     process.stdout.write(`${JSON.stringify(payload, null, 2)}\n`);
-  } else if (!args.quiet && args.sarif !== '-') {
+  } else if (
+    !args.quiet &&
+    args.sarif !== '-' &&
+    args.junit !== '-' &&
+    args.codequality !== '-' &&
+    args.html !== '-'
+  ) {
     process.stdout.write(`${renderTerminal(report, diff)}\n`);
   }
 
@@ -595,6 +736,26 @@ function runSingle(args: Args): void {
     }
   }
 
+  if (args.junit !== null) {
+    const junit = renderJunit(report);
+    if (args.junit === '-') {
+      process.stdout.write(junit);
+    } else {
+      fs.writeFileSync(args.junit, junit, 'utf8');
+      if (!args.quiet) process.stderr.write(`JUnit report written to ${args.junit}\n`);
+    }
+  }
+
+  if (args.codequality !== null) {
+    const codequality = renderCodeQuality(report, sarifAnchor(rootAbs));
+    if (args.codequality === '-') {
+      process.stdout.write(codequality);
+    } else {
+      fs.writeFileSync(args.codequality, codequality, 'utf8');
+      if (!args.quiet) process.stderr.write(`Code Quality report written to ${args.codequality}\n`);
+    }
+  }
+
   if (args.sarif !== null) {
     const sarif = renderSarif(report, sarifAnchor(rootAbs));
     if (args.sarif === '-') {
@@ -602,6 +763,16 @@ function runSingle(args: Args): void {
     } else {
       fs.writeFileSync(args.sarif, sarif, 'utf8');
       if (!args.quiet) process.stderr.write(`SARIF report written to ${args.sarif}\n`);
+    }
+  }
+
+  if (args.html !== null) {
+    const html = renderHtml(report, diff);
+    if (args.html === '-') {
+      process.stdout.write(html);
+    } else {
+      fs.writeFileSync(args.html, html, 'utf8');
+      if (!args.quiet) process.stderr.write(`HTML report written to ${args.html}\n`);
     }
   }
 
@@ -628,9 +799,26 @@ function runSingle(args: Args): void {
     );
   }
 
+  const verifyErrors = report.verify?.findings.filter((f) => f.severity === 'error') ?? [];
+  if (args.verifyStrict && verifyErrors.length > 0) {
+    for (const f of verifyErrors) process.stderr.write(`harness-score: verify: ${f.id}: ${f.message}\n`);
+    process.exitCode = 1;
+  }
+
   const exitCode = gateExitCode(report, args.minLevel);
   if (exitCode === 2) {
     process.exit(2);
+  }
+  for (const w of report.policy?.waivers ?? []) {
+    if (w.source === 'repo' && w.status === 'active') {
+      process.stderr.write(
+        `harness-score: waiver granted by repo config: ${w.check} until ${w.expires}, owner ${w.owner}\n`,
+      );
+    }
+  }
+  if (report.policy && !report.policy.passed) {
+    for (const v of report.policy.violations) process.stderr.write(`harness-score: policy: ${v.message}\n`);
+    process.exitCode = 1;
   }
 
   const level = gatedLevel(report);

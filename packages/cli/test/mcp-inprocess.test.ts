@@ -113,6 +113,34 @@ describe('tools', () => {
 });
 
 describe('runMcpServer', () => {
+  test('an endless line without a newline is dropped as it streams, answered once, and the next line still works', async () => {
+    const input = new PassThrough();
+    const output = new PassThrough();
+    const lines: string[] = [];
+    output.on('data', (d: Buffer) => lines.push(...d.toString().split('\n').filter(Boolean)));
+    const done = runMcpServer(FIXTURE, input, output);
+    const block = 'y'.repeat(256 * 1024);
+    for (let i = 0; i < 40; i += 1) input.write(block); // 10 MiB, no newline
+    input.write(`tail\n${JSON.stringify(req(9, 'ping'))}\n`);
+    input.end();
+    await done;
+    await new Promise((r) => setImmediate(r));
+    const parsed = lines.map((l) => JSON.parse(l));
+    expect(parsed.map((m) => m.error?.code ?? m.id)).toEqual([-32600, 9]);
+  });
+
+  test('a final line without a trailing newline is still answered', async () => {
+    const input = new PassThrough();
+    const output = new PassThrough();
+    const lines: string[] = [];
+    output.on('data', (d: Buffer) => lines.push(...d.toString().split('\n').filter(Boolean)));
+    const done = runMcpServer(FIXTURE, input, output);
+    input.end(JSON.stringify(req(5, 'ping')));
+    await done;
+    await new Promise((r) => setImmediate(r));
+    expect(JSON.parse(lines[0]!).id).toBe(5);
+  });
+
   test('answers lines on the given streams and ends when input closes', async () => {
     const input = new PassThrough();
     const output = new PassThrough();
@@ -122,12 +150,14 @@ describe('runMcpServer', () => {
     input.write(`${JSON.stringify(req(1, 'server/discover'))}\n\n{bad\n${JSON.stringify(req(2, 'ping'))}\n`);
     input.write(`${JSON.stringify({ jsonrpc: '2.0', method: 'notifications/cancelled' })}\n`);
     input.write(`${'x'.repeat(1_048_700)}\n`);
+    input.write(`${JSON.stringify(req(3, 'ping'))}\n`);
     input.end();
     await done;
     await new Promise((r) => setImmediate(r));
     const parsed = lines.map((l) => JSON.parse(l));
-    expect(parsed.map((m) => m.id ?? null)).toEqual([1, null, 2, null]);
+    expect(parsed.map((m) => m.id ?? null)).toEqual([1, null, 2, null, 3]);
     expect(parsed[1].error.code).toBe(-32700);
+    expect(parsed[3].error.code).toBe(-32600);
     expect(parsed[3].error.message).toBe('Message too large');
   });
 });

@@ -136,6 +136,121 @@ describe('JSON contract: real output validates against the strict schemas', () =
     ).toBeGreaterThan(0);
   });
 
+  test('policy section, waived and violated', () => {
+    const dir = fs.mkdtempSync(path.join(work, 'pol-'));
+    fs.cpSync(path.join(FIXTURES, 'level-2'), dir, { recursive: true });
+    const waiver = {
+      check: 'HKS-01',
+      reason: 'Sandbox blocks hooks',
+      owner: 'platform',
+      expires: '2027-03-31',
+    };
+    fs.writeFileSync(path.join(dir, '.harness-score.json'), JSON.stringify({ waivers: [waiver] }));
+    const policyFile = path.join(work, 'pol.json');
+    fs.writeFileSync(
+      policyFile,
+      JSON.stringify({ name: 'Acme', require: ['HKS-01'], minLevel: 1, maxWaiverDays: 400 }),
+    );
+    const ok = runJson([dir, '--policy', policyFile, '--as-of', '2027-01-01']);
+    expectValid('report.schema.json', ok);
+    expect((ok.policy as { passed: boolean }).passed).toBe(true);
+    const bad = run([dir, '--policy', policyFile, '--as-of', '2027-06-01', '--json', '--quiet']);
+    expect(bad.status).toBe(1);
+    const doc = JSON.parse(bad.stdout) as Json;
+    expectValid('report.schema.json', doc);
+    const v = (doc.policy as { violations: Array<{ id: string; fix: string; docsUrl: string }> }).violations;
+    expect(v[0]?.id).toBe('required-failing:HKS-01');
+    expect(v[0]?.fix).toContain('waiver');
+    expect(v[0]?.docsUrl).toContain('#policies-and-waivers');
+    expect(JSON.parse(run([repo, '--json', '--quiet']).stdout).policy).toBeUndefined();
+  });
+
+  test('per-package scores, alone and in a team report', () => {
+    const mono = path.join(work, 'mono');
+    fs.mkdirSync(path.join(mono, 'packages', 'a', 'src'), { recursive: true });
+    fs.mkdirSync(path.join(mono, '.git'));
+    fs.writeFileSync(path.join(mono, 'package.json'), JSON.stringify({ workspaces: ['packages/*'] }));
+    fs.writeFileSync(path.join(mono, 'AGENTS.md'), '# Mono\n\nRun npm test.\n');
+    fs.writeFileSync(path.join(mono, 'packages', 'a', 'package.json'), JSON.stringify({ name: 'a' }));
+    fs.writeFileSync(path.join(mono, 'packages', 'a', 'src', 'index.ts'), 'export {};\n');
+    expect(runJson([mono]).packages).toBeUndefined();
+    const withPackages = runJson([mono, '--packages']);
+    expectValid('report.schema.json', withPackages);
+    expect(
+      (withPackages.packages as { packages: Array<{ origins: Record<string, string> }> }).packages[0]!
+        .origins,
+    ).toHaveProperty('CTX-01', 'inherited');
+    const none = runJson([repo, '--packages']);
+    expectValid('report.schema.json', none);
+    const teamRoot = path.join(work, 'team-mono');
+    fs.cpSync(mono, path.join(teamRoot, 'mono'), { recursive: true });
+    const team = runJson(['--repos', teamRoot, '--packages']);
+    expectValid('team-report.schema.json', team);
+    expect((team.repos as Array<{ packages?: { count: number } }>)[0]!.packages?.count).toBe(1);
+  });
+
+  test('report with --verify validates against the strict schema and keeps the score', () => {
+    const work2 = fs.mkdtempSync(path.join(os.tmpdir(), 'hs-contract-verify-'));
+    try {
+      fs.writeFileSync(
+        path.join(work2, 'package.json'),
+        JSON.stringify({ scripts: { test: 'node -e "process.exit(0)"', lint: 'node -e "process.exit(3)"' } }),
+      );
+      fs.mkdirSync(path.join(work2, '.claude'));
+      fs.writeFileSync(
+        path.join(work2, '.claude', 'settings.json'),
+        JSON.stringify({
+          hooks: {
+            PreToolUse: [
+              { matcher: 'Bash', hooks: [{ type: 'command', command: 'node leaky.cjs # rm -rf' }] },
+            ],
+          },
+        }),
+      );
+      fs.writeFileSync(path.join(work2, 'leaky.cjs'), 'process.stdin.resume();');
+      const plain = runJson([work2]);
+      const verified = runJson([work2, '--verify', '--yes']);
+      expectValid('report.schema.json', verified);
+      const { verify, ...rest } = verified as Json & { verify: { findings: { id: string }[] } };
+      expect(rest).toEqual(plain);
+      expect(verify.findings.map((f) => f.id).sort()).toEqual([
+        'verify-command-failed',
+        'verify-gate-misses-risky-call',
+      ]);
+    } finally {
+      fs.rmSync(work2, { recursive: true, force: true });
+    }
+  });
+
+  test('scan.exclude section', () => {
+    const dir = fs.mkdtempSync(path.join(work, 'exc-'));
+    fs.cpSync(path.join(FIXTURES, 'level-2'), dir, { recursive: true });
+    fs.writeFileSync(
+      path.join(dir, '.harness-score.json'),
+      JSON.stringify({ scan: { exclude: ['README.md'] } }),
+    );
+    const doc = runJson([dir]);
+    expectValid('report.schema.json', doc);
+    const exclude = (doc.scan as { exclude: { paths: string[]; changedChecks: Array<{ id: string }> } })
+      .exclude;
+    expect(exclude.paths).toEqual(['README.md']);
+    expect(exclude.changedChecks.map((c) => c.id)).toEqual(['CTX-07']);
+    expect((runJson([repo]).scan as { exclude?: unknown }).exclude).toBeUndefined();
+  });
+
+  test('team report with scanExclude', () => {
+    const root = path.join(work, 'team-exc');
+    fs.cpSync(path.join(FIXTURES, 'level-2'), path.join(root, 'a'), { recursive: true });
+    fs.mkdirSync(path.join(root, 'a', '.git'));
+    fs.writeFileSync(
+      path.join(root, 'a', '.harness-score.json'),
+      JSON.stringify({ scan: { exclude: ['README.md'] } }),
+    );
+    const team = runJson(['--repos', root]);
+    expectValid('team-report.schema.json', team);
+    expect((team.repos as Array<{ scanExclude?: { count: number } }>)[0]?.scanExclude?.count).toBe(1);
+  });
+
   test.each(['level-0', 'level-2', 'level-4'])('fixture %s', (fixture) => {
     expectValid('report.schema.json', runJson([path.join(FIXTURES, fixture)]));
   });

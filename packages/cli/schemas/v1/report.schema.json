@@ -183,6 +183,41 @@
           "items": {
             "type": "string"
           }
+        },
+        "exclude": {
+          "type": "object",
+          "description": "Present only when scan.exclude is set. Lists which check results the excluded paths changed.",
+          "properties": {
+            "paths": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "changedChecks": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "without": {
+                    "type": "string",
+                    "enum": ["pass", "fail", "not-applicable"],
+                    "description": "Result with nothing excluded."
+                  },
+                  "with": {
+                    "type": "string",
+                    "enum": ["pass", "fail", "not-applicable"],
+                    "description": "Result as reported, with the exclusions."
+                  }
+                },
+                "required": ["id", "without", "with"]
+              }
+            }
+          },
+          "required": ["paths", "changedChecks"]
         }
       },
       "required": ["includePaths"]
@@ -192,6 +227,126 @@
     },
     "conflicts": {
       "$ref": "#/$defs/conflictReport"
+    },
+    "policy": {
+      "type": "object",
+      "description": "Company policy and waivers. Present only when a policy or a waiver is configured. A violation makes the run exit 1; waivers never change score or level. asOf is the date expiry was judged against (today in UTC unless --as-of is given), not a timestamp of the run.",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "source": {
+          "type": "string",
+          "description": "The policy path as it was given."
+        },
+        "asOf": {
+          "type": "string",
+          "description": "YYYY-MM-DD"
+        },
+        "required": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "minLevel": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4
+        },
+        "maxWaiverDays": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "waivers": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "check": {
+                "type": "string"
+              },
+              "reason": {
+                "type": "string"
+              },
+              "owner": {
+                "type": "string"
+              },
+              "expires": {
+                "type": "string",
+                "description": "Last day the waiver is honored, YYYY-MM-DD (UTC), inclusive."
+              },
+              "source": {
+                "type": "string",
+                "enum": ["repo", "policy"],
+                "description": "Closed list: who granted the waiver."
+              },
+              "status": {
+                "type": "string",
+                "enum": ["active", "expired", "unused", "rejected"],
+                "description": "Closed list."
+              },
+              "note": {
+                "type": "string",
+                "description": "Human text; do not parse."
+              }
+            },
+            "required": ["check", "reason", "owner", "expires", "source", "status", "note"]
+          }
+        },
+        "violations": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "description": "Stable finding id such as required-failing:HKS-01."
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "required-failing",
+                  "required-off",
+                  "required-excluded",
+                  "exclude-forbidden",
+                  "below-min-level",
+                  "waiver-rejected"
+                ],
+                "description": "Open set: new kinds may appear."
+              },
+              "severity": {
+                "type": "string",
+                "enum": ["error"]
+              },
+              "check": {
+                "type": "string",
+                "description": "Check id; absent for below-min-level."
+              },
+              "message": {
+                "type": "string"
+              },
+              "fix": {
+                "type": "string"
+              },
+              "docsUrl": {
+                "type": "string"
+              }
+            },
+            "required": ["id", "kind", "severity", "message", "fix", "docsUrl"]
+          }
+        },
+        "passed": {
+          "type": "boolean"
+        }
+      },
+      "required": ["asOf", "required", "waivers", "violations", "passed"]
+    },
+    "packages": {
+      "$ref": "#/$defs/packageReport"
+    },
+    "verify": {
+      "$ref": "#/$defs/verifyReport"
     }
   },
   "required": [
@@ -806,6 +961,398 @@
         }
       },
       "required": ["summary", "documents", "findings"]
+    },
+    "packageReport": {
+      "type": "object",
+      "description": "Present only with --packages. Scores of the workspace packages, in addition to the repository score; never part of level, score or exit code.",
+      "properties": {
+        "tools": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Open set: workspace tools whose definition was found at the root."
+        },
+        "packages": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/packageResult"
+          },
+          "description": "In path order."
+        },
+        "complete": {
+          "type": "boolean"
+        },
+        "averagePercent": {
+          "type": ["integer", "null"],
+          "minimum": 0,
+          "maximum": 100,
+          "description": "Null when there are no packages."
+        },
+        "levels": {
+          "type": "array",
+          "items": {
+            "type": "integer"
+          },
+          "minItems": 5,
+          "maxItems": 5,
+          "description": "Count of packages at L0..L4."
+        },
+        "inheritance": {
+          "type": "string",
+          "description": "Human text; not stable. What a package inherits from the repository root."
+        },
+        "withoutOwnCode": {
+          "type": "integer",
+          "description": "Packages with no source file of their own; left out of averagePercent and levels."
+        }
+      },
+      "required": [
+        "tools",
+        "packages",
+        "complete",
+        "averagePercent",
+        "levels",
+        "inheritance",
+        "withoutOwnCode"
+      ]
+    },
+    "packageResult": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "source": {
+          "type": "string",
+          "description": "Open set: the workspace definition that declared the package, such as npm, pnpm, cargo, gradle."
+        },
+        "files": {
+          "type": "integer",
+          "description": "Files owned by the package, not counting inherited root files."
+        },
+        "level": {
+          "$ref": "#/$defs/level"
+        },
+        "score": {
+          "$ref": "#/$defs/snapshot/properties/score"
+        },
+        "dimensions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/dimension"
+          }
+        },
+        "checks": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/checkResult"
+          }
+        },
+        "origins": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string",
+            "enum": ["package", "inherited"]
+          },
+          "description": "For each passing check id, whether its evidence is in the package or inherited from the root. Closed enum."
+        },
+        "failedChecks": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "ownLevel": {
+          "$ref": "#/$defs/level"
+        },
+        "ownScore": {
+          "$ref": "#/$defs/snapshot/properties/score"
+        },
+        "inheritedPoints": {
+          "type": "integer",
+          "description": "Points of passing checks whose evidence comes from the repository root."
+        },
+        "noOwnCode": {
+          "type": "boolean",
+          "description": "True when the package has no source file of its own."
+        }
+      },
+      "required": [
+        "path",
+        "name",
+        "source",
+        "files",
+        "level",
+        "score",
+        "dimensions",
+        "checks",
+        "origins",
+        "failedChecks",
+        "ownLevel",
+        "ownScore",
+        "inheritedPoints",
+        "noOwnCode"
+      ]
+    },
+    "verifyReport": {
+      "type": "object",
+      "properties": {
+        "informational": {
+          "type": "boolean",
+          "const": true,
+          "description": "Always true: the results depend on the machine and never change the score, the level or the exit code."
+        },
+        "timeoutSeconds": {
+          "type": "integer"
+        },
+        "plan": {
+          "type": "object",
+          "properties": {
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": ["command", "hook"]
+                  },
+                  "id": {
+                    "type": "string"
+                  },
+                  "source": {
+                    "type": "string",
+                    "description": "Where the item was detected, repository-relative."
+                  },
+                  "details": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Script bodies the confirmation screen showed. Human text: do not parse it."
+                  },
+                  "role": {
+                    "type": "string",
+                    "enum": ["test", "lint", "typecheck"],
+                    "description": "Commands only."
+                  },
+                  "display": {
+                    "type": "string",
+                    "description": "Commands only."
+                  },
+                  "program": {
+                    "type": "string",
+                    "description": "Commands only."
+                  },
+                  "args": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Commands: arguments. Hooks: exec-form arguments, when the hook uses them."
+                  },
+                  "event": {
+                    "type": "string",
+                    "description": "Hooks only. Open set of hook event names."
+                  },
+                  "matcher": {
+                    "type": "string",
+                    "description": "Hooks only; absent when the hook applies to every tool."
+                  },
+                  "command": {
+                    "type": "string",
+                    "description": "Hooks only: the command as written in the configuration."
+                  },
+                  "gate": {
+                    "type": "boolean",
+                    "description": "Hooks only: true when the event can block a tool call."
+                  },
+                  "flavor": {
+                    "type": "string",
+                    "description": "Hooks only. Open set: claude, cursor, gemini, copilot."
+                  }
+                },
+                "required": ["kind", "id", "source", "details"]
+              }
+            },
+            "skipped": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "source": {
+                    "type": "string"
+                  },
+                  "reason": {
+                    "type": "string"
+                  }
+                },
+                "required": ["source", "reason"]
+              }
+            }
+          },
+          "required": ["items", "skipped"]
+        },
+        "results": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string",
+                "enum": ["command", "hook"]
+              },
+              "status": {
+                "type": "string",
+                "enum": ["pass", "fail", "unavailable", "timeout"],
+                "description": "Closed set."
+              },
+              "summary": {
+                "type": "string",
+                "description": "Human text: do not parse it."
+              },
+              "exitCode": {
+                "type": ["integer", "null"],
+                "description": "Null when the process did not exit by itself (timeout, could not start)."
+              },
+              "gate": {
+                "type": "object",
+                "properties": {
+                  "allowsBenign": {
+                    "type": "boolean"
+                  },
+                  "probes": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "probe": {
+                          "type": "string"
+                        },
+                        "sample": {
+                          "type": "string"
+                        },
+                        "blocked": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": ["probe", "sample", "blocked"]
+                    }
+                  },
+                  "unprobed": {
+                    "type": "boolean",
+                    "description": "True when nothing in the hook said what it blocks, so only the harmless event was tested."
+                  }
+                },
+                "required": ["allowsBenign", "probes", "unprobed"],
+                "description": "Gate hooks only."
+              }
+            },
+            "required": ["id", "kind", "status", "summary", "exitCode"]
+          }
+        },
+        "findings": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "description": "Stable id. Open set: verify-command-failed, verify-command-unavailable, verify-command-timeout, verify-hook-failed, verify-hook-unavailable, verify-hook-timeout, verify-gate-blocks-everything, verify-gate-misses-risky-call, verify-gate-untested, verify-files-changed."
+              },
+              "severity": {
+                "type": "string",
+                "enum": ["warn", "error"]
+              },
+              "message": {
+                "type": "string",
+                "description": "Human text: do not parse it."
+              },
+              "fix": {
+                "type": "string",
+                "description": "Paste-ready instruction; a template, the same on every run."
+              },
+              "docsUrl": {
+                "type": "string"
+              },
+              "target": {
+                "type": "string",
+                "description": "Id of the plan item the finding is about; absent for findings about the whole run."
+              },
+              "file": {
+                "type": "string",
+                "description": "Repository file the item comes from, when there is one."
+              }
+            },
+            "required": ["id", "severity", "message", "fix", "docsUrl"]
+          }
+        },
+        "changedByRun": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Files the run created, deleted or modified."
+        },
+        "summary": {
+          "type": "object",
+          "properties": {
+            "total": {
+              "type": "integer"
+            },
+            "pass": {
+              "type": "integer"
+            },
+            "fail": {
+              "type": "integer"
+            },
+            "unavailable": {
+              "type": "integer"
+            },
+            "timeout": {
+              "type": "integer"
+            }
+          },
+          "required": ["total", "pass", "fail", "unavailable", "timeout"]
+        },
+        "experimental": {
+          "type": "object",
+          "properties": {
+            "durationMs": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "integer"
+              }
+            },
+            "outputTail": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              }
+            }
+          },
+          "required": ["durationMs", "outputTail"],
+          "description": "Values that change between identical runs. Not covered by the compatibility promise."
+        }
+      },
+      "required": [
+        "informational",
+        "timeoutSeconds",
+        "plan",
+        "results",
+        "findings",
+        "changedByRun",
+        "summary",
+        "experimental"
+      ],
+      "description": "Present only with --verify. Results of actually running the repository's test, lint and type commands and hooks. Depends on the machine."
     }
   }
 }

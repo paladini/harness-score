@@ -1,5 +1,5 @@
 import type { Check, ScanContext } from '../types.js';
-import { safeJsonParse } from '../util.js';
+import { gatingCommandSegments, safeJsonParse } from '../util.js';
 import { expandCiWithComposerScripts } from './composer.js';
 
 // Every provider is matched depth-independently: in a workspace layout the
@@ -17,6 +17,8 @@ const WOODPECKER_DRONE_RES = [
 ];
 /** Default file name; matched at the root only, since `cloudbuild.yaml` elsewhere may be any YAML. */
 const CLOUDBUILD_ROOT_RE = /^cloudbuild\.(yml|yaml)$/;
+/** Configs under a `cloudbuild/` directory, at any depth (a sub-repository's own pipeline). */
+const CLOUDBUILD_DIR_RE = /(^|\/)cloudbuild\/.+\.(yml|yaml)$/;
 /**
  * Main config names lefthook loads (https://lefthook.dev/configuration/):
  * `lefthook.<ext>` and `.lefthook.<ext>` at the root, and only the undotted
@@ -46,7 +48,7 @@ const OTHER_CI_RES = [
   CIRRUS_RE,
   CODEFRESH_RE,
   /(^|\/)bitbucket-pipelines\.yml$/,
-  /(^|\/)cloudbuild\/.+\.(yml|yaml)$/,
+  CLOUDBUILD_DIR_RE,
   CLOUDBUILD_ROOT_RE,
   TRAVIS_RE,
   ...WOODPECKER_DRONE_RES,
@@ -110,50 +112,211 @@ const CI_COMMAND_KEYS = {
   codefresh: ['commands'],
 } as const;
 
-function extractYamlCommands(content: string, keys: readonly string[], emptyValueIsBlock = true): string {
+/**
+ * Extraction is a pure function of the file text and the keys, and per-package scoring re-reads the same shared
+ * workflow files for every package, so results are remembered by exact content.
+ */
+const extractionCache = new Map<string, Map<string, string>>();
+const EXTRACTION_CACHE_LIMIT = 2048;
+
+function memoized(kind: string, content: string, compute: () => string): string {
+  let byContent = extractionCache.get(kind);
+  if (!byContent) {
+    byContent = new Map();
+    extractionCache.set(kind, byContent);
+  }
+  const cached = byContent.get(content);
+  if (cached !== undefined) return cached;
+  const value = compute();
+  if (byContent.size >= EXTRACTION_CACHE_LIMIT) byContent.clear();
+  byContent.set(content, value);
+  return value;
+}
+
+/**
+ * Failure-neutralising settings: a test/lint command under one of these
+ * cannot turn CI red, so it is not evidence for CI-02/CI-03. Only a literal
+ * `true` neutralises — an expression (`${{ matrix.experimental }}`) may be
+ * false for the runs that matter, so those commands still count.
+ */
+interface NeutraliserSpec {
+  keys: readonly string[];
+  /**
+   * GitLab: a job's own `allow_failure` overrides the `default:` block, so
+   * the nearest enclosing setting decides. GitHub/Buildkite have no such
+   * override (a job-level `continue-on-error: true` keeps the workflow
+   * green whatever a step says), so any enclosing `true` neutralises.
+   */
+  nearestWins?: boolean;
+  /** Top-level block whose setting every job inherits (GitLab `default:`). */
+  defaultBlockKey?: string;
+}
+
+const NEUTRALISERS = {
+  workflow: { keys: ['continue-on-error'] },
+  gitlab: { keys: ['allow_failure'], nearestWins: true, defaultBlockKey: 'default' },
+  buildkite: { keys: ['soft_fail'] },
+} as const satisfies Record<string, NeutraliserSpec>;
+
+interface YamlBlock {
+  id: number;
+  key?: string;
+}
+
+/**
+ * For each line, the chain of enclosing YAML blocks (mapping keys and list
+ * items), outermost first. A list item is its own block so sibling steps do
+ * not share one: `- run: x` and the `continue-on-error:` under it belong to
+ * the item, the next `- run: y` belongs to a different item.
+ */
+function yamlAncestors(lines: readonly string[]): YamlBlock[][] {
+  const stack: (YamlBlock & { indent: number })[] = [];
+  let nextId = 0;
+  return lines.map((line) => {
+    if (line.trim() === '' || line.trimStart().startsWith('#')) return [...stack];
+    const indent = line.match(/^\s*/)?.[0].length ?? 0;
+    const dash = /^\s*-(?:\s|$)/.test(line);
+    if (dash) {
+      while (stack.length > 0 && stack[stack.length - 1]!.indent >= indent) stack.pop();
+      stack.push({ id: nextId++, indent });
+    }
+    // A key on a dash line (`- run: x`) sits one level inside the item.
+    const effective = dash ? indent + 2 : indent;
+    while (stack.length > 0 && stack[stack.length - 1]!.indent >= effective) stack.pop();
+    const ancestors = [...stack];
+    const key = /^\s*(?:-\s*)?([A-Za-z0-9_-]+)\s*:/.exec(line)?.[1];
+    stack.push({ id: nextId++, indent: effective, ...(key ? { key } : {}) });
+    return ancestors;
+  });
+}
+
+/** Line indexes whose command is neutralised by an enclosing setting. */
+function neutralisedLines(lines: readonly string[], spec: NeutraliserSpec): Set<number> {
+  const ancestors = yamlAncestors(lines);
+  const settingKey = new RegExp(
+    `^\\s*(?:-\\s*)?(?:${spec.keys.join('|')})\\s*:\\s*(true|false)\\s*(?:#.*)?$`,
+    'i',
+  );
+  const settings: { parent: YamlBlock | undefined; value: boolean }[] = [];
+  lines.forEach((line, index) => {
+    const match = settingKey.exec(line);
+    if (match) {
+      settings.push({ parent: ancestors[index]!.at(-1), value: match[1]!.toLowerCase() === 'true' });
+    }
+  });
+
+  const neutralised = new Set<number>();
+  lines.forEach((_, index) => {
+    const chain = ancestors[index]!;
+    // Depth of the setting's block in this line's chain; a `default:` block
+    // is inherited by every job, so it applies at the outermost depth.
+    const applicable = settings.flatMap((setting) => {
+      const depth = chain.findIndex((block) => block.id === setting.parent?.id);
+      if (depth >= 0) return [{ depth, value: setting.value }];
+      if (spec.defaultBlockKey && setting.parent?.key === spec.defaultBlockKey) {
+        return [{ depth: -1, value: setting.value }];
+      }
+      return [];
+    });
+    const isNeutralised = spec.nearestWins
+      ? applicable.sort((a, b) => b.depth - a.depth)[0]?.value === true
+      : applicable.some((setting) => setting.value);
+    if (isNeutralised) neutralised.add(index);
+  });
+  return neutralised;
+}
+
+function extractYamlCommands(
+  content: string,
+  keys: readonly string[],
+  emptyValueIsBlock = true,
+  neutralisers?: NeutraliserSpec,
+): string {
+  return memoized(
+    `yaml|${keys.join(',')}|${emptyValueIsBlock}|${JSON.stringify(neutralisers ?? null)}`,
+    content,
+    () => computeYamlCommands(content, keys, emptyValueIsBlock, neutralisers),
+  );
+}
+
+function computeYamlCommands(
+  content: string,
+  keys: readonly string[],
+  emptyValueIsBlock: boolean,
+  neutralisers: NeutraliserSpec | undefined,
+): string {
   const commandKey = new RegExp(`^\\s*(?:-\\s*)?(?:${keys.join('|')})\\s*:\\s*(.*)$`, 'i');
+  const lines = content.split(/\r?\n/);
+  const neutralised = neutralisers ? neutralisedLines(lines, neutralisers) : new Set<number>();
   const commands: string[] = [];
   let blockIndent: number | null = null;
   // YAML lets a list sit at its key's own indent (`script:` then `- npm test`),
   // unless the key is itself a list item, where that dash is the next sibling.
   let listAtKeyIndent = false;
   let inBlockScalar = false;
+  let blockNeutralised = false;
+  // A folded block scalar (`run: >-`) joins its physical lines with spaces,
+  // so `composer run` / `teste` on separate lines is one command. Buffer
+  // those lines and emit the reconstructed command; literal blocks (`|`)
+  // and nested lists keep one command per line.
+  let foldedLines: string[] | null = null;
+  const flushFolded = () => {
+    if (foldedLines !== null && foldedLines.length > 0) commands.push(foldedLines.join(' '));
+    if (foldedLines !== null) foldedLines = [];
+  };
 
-  for (const line of content.split(/\r?\n/)) {
+  for (const [index, line] of lines.entries()) {
     const indent = line.match(/^\s*/)?.[0].length ?? 0;
     if (blockIndent !== null) {
       if (line.trim() === '') {
-        commands.push('');
+        // A blank line inside a folded block ends the paragraph; the block
+        // stays open for further folded lines.
+        flushFolded();
+        if (!blockNeutralised) commands.push('');
         continue;
       }
       if (indent > blockIndent || (listAtKeyIndent && indent === blockIndent && /^\s*-\s/.test(line))) {
-        commands.push(line.slice(blockIndent + 1));
+        if (!blockNeutralised) {
+          if (foldedLines !== null) foldedLines.push(line.trim());
+          else commands.push(line.slice(blockIndent + 1));
+        }
         continue;
       }
       // A YAML comment never ends a list, whatever its indent.
       if (!inBlockScalar && /^\s*#/.test(line)) continue;
+      flushFolded();
+      foldedLines = null;
       blockIndent = null;
+      blockNeutralised = false;
     }
 
     const match = commandKey.exec(line);
     if (!match) continue;
 
     const value = match[1]!.trim();
-    if (value === '' || /^[|>][+-]?$/.test(value)) {
+    const blockHeader = /^([|>])(?:[+-]?\d*|\d+[+-]?)?(?:\s+#.*)?$/.exec(value);
+    if (value === '' || blockHeader) {
       if (value !== '' || emptyValueIsBlock) {
         blockIndent = indent;
         inBlockScalar = value !== '';
         listAtKeyIndent = value === '' && !/^\s*-/.test(line);
+        blockNeutralised = neutralised.has(index);
+        foldedLines = blockHeader?.[1] === '>' ? [] : null;
       }
-    } else {
+    } else if (!neutralised.has(index)) {
       commands.push(value);
     }
   }
+  flushFolded();
 
   return commands.join('\n');
 }
 
 function extractJenkinsCommands(content: string): string {
+  return memoized('jenkins', content, () => computeJenkinsCommands(content));
+}
+
+function computeJenkinsCommands(content: string): string {
   const commands: string[] = [];
   const shellStep =
     /\b(?:sh|bat|powershell|pwsh)\s*(?:\(\s*(?:[^)]*?\bscript\s*:\s*)?)?(?:'''([\s\S]*?)'''|"""([\s\S]*?)"""|'([^']*)'|"([^"]*)")/g;
@@ -173,10 +336,14 @@ function ciCommandContent(ctx: ScanContext): string {
       const content = ctx.read(file) ?? '';
       if (JENKINS_RE.test(file)) return extractJenkinsCommands(content);
 
+      // Provider-specific paths first: CLOUDBUILD_DIR_RE is broad enough to also
+      // match another provider's config inside a project named "cloudbuild"
+      // (e.g. services/cloudbuild/.github/workflows/ci.yml), whose commands
+      // live under run/command/bash rather than args/entrypoint/script.
       const keys = BUILDKITE_RES.some((re) => re.test(file))
         ? CI_COMMAND_KEYS.buildkite
-        : file.startsWith('cloudbuild/') || CLOUDBUILD_ROOT_RE.test(file)
-          ? CI_COMMAND_KEYS.cloudbuild
+        : WORKFLOW_RE.test(file)
+          ? CI_COMMAND_KEYS.workflow
           : TRAVIS_RE.test(file)
             ? CI_COMMAND_KEYS.travis
             : WOODPECKER_DRONE_RES.some((re) => re.test(file))
@@ -197,15 +364,68 @@ function ciCommandContent(ctx: ScanContext): string {
                             ? null
                             : file.endsWith('bitbucket-pipelines.yml')
                               ? CI_COMMAND_KEYS.bitbucket
-                              : CI_COMMAND_KEYS.workflow;
+                              : CLOUDBUILD_DIR_RE.test(file) || CLOUDBUILD_ROOT_RE.test(file)
+                                ? CI_COMMAND_KEYS.cloudbuild
+                                : CI_COMMAND_KEYS.workflow;
 
-      return keys === null ? extractCircleCiCommands(content) : extractYamlCommands(content, keys);
+      // Only providers whose neutralising syntax is understood get a filter; the rest are unchanged.
+      const neutralisers =
+        keys === CI_COMMAND_KEYS.buildkite
+          ? NEUTRALISERS.buildkite
+          : keys === CI_COMMAND_KEYS.gitlab
+            ? NEUTRALISERS.gitlab
+            : keys === CI_COMMAND_KEYS.workflow
+              ? NEUTRALISERS.workflow
+              : undefined;
+
+      return keys === null
+        ? extractCircleCiCommands(content)
+        : extractYamlCommands(content, keys, true, neutralisers);
     })
     .join('\n');
 }
 
+/**
+ * Drop shell comments so a commented-out command earns no credit: a `#` at
+ * the start of a word (line start, or after whitespace or a command
+ * separator) comments out the rest of the line, unless it is quoted.
+ * A `#` glued to a word (`build#v1`, a URL fragment) is not a comment.
+ */
+function stripShellComments(content: string): string {
+  return content
+    .split('\n')
+    .map((line) => {
+      let quote: "'" | '"' | null = null;
+      for (let i = 0; i < line.length; i++) {
+        const char = line[i]!;
+        if (quote !== null) {
+          if (char === '\\' && quote === '"') i++;
+          else if (char === quote) quote = null;
+        } else if (char === "'" || char === '"') {
+          quote = char;
+        } else if (char === '\\') {
+          i++;
+        } else if (char === '#' && (i === 0 || /[\s;&|()]/.test(line[i - 1]!))) {
+          return line.slice(0, i);
+        }
+      }
+      return line;
+    })
+    .join('\n');
+}
+
+/** CI-02 and CI-03 read the same content; one context is scanned once. */
+const inspectable = new WeakMap<ScanContext, string>();
+
 function ciInspectableContent(ctx: ScanContext): string {
-  return expandCiWithComposerScripts(ciCommandContent(ctx), ctx);
+  let value = inspectable.get(ctx);
+  if (value === undefined) {
+    // Strip before composer expansion too, so a commented-out
+    // `composer <script>` invocation does not pull the script body in.
+    value = stripShellComments(expandCiWithComposerScripts(stripShellComments(ciCommandContent(ctx)), ctx));
+    inspectable.set(ctx, value);
+  }
+  return value;
 }
 
 const TEST_CMD_RE =
@@ -219,6 +439,21 @@ const TEST_CMD_RE =
 const SHELL_TEST_BUILTIN_RE = /(^|[;&|(!]|\b(?:if|elif|then|else|do|while|until)\b)(\s*)test(?=[ \t]+\S)/gim;
 const LINT_CMD_RE =
   /\blint\b|eslint|biome|ruff|flake8|pylint|clippy|golangci|tsc\b|typecheck|type-check|mypy|pyright|(?:uv\s+run\s+|uvx\s+)?\bty(?:@\S+)?\s+check\b|rubocop|phpstan|psalm|\bphpcs\b|\bpint\b|php-cs-fixer|\brector\b|\becs\b|checkstyle/i;
+
+/**
+ * First test/lint invocation that can actually fail CI. An invocation whose
+ * failure is swallowed (`npm test || true`) still runs the suite, but it is
+ * not a sensor: no change can merge red because of it, so it earns no points.
+ */
+function gatingMatch(content: string, re: RegExp): RegExpMatchArray | null {
+  for (const line of content.split(/\r?\n/)) {
+    for (const segment of gatingCommandSegments(line)) {
+      const match = segment.match(re);
+      if (match) return match;
+    }
+  }
+  return null;
+}
 
 export const ciChecks: Check[] = [
   {
@@ -249,7 +484,10 @@ export const ciChecks: Check[] = [
       if (ciFiles(ctx).length === 0) {
         return { passed: false, evidence: 'No CI configuration to inspect.' };
       }
-      const match = ciInspectableContent(ctx).replace(SHELL_TEST_BUILTIN_RE, '$1$2').match(TEST_CMD_RE);
+      const match = gatingMatch(
+        ciInspectableContent(ctx).replace(SHELL_TEST_BUILTIN_RE, '$1$2'),
+        TEST_CMD_RE,
+      );
       return match
         ? { passed: true, evidence: `CI invokes tests ("${match[0]}").` }
         : { passed: false, evidence: 'CI configuration does not appear to run tests.' };
@@ -266,7 +504,7 @@ export const ciChecks: Check[] = [
       if (ciFiles(ctx).length === 0) {
         return { passed: false, evidence: 'No CI configuration to inspect.' };
       }
-      const match = ciInspectableContent(ctx).match(LINT_CMD_RE);
+      const match = gatingMatch(ciInspectableContent(ctx), LINT_CMD_RE);
       return match
         ? { passed: true, evidence: `CI invokes static checks ("${match[0]}").` }
         : { passed: false, evidence: 'CI configuration does not appear to run lint or type checks.' };

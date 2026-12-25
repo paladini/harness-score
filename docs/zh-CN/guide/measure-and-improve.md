@@ -87,6 +87,9 @@ harness-score [path]              # human report (default: current directory)
 harness-score --json              # full report as JSON
 harness-score --md report.md      # markdown report (use "-" for stdout)
 harness-score --sarif harness.sarif   # SARIF 2.1.0 for Code Scanning; findings sit on AGENTS.md (or CLAUDE.md, README.md…) line 1
+harness-score --html report.html  # 单个自包含 HTML 页面：可离线打开，无脚本，便于分享。单个仓库自 1.19.0 起可用（团队模式：1.17.0）
+harness-score --junit junit.xml       # JUnit XML for the CI test-report tab (available from 1.18.0)
+harness-score --codequality gl-code-quality-report.json   # GitLab Code Quality widget (available from 1.18.0)
 harness-score --badge badge.svg   # SVG pill: harness + detected level (L0–L4)
 harness-score --min-level 3       # exit 1 if below L3 — the CI gate (uses gate mode)
 harness-score --diff base.json    # compare maturity against a previous --json report
@@ -248,6 +251,68 @@ pull request 中这样做。请要求对该文件进行审查（例如使用 `CO
 退出，因此请先升级所有扫描该仓库的 CLI 和 Action 固定版本，再提交这个键。如果旧版 Action
 通过 `version` 运行新版 CLI，它会忽略该声明，继续强制执行最低等级。
 `enforce-min-level: 'true'` 同样需要 1.17.0 或更高版本。
+
+### 公司策略与豁免 {#policies-and-waivers}
+
+_自 1.20.0 起可用。_旧版本会把 `policy`、`waivers` 和 `--policy` 当作未知项而拒绝。
+
+公司可以设定自己的标准并记录有理由的例外，而不改变分数。这由两部分组成。
+
+**共享策略**是一个本地 JSON 文件，可被多个仓库复用：
+
+```json
+{
+  "name": "Acme engineering baseline",
+  "require": ["CTX-01", "HKS-03", "CI-02"],
+  "minLevel": 2,
+  "maxWaiverDays": 90,
+  "noWaiver": ["HKS-03"],
+  "allowRepoWaivers": false,
+  "approvedWaivers": []
+}
+```
+
+用 `--policy ../policies/acme.json` 应用。仓库也可以在自己的 `.harness-score.json` 中写 `"policy": "policies/acme.json"`，但该路径必须位于仓库内部（指向仓库外的符号链接会被拒绝），因为该文件由能编辑仓库的人控制。该文件只从磁盘读取：harness-score 从不下载它，除非传入 `--verify`，从不运行被扫描仓库中的代码，也从不在错误中打印策略文件的内容。
+
+**豁免（`waivers`）**写在仓库的 `.harness-score.json` 中。每条必须包含 check、原因、负责人和到期日期：
+
+```json
+{
+  "waivers": [
+    {
+      "check": "HKS-03",
+      "reason": "Vendor sandbox blocks hooks until the migration ends",
+      "owner": "platform-team",
+      "expires": "2027-03-31"
+    }
+  ]
+}
+```
+
+各部分的作用：
+
+- `require` 列出每个仓库都必须通过的 check。未通过的必需 check 属于策略违规，运行以退出码 1 结束。
+- 豁免在 `expires` 当天（含）之前免除一个未通过的必需 check。过了这一天违规会重新出现，因此例外不会无限期存在。
+- `maxWaiverDays` 拒绝到期日过远的豁免。`noWaiver` 列出任何人都不能豁免的 check。`HYG-03`、`HYG-04` 和 `HYG-06`（凭据泄露）永远不能被豁免。
+- 在 `rules` 中把必需 check 设为 `off` 是违规，而不是豁免。
+- `minLevel` 是仓库必须真正达到的等级。
+- `allowRepoWaivers: false` 让策略忽略写在仓库自身配置中的豁免（显示为 `rejected`）。只有策略自己的 `approvedWaivers`（字段与豁免相同，适用于所有使用该策略的仓库）有效。当豁免必须由公司而不是被检查的团队批准时使用。
+- `noExclude: true` 会让任何设置了 `scan.exclude` 的仓库违反策略。不设置时，如果某个必需 check 本应失败、只因 `scan.exclude` 隐藏了证据才通过，就属于 `required-excluded` 违规（自 1.21.0 起可用）。
+
+**分数从不改变。**豁免只改变策略结论。得分、百分比、等级、各维度和每个 check 的结果都保持测量时的样子，因此不同仓库仍然可以比较。每份报告（终端、Markdown、JSON）都会在 `policy` 块中列出每条豁免的负责人、到期日、原因和状态（`active`、`expired`、`unused` 或 `rejected`）。不再免除任何内容的豁免会被标为 `unused`，以便删除。
+
+**结果取决于日期。**到期按今天的日期（UTC）判断，报告把它记录在 `policy.asOf` 中。若要在任何一天得到相同结果（测试，或查看下个月会有什么到期），请传 `--as-of 2027-04-01`。harness-score 中没有其他地方读取时钟。
+
+```bash
+harness-score --policy ../policies/acme.json --min-level 2
+harness-score --policy ../policies/acme.json --as-of 2027-04-01   # 到四月前会到期的内容
+```
+
+在团队模式（`--repos`）下，每个仓库按自己的豁免判断，所有违规会连同仓库路径一起列在 stderr 上。
+
+**治理。**任何能编辑 `.harness-score.json` 的人都可以添加豁免，包括在正在检查的 pull request 里。每条生效的仓库内豁免都会在 stderr 上打印为 "waiver granted by repo config"，但这不等于批准：评审者必须批准对该文件的修改，最好在 `.harness-score.json` 上设置 `CODEOWNERS`。若要把决定权从仓库手中拿走，请在 pull request 无法编辑的 workflow 中传入 `--policy`，并设置 `"allowRepoWaivers": false`。`reportOnly` 只放宽 `--min-level`；策略违规仍会使运行失败。
+
+在 `--json` 中，`policy` 块（见 [JSON 契约](/reference/json-contract)）把每条豁免和每个违规列为 finding，带有稳定的 `id`（如 `required-failing:HKS-01`）、`severity`、`message`、可直接粘贴的 `fix` 和 `docsUrl`。它是唯一会改变退出码的可选部分，`policy.asOf` 是报告中唯一的日期：判断到期所用的日期，而不是时间戳。
 
 ## 展示成熟度 {#show-your-maturity}
 
@@ -568,7 +633,7 @@ context 文件 — 按设计即通过。
 ### Skills & Commands (17 pts)
 
 #### SKL-01 · At least one skill — 4 pts {#skl-01}
-`.cursor/skills/<name>/`、`.claude/skills/<name>/`、`.agents/skills/<name>/`、`.cline/skills/<name>/`、`.clinerules/skills/<name>/`、`.devin/skills/<name>/`、`.junie/skills/<name>/`、`.kilo/skills/<name>/`、`.kiro/skills/<name>/`、`.grok/skills/<name>/`、`.gemini/skills/<name>/`、`.github/skills/<name>/` 或 `.opencode/skills/<name>/` 下存在 `SKILL.md`；或当扫描根为 Claude Code / Cursor plugin 仓库时，在默认 plugin `skills/<name>/` 下（扫描根存在 `.claude-plugin/plugin.json` 或 `.cursor-plugin/plugin.json`）。
+`.cursor/skills/<name>/`、`.claude/skills/<name>/`、`.commandcode/skills/**/`、`.agents/skills/<name>/`、`.cline/skills/<name>/`、`.clinerules/skills/<name>/`、`.devin/skills/<name>/`、`.junie/skills/<name>/`、`.kilo/skills/<name>/`、`.kiro/skills/<name>/`、`.grok/skills/<name>/`、`.gemini/skills/<name>/`、`.github/skills/<name>/` 或 `.opencode/skills/<name>/` 下存在 `SKILL.md`；或当扫描根为 Claude Code / Cursor plugin 仓库时，在默认 plugin `skills/<name>/` 下（扫描根存在 `.claude-plugin/plugin.json` 或 `.cursor-plugin/plugin.json`）。
 **修复：** 将最常重复的流程（部署、发布、迁移）
 封装为 skill — [第 3 章](./guides-feedforward#skills-the-procedural-layer)。
 
@@ -579,7 +644,7 @@ context 文件 — 按设计即通过。
 
 #### SKL-03 · Explicit workflows/commands defined — 3 pts {#skl-03}
 存在 command 或 workflow 文件（`.cursor/commands/`、`.windsurf/workflows/`、
-`.claude/commands/`、`.continue/prompts/`、`.zed/commands/`、`.agents/workflows/`、`.github/prompts/`、`.opencode/commands/`、`.devin/workflows/`、`.cline/workflows/`、`.clinerules/workflows/`、`.gemini/commands/`、`.junie/commands/`、`.kilo/commands/`、`.kiro/workflows/`，或扫描根下的 plugin `commands/`）。
+`.claude/commands/`、`.commandcode/commands/**/*.md`、`.continue/prompts/`、`.zed/commands/`、`.agents/workflows/`、`.github/prompts/`、`.opencode/commands/`、`.devin/workflows/`、`.cline/workflows/`、`.clinerules/workflows/`、`.gemini/commands/`、`.junie/commands/`、`.kilo/commands/`、`.kiro/workflows/`，或扫描根下的 plugin `commands/`）。
 **修复：** 将你有意触发的 workflow（`/review`、`/release`）
 编码为 command/workflow 文件。
 
@@ -616,7 +681,7 @@ Harness 工件既可从仓库根目录按规范路径识别，也可在工具目
 `.opencode/plugins/*.{ts,js}` 中的 OpenCode 插件是代码：它们用于识别 OpenCode，但不计入本维度。
 
 #### HKS-01 · Hooks configuration present and valid JSON — 4 pts {#hks-01}
-`.cursor/hooks.json`、`.claude/settings.json`（`hooks` 键）、`.github/hooks/*.json`、`.gemini/settings.json`（`hooks` 键）、`.agents/hooks.json`（Antigravity）、`.kiro/hooks/*.json`、`.cline/hooks/<Event>` / `.clinerules/hooks/<Event>`、`.codex/hooks.json` 或 `.codex/config.toml` 中的 `[[hooks.*]]`、扫描根下的 plugin `hooks/hooks.json`、`.devin/hooks.v1.json`（独立
+`.cursor/hooks.json`、`.claude/settings.json`（`hooks` 键）、`.commandcode/settings.json`（`hooks` 键）、`.github/hooks/*.json`、`.gemini/settings.json`（`hooks` 键）、`.agents/hooks.json`（Antigravity）、`.kiro/hooks/*.json`、`.cline/hooks/<Event>` / `.clinerules/hooks/<Event>`、`.codex/hooks.json` 或 `.codex/config.toml` 中的 `[[hooks.*]]`、扫描根下的 plugin `hooks/hooks.json`、`.devin/hooks.v1.json`（独立
 event 映射）或 `.devin/config.json`（`hooks` 键）存在且可解析为 JSON。当存在多个配置时，优先选择有效且非空的配置；再依次按原生根目录深度、gate 与 feedback 覆盖（gate 权重高于 feedback）、hook 脚本是否存在、事件数量
 和路径字典序进行确定性选择。gitignore 的 `.devin/config.local.json` 不会被扫描。
 **修复：** 创建 hooks 配置，并按
