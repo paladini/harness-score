@@ -215,7 +215,7 @@ untracked 和 ignored 文件。仓库扫描中的 `file-count-limit` 表示 1,00
 
 ### 验证 hook 和测试（`--verify`） {#verify}
 
-普通扫描只检查测试命令和 hook 是否*已配置*。`--verify`（自 1.20.0 起可用）会真正运行它们并报告是否有效：检测到的测试、lint 和类型检查命令，以及 `.claude/settings.json`、`.codex/hooks.json` 和 `.cursor/hooks.json`（以及 `.gemini/settings.json`） 中的每个命令 hook，使用无害的示例事件。对于拦截型 hook，它还会把 hook 自身提到的高风险调用（`rm -rf`、`git push --force`、`.env`……）作为纯文本放入事件，检查 hook 是否会拦截。harness-score 绝不会执行这些命令。
+普通扫描只检查测试命令和 hook 是否*已配置*。`--verify`（自 1.20.0 起可用）会真正运行它们并报告是否有效：检测到的测试、lint 和类型检查命令，以及 `.claude/settings.json`、`.codex/hooks.json` 和 `.cursor/hooks.json`（以及 `.gemini/settings.json`，自 1.22.0 起）  中的每个命令 hook，使用无害的示例事件。对于拦截型 hook，它还会把 hook 自身提到的高风险调用（`rm -rf`、`git push --force`、`.env`……）作为纯文本放入事件，检查 hook 是否会拦截。harness-score 绝不会执行这些命令。
 
 它会**执行仓库中的代码**：只在你信任的仓库上使用。它绝不属于普通扫描、团队模式或 `/try/`，运行前会列出全部内容并要求确认，每个进程（连同其子进程）在 `--verify-timeout` 秒后被停止。持有令牌或凭据的环境变量不会传入，但没有沙箱：你主目录中的文件仍可被该代码读取。
 
