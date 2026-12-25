@@ -19,6 +19,7 @@ const scorePath = path.join(CLI_DIR, 'src', 'score.ts');
 const jsrPath = path.join(CLI_DIR, 'jsr.json');
 const lockPath = path.join(ROOT, 'package-lock.json');
 const actionPaths = [path.join(ROOT, 'action.yml'), path.join(ROOT, 'action', 'action.yml')];
+const serverJsonPath = path.join(ROOT, 'server.json');
 const preCommitPath = path.join(ROOT, '.pre-commit-hooks.yaml');
 const actionReadmePath = path.join(ROOT, 'action', 'README.md');
 
@@ -59,6 +60,12 @@ for (const actionPath of actionPaths) {
   }
   fs.writeFileSync(actionPath, metadata.replace(actionVersionRe, `$1${version}$2`));
 }
+
+// server.json (MCP Registry) names the npm package version that serves the MCP server.
+const serverJson = JSON.parse(fs.readFileSync(serverJsonPath, 'utf8'));
+serverJson.version = version;
+for (const entry of serverJson.packages) entry.version = version;
+fs.writeFileSync(serverJsonPath, `${JSON.stringify(serverJson, null, 2)}\n`);
 
 // The pre-commit hooks pin the scanner version they run (npx harness-score@X.Y.Z).
 const preCommit = fs.readFileSync(preCommitPath, 'utf8');
