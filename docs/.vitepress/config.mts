@@ -11,6 +11,7 @@ const FOOTER_COPYRIGHT =
 type SidebarItem = { text: string; link: string };
 
 const guideItemsEn: SidebarItem[] = [
+  { text: 'Start · From one repository to a company', link: '/guide/from-one-repo-to-a-company' },
   { text: '1 · What is Harness Engineering', link: '/guide/what-is-harness-engineering' },
   { text: '2 · Multi-Harness Support', link: '/guide/multi-harness' },
   { text: '3 · The Cursor Harness Surface', link: '/guide/cursor-harness-surface' },
@@ -26,6 +27,7 @@ const guideItemsEn: SidebarItem[] = [
 ];
 
 const guideItemsPt: SidebarItem[] = [
+  { text: 'Início · De um repositório a uma empresa', link: '/guide/from-one-repo-to-a-company' },
   { text: '1 · O que é engenharia de harness', link: '/guide/what-is-harness-engineering' },
   { text: '2 · Suporte multi-harness', link: '/guide/multi-harness' },
   { text: '3 · A superfície de harness do Cursor', link: '/guide/cursor-harness-surface' },
@@ -41,6 +43,7 @@ const guideItemsPt: SidebarItem[] = [
 ];
 
 const guideItemsEs: SidebarItem[] = [
+  { text: 'Inicio · De un repositorio a una empresa', link: '/guide/from-one-repo-to-a-company' },
   { text: '1 · Qué es la ingeniería de harness', link: '/guide/what-is-harness-engineering' },
   { text: '2 · Soporte multi-harness', link: '/guide/multi-harness' },
   { text: '3 · La superficie de harness de Cursor', link: '/guide/cursor-harness-surface' },
@@ -56,6 +59,7 @@ const guideItemsEs: SidebarItem[] = [
 ];
 
 const guideItemsZh: SidebarItem[] = [
+  { text: '开始 · 从一个仓库到一家公司', link: '/guide/from-one-repo-to-a-company' },
   { text: '1 · 什么是 harness 工程', link: '/guide/what-is-harness-engineering' },
   { text: '2 · 多 harness 支持', link: '/guide/multi-harness' },
   { text: '3 · Cursor harness 表面', link: '/guide/cursor-harness-surface' },
@@ -71,6 +75,7 @@ const guideItemsZh: SidebarItem[] = [
 ];
 
 const guideItemsHi: SidebarItem[] = [
+  { text: 'शुरुआत · एक रिपॉज़िटरी से पूरी कंपनी तक', link: '/guide/from-one-repo-to-a-company' },
   { text: '1 · harness engineering क्या है', link: '/guide/what-is-harness-engineering' },
   { text: '2 · Multi-harness समर्थन', link: '/guide/multi-harness' },
   { text: '3 · Cursor harness surface', link: '/guide/cursor-harness-surface' },
