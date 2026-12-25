@@ -1,5 +1,36 @@
 # harness-score
 
+## 1.21.0
+
+### Minor Changes
+
+- cec1290: **GitHub Action: `verify` input.** `verify: 'true'` runs `harness-score --verify` in the Action and reports findings as annotations and in the job summary; `verify-strict` fails the step on a verification error and `verify-timeout` sets the per-process limit. It is off by default. Because it runs repository code, the step skips itself with a warning on pull requests from forks, on `pull_request_target`, `issue_comment`, `workflow_run` and other events that can carry untrusted code, and when the checkout left credentials in `.git/config`. The new `verify-errors` output counts error findings. Needs harness-score 1.20.0 or later (1.21.0 for `verify-strict`). Available from 1.21.0.
+  
+  - **Safety:** this input runs repository code, so keep it off unless you trust the repository's tests and hooks. It is off by default. It has never run in a real GitHub workflow before this release; it is covered by tests only, so try it first on a repository you trust.
+- b821bc5: **`scan.exclude` hides paths from every check.** List exact repo-relative files or directories (for example test fixtures or vendored samples) in `.harness-score.json` under `scan.exclude`. Available from 1.21.0.
+  
+  - **Scores:** unchanged unless you set it. When set, every report lists the excluded paths and the checks whose result they changed (`scan.exclude.changedChecks`), or says that none changed. Exclusions are always listed in reports.
+  - **Safety:** the credential checks (`HYG-03`, `HYG-04`, `HYG-06`, `HYG-08`) always look at every path, so an exclusion cannot hide a leaked secret. A baseline measured with different excluded paths is flagged in diffs.
+  - **Policy and teams:** a policy can set `noExclude: true`, and a required check that passes only because of `scan.exclude` is a `required-excluded` violation. Team reports list `scanExclude` per repository and mark it in the terminal, Markdown and HTML views.
+- 431f8d2: **`--verify-strict`: let a failed verification fail the command.** With `--verify --verify-strict`, harness-score exits 1 when verification finds an error: a command or hook that fails or times out, a gate hook that blocks even a harmless call, or one that lets a risky call it mentions through. Missing tools only warn. It is off by default, so `--verify` alone still never changes the exit code, and the score and level are never affected. Needs `--verify`; not available in team mode. Available from 1.21.0.
+- 9b3500c: **`"warn"` check severity.** `.harness-score.json` `rules` and presets now accept `"warn"`. A warn check is scored exactly like `"error"`, so scores and levels stay comparable between repositories; it is only labelled advisory in the terminal and Markdown reports and as a warning in SARIF and Code Quality. Available from 1.21.0; older versions reject it.
+  
+  - **Scores:** unchanged for every repository. A `warn` check still counts toward the score and level exactly like an `error`; the label is the only difference.
+
+### Patch Changes
+
+- 094c83c: Harness Score now recognizes Command Code project memory, nested skills, slash commands, custom agents, and hook settings as a distinct harness while keeping existing check IDs and score weights unchanged. Hook validation covers Command Code's documented events and command handlers, including project directory environment variables. `.commandcode/AGENTS.md` is treated as project context rather than a Codex rule.
+  
+  A repository without Command Code files scores the same as before; only the remediation text now mentions `.commandcode/` paths. Thanks to [@arianebrandao](https://github.com/arianebrandao) for reporting this feature gap, delivered in [#301](https://github.com/paladini/harness-score/pull/301).
+- ea5f3e0: HYG-08 now treats `Authorization`, `Cookie`, and `credential(s)` fields as credential-shaped: a literal `Authorization: Bearer …` or `Cookie: session=…` header in MCP configuration used to pass the env-interpolation check whenever the value matched no known token signature, even though the whole header value is a committed credential. Interpolated values such as `Bearer ${API_KEY}` still pass.
+  
+  **Scores:** a repository with a literal header value in an MCP config loses the 3 points of HYG-08; configs that use `${VAR}` keep them.
+  
+  Thanks to [@zhaozhan110527-commits](https://github.com/zhaozhan110527-commits) for contributing this change in [#224](https://github.com/paladini/harness-score/pull/224).
+- 4fde592: HYG-08 now fails on credentials embedded in MCP URLs — a userinfo password (`https://user:password@host/mcp`) or a credential-shaped query parameter (`?api_key=…`) — instead of only checking credential-shaped field names. Interpolated values such as `https://user:${PASSWORD}@host/mcp` still pass. **Scores:** a repository with such a literal credential in an MCP URL loses the 3 points of HYG-08.
+- c614b3d: HKS-03 now recognizes declarative guardrails when the tool-native directory itself is the scan root (`.claude/settings.json` permissions/sandbox, `.codex/rules/*.rules`, `.kiro/settings/sandbox.json`), matching how hook configs are already read from native roots (#46). Scores change only when you scan a tool-native directory itself as the root. Thanks to @marcelo-lima-clickbus for the original native-root report in [#46](https://github.com/paladini/harness-score/issues/46), delivered in [#217](https://github.com/paladini/harness-score/pull/217).
+- e1e1a41: CTX-04/CTX-05 now classify rules by their canonical path, so auto-loaded rules without frontmatter (`.claude/rules/*.md`, `.continue/rules/*`, `.cline/rules/*.md`, `.github/copilot-instructions.md`) no longer fail when the tool-native directory itself is the scan root, and path-scoped Claude rules still count as scoped there. Scores change only when you scan a tool-native directory itself as the root, where rules that lacked frontmatter now pass CTX-04. Follow-up to the native-root report in #46 by @marcelo-lima-clickbus, delivered in [#218](https://github.com/paladini/harness-score/pull/218).
+
 ## 1.20.0
 
 ### Minor Changes

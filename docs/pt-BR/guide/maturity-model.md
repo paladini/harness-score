@@ -20,7 +20,7 @@ Objetivos de design:
   [Métricas e códigos](./metrics-and-codes#scores-maturity-vs-effective).
 - **Agnóstico de ferramenta, Cursor como exemplo principal.** Rules, skills,
   hooks e commands de qualquer ferramenta de IA suportada (as 14 da
-  [matriz de suporte](./multi-harness#ferramentas-suportadas): Cursor / Grok Build, Claude Code, GitHub Copilot, Codex, Devin Local (incluindo o legado do Windsurf), Cline, Continue, OpenCode, Antigravity, Gemini CLI, JetBrains Junie, Kilo Code, Kiro, Zed) pontuam via semântica OR — uma ferramenta
+  [matriz de suporte](./multi-harness#ferramentas-suportadas): Cursor / Grok Build, Claude Code, GitHub Copilot, Codex, Devin Local (incluindo o legado do Windsurf), Cline, Continue, OpenCode, Antigravity, Gemini CLI, JetBrains Junie, Kilo Code, Kiro, Zed, Command Code) pontuam via semântica OR — uma ferramenta
   configurada basta. Infraestrutura universal (testes, linters, tipos, CI)
   forma o mesmo sistema de controle independente do IDE.
 - **Uma escada, não uma nota.** Níveis exigem a *forma* do harness (quais

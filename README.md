@@ -123,9 +123,9 @@ Each repository keeps its own `.harness-score.json`. A legacy repository can set
 ## Works with your AI coding tool
 
 One harness, one maturity model, many tools. Harness Score recognizes
-configuration from **14 AI coding tools**: Claude Code, Cursor / Grok Build,
+configuration from **15 AI coding tools**: Claude Code, Cursor / Grok Build,
 GitHub Copilot, Codex, Devin Local (including legacy Windsurf files), Cline,
-Continue, OpenCode, Antigravity, Gemini CLI, JetBrains Junie, Kilo Code, Kiro, and Zed. Any other tool that reads shared
+Continue, OpenCode, Antigravity, Gemini CLI, JetBrains Junie, Kilo Code, Kiro, Zed, and Command Code. Any other tool that reads shared
 files like `AGENTS.md` benefits from the tool-agnostic checks too. A check
 passes if any tool's version of it is in place, so you're never penalized for
 picking one tool over another. Coverage differs per tool (some don't have
@@ -138,7 +138,7 @@ hooks or subagents scored yet), so see the
 | | |
 |---|---|
 | **5,900+** | public repositories scored |
-| **14** | AI coding tools recognized |
+| **15** | AI coding tools recognized |
 | **36** | checks across 6 dimensions |
 | **0** | LLM calls, network requests or sign-ups |
 
@@ -294,7 +294,7 @@ with a concrete definition of what counts as public API:
 | Piece | What | Where |
 |---|---|---|
 | 📖 **The Guide** | Harness engineering for AI coding agents: guides (feedforward), sensors (feedback), guardrails, and the 5-level maturity model. Consolidates Birgitta Böckeler's harness engineering articles (on martinfowler.com), LangChain's harness lessons, and Cursor's own docs. | [paladini.github.io/harness-score](https://paladini.github.io/harness-score/) |
-| 🔍 **The CLI** | `npx harness-score` — 36 checks across 6 dimensions, maturity level L0–L4, JSON/markdown/badge output, `--diff` mode, `--min-level` CI gate, team mode (`--repos`) for many repositories at once, opt-in `--references` check and `--conflicts` check for contradicting instruction files. Recognizes configuration from Claude Code, Cursor / Grok Build, Devin Local (including legacy Windsurf files), Cline, Continue, GitHub Copilot, Codex, OpenCode, Antigravity, Gemini CLI, JetBrains Junie, Kilo Code, Kiro, Zed, and shared harness files via OR semantics. Zero runtime dependencies, fully-typed programmatic API. | [packages/cli](packages/cli) |
+| 🔍 **The CLI** | `npx harness-score` — 36 checks across 6 dimensions, maturity level L0–L4, JSON/markdown/badge output, `--diff` mode, `--min-level` CI gate, team mode (`--repos`) for many repositories at once, opt-in `--references` check and `--conflicts` check for contradicting instruction files. Recognizes configuration from Claude Code, Cursor / Grok Build, Devin Local (including legacy Windsurf files), Cline, Continue, GitHub Copilot, Codex, OpenCode, Antigravity, Gemini CLI, JetBrains Junie, Kilo Code, Kiro, Zed, Command Code, and shared harness files via OR semantics. Zero runtime dependencies, fully-typed programmatic API. | [packages/cli](packages/cli) |
 | ⚙️ **The GitHub Action** | Run the scan on every push, gate on a minimum level, comment the score on PRs, emit the badge. Multi-harness aware. | [Marketplace](https://github.com/marketplace/actions/harness-score) · [action](action) |
 
 ## Show your maturity in your README
