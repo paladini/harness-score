@@ -110,6 +110,14 @@ describe('plugins/shared path config sync', () => {
       '# rev: v1.5.3\n- id: a\n  entry: npx --yes harness-score@1.5.3\n- id: b\n  entry: npx --yes harness-score@1.5.3 --quiet\n',
     );
 
+    for (const dir of ['guide', 'es/guide', 'hi-IN/guide', 'pt-BR/guide', 'zh-CN/guide']) {
+      writeFixture(
+        root,
+        `docs/${dir}/ci-recipes.md`,
+        'run: npx -y harness-score@1.5.3 --min-level 2\nrev: v1.5.3\n',
+      );
+    }
+
     writeFixture(root, 'node_modules/@biomejs/biome/bin/biome', 'process.exit(0);\n');
 
     try {
@@ -124,6 +132,9 @@ describe('plugins/shared path config sync', () => {
       const hooks = fs.readFileSync(path.join(root, '.pre-commit-hooks.yaml'), 'utf8');
       expect(hooks).toContain('rev: v9.9.9');
       expect(hooks.match(/harness-score@9\.9\.9/g)).toHaveLength(2);
+      expect(fs.readFileSync(path.join(root, 'docs/es/guide/ci-recipes.md'), 'utf8')).toBe(
+        'run: npx -y harness-score@9.9.9 --min-level 2\nrev: v9.9.9\n',
+      );
     } finally {
       fs.rmSync(root, { recursive: true, force: true });
     }

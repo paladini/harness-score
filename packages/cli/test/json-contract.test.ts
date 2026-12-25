@@ -163,6 +163,30 @@ describe('JSON contract: real output validates against the strict schemas', () =
     expect(JSON.parse(run([repo, '--json', '--quiet']).stdout).policy).toBeUndefined();
   });
 
+  test('per-package scores, alone and in a team report', () => {
+    const mono = path.join(work, 'mono');
+    fs.mkdirSync(path.join(mono, 'packages', 'a', 'src'), { recursive: true });
+    fs.mkdirSync(path.join(mono, '.git'));
+    fs.writeFileSync(path.join(mono, 'package.json'), JSON.stringify({ workspaces: ['packages/*'] }));
+    fs.writeFileSync(path.join(mono, 'AGENTS.md'), '# Mono\n\nRun npm test.\n');
+    fs.writeFileSync(path.join(mono, 'packages', 'a', 'package.json'), JSON.stringify({ name: 'a' }));
+    fs.writeFileSync(path.join(mono, 'packages', 'a', 'src', 'index.ts'), 'export {};\n');
+    expect(runJson([mono]).packages).toBeUndefined();
+    const withPackages = runJson([mono, '--packages']);
+    expectValid('report.schema.json', withPackages);
+    expect(
+      (withPackages.packages as { packages: Array<{ origins: Record<string, string> }> }).packages[0]!
+        .origins,
+    ).toHaveProperty('CTX-01', 'inherited');
+    const none = runJson([repo, '--packages']);
+    expectValid('report.schema.json', none);
+    const teamRoot = path.join(work, 'team-mono');
+    fs.cpSync(mono, path.join(teamRoot, 'mono'), { recursive: true });
+    const team = runJson(['--repos', teamRoot, '--packages']);
+    expectValid('team-report.schema.json', team);
+    expect((team.repos as Array<{ packages?: { count: number } }>)[0]!.packages?.count).toBe(1);
+  });
+
   test.each(['level-0', 'level-2', 'level-4'])('fixture %s', (fixture) => {
     expectValid('report.schema.json', runJson([path.join(FIXTURES, fixture)]));
   });

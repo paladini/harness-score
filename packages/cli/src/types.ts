@@ -234,6 +234,59 @@ export interface Report {
    * (`--conflicts`); informational, never part of the score, level or exit code.
    */
   conflicts?: ConflictReport;
+  /**
+   * Score of each workspace package, in addition to the repository score above. Present only when requested
+   * (`--packages`); never part of the repository score, level or exit code.
+   */
+  packages?: PackageReport;
+}
+
+/** Where the evidence for a passing package check lives. */
+export type PackageCheckOrigin = 'package' | 'inherited';
+
+/** The score of one workspace package. */
+export interface PackageResult {
+  /** Package directory relative to the repository root. */
+  path: string;
+  name: string;
+  /** Workspace definition that declared the package, such as `pnpm`, `cargo` or `gradle`. */
+  source: string;
+  /** Files owned by the package (not counting inherited root files). */
+  files: number;
+  level: LevelInfo;
+  score: { earned: number; max: number; percent: number };
+  /** The level the package reaches on its own files alone, without anything inherited from the root. */
+  ownLevel: LevelInfo;
+  /** The score on its own files alone. */
+  ownScore: { earned: number; max: number; percent: number };
+  /** Points of passing checks whose evidence comes from the root. */
+  inheritedPoints: number;
+  /** True when the package has no source file of its own: its score is the root's harness, not its own. */
+  noOwnCode: boolean;
+  dimensions: DimensionScore[];
+  checks: CheckResult[];
+  /** For each passing check id: whether its evidence is in the package or inherited from the root. */
+  origins: Record<string, PackageCheckOrigin>;
+  /** Ids of scored checks that failed. */
+  failedChecks: string[];
+}
+
+/** Per-package scores for a monorepo. */
+export interface PackageReport {
+  /** Workspace tools whose definition was found at the root. */
+  tools: string[];
+  /** Packages that were scored, in path order. */
+  packages: PackageResult[];
+  /** False when the repository scan itself was incomplete, so the list may be missing packages. */
+  complete: boolean;
+  /** Mean package score percent over packages with code of their own, rounded; null when there are none. */
+  averagePercent: number | null;
+  /** Packages with no source file of their own; left out of `averagePercent` and `levels`. */
+  withoutOwnCode: number;
+  /** Count of packages with code of their own at L0..L4. */
+  levels: [number, number, number, number, number];
+  /** What a package inherits from the repository root, stated in the report so it is never implicit. */
+  inheritance: string;
 }
 
 /** What two instruction files disagree about. */

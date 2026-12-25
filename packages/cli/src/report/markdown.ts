@@ -10,6 +10,7 @@ import {
   reportScopeIsComplete,
   reportVerdict,
 } from '../verdict.js';
+import { renderPackagesMarkdown } from './packages.js';
 
 function signed(n: number): string {
   return n > 0 ? `+${n}` : `${n}`;
@@ -307,6 +308,7 @@ export function renderMarkdown(report: Report, diff?: ReportDiff | null): string
   }
   if (report.references) lines.push(...renderReferencesSection(report.references));
   if (report.conflicts) lines.push(...renderConflictsSection(report.conflicts));
+  if (report.packages) lines.push(...renderPackagesMarkdown(report.packages));
   lines.push('');
   return lines.join('\n');
 }

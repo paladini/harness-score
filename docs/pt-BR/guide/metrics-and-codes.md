@@ -210,6 +210,7 @@ são seguidos e deduplicados, enquanto um alvo fora da raiz reporta
 | `--json` | Relatório completo incluindo `scopes`, `gate`, `effective` e `verdicts` |
 | `--references` | Também verifica as referências a arquivos, diretórios, globs e âncoras escritas em `AGENTS.md`, regras, skills e specs. Informativo: nunca muda a pontuação, o nível nem o exit code. Regras: [`REFERENCE-CHECK.md`](https://github.com/paladini/harness-score/blob/main/packages/cli/REFERENCE-CHECK.md) |
 | `--conflicts` | Também compara `AGENTS.md`, `CLAUDE.md`, instruções do Copilot e regras sempre ativas, e aponta contradições: gerenciador de pacotes, indentação, versão de runtime e comandos de teste/lint/build rotulados, cada uma com arquivo e linha. Informativo: nunca muda a pontuação, o nível nem o exit code |
+| `--packages` | Também pontua cada pacote de workspace declarado pelo repositório (workspaces npm/yarn/pnpm, Lerna, Rush, Nx, Cargo, Go, Gradle, Maven, Bazel, uv, soluções .NET, Dart, umbrellas Elixir). Adicional à pontuação do repositório, que nunca muda. Veja [Pontuação por pacote](#pontuacao-por-pacote) |
 
 ## Inputs da GitHub Action
 
@@ -249,9 +250,26 @@ A Action publica outputs, badge e relatório de maturity somente quando maturity
 | `checks[].warnings` | Diagnósticos opcionais e não fatais `{ code, message, source? }`; terminal e Markdown os exibem sem alterar pontos |
 | `references` | Opcional; aparece só com `--references`, como última chave. Cada item de `references.occurrences[]` tem um de cinco estados (`consistent`, `inconsistent`, `not-evaluable`, `not-supported`, `ambiguous`), com a regra e a evidência. Nunca afeta `level`, `score` nem `checks` |
 | `conflicts` | Opcional; aparece só com `--conflicts`. `conflicts.findings[]` lista cada contradição com seu `kind` e dois `sides` (`file`, `line`, `column`, `text`, `value`). Nunca afeta `level`, `score` nem `checks` |
+| `packages` | Opcional; aparece só com `--packages`. `packages.packages[]` tem uma entrada por pacote (`path`, `name`, `source`, `level`, `score`, `dimensions`, `checks[]` com `origin` `package` ou `inherited` nas verificações aprovadas, `failedChecks`). Nunca afeta `level`, `score` ou `checks` do topo |
 
 `references.npmScripts` compara menções literais a `npm run <script>` em código de instruções da raiz com o `package.json` da raiz. Exemplos claramente marcados e comandos em blocos de código sem instrução direta para executá-los não são avaliáveis. Destinos dinâmicos, opções, argumentos e operadores de shell também são informados como não avaliáveis. O relatório não determina se o comando funciona nem qual diretório se aplica. Consulte a especificação de referências para detalhes.
 
 `level`, `score`, dimensões e checks continuam presentes para diagnóstico, mas são provisórios quando o veredito correspondente é `incomplete`. Terminal e Markdown identificam o snapshot indisponível. O badge sempre representa maturity e usa `incomplete`, nunca L0-L4, quando maturity está incompleto. Relatórios antigos sem `verdicts` são completos quando `truncated` é `false` e incompletos quando é `true`.
 
 `--diff` compara campos de **maturity** por padrão (top-level `level` / `score` / `checks`) e rejeita baseline ou resultado atual com maturity incompleto. Effective incompleto não bloqueia um diff de maturity. Um check que passa de aplicável para não aplicável (ou o inverso) é um delta próprio (`became-applicable` / `became-not-applicable`), separado de newly passing ou newly failing.
+
+## Pontuação por pacote
+
+::: warning Disponível a partir da 1.19.0
+`--packages` e a seção JSON `packages` chegam na 1.19.0.
+:::
+
+Em um monorepo, a pontuação do repositório esconde qual app não tem testes, contexto ou guardrails. `--packages` acrescenta uma pontuação por pacote ao lado dela, no terminal, em `--json`, `--md` e nos relatórios de equipe (`--repos` mostra os pacotes mais fracos de cada repositório).
+
+**Quais pacotes.** Apenas os declarados por uma definição real de workspace na raiz: workspaces do `package.json` (npm, Yarn, Turborepo), `pnpm-workspace.yaml`, `lerna.json`, `rush.json`, arquivos `project.json` do Nx, membros de `[workspace]` no `Cargo.toml`, `go.work`, `settings.gradle(.kts)`, `<modules>` do Maven, arquivos `BUILD` do Bazel nos dois primeiros níveis, `[tool.uv.workspace]`, projetos de `.sln`, workspaces de `melos.yaml` ou `pubspec.yaml` e apps de umbrellas Elixir. Nome de pasta sozinho não basta. Cada arquivo pertence ao pacote mais profundo que o contém.
+
+**O que um pacote herda.** Um pacote é pontuado pelos próprios arquivos mais o que herda da raiz do repositório: arquivos diretamente na raiz (`AGENTS.md`, `CLAUDE.md`, configuração de linter e testes, o manifesto raiz) e tudo dentro de pastas ocultas da raiz (`.github`, `.claude`, `.cursor`, `.husky`, ...). Um arquivo do pacote vence o arquivo da raiz com o mesmo nome. Outros pacotes e pastas de código da raiz não são herdados. Cada verificação aprovada no `--json` diz se a evidência está no `package` ou foi `inherited` da raiz.
+
+**Crédito herdado nunca parece do pacote.** Cada pacote mostra a pontuação só com os próprios arquivos ao lado da combinada (`ownScore`, `ownLevel` e `inheritedPoints` no `--json`). Um pacote sem arquivo de código próprio é marcado `noOwnCode`, exibido como "herda tudo" e fica fora da média e da contagem de níveis (`withoutOwnCode` os conta).
+
+**O que não muda.** A pontuação, o nível, as verificações e o código de saída do repositório são os mesmos com ou sem `--packages`; as pontuações por pacote nunca alimentam `--min-level`.
