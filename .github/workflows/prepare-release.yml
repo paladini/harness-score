@@ -33,6 +33,23 @@ jobs:
       RELEASE_TITLE: ${{ inputs.title }}
       RELEASE_VERSION: ${{ inputs.version }}
     steps:
+      - name: Check the branch matches the version
+        env:
+          REF_NAME: ${{ github.ref_name }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ "$REF_NAME" != "main" ]; then
+            if ! [[ "$RELEASE_VERSION" =~ ^([0-9]+)\.([0-9]+)\.[0-9]+$ ]]; then
+              echo "::error::Version must look like X.Y.Z."
+              exit 1
+            fi
+            EXPECTED="release/${BASH_REMATCH[1]}.${BASH_REMATCH[2]}.x"
+            if [ "$REF_NAME" != "$EXPECTED" ]; then
+              echo "::error::Version $RELEASE_VERSION can only be prepared from main or from $EXPECTED, not from $REF_NAME."
+              exit 1
+            fi
+          fi
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
