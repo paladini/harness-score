@@ -220,7 +220,7 @@ root reports `outside-root-symlink` and is not traversed or read.
 
 ### Verifying hooks and tests (`--verify`) {#verify}
 
-A normal scan only checks that test commands and hooks are *configured*. `--verify` (available from 1.20.0) runs them and reports whether they work: the detected test, lint and type commands, and each command hook in `.claude/settings.json`, `.codex/hooks.json` and `.cursor/hooks.json` (and `.gemini/settings.json`, available from 1.22.0) with a harmless sample event. For a gate hook it also sends the risky calls the hook itself mentions (`rm -rf`, `git push --force`, `.env`…) as plain text in the event and checks that the hook blocks them. harness-score never runs those commands.
+A normal scan only checks that test commands and hooks are *configured*. `--verify` (available from 1.20.0) runs them and reports whether they work: the detected test, lint and type commands, and each command hook in `.claude/settings.json`, `.codex/hooks.json` and `.cursor/hooks.json` (and `.gemini/settings.json` and `.github/hooks/*.json`, both available from 1.22.0) with a harmless sample event. For a gate hook it also sends the risky calls the hook itself mentions (`rm -rf`, `git push --force`, `.env`…) as plain text in the event and checks that the hook blocks them. harness-score never runs those commands.
 
 It **executes code from the repository**: use it only on repositories you trust. It is never part of a normal scan, team mode or `/try/`, it lists everything first and asks for confirmation, and each process is stopped (with its children) after `--verify-timeout` seconds. Environment variables that hold tokens or credentials are withheld, but there is no sandbox: files in your home directory stay readable by that code.
 

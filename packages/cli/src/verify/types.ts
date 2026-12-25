@@ -39,7 +39,7 @@ export interface VerifyHookItem {
   args?: string[];
   /** True for events that can block a tool call (PreToolUse, beforeShellExecution…). */
   gate: boolean;
-  flavor: 'claude' | 'cursor' | 'gemini';
+  flavor: 'claude' | 'cursor' | 'gemini' | 'copilot';
   /** Repository scripts the command line names, with size and first line. */
   details: string[];
 }

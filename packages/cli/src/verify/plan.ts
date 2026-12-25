@@ -15,6 +15,8 @@ import type {
 const CLAUDE_GATE = new Set(['PreToolUse', 'PermissionRequest']);
 /** Gemini CLI: only BeforeTool can block a tool call. */
 const GEMINI_GATE = new Set(['BeforeTool']);
+/** GitHub Copilot (camelCase events): only preToolUse can deny a tool call. */
+const COPILOT_GATE = new Set(['preToolUse']);
 const CURSOR_GATE = new Set(['beforeShellExecution', 'beforeMCPExecution', 'preToolUse', 'beforeReadFile']);
 
 const SCRIPT_NAMES: Record<VerifyCommandRole, string[]> = {
@@ -122,6 +124,55 @@ function claudeShapedHooks(
   return out;
 }
 
+function copilotHooks(
+  artifact: HarnessArtifact,
+  hooks: Record<string, unknown>,
+  counter: { n: number },
+  skipped: VerifyPlan['skipped'],
+): VerifyHookItem[] {
+  const out: VerifyHookItem[] = [];
+  const windows = process.platform === 'win32';
+  for (const [event, handlers] of Object.entries(hooks)) {
+    if (!Array.isArray(handlers)) continue;
+    // PascalCase event names select Copilot's VS Code-compatible payload, which is not sent here.
+    if (/^[A-Z]/.test(event)) {
+      skipped.push({
+        source: artifact.path,
+        reason: `${event}: PascalCase (VS Code format) hook events are not verified yet`,
+      });
+      continue;
+    }
+    for (const handler of handlers) {
+      const h = record(handler);
+      if (!h || (h.type !== undefined && h.type !== 'command')) continue;
+      const str = (v: unknown) => (typeof v === 'string' && v.trim() !== '' ? v : undefined);
+      const exec = str(h.exec);
+      const args =
+        exec && Array.isArray(h.args) && h.args.every((a) => typeof a === 'string')
+          ? (h.args as string[])
+          : exec
+            ? []
+            : undefined;
+      const command = exec ?? (windows ? str(h.powershell) : str(h.bash)) ?? str(h.command);
+      if (!command) continue;
+      counter.n += 1;
+      out.push({
+        kind: 'hook',
+        id: `hook:${counter.n}`,
+        source: artifact.path,
+        event,
+        ...(str(h.matcher) && { matcher: str(h.matcher) }),
+        command,
+        ...(args && { args }),
+        gate: COPILOT_GATE.has(event),
+        flavor: 'copilot',
+        details: [],
+      });
+    }
+  }
+  return out;
+}
+
 function cursorHooks(
   artifact: HarnessArtifact,
   hooks: Record<string, unknown>,
@@ -157,7 +208,7 @@ function cursorHooks(
 
 /**
  * List what `--verify` would execute, without executing anything. Hook formats other than
- * Claude Code, Codex (`hooks.json`), Cursor and Gemini CLI are listed as skipped.
+ * Claude Code, Codex (`hooks.json`), Cursor, Gemini CLI and GitHub Copilot are listed as skipped.
  */
 export function buildVerifyPlan(ctx: ScanContext): VerifyPlan {
   const items: VerifyItem[] = detectCommands(ctx);
@@ -168,7 +219,8 @@ export function buildVerifyPlan(ctx: ScanContext): VerifyPlan {
       (artifact.toolId === 'claude-code' ||
         artifact.toolId === 'cursor' ||
         artifact.toolId === 'codex' ||
-        artifact.toolId === 'gemini-cli') &&
+        artifact.toolId === 'gemini-cli' ||
+        artifact.toolId === 'copilot') &&
       artifact.path.endsWith('.json');
     if (!supported) {
       skipped.push({ source: artifact.path, reason: `${artifact.toolId} hook format is not verified yet` });
@@ -191,12 +243,14 @@ export function buildVerifyPlan(ctx: ScanContext): VerifyPlan {
     items.push(
       ...(artifact.toolId === 'cursor'
         ? cursorHooks(artifact, hooks, counter)
-        : claudeShapedHooks(
-            artifact,
-            hooks,
-            counter,
-            artifact.toolId === 'gemini-cli' ? 'gemini' : 'claude',
-          )),
+        : artifact.toolId === 'copilot'
+          ? copilotHooks(artifact, hooks, counter, skipped)
+          : claudeShapedHooks(
+              artifact,
+              hooks,
+              counter,
+              artifact.toolId === 'gemini-cli' ? 'gemini' : 'claude',
+            )),
     );
   }
   for (const item of items) {

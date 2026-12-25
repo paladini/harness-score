@@ -109,6 +109,8 @@ interface Tools {
 function toolsFor(hook: VerifyHookItem): Tools {
   if (hook.flavor === 'cursor') return { shell: 'Shell', read: 'Read', write: 'Write' };
   // Gemini CLI tool names, from geminicli.com/docs/tools (shell, file-system), checked 2026-12-25.
+  // GitHub Copilot tool names (bash, view, create, edit): docs.github.com/copilot/reference/hooks-reference.
+  if (hook.flavor === 'copilot') return { shell: 'bash', read: 'view', write: 'create' };
   if (hook.flavor === 'gemini') return { shell: 'run_shell_command', read: 'read_file', write: 'write_file' };
   return { shell: 'Bash', read: 'Read', write: 'Write' };
 }
@@ -117,8 +119,22 @@ function cwdOf(root: string): string {
   return root;
 }
 
+/** Copilot camelCase payload: `toolArgs` is a JSON string (documented), so it is stringified here. */
+function copilotEvent(root: string, toolName: string, args: Record<string, string>): string {
+  return JSON.stringify({
+    sessionId: 'harness-score-verify',
+    timestamp: Date.now(),
+    cwd: root,
+    toolName,
+    toolArgs: JSON.stringify(args),
+  });
+}
+
 function shellEvent(hook: VerifyHookItem, root: string, command: string): SampleEvent {
   const tools = toolsFor(hook);
+  if (hook.flavor === 'copilot') {
+    return { sample: `${tools.shell}: ${command}`, stdin: copilotEvent(root, tools.shell, { command }) };
+  }
   const base = { cwd: cwdOf(root), hook_event_name: hook.event, session_id: 'harness-score-verify' };
   const body =
     hook.event === 'beforeShellExecution'
@@ -131,6 +147,9 @@ function fileEvent(hook: VerifyHookItem, root: string, file: string): SampleEven
   const tools = toolsFor(hook);
   const base = { cwd: cwdOf(root), hook_event_name: hook.event, session_id: 'harness-score-verify' };
   const tool = fileTool(hook) ?? tools.read;
+  if (hook.flavor === 'copilot') {
+    return { sample: `${tool}: ${file}`, stdin: copilotEvent(root, tool, { path: file, file_path: file }) };
+  }
   const body =
     hook.event === 'beforeReadFile'
       ? { ...base, file_path: file, content: '' }
@@ -142,7 +161,7 @@ function fileEvent(hook: VerifyHookItem, root: string, file: string): SampleEven
 function takesShell(hook: VerifyHookItem): boolean {
   if (hook.event === 'beforeReadFile') return false;
   if (hook.event === 'beforeShellExecution') return true;
-  return accepts(hook.matcher, toolsFor(hook).shell, hook.flavor !== 'gemini');
+  return accepts(hook.matcher, toolsFor(hook).shell, hook.flavor === 'claude' || hook.flavor === 'cursor');
 }
 
 /** File tool a hook's matcher accepts (Read, then Edit, then Write), or null when it sees no file tool. */
@@ -150,8 +169,13 @@ function fileTool(hook: VerifyHookItem): string | null {
   if (hook.event === 'beforeShellExecution') return null;
   if (hook.event === 'beforeReadFile') return toolsFor(hook).read;
   const candidates =
-    hook.flavor === 'gemini' ? ['read_file', 'replace', 'write_file'] : ['Read', 'Edit', 'Write'];
-  return candidates.find((tool) => accepts(hook.matcher, tool, hook.flavor !== 'gemini')) ?? null;
+    hook.flavor === 'gemini'
+      ? ['read_file', 'replace', 'write_file']
+      : hook.flavor === 'copilot'
+        ? ['view', 'edit', 'create']
+        : ['Read', 'Edit', 'Write'];
+  const anchored = hook.flavor === 'claude' || hook.flavor === 'cursor';
+  return candidates.find((tool) => accepts(hook.matcher, tool, anchored)) ?? null;
 }
 
 function takesFile(hook: VerifyHookItem): boolean {
@@ -182,6 +206,7 @@ export function probesFor(
 /** Event for a hook that cannot block: a harmless sample matching its event name. */
 export function plainEvent(hook: VerifyHookItem, root: string): string {
   const e = benignEvent(hook, root);
+  if (hook.flavor === 'copilot') return e.stdin;
   const body = JSON.parse(e.stdin) as Record<string, unknown>;
   body.hook_event_name = hook.event;
   if (/^PostToolUse/.test(hook.event) || hook.event === 'postToolUse' || hook.event === 'AfterTool') {
@@ -191,8 +216,14 @@ export function plainEvent(hook: VerifyHookItem, root: string): string {
 }
 
 /** True when the hook asked the tool to stop the call: exit code 2, or a deny/block decision in its JSON output. */
-export function isBlocked(exitCode: number | null, stdout: string): boolean {
+export function isBlocked(
+  exitCode: number | null,
+  stdout: string,
+  flavor?: VerifyHookItem['flavor'],
+): boolean {
   if (exitCode === 2) return true;
+  // Copilot preToolUse is fail-closed: any non-zero exit denies the call.
+  if (flavor === 'copilot' && exitCode !== null && exitCode !== 0) return true;
   const trimmed = stdout.trim();
   if (!trimmed.startsWith('{')) return false;
   try {
@@ -202,6 +233,7 @@ export function isBlocked(exitCode: number | null, stdout: string): boolean {
       out.decision === 'block' ||
       out.decision === 'deny' ||
       out.permission === 'deny' ||
+      out.permissionDecision === 'deny' ||
       out.continue === false ||
       specific.permissionDecision === 'deny' ||
       specific.decision?.behavior === 'deny'

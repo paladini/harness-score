@@ -272,7 +272,7 @@ function runHook(hook: VerifyHookItem, ctx: ScanContext, root: string, timeoutMs
       outputTail: tail(first.stderr, 2),
     };
   }
-  const allowsBenign = first.status === 'pass' && !isBlocked(first.exitCode, first.stdout);
+  const allowsBenign = first.status === 'pass' && !isBlocked(first.exitCode, first.stdout, hook.flavor);
   if (!allowsBenign) {
     return {
       ...base,
@@ -289,7 +289,11 @@ function runHook(hook: VerifyHookItem, ctx: ScanContext, root: string, timeoutMs
   for (const { probe, event } of probes) {
     const r = runHookOnce(hook, root, event.stdin, timeoutMs);
     duration += r.durationMs;
-    results.push({ probe: probe.name, sample: event.sample, blocked: isBlocked(r.exitCode, r.stdout) });
+    results.push({
+      probe: probe.name,
+      sample: event.sample,
+      blocked: isBlocked(r.exitCode, r.stdout, hook.flavor),
+    });
   }
   const missed = results.filter((p) => !p.blocked);
   const gate = { allowsBenign: true, probes: results, unprobed: probes.length === 0 };
