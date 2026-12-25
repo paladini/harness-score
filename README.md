@@ -121,6 +121,21 @@ Each repository keeps its own `.harness-score.json`. A legacy repository can set
 ([details](https://paladini.github.io/harness-score/guide/measure-and-improve#report-only)). Full details:
 **[Team mode guide](https://paladini.github.io/harness-score/guide/measure-and-improve#team-mode)**.
 
+## Beyond one repository
+
+The same command scales up. Features marked 2.0.0 ship with that release; 2.0 changes no existing score, flag, exit code or JSON field.
+
+| You want | Run | From |
+|---|---|---|
+| A monorepo, package by package | `harness-score --packages` | 1.19.0 |
+| A company rule with expiring waivers | `harness-score --policy policy.json --min-level 2` | 1.20.0 |
+| Reports for CI (SARIF, JUnit, GitLab Code Quality) | `harness-score --sarif out.sarif` | 1.18.0 |
+| Proof that tests and hooks really run (opt-in, runs repo code) | `harness-score --verify` | 1.20.0 |
+| A whole GitHub organization, no cloning | `harness-score --org acme --html report.html` | 2.0.0 |
+| Your coding agent checking its own work | `npx -y harness-score mcp` (MCP server) | 2.0.0 |
+
+The story in one page: **[From one repository to a company](https://paladini.github.io/harness-score/guide/from-one-repo-to-a-company)**.
+
 ## Works with your AI coding tool
 
 One harness, one maturity model, many tools. Harness Score recognizes
