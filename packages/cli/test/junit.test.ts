@@ -41,11 +41,11 @@ describe('--junit', () => {
     expect(out.stdout.startsWith('<?xml')).toBe(true);
   });
 
-  test('requires a value and is refused in team mode', () => {
+  test('requires a value and works in team mode', () => {
     expect(run(['--junit']).status).toBe(2);
     expect(
       run([path.join(FIXTURES, 'level-1'), path.join(FIXTURES, 'level-2'), '--junit', '-', '--quiet']).status,
-    ).toBe(2);
+    ).toBe(0);
   });
 });
 
