@@ -203,7 +203,18 @@ untracked 和 ignored 文件。仓库扫描中的 `file-count-limit` 表示 1,00
 | `--json` | 完整报告，含 `scopes`、`gate`、`effective` 与 `verdicts` |
 | `--references` | 同时检查 `AGENTS.md`、规则、skills 与 specs 中写出的文件、目录、glob 与锚点引用。仅供参考：不会改变分数、等级或 exit code。规则见 [`REFERENCE-CHECK.md`](https://github.com/paladini/harness-score/blob/main/packages/cli/REFERENCE-CHECK.md) |
 | `--conflicts` | 同时比较 `AGENTS.md`、`CLAUDE.md`、Copilot 指令和始终生效的规则，并报告其中的矛盾：包管理器、缩进、运行时版本以及带标签的 test/lint/build 命令，均附文件与行号。仅供参考：不会改变分数、等级或 exit code |
+| `--verify` | 可选：真正运行检测到的测试、lint 和类型检查命令，并向仓库的 hook 发送示例事件，报告它们是否有效。它会执行仓库中的代码，请只在你信任的仓库上使用。运行前会列出所有命令并要求确认（在非交互终端中使用 `--yes`）。仅限单个仓库；绝不属于团队模式、`/try/` 或常规扫描。仅供参考：不会改变分数、等级或退出码 自 1.20.0 起可用。 |
+| `--yes` | 不再询问，直接确认 `--verify` 自 1.20.0 起可用。 |
+| `--verify-timeout <s>` | `--verify` 的每个进程在被停止前最多运行的秒数（默认 120） 自 1.20.0 起可用。 |
 | `--packages` | 同时为仓库声明的每个工作区包打分（npm/yarn/pnpm workspaces、Lerna、Rush、Nx、Cargo、Go、Gradle、Maven、Bazel、uv、.NET 解决方案、Dart、Elixir umbrella）。是对仓库分数的补充，仓库分数不会改变。见[按包评分](#按包评分) |
+
+### 验证 hook 和测试（`--verify`） {#verify}
+
+普通扫描只检查测试命令和 hook 是否*已配置*。`--verify`（自 1.20.0 起可用）会真正运行它们并报告是否有效：检测到的测试、lint 和类型检查命令，以及 `.claude/settings.json`、`.codex/hooks.json` 和 `.cursor/hooks.json` 中的每个命令 hook，使用无害的示例事件。对于拦截型 hook，它还会把 hook 自身提到的高风险调用（`rm -rf`、`git push --force`、`.env`……）作为纯文本放入事件，检查 hook 是否会拦截。harness-score 绝不会执行这些命令。
+
+它会**执行仓库中的代码**：只在你信任的仓库上使用。它绝不属于普通扫描、团队模式或 `/try/`，运行前会列出全部内容并要求确认，每个进程（连同其子进程）在 `--verify-timeout` 秒后被停止。持有令牌或凭据的环境变量不会传入，但没有沙箱：你主目录中的文件仍可被该代码读取。
+
+结果取决于机器。它们出现在 `verify` 部分，以带稳定 id（`verify-command-failed`、`verify-gate-misses-risky-call`……）、`severity` 和可直接粘贴的 `fix` 的发现呈现，绝不改变分数、等级或退出码。
 
 ## GitHub Action 输入
 
@@ -238,6 +249,7 @@ Action 仅在 maturity 完整时发布 maturity outputs、badge 和报告，仅�
 | `checks[].warnings` | 可选的非致命诊断 `{ code, message, source? }`；terminal 与 Markdown 会显示它们，但不改变分数 |
 | `references` | 可选；仅在使用 `--references` 时出现，且为最后一个键。`references.occurrences[]` 中的每一项具有五种状态之一（`consistent`、`inconsistent`、`not-evaluable`、`not-supported`、`ambiguous`），并附规则与证据。不影响 `level`、`score` 或 `checks` |
 | `conflicts` | 可选；仅在使用 `--conflicts` 时出现。`conflicts.findings[]` 列出每处矛盾及其 `kind` 与两个 `sides`（`file`、`line`、`column`、`text`、`value`）。不影响 `level`、`score` 或 `checks` |
+| `verify` | 可选；仅在使用 `--verify` 时出现。`verify.results[]` 为每个命令或 hook 一项（`status`：`pass`、`fail`、`unavailable`、`timeout`），`verify.plan` 列出实际运行的内容，`verify.changedByRun` 列出运行期间被改动的路径。取决于机器；绝不影响 `level`、`score` 或 `checks` |
 | `packages` | 可选；仅在使用 `--packages` 时出现。`packages.packages[]` 每个工作区包一项（`path`、`name`、`source`、`level`、`score`、`dimensions`、`checks[]`，通过的检查带有 `origin`：`package` 或 `inherited`，以及 `failedChecks`）。绝不影响顶层的 `level`、`score` 或 `checks` |
 | `effective` | 相同结构：`{ level, score, dimensions, checks, detectedHarnesses }` |
 | `detectedHarnesses` | **repo** 中看到的工具（仅供参考） |

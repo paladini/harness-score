@@ -187,6 +187,39 @@ describe('JSON contract: real output validates against the strict schemas', () =
     expect((team.repos as Array<{ packages?: { count: number } }>)[0]!.packages?.count).toBe(1);
   });
 
+  test('report with --verify validates against the strict schema and keeps the score', () => {
+    const work2 = fs.mkdtempSync(path.join(os.tmpdir(), 'hs-contract-verify-'));
+    try {
+      fs.writeFileSync(
+        path.join(work2, 'package.json'),
+        JSON.stringify({ scripts: { test: 'node -e "process.exit(0)"', lint: 'node -e "process.exit(3)"' } }),
+      );
+      fs.mkdirSync(path.join(work2, '.claude'));
+      fs.writeFileSync(
+        path.join(work2, '.claude', 'settings.json'),
+        JSON.stringify({
+          hooks: {
+            PreToolUse: [
+              { matcher: 'Bash', hooks: [{ type: 'command', command: 'node leaky.cjs # rm -rf' }] },
+            ],
+          },
+        }),
+      );
+      fs.writeFileSync(path.join(work2, 'leaky.cjs'), 'process.stdin.resume();');
+      const plain = runJson([work2]);
+      const verified = runJson([work2, '--verify', '--yes']);
+      expectValid('report.schema.json', verified);
+      const { verify, ...rest } = verified as Json & { verify: { findings: { id: string }[] } };
+      expect(rest).toEqual(plain);
+      expect(verify.findings.map((f) => f.id).sort()).toEqual([
+        'verify-command-failed',
+        'verify-gate-misses-risky-call',
+      ]);
+    } finally {
+      fs.rmSync(work2, { recursive: true, force: true });
+    }
+  });
+
   test.each(['level-0', 'level-2', 'level-4'])('fixture %s', (fixture) => {
     expectValid('report.schema.json', runJson([path.join(FIXTURES, fixture)]));
   });

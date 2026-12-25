@@ -302,6 +302,9 @@
     },
     "packages": {
       "$ref": "#/$defs/packageReport"
+    },
+    "verify": {
+      "$ref": "#/$defs/verifyReport"
     }
   },
   "required": [
@@ -1052,6 +1055,262 @@
         "inheritedPoints",
         "noOwnCode"
       ]
+    },
+    "verifyReport": {
+      "type": "object",
+      "properties": {
+        "informational": {
+          "type": "boolean",
+          "const": true,
+          "description": "Always true: the results depend on the machine and never change the score, the level or the exit code."
+        },
+        "timeoutSeconds": {
+          "type": "integer"
+        },
+        "plan": {
+          "type": "object",
+          "properties": {
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": ["command", "hook"]
+                  },
+                  "id": {
+                    "type": "string"
+                  },
+                  "source": {
+                    "type": "string",
+                    "description": "Where the item was detected, repository-relative."
+                  },
+                  "details": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Script bodies the confirmation screen showed. Human text: do not parse it."
+                  },
+                  "role": {
+                    "type": "string",
+                    "enum": ["test", "lint", "typecheck"],
+                    "description": "Commands only."
+                  },
+                  "display": {
+                    "type": "string",
+                    "description": "Commands only."
+                  },
+                  "program": {
+                    "type": "string",
+                    "description": "Commands only."
+                  },
+                  "args": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Commands: arguments. Hooks: exec-form arguments, when the hook uses them."
+                  },
+                  "event": {
+                    "type": "string",
+                    "description": "Hooks only. Open set of hook event names."
+                  },
+                  "matcher": {
+                    "type": "string",
+                    "description": "Hooks only; absent when the hook applies to every tool."
+                  },
+                  "command": {
+                    "type": "string",
+                    "description": "Hooks only: the command as written in the configuration."
+                  },
+                  "gate": {
+                    "type": "boolean",
+                    "description": "Hooks only: true when the event can block a tool call."
+                  },
+                  "flavor": {
+                    "type": "string",
+                    "description": "Hooks only. Open set: claude, cursor."
+                  }
+                },
+                "required": ["kind", "id", "source", "details"]
+              }
+            },
+            "skipped": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "source": {
+                    "type": "string"
+                  },
+                  "reason": {
+                    "type": "string"
+                  }
+                },
+                "required": ["source", "reason"]
+              }
+            }
+          },
+          "required": ["items", "skipped"]
+        },
+        "results": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string",
+                "enum": ["command", "hook"]
+              },
+              "status": {
+                "type": "string",
+                "enum": ["pass", "fail", "unavailable", "timeout"],
+                "description": "Closed set."
+              },
+              "summary": {
+                "type": "string",
+                "description": "Human text: do not parse it."
+              },
+              "exitCode": {
+                "type": ["integer", "null"],
+                "description": "Null when the process did not exit by itself (timeout, could not start)."
+              },
+              "gate": {
+                "type": "object",
+                "properties": {
+                  "allowsBenign": {
+                    "type": "boolean"
+                  },
+                  "probes": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "probe": {
+                          "type": "string"
+                        },
+                        "sample": {
+                          "type": "string"
+                        },
+                        "blocked": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": ["probe", "sample", "blocked"]
+                    }
+                  },
+                  "unprobed": {
+                    "type": "boolean",
+                    "description": "True when nothing in the hook said what it blocks, so only the harmless event was tested."
+                  }
+                },
+                "required": ["allowsBenign", "probes", "unprobed"],
+                "description": "Gate hooks only."
+              }
+            },
+            "required": ["id", "kind", "status", "summary", "exitCode"]
+          }
+        },
+        "findings": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "description": "Stable id. Open set: verify-command-failed, verify-command-unavailable, verify-command-timeout, verify-hook-failed, verify-hook-unavailable, verify-hook-timeout, verify-gate-blocks-everything, verify-gate-misses-risky-call, verify-gate-untested, verify-files-changed."
+              },
+              "severity": {
+                "type": "string",
+                "enum": ["warn", "error"]
+              },
+              "message": {
+                "type": "string",
+                "description": "Human text: do not parse it."
+              },
+              "fix": {
+                "type": "string",
+                "description": "Paste-ready instruction; a template, the same on every run."
+              },
+              "docsUrl": {
+                "type": "string"
+              },
+              "target": {
+                "type": "string",
+                "description": "Id of the plan item the finding is about; absent for findings about the whole run."
+              },
+              "file": {
+                "type": "string",
+                "description": "Repository file the item comes from, when there is one."
+              }
+            },
+            "required": ["id", "severity", "message", "fix", "docsUrl"]
+          }
+        },
+        "changedByRun": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Files the run created, deleted or modified."
+        },
+        "summary": {
+          "type": "object",
+          "properties": {
+            "total": {
+              "type": "integer"
+            },
+            "pass": {
+              "type": "integer"
+            },
+            "fail": {
+              "type": "integer"
+            },
+            "unavailable": {
+              "type": "integer"
+            },
+            "timeout": {
+              "type": "integer"
+            }
+          },
+          "required": ["total", "pass", "fail", "unavailable", "timeout"]
+        },
+        "experimental": {
+          "type": "object",
+          "properties": {
+            "durationMs": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "integer"
+              }
+            },
+            "outputTail": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              }
+            }
+          },
+          "required": ["durationMs", "outputTail"],
+          "description": "Values that change between identical runs. Not covered by the compatibility promise."
+        }
+      },
+      "required": [
+        "informational",
+        "timeoutSeconds",
+        "plan",
+        "results",
+        "findings",
+        "changedByRun",
+        "summary",
+        "experimental"
+      ],
+      "description": "Present only with --verify. Results of actually running the repository's test, lint and type commands and hooks. Depends on the machine."
     }
   }
 }

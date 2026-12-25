@@ -73,6 +73,7 @@ harness-score --min-level 3       # exit 1 if below L3 — the CI gate
 harness-score --repos ~/work      # team mode: every Git repository in ~/work
 harness-score init                # preview the missing AGENTS.md and settings; --write creates them
 harness-score --conflicts         # also compare the always-on instruction files and report contradictions
+harness-score --verify            # RUN the detected test/lint/type commands and test the hooks (trusted repos only)
 harness-score --references        # also check the references written in AGENTS.md, rules, skills and specs
 ```
 
@@ -130,6 +131,45 @@ Like `--references`, it is opt-in, informational and read-only: the score, the
 level and the exit code are unchanged, and the JSON result is the optional
 `conflicts` field. Missing files and missing `npm run` scripts are covered by
 `--references`.
+
+### Verify that hooks and tests really run (`--verify`)
+
+Available from 1.20.0.
+
+A scan only checks that a test script or a hook is *configured*. `--verify` runs
+them and tells you whether they work:
+
+- the test, lint and type commands the scanner already detects (`package.json`
+  scripts through your package manager, `go test`, `cargo test`, pytest, ruff);
+- every command hook in `.claude/settings.json`, `.codex/hooks.json` and
+  `.cursor/hooks.json`, started with a harmless sample event on stdin;
+- for **gate hooks** (`PreToolUse`, `beforeShellExecution`…): a harmless call must
+  go through, and every risky call the hook itself mentions (`rm -rf`,
+  `git push --force`, `.env`…) must be blocked. The risky command is only text in
+  the event; harness-score never runs it.
+
+```bash
+harness-score --verify          # lists what will run, then asks y/N
+harness-score --verify --yes    # no prompt (required in CI and other non-interactive shells)
+```
+
+**This executes code from the repository.** Use it only on repositories you
+trust. It is never part of a normal scan, team mode or the `/try/` page, and it
+can only be switched on from the command line (no config key). Before running,
+it prints every command, the body of each package script (including `pre` and
+`post` scripts) and the scripts a hook names; text from the repository is
+stripped of control and direction characters so it cannot disguise itself. Without
+`--yes` it refuses to run outside an interactive terminal. Every process
+(and everything it started) is stopped after `--verify-timeout` seconds (default
+120). Environment variables that hold tokens or credentials are withheld, but it
+is **not sandboxed**: files in your home directory (`~/.npmrc`, `~/.aws`,
+`~/.ssh`…) stay readable by that code. The report lists the files the run
+created or changed.
+
+Results depend on the machine (installed tools, network, time), so they are
+reported in their own section and the JSON `verify` field. The score, the level
+and the exit code are unchanged. Hook formats other than the three above are
+listed as not verified.
 
 ### Reference check (`--references`)
 

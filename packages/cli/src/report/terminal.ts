@@ -10,6 +10,7 @@ import {
   reportScopeIsComplete,
   reportVerdict,
 } from '../verdict.js';
+import { renderVerifySection } from '../verify/render.js';
 import { renderPackagesTerminal } from './packages.js';
 
 const useColor = process.stdout.isTTY === true && process.env.NO_COLOR === undefined;
@@ -355,6 +356,7 @@ export function renderTerminal(report: Report, diff?: ReportDiff | null): string
   }
   if (report.references) lines.push(...renderReferencesSection(report.references));
   if (report.conflicts) lines.push(...renderConflictsSection(report.conflicts));
+  if (report.verify) lines.push(...renderVerifySection(report.verify));
   if (report.packages) lines.push(...renderPackagesTerminal(report.packages));
   return lines.join('\n');
 }

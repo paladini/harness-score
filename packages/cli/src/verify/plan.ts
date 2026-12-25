@@ -1,0 +1,195 @@
+import type { HarnessArtifact } from '../harness/collectors.js';
+import { collectHookConfigs } from '../harness/collectors.js';
+import type { ScanContext } from '../types.js';
+import { safeJsonParse } from '../util.js';
+import { hookScripts } from './gate.js';
+import { safeText } from './sanitize.js';
+import type {
+  VerifyCommandItem,
+  VerifyCommandRole,
+  VerifyHookItem,
+  VerifyItem,
+  VerifyPlan,
+} from './types.js';
+
+const CLAUDE_GATE = new Set(['PreToolUse', 'PermissionRequest']);
+const CURSOR_GATE = new Set(['beforeShellExecution', 'beforeMCPExecution', 'preToolUse', 'beforeReadFile']);
+
+const SCRIPT_NAMES: Record<VerifyCommandRole, string[]> = {
+  test: ['test'],
+  lint: ['lint'],
+  typecheck: ['typecheck', 'type-check', 'check-types', 'tsc'],
+};
+
+function packageManager(ctx: ScanContext): string {
+  if (ctx.has('pnpm-lock.yaml')) return 'pnpm';
+  if (ctx.has('bun.lock') || ctx.has('bun.lockb')) return 'bun';
+  if (ctx.has('yarn.lock')) return 'yarn';
+  return 'npm';
+}
+
+function cmd(
+  id: string,
+  role: VerifyCommandRole,
+  program: string,
+  args: string[],
+  source: string,
+  details: string[] = [],
+): VerifyCommandItem {
+  return { kind: 'command', id, role, display: [program, ...args].join(' '), program, args, source, details };
+}
+
+/** Test, lint and type commands the scanner detects from root manifests. Nothing is inferred beyond that. */
+function detectCommands(ctx: ScanContext): VerifyCommandItem[] {
+  const out: VerifyCommandItem[] = [];
+  const raw = ctx.read('package.json');
+  const pkg = raw ? safeJsonParse(raw) : null;
+  const scripts =
+    pkg && typeof pkg === 'object' && (pkg as Record<string, unknown>).scripts
+      ? ((pkg as Record<string, unknown>).scripts as Record<string, unknown>)
+      : {};
+  const pm = packageManager(ctx);
+  for (const role of ['test', 'lint', 'typecheck'] as const) {
+    const name = SCRIPT_NAMES[role].find((n) => typeof scripts[n] === 'string');
+    if (!name) continue;
+    if (role === 'test' && String(scripts[name]).includes('no test specified')) continue;
+    // npm-style runners also run pre<name> and post<name>, so show those bodies too.
+    const details = [`pre${name}`, name, `post${name}`]
+      .filter((n) => typeof scripts[n] === 'string')
+      .map((n) => `scripts.${n}: ${safeText(scripts[n], 160)}`);
+    out.push(cmd(`cmd:${role}`, role, pm, ['run', name], `package.json scripts.${name}`, details));
+  }
+  const hasPy = ctx.has('pyproject.toml') || ctx.has('pytest.ini') || ctx.has('tox.ini');
+  if (ctx.has('go.mod')) out.push(cmd('cmd:test:go', 'test', 'go', ['test', './...'], 'go.mod'));
+  if (ctx.has('Cargo.toml')) out.push(cmd('cmd:test:cargo', 'test', 'cargo', ['test'], 'Cargo.toml'));
+  if (hasPy && (ctx.has('pytest.ini') || (ctx.read('pyproject.toml') ?? '').includes('[tool.pytest'))) {
+    out.push(cmd('cmd:test:pytest', 'test', 'python', ['-m', 'pytest'], 'pytest configuration'));
+  }
+  if (
+    ctx.has('ruff.toml') ||
+    ctx.has('.ruff.toml') ||
+    (ctx.read('pyproject.toml') ?? '').includes('[tool.ruff')
+  ) {
+    out.push(cmd('cmd:lint:ruff', 'lint', 'ruff', ['check', '.'], 'ruff configuration'));
+  }
+  return out;
+}
+
+function record(value: unknown): Record<string, unknown> | null {
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : null;
+}
+
+function claudeShapedHooks(
+  artifact: HarnessArtifact,
+  hooks: Record<string, unknown>,
+  counter: { n: number },
+): VerifyHookItem[] {
+  const out: VerifyHookItem[] = [];
+  for (const [event, groups] of Object.entries(hooks)) {
+    if (!Array.isArray(groups)) continue;
+    for (const group of groups) {
+      const g = record(group);
+      if (!g || !Array.isArray(g.hooks)) continue;
+      const matcher = typeof g.matcher === 'string' && g.matcher !== '' ? g.matcher : undefined;
+      for (const handler of g.hooks) {
+        const h = record(handler);
+        if (h?.type !== 'command' || typeof h.command !== 'string' || h.command.trim() === '') continue;
+        const args =
+          Array.isArray(h.args) && h.args.every((a) => typeof a === 'string')
+            ? (h.args as string[])
+            : undefined;
+        counter.n += 1;
+        out.push({
+          kind: 'hook',
+          id: `hook:${counter.n}`,
+          source: artifact.path,
+          event,
+          ...(matcher && { matcher }),
+          command: h.command,
+          ...(args && { args }),
+          gate: CLAUDE_GATE.has(event),
+          flavor: 'claude',
+          details: [],
+        });
+      }
+    }
+  }
+  return out;
+}
+
+function cursorHooks(
+  artifact: HarnessArtifact,
+  hooks: Record<string, unknown>,
+  counter: { n: number },
+): VerifyHookItem[] {
+  const out: VerifyHookItem[] = [];
+  for (const [event, handlers] of Object.entries(hooks)) {
+    if (!Array.isArray(handlers)) continue;
+    for (const handler of handlers) {
+      const h = record(handler);
+      if (!h || typeof h.command !== 'string' || h.command.trim() === '') continue;
+      const args =
+        Array.isArray(h.args) && h.args.every((a) => typeof a === 'string')
+          ? (h.args as string[])
+          : undefined;
+      counter.n += 1;
+      out.push({
+        kind: 'hook',
+        id: `hook:${counter.n}`,
+        source: artifact.path,
+        event,
+        ...(typeof h.matcher === 'string' && h.matcher !== '' && { matcher: h.matcher }),
+        command: h.command,
+        ...(args && { args }),
+        gate: CURSOR_GATE.has(event),
+        flavor: 'cursor',
+        details: [],
+      });
+    }
+  }
+  return out;
+}
+
+/**
+ * List what `--verify` would execute, without executing anything. Hook formats other than
+ * Claude Code, Codex (`hooks.json`) and Cursor are listed as skipped.
+ */
+export function buildVerifyPlan(ctx: ScanContext): VerifyPlan {
+  const items: VerifyItem[] = detectCommands(ctx);
+  const skipped: VerifyPlan['skipped'] = [];
+  const counter = { n: 0 };
+  for (const artifact of collectHookConfigs(ctx)) {
+    const supported =
+      (artifact.toolId === 'claude-code' || artifact.toolId === 'cursor' || artifact.toolId === 'codex') &&
+      artifact.path.endsWith('.json');
+    if (!supported) {
+      skipped.push({ source: artifact.path, reason: `${artifact.toolId} hook format is not verified yet` });
+      continue;
+    }
+    // Hooks in a nested directory belong to another project root (fixtures, examples, packages).
+    if (!artifact.path.startsWith('.')) {
+      skipped.push({
+        source: artifact.path,
+        reason: 'nested configuration (only the repository root is verified)',
+      });
+      continue;
+    }
+    const parsed = record(safeJsonParse(ctx.read(artifact.path) ?? ''));
+    const hooks = record(parsed?.hooks);
+    if (!hooks) {
+      skipped.push({ source: artifact.path, reason: 'no hooks object to read' });
+      continue;
+    }
+    items.push(
+      ...(artifact.toolId === 'cursor'
+        ? cursorHooks(artifact, hooks, counter)
+        : claudeShapedHooks(artifact, hooks, counter)),
+    );
+  }
+  for (const item of items) {
+    if (item.kind === 'hook') item.details = hookScripts(item, ctx);
+  }
+  return { items, skipped };
+}

@@ -51,6 +51,7 @@ import {
   reportScopeIsComplete,
   reportVerdict,
 } from './verdict.js';
+import { verifyFlow } from './verify/flow.js';
 
 // A closed pipe (`harness-score | head`) is not an error: stop writing and exit quietly.
 for (const stream of [process.stdout, process.stderr]) {
@@ -115,6 +116,13 @@ Options:
   --conflicts          Also compare AGENTS.md, CLAUDE.md, Copilot instructions and always-on rules and
                        report contradictions (package manager, indentation, runtime version,
                        test/lint/build commands). Informational: never changes the score or exit code
+  --verify             Opt-in: actually RUN the repository's detected test, lint and type commands and
+                       test its hooks with sample events, then report whether they work. Executes code
+                       from the repository, so use it only on repositories you trust. Lists everything
+                       first and asks for confirmation. Single repository only. Results depend on the
+                       machine and never change the score, level or exit code
+  --yes                Confirm --verify without asking (required when not in an interactive terminal)
+  --verify-timeout <s> Seconds each --verify process may run before it is stopped (default 120)
   --packages           Also score each workspace package (npm/pnpm/yarn, Nx, Turborepo, Cargo, Go, Gradle,
                        Maven, Bazel, uv, ...). Additional to the repository score, which never changes
   --quiet              Suppress the terminal report
@@ -159,6 +167,9 @@ interface Args {
   history: string | null;
   teams: string | null;
   html: string | null;
+  verify: boolean;
+  yes: boolean;
+  verifyTimeout: number | null;
 }
 
 /** `owner/repo` from .git/config origin, read locally; null when absent or not GitHub. */
@@ -202,6 +213,9 @@ function parseArgs(argv: string[]): Args {
     history: null,
     teams: null,
     html: null,
+    verify: false,
+    yes: false,
+    verifyTimeout: null,
   };
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i]!;
@@ -231,6 +245,19 @@ function parseArgs(argv: string[]): Args {
       case '--references':
         args.references = true;
         break;
+      case '--verify':
+        args.verify = true;
+        break;
+      case '--yes':
+        args.yes = true;
+        break;
+      case '--verify-timeout': {
+        const value = Number(argv[++i]);
+        if (!Number.isInteger(value) || value < 1)
+          return fail('--verify-timeout requires a whole number of seconds');
+        args.verifyTimeout = value;
+        break;
+      }
       case '--quiet':
       case '-q':
         args.quiet = true;
@@ -407,6 +434,7 @@ function todayUtc(): string {
 
 /** Run team mode and return its exit code; the caller sets process.exitCode so piped output is flushed. */
 function runTeam(args: Args): number {
+  if (args.verify) fail('--verify runs one repository you trust; it cannot be combined with team mode');
   if (args.badge !== null) fail('--badge describes one repository; it cannot be combined with team mode');
   if (args.card !== null) fail('--card describes one repository; it cannot be combined with team mode');
   const paths: string[] = [...args.roots];
@@ -635,6 +663,12 @@ function runSingle(args: Args): void {
     conflicts: args.conflicts,
     packages: args.packages,
   });
+
+  if (args.verify) {
+    const verified = verifyFlow({ root: rootAbs, yes: args.yes, timeoutSeconds: args.verifyTimeout });
+    if (!verified.ok) fail(verified.message);
+    report.verify = verified.report;
+  }
 
   let baseline: Report | null = null;
   let diff: ReturnType<typeof computeDiff> | null = null;

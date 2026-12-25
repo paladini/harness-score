@@ -210,7 +210,18 @@ recorre ni se lee.
 | `--json` | Reporte completo incluyendo `scopes`, `gate`, `effective` y `verdicts` |
 | `--references` | También verifica las referencias a archivos, directorios, globs y anclas escritas en `AGENTS.md`, reglas, skills y specs. Informativo: nunca cambia el puntaje, el nivel ni el exit code. Reglas: [`REFERENCE-CHECK.md`](https://github.com/paladini/harness-score/blob/main/packages/cli/REFERENCE-CHECK.md) |
 | `--conflicts` | También compara `AGENTS.md`, `CLAUDE.md`, las instrucciones de Copilot y las reglas siempre activas, e informa contradicciones: gestor de paquetes, indentación, versión de runtime y comandos de test/lint/build etiquetados, cada una con archivo y línea. Informativo: nunca cambia el puntaje, el nivel ni el exit code |
+| `--verify` | Opt-in: EJECUTA de verdad los comandos de test, lint y tipos detectados y envía eventos de muestra a los hooks del repositorio, e informa si funcionan. Ejecuta código del repositorio, así que úsalo solo en repositorios de confianza. Lista todos los comandos antes y pide confirmación (`--yes` fuera de una terminal interactiva). Un solo repositorio; nunca forma parte del modo equipo, de `/try/` ni de un análisis normal. Informativo: nunca cambia la puntuación, el nivel ni el código de salida. Disponible desde la 1.20.0. |
+| `--yes` | Confirma `--verify` sin preguntar. Disponible desde la 1.20.0. |
+| `--verify-timeout <s>` | Segundos que cada proceso de `--verify` puede ejecutarse antes de detenerse (por defecto 120). Disponible desde la 1.20.0. |
 | `--packages` | También puntúa cada paquete de workspace declarado por el repositorio (workspaces npm/yarn/pnpm, Lerna, Rush, Nx, Cargo, Go, Gradle, Maven, Bazel, uv, soluciones .NET, Dart, umbrellas Elixir). Adicional a la puntuación del repositorio, que nunca cambia. Ver [Puntuación por paquete](#puntuacion-por-paquete) |
+
+### Verificar hooks y tests (`--verify`) {#verify}
+
+Un análisis normal solo comprueba que los comandos de test y los hooks están *configurados*. `--verify` (disponible desde la 1.20.0) los ejecuta e informa si funcionan: los comandos de test, lint y tipos detectados y cada hook de comando en `.claude/settings.json`, `.codex/hooks.json` y `.cursor/hooks.json`, con un evento de muestra inofensivo. En un hook de bloqueo también envía, como texto dentro del evento, las llamadas de riesgo que el propio hook menciona (`rm -rf`, `git push --force`, `.env`…) y comprueba que las bloquea. harness-score nunca ejecuta esos comandos.
+
+**Ejecuta código del repositorio**: úsalo solo en repositorios de confianza. Nunca forma parte de un análisis normal, del modo equipo ni de `/try/`, lista todo antes y pide confirmación, y cada proceso se detiene (con sus hijos) tras `--verify-timeout` segundos. Las variables de entorno con tokens o credenciales no se pasan, pero no hay sandbox: los archivos de tu directorio personal siguen siendo legibles por ese código.
+
+Los resultados dependen de la máquina. Aparecen en la sección `verify` como hallazgos con ids estables (`verify-command-failed`, `verify-gate-misses-risky-call`…), una `severity` y un `fix` listo para pegar, y nunca cambian la puntuación, el nivel ni el código de salida.
 
 ## Inputs de GitHub Action
 
@@ -250,6 +261,7 @@ La Action publica outputs, badge y reporte de maturity solo cuando maturity est�
 | `checks[].warnings` | Diagnósticos opcionales y no fatales `{ code, message, source? }`; terminal y Markdown los muestran sin cambiar puntos |
 | `references` | Opcional; aparece solo con `--references`, como última clave. Cada elemento de `references.occurrences[]` tiene uno de cinco estados (`consistent`, `inconsistent`, `not-evaluable`, `not-supported`, `ambiguous`), con la regla y la evidencia. Nunca afecta `level`, `score` ni `checks` |
 | `conflicts` | Opcional; aparece solo con `--conflicts`. `conflicts.findings[]` lista cada contradicción con su `kind` y dos `sides` (`file`, `line`, `column`, `text`, `value`). Nunca afecta `level`, `score` ni `checks` |
+| `verify` | Opcional; aparece solo con `--verify`. `verify.results[]` tiene una entrada por comando o hook (`status`: `pass`, `fail`, `unavailable`, `timeout`), `verify.plan` lista lo ejecutado y `verify.changedByRun` las rutas que cambió la ejecución. Depende de la máquina; nunca afecta `level`, `score` ni `checks` |
 | `packages` | Opcional; solo con `--packages`. `packages.packages[]` tiene una entrada por paquete (`path`, `name`, `source`, `level`, `score`, `dimensions`, `checks[]` con `origin` `package` o `inherited` en las comprobaciones superadas, `failedChecks`). Nunca afecta a `level`, `score` ni `checks` de nivel superior |
 
 `references.npmScripts` compara menciones literales de `npm run <script>` en código de instrucciones raíz con el `package.json` raíz. Los ejemplos claramente marcados y los comandos en bloques de código sin una instrucción directa para ejecutarlos no son evaluables. Los destinos dinámicos, las opciones, los argumentos y los operadores de shell también se informan como no evaluables. El informe no determina si el comando funciona ni qué directorio corresponde. Consulta la especificación de referencias para más detalles.
