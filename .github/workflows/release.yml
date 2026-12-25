@@ -234,7 +234,7 @@ jobs:
 
           retry() {
             local attempt
-            for attempt in $(seq 1 "${RETRIES:-12}"); do
+            for attempt in $(seq 1 "${RETRIES:-60}"); do
               if "$@"; then return 0; fi
               echo "Attempt $attempt did not observe the artifact yet; retrying in 10 seconds."
               sleep 10
