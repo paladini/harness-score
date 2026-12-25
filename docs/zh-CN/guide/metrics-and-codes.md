@@ -263,4 +263,6 @@ Action 仅在 maturity 完整时发布 maturity outputs、badge 和报告，仅�
 
 **包继承什么。** 包按自己的文件，加上从仓库根目录继承的内容来评分：直接位于根目录的文件（`AGENTS.md`、`CLAUDE.md`、lint 与测试配置、根清单文件）以及根目录下隐藏文件夹中的全部内容（`.github`、`.claude`、`.cursor`、`.husky` 等）。包内同名文件优先于根目录文件。其他包和根目录的源码文件夹不会被继承。`--json` 中每个通过的检查都会说明证据来自 `package` 还是从根目录 `inherited`。
 
+**继承的得分绝不会被当作包自己的。** 每个包都会在综合分数旁显示仅凭自身文件得到的分数（`--json` 中的 `ownScore`、`ownLevel` 和 `inheritedPoints`）。没有任何自有源码文件的包会标记为 `noOwnCode`，显示为“继承全部”，并且不计入平均分和等级统计（`withoutOwnCode` 为其数量）。
+
 **什么不变。** 无论是否使用 `--packages`，仓库的分数、等级、检查和退出码都相同；按包评分绝不会用于 `--min-level`。

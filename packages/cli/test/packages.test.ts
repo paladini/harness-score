@@ -314,3 +314,90 @@ describe('more workspace definitions and report edge cases', () => {
     expect(renderTerminal(report)).toContain('scan was incomplete');
   });
 });
+
+describe('inherited credit stays visible', () => {
+  const l4 = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'fixtures', 'level-4');
+  let fx: string;
+
+  beforeAll(() => {
+    fx = fs.mkdtempSync(path.join(os.tmpdir(), 'hs-l4-'));
+    fs.cpSync(l4, fx, { recursive: true });
+    const manifest = fs.existsSync(path.join(fx, 'package.json'))
+      ? JSON.parse(fs.readFileSync(path.join(fx, 'package.json'), 'utf8'))
+      : {};
+    fs.writeFileSync(
+      path.join(fx, 'package.json'),
+      JSON.stringify({ ...manifest, workspaces: ['packages/*'] }),
+    );
+    fs.mkdirSync(path.join(fx, 'packages', 'empty'), { recursive: true });
+    fs.writeFileSync(path.join(fx, 'packages', 'empty', 'package.json'), '{"name":"empty"}');
+    fs.mkdirSync(path.join(fx, 'packages', 'real', 'src'), { recursive: true });
+    fs.writeFileSync(path.join(fx, 'packages', 'real', 'package.json'), '{"name":"real"}');
+    fs.writeFileSync(path.join(fx, 'packages', 'real', 'src', 'a.ts'), 'export {};\n');
+  });
+
+  afterAll(() => fs.rmSync(fx, { recursive: true, force: true }));
+
+  test('a package with no source of its own is flagged and kept out of the averages', () => {
+    const report = score(fx, { packages: true }).packages!;
+    const empty = report.packages.find((p) => p.path === 'packages/empty')!;
+    const real = report.packages.find((p) => p.path === 'packages/real')!;
+    expect(empty.noOwnCode).toBe(true);
+    expect(empty.level.index).toBe(4);
+    expect(empty.ownLevel.index).toBeLessThan(2);
+    expect(empty.inheritedPoints).toBeGreaterThan(empty.ownScore.earned);
+    expect(real.noOwnCode).toBe(false);
+    expect(report.withoutOwnCode).toBe(1);
+    expect(report.levels.reduce((a, b) => a + b, 0)).toBe(1);
+    expect(report.averagePercent).toBe(real.score.percent);
+    const md = renderMarkdown(score(fx, { packages: true }));
+    expect(md).toContain('inherits everything');
+    expect(renderTerminal(score(fx, { packages: true }))).toContain(
+      `own files: L${real.ownLevel.index} · ${real.ownScore.percent}%`,
+    );
+  });
+
+  test('a package with code but no tests is not credited tests or the test suite from the root', () => {
+    const real = score(fx, { packages: true }).packages!.packages.find((p) => p.path === 'packages/real')!;
+    expect(real.origins['SNS-01']).toBeUndefined();
+    expect(real.origins['SNS-05']).toBeUndefined();
+    expect(real.failedChecks).toContain('SNS-05');
+  });
+
+  test('team summary leaves out packages without code of their own', () => {
+    const team = buildTeamReport([{ path: fx, report: score(fx, { packages: true }) }]);
+    expect(team.repos[0]!.packages?.count).toBe(1);
+    expect(team.repos[0]!.packages?.lowest.map((p) => p.path)).toEqual(['packages/real']);
+  });
+});
+
+describe('workspace globs cannot leave the root', () => {
+  test('parent, absolute and dot-dot patterns find nothing and read nothing outside', () => {
+    const outer = fs.mkdtempSync(path.join(os.tmpdir(), 'hs-out-'));
+    const root = path.join(outer, 'repo');
+    fs.mkdirSync(path.join(outer, 'x'), { recursive: true });
+    fs.writeFileSync(path.join(outer, 'x', 'package.json'), '{"name":"outside"}');
+    fs.mkdirSync(path.join(root, 'packages', 'in'), { recursive: true });
+    fs.writeFileSync(path.join(root, 'packages', 'in', 'package.json'), '{"name":"inside"}');
+    const escapes = [
+      '../x',
+      '../*',
+      `${outer}/x`,
+      '/etc/*',
+      'packages/../../x',
+      'packages/../../*',
+      './../x',
+    ];
+    fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify({ workspaces: escapes }));
+    const report = score(root, { packages: true }).packages!;
+    expect(report.packages).toEqual([]);
+    fs.writeFileSync(
+      path.join(root, 'package.json'),
+      JSON.stringify({ workspaces: [...escapes, 'packages/*'] }),
+    );
+    const mixed = score(root, { packages: true }).packages!;
+    expect(mixed.packages.map((p) => p.path)).toEqual(['packages/in']);
+    expect(JSON.stringify(mixed)).not.toContain('outside');
+    fs.rmSync(outer, { recursive: true, force: true });
+  });
+});

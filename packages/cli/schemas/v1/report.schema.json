@@ -849,9 +849,21 @@
         "inheritance": {
           "type": "string",
           "description": "Human text; not stable. What a package inherits from the repository root."
+        },
+        "withoutOwnCode": {
+          "type": "integer",
+          "description": "Packages with no source file of their own; left out of averagePercent and levels."
         }
       },
-      "required": ["tools", "packages", "complete", "averagePercent", "levels", "inheritance"]
+      "required": [
+        "tools",
+        "packages",
+        "complete",
+        "averagePercent",
+        "levels",
+        "inheritance",
+        "withoutOwnCode"
+      ]
     },
     "packageResult": {
       "type": "object",
@@ -901,6 +913,20 @@
           "items": {
             "type": "string"
           }
+        },
+        "ownLevel": {
+          "$ref": "#/$defs/level"
+        },
+        "ownScore": {
+          "$ref": "#/$defs/snapshot/properties/score"
+        },
+        "inheritedPoints": {
+          "type": "integer",
+          "description": "Points of passing checks whose evidence comes from the repository root."
+        },
+        "noOwnCode": {
+          "type": "boolean",
+          "description": "True when the package has no source file of its own."
         }
       },
       "required": [
@@ -913,7 +939,11 @@
         "dimensions",
         "checks",
         "origins",
-        "failedChecks"
+        "failedChecks",
+        "ownLevel",
+        "ownScore",
+        "inheritedPoints",
+        "noOwnCode"
       ]
     }
   }

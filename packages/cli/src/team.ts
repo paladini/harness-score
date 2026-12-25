@@ -47,12 +47,13 @@ export interface TeamPackageSummary {
 
 export function summarizePackages(report: Report): TeamPackageSummary | undefined {
   const pk = report.packages;
-  if (!pk || pk.packages.length === 0 || pk.averagePercent === null) return undefined;
-  const lowest = [...pk.packages]
+  if (!pk || pk.averagePercent === null) return undefined;
+  const counted = pk.packages.filter((p) => !p.noOwnCode);
+  const lowest = [...counted]
     .sort((a, b) => a.score.percent - b.score.percent || (a.path < b.path ? -1 : a.path > b.path ? 1 : 0))
     .slice(0, 5)
     .map((p) => ({ path: p.path, level: p.level.index, percent: p.score.percent }));
-  return { count: pk.packages.length, averagePercent: pk.averagePercent, levels: pk.levels, lowest };
+  return { count: counted.length, averagePercent: pk.averagePercent, levels: pk.levels, lowest };
 }
 
 /** A check that fails in more than one place across the team. */

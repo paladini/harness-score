@@ -268,4 +268,6 @@ In a monorepo the repository score hides which app lacks tests, context or guard
 
 **What a package inherits.** A package is scored on its own files plus what it inherits from the repository root: files directly at the root (`AGENTS.md`, `CLAUDE.md`, linter and test configuration, the root manifest) and everything under hidden root folders (`.github`, `.claude`, `.cursor`, `.husky`, ...). A package file wins over the root file with the same name. Other packages and root source folders are not inherited. Every passing check in `--json` says whether its evidence is in the `package` or `inherited` from the root, so you can see which guardrails a package relies on the root for.
 
+**Inherited credit never reads as the package's own.** Every package shows its score on its own files alone next to the combined score (`ownScore`, `ownLevel` and `inheritedPoints` in `--json`). A package with no source file of its own is marked `noOwnCode`, printed as "inherits everything" and left out of the average and the level counts (`withoutOwnCode` counts them).
+
 **What does not change.** The repository score, level, checks and exit code are the same with or without `--packages`; package scores never feed `--min-level`.

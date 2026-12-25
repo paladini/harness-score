@@ -13,13 +13,27 @@ function weakest(pkg: PackageResult): string {
 /** Packages that need the most attention first; path breaks ties so output is stable. */
 function byNeed(report: PackageReport): PackageResult[] {
   return [...report.packages].sort(
-    (a, b) => a.score.percent - b.score.percent || (a.path < b.path ? -1 : a.path > b.path ? 1 : 0),
+    (a, b) =>
+      Number(a.noOwnCode) - Number(b.noOwnCode) ||
+      a.score.percent - b.score.percent ||
+      (a.path < b.path ? -1 : a.path > b.path ? 1 : 0),
   );
 }
 
 function summaryLine(report: PackageReport): string {
   const levels = report.levels.map((n, i) => `L${i}: ${n}`).join(' · ');
-  return `${report.packages.length} package(s), average ${report.averagePercent}% (${levels})`;
+  const counted = report.packages.length - report.withoutOwnCode;
+  const empty =
+    report.withoutOwnCode > 0 ? `; ${report.withoutOwnCode} with no source of their own are left out` : '';
+  return counted === 0
+    ? `${report.packages.length} package(s), none with source of their own`
+    : `${counted} package(s) with code, average ${report.averagePercent}% (${levels})${empty}`;
+}
+
+/** The score as the package earned it, always next to what it earns on its own files alone. */
+function scoreText(pkg: PackageResult): string {
+  if (pkg.noOwnCode) return 'inherits everything (no source of its own)';
+  return `L${pkg.level.index} · ${pkg.score.percent}% (own files: L${pkg.ownLevel.index} · ${pkg.ownScore.percent}%)`;
 }
 
 function noPackages(report: PackageReport): string {
@@ -38,7 +52,7 @@ export function renderPackagesTerminal(report: PackageReport): string[] {
   const width = Math.min(48, Math.max(...rows.slice(0, TERMINAL_ROWS).map((r) => r.path.length)));
   for (const pkg of rows.slice(0, TERMINAL_ROWS)) {
     lines.push(
-      `    ${pkg.path.padEnd(width)}  L${pkg.level.index}  ${String(pkg.score.percent).padStart(3)}%  weakest: ${weakest(pkg)}`,
+      `    ${pkg.path.padEnd(width)}  ${scoreText(pkg)}${pkg.noOwnCode ? '' : `  weakest: ${weakest(pkg)}`}`,
     );
   }
   if (rows.length > TERMINAL_ROWS) {
@@ -63,13 +77,15 @@ export function renderPackagesMarkdown(report: PackageReport): string[] {
   if (!report.complete)
     lines.push('> The repository scan was incomplete, so the package list may be missing packages.', '');
   lines.push(
-    '| Package | Level | Score | Weakest dimension | Failing checks |',
-    '| --- | --- | --- | --- | --- |',
+    '| Package | Level | Score | Own files only | Weakest dimension | Failing checks |',
+    '| --- | --- | --- | --- | --- | --- |',
   );
   for (const pkg of byNeed(report)) {
     const failing = pkg.failedChecks.length === 0 ? '-' : pkg.failedChecks.map((id) => `\`${id}\``).join(' ');
     lines.push(
-      `| \`${pkg.path}\` | L${pkg.level.index} | ${pkg.score.percent}% | ${weakest(pkg)} | ${failing} |`,
+      pkg.noOwnCode
+        ? `| \`${pkg.path}\` | - | - | - | inherits everything (no source of its own) | ${failing} |`
+        : `| \`${pkg.path}\` | L${pkg.level.index} | ${pkg.score.percent}% | L${pkg.ownLevel.index} · ${pkg.ownScore.percent}% | ${weakest(pkg)} | ${failing} |`,
     );
   }
   lines.push('', `**What a package inherits.** ${report.inheritance}`);

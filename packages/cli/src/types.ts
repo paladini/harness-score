@@ -252,6 +252,14 @@ export interface PackageResult {
   files: number;
   level: LevelInfo;
   score: { earned: number; max: number; percent: number };
+  /** The level the package reaches on its own files alone, without anything inherited from the root. */
+  ownLevel: LevelInfo;
+  /** The score on its own files alone. */
+  ownScore: { earned: number; max: number; percent: number };
+  /** Points of passing checks whose evidence comes from the root. */
+  inheritedPoints: number;
+  /** True when the package has no source file of its own: its score is the root's harness, not its own. */
+  noOwnCode: boolean;
   dimensions: DimensionScore[];
   checks: CheckResult[];
   /** For each passing check id: whether its evidence is in the package or inherited from the root. */
@@ -268,9 +276,11 @@ export interface PackageReport {
   packages: PackageResult[];
   /** False when the repository scan itself was incomplete, so the list may be missing packages. */
   complete: boolean;
-  /** Mean package score percent, rounded; null when there are no packages. */
+  /** Mean package score percent over packages with code of their own, rounded; null when there are none. */
   averagePercent: number | null;
-  /** Count of packages at L0..L4. */
+  /** Packages with no source file of their own; left out of `averagePercent` and `levels`. */
+  withoutOwnCode: number;
+  /** Count of packages with code of their own at L0..L4. */
   levels: [number, number, number, number, number];
   /** What a package inherits from the repository root, stated in the report so it is never implicit. */
   inheritance: string;

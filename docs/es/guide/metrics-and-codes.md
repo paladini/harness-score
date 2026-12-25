@@ -270,4 +270,6 @@ En un monorepo, la puntuación del repositorio oculta qué app carece de pruebas
 
 **Qué hereda un paquete.** Un paquete se puntúa por sus propios archivos más lo que hereda de la raíz del repositorio: archivos directamente en la raíz (`AGENTS.md`, `CLAUDE.md`, configuración de linter y pruebas, el manifiesto raíz) y todo lo que hay bajo carpetas ocultas de la raíz (`.github`, `.claude`, `.cursor`, `.husky`, ...). Un archivo del paquete gana al de la raíz con el mismo nombre. Otros paquetes y carpetas de código de la raíz no se heredan. Cada comprobación superada en `--json` indica si la evidencia está en el `package` o es `inherited` de la raíz.
 
+**El crédito heredado nunca parece del paquete.** Cada paquete muestra la puntuación solo con sus archivos junto a la combinada (`ownScore`, `ownLevel` e `inheritedPoints` en `--json`). Un paquete sin ningún archivo de código propio se marca `noOwnCode`, se imprime como "hereda todo" y queda fuera del promedio y del recuento de niveles (`withoutOwnCode` los cuenta).
+
 **Qué no cambia.** La puntuación, el nivel, las comprobaciones y el código de salida del repositorio son los mismos con o sin `--packages`; las puntuaciones por paquete nunca alimentan `--min-level`.

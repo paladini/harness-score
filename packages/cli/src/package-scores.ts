@@ -16,7 +16,12 @@ export const INHERITANCE_RULE =
   'A package is scored on its own files plus what it inherits from the repository root: files directly at the ' +
   'root (AGENTS.md, CLAUDE.md, tool configuration, the root manifest) and everything under hidden root folders ' +
   '(.github, .claude, .cursor, .husky, ...). A package file wins over the root file with the same name. ' +
-  'Other packages and root source folders are not inherited.';
+  'Other packages and root source folders are not inherited. Each package also shows its score on its own files alone, ' +
+  'and a package with no source file of its own is listed as inheriting everything and left out of the averages.';
+
+/** A package with none of these has no code of its own, so its score is the root's harness, not its own. */
+const SOURCE_FILE_RE =
+  /\.(ts|tsx|mts|cts|js|jsx|mjs|cjs|vue|svelte|py|go|rs|java|kt|kts|scala|groovy|cs|fs|vb|rb|php|swift|dart|ex|exs|erl|clj|hs|ml|c|cc|cpp|cxx|h|hpp|m|mm|lua|r|jl|sh|tf|sol)$/i;
 
 const dirOf = (file: string): string => file.slice(0, Math.max(0, file.lastIndexOf('/')));
 
@@ -137,6 +142,15 @@ export function buildPackageReport(
     const earned = scored.reduce((sum, c) => sum + c.earned, 0);
     const max = scored.reduce((sum, c) => sum + c.points, 0);
     const percent = max === 0 ? 0 : Math.round((earned / max) * 100);
+    // The same package judged on its own files only: what it would score without the root's help.
+    const ownDimensions = scoreDimensions(ownOnly);
+    const ownScored = ownOnly.filter(checkIsScored);
+    const ownEarned = ownScored.reduce((sum, c) => sum + c.earned, 0);
+    const ownMax = ownScored.reduce((sum, c) => sum + c.points, 0);
+    const ownPercent = ownMax === 0 ? 0 : Math.round((ownEarned / ownMax) * 100);
+    const inheritedPoints = scored
+      .filter((c) => origins[c.id] === 'inherited')
+      .reduce((sum, c) => sum + c.points, 0);
     return {
       path: pkg.path,
       name: pkg.name,
@@ -144,6 +158,10 @@ export function buildPackageReport(
       files: own.length,
       level: computeLevel(dimensions, percent),
       score: { earned, max, percent },
+      ownLevel: computeLevel(ownDimensions, ownPercent),
+      ownScore: { earned: ownEarned, max: ownMax, percent: ownPercent },
+      inheritedPoints,
+      noOwnCode: !own.some((f) => SOURCE_FILE_RE.test(f)),
       dimensions,
       checks,
       origins,
@@ -151,16 +169,18 @@ export function buildPackageReport(
     };
   });
 
+  const counted = results.filter((r) => !r.noOwnCode);
   const levels: [number, number, number, number, number] = [0, 0, 0, 0, 0];
-  for (const r of results) levels[r.level.index as 0 | 1 | 2 | 3 | 4] += 1;
+  for (const r of counted) levels[r.level.index as 0 | 1 | 2 | 3 | 4] += 1;
   return {
     tools,
     packages: results,
     complete: !root.truncated && (root.incompleteReasons?.length ?? 0) === 0,
     averagePercent:
-      results.length === 0
+      counted.length === 0
         ? null
-        : Math.round(results.reduce((sum, r) => sum + r.score.percent, 0) / results.length),
+        : Math.round(counted.reduce((sum, r) => sum + r.score.percent, 0) / counted.length),
+    withoutOwnCode: results.length - counted.length,
     levels,
     inheritance: INHERITANCE_RULE,
   };
