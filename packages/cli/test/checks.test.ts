@@ -1582,6 +1582,20 @@ describe('hygiene checks', () => {
     expect((await check('HYG-08')).run(ctx).passed).toBe(false);
   });
 
+  test.each([
+    ['Authorization', 'Bearer literal-token-value'],
+    ['Cookie', 'session=literal-session-value'],
+  ])('HYG-08 fails on a literal %s header value', async (header, value) => {
+    const ctx = fakeContext({
+      '.mcp.json': JSON.stringify({
+        mcpServers: {
+          svc: { type: 'http', url: 'https://api.example.com/mcp', headers: { [header]: value } },
+        },
+      }),
+    });
+    expect((await check('HYG-08')).run(ctx).passed).toBe(false);
+  });
+
   test('HYG-08 passes when credential-shaped values use ${VAR} interpolation', async () => {
     const ctx = fakeContext({
       '.cursor/mcp.json': JSON.stringify({
