@@ -502,6 +502,24 @@ function normalizeCommandCode(artifact: HarnessArtifact, content: string): Norma
   for (const [event, groups] of Object.entries(hooks as Record<string, unknown>)) {
     if (event.length === 0) normalized.structuralErrors.push('Hook event names must not be empty.');
     validateMatcherGroups(event, groups, normalized, validateCommandCodeHandler);
+    // Documented: a matcher on Stop or SessionStart stops the hook from firing.
+    if ((event === 'Stop' || event === 'SessionStart') && Array.isArray(groups)) {
+      for (const group of groups) {
+        if (
+          group &&
+          typeof group === 'object' &&
+          'matcher' in group &&
+          (group as { matcher?: unknown }).matcher
+        ) {
+          normalized.eventWarnings.push({
+            code: 'hook-matcher-never-fires',
+            source: artifact.path,
+            message: `${event} hooks must not set a matcher: Command Code does not fire them when one is present.`,
+          });
+          break;
+        }
+      }
+    }
   }
   return normalized;
 }

@@ -1114,3 +1114,19 @@ describe('vendor path coverage (#179)', () => {
     expect(detectHarnesses(fakeContext({ '.continue/checks/nested/x.md': '' }))).toEqual([]);
   });
 });
+
+describe('Command Code hook matchers', () => {
+  test('warns when Stop or SessionStart sets a matcher, because Command Code never fires those hooks', () => {
+    const ctx = fakeContext({
+      '.commandcode/settings.json': JSON.stringify({
+        hooks: {
+          PreToolUse: [{ matcher: 'shell', hooks: [{ type: 'command', command: 'echo gate' }] }],
+          Stop: [{ matcher: 'shell', hooks: [{ type: 'command', command: 'echo stop' }] }],
+        },
+      }),
+    });
+    const hooks = readNormalizedHooks(ctx);
+    expect(hooks?.eventWarnings.map((w) => w.code)).toEqual(['hook-matcher-never-fires']);
+    expect(hooks?.gateEvents).toEqual(['PreToolUse']);
+  });
+});
