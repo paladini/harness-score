@@ -73,7 +73,13 @@ workflow** on `main` and provide:
 The workflow reruns every release gate, validates all synchronized versions,
 generates structured notes from the matching changelog section, preserves
 contributor credits, refuses existing tags/releases, creates `vX.Y.Z` at the
-validated `main` commit, and opens a draft GitHub Release.
+validated commit it was run from, and opens a draft GitHub Release.
+
+**Patch from an older commit.** When `main` already holds work for a later
+version, create a branch named `release/X.Y.x` at the last released commit,
+cherry-pick only the fixes, merge the version PR into that branch, and run the
+workflow on that branch. It accepts `main` and `release/*` only, and checks out
+the exact commit it was dispatched from. Land the same fixes on `main` too.
 
 ## 3. Publish the GitHub Release and Marketplace entry
 
