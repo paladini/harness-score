@@ -2,7 +2,7 @@
 
 > **自 1.18.0 起提供。** `--sarif`、`--junit`、`--codequality` 选项和 pre-commit 钩子首次随 1.18.0 发布。在此之前，1.17.0 仅可用于门禁（`--min-level`）。
 
-harness-score 在任何地方运行方式都相同：`npx -y harness-score@1.21.0` 只需要 Node.js 18+，扫描时不联网、不调用 LLM、无需账号。选择与你的流水线对应的配方。每个配方都在低于最低等级时拦截（`--min-level 2`；随着 harness 成熟再提高），并发布平台能识别的报告。
+harness-score 在任何地方运行方式都相同：`npx -y harness-score@1.22.0` 只需要 Node.js 18+，扫描时不联网、不调用 LLM、无需账号。选择与你的流水线对应的配方。每个配方都在低于最低等级时拦截（`--min-level 2`；随着 harness 成熟再提高），并发布平台能识别的报告。
 
 | 流水线 | 门禁 | 报告 |
 |---|---|---|
@@ -40,7 +40,7 @@ jobs:
           min-level: '2'
       - name: SARIF report
         if: always()
-        run: npx -y harness-score@1.21.0 --sarif harness.sarif --quiet
+        run: npx -y harness-score@1.22.0 --sarif harness.sarif --quiet
       - uses: github/codeql-action/upload-sarif@v4
         if: always()
         with:
@@ -54,7 +54,7 @@ jobs:
 harness-score:
   image: node:22
   script:
-    - npx -y harness-score@1.21.0 --min-level 2 --junit junit.xml --codequality gl-code-quality-report.json
+    - npx -y harness-score@1.22.0 --min-level 2 --junit junit.xml --codequality gl-code-quality-report.json
   artifacts:
     when: always
     reports:
@@ -66,7 +66,7 @@ harness-score:
 
 ```yaml
 steps:
-  - script: npx -y harness-score@1.21.0 --min-level 2 --junit harness-junit.xml
+  - script: npx -y harness-score@1.22.0 --min-level 2 --junit harness-junit.xml
     displayName: harness-score
   - task: PublishTestResults@2
     condition: succeededOrFailed()
@@ -83,7 +83,7 @@ pipeline {
   agent { docker { image 'node:22'; args '-e HOME=/tmp' } }
   stages {
     stage('harness-score') {
-      steps { sh 'npx -y harness-score@1.21.0 --min-level 2 --junit junit.xml' }
+      steps { sh 'npx -y harness-score@1.22.0 --min-level 2 --junit junit.xml' }
     }
   }
   post { always { junit 'junit.xml' } }
@@ -101,7 +101,7 @@ jobs:
     steps:
       - checkout
       - run: mkdir -p test-results
-      - run: npx -y harness-score@1.21.0 --min-level 2 --junit test-results/harness-junit.xml
+      - run: npx -y harness-score@1.22.0 --min-level 2 --junit test-results/harness-junit.xml
       - store_test_results:
           path: test-results
 workflows:
@@ -118,7 +118,7 @@ pipelines:
         name: harness-score
         image: node:22
         script:
-          - npx -y harness-score@1.21.0 --min-level 2 --md harness.md --junit junit.xml
+          - npx -y harness-score@1.22.0 --min-level 2 --md harness.md --junit junit.xml
         artifacts:
           - harness.md
           - junit.xml
@@ -131,7 +131,7 @@ pipelines:
 ```yaml
 repos:
   - repo: https://github.com/paladini/harness-score
-    rev: v1.21.0
+    rev: v1.22.0
     hooks:
       - id: harness-score
       # - id: harness-score-gate
@@ -139,4 +139,4 @@ repos:
 
 ## 其他系统
 
-任何能运行 Node.js 的系统都能运行这条单行命令并读取退出码：`npx -y harness-score@1.21.0 --min-level 2`。用 `--md -` 获得可读日志，用 `--json` 对接自己的工具，或用 `--diff baseline.json` 只在回退时失败。
+任何能运行 Node.js 的系统都能运行这条单行命令并读取退出码：`npx -y harness-score@1.22.0 --min-level 2`。用 `--md -` 获得可读日志，用 `--json` 对接自己的工具，或用 `--diff baseline.json` 只在回退时失败。
