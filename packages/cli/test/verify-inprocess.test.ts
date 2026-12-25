@@ -234,6 +234,57 @@ describe('verify in process', () => {
     ).toEqual(['.env / secrets']);
   });
 
+  test('Gemini CLI hooks: BeforeTool gates are probed with Gemini tool names', () => {
+    const { plan, report } = run({
+      '.gemini/settings.json': JSON.stringify({
+        theme: 'x',
+        hooks: {
+          BeforeTool: [
+            { matcher: 'run_shell_command', hooks: [{ type: 'command', command: 'node good.cjs' }] },
+            { matcher: 'read_.*', hooks: [{ type: 'command', command: 'node files.cjs' }] },
+          ],
+          AfterTool: [{ matcher: 'replace', hooks: [{ type: 'command', command: 'node plain.cjs' }] }],
+          SessionStart: [{ hooks: [{ type: 'command', command: 'node plain.cjs' }] }],
+        },
+      }),
+      'good.cjs': `// rm -rf\n${GATE}`,
+      'files.cjs': `// reads .env\n${GATE}`,
+      'plain.cjs': 'process.stdin.resume();',
+    });
+    const hooks = plan.items.filter((i): i is VerifyHookItem => i.kind === 'hook');
+    expect(hooks.map((h) => `${h.flavor}:${h.event}:${h.gate}`)).toEqual([
+      'gemini:BeforeTool:true',
+      'gemini:BeforeTool:true',
+      'gemini:AfterTool:false',
+      'gemini:SessionStart:false',
+    ]);
+    expect(report.results.map((r) => r.status)).toEqual(['pass', 'pass', 'pass', 'pass']);
+    const shellSamples = report.results[0]!.gate!.probes.map((p) => p.sample);
+    expect(shellSamples).toContain('run_shell_command: rm -rf /');
+    expect(shellSamples.every((x) => x.startsWith('run_shell_command: '))).toBe(true);
+    expect(report.results[1]!.gate!.probes.map((p) => p.sample)).toEqual(['read_file: .env']);
+  });
+
+  test('Gemini sample events carry the documented fields', () => {
+    const hook: VerifyHookItem = {
+      kind: 'hook',
+      id: 'h',
+      source: '.gemini/settings.json',
+      event: 'BeforeTool',
+      matcher: 'write_file',
+      command: 'x',
+      gate: true,
+      flavor: 'gemini',
+      details: [],
+    };
+    const e = JSON.parse(benignEvent(hook, '/r').stdin);
+    expect(e).toMatchObject({ hook_event_name: 'BeforeTool', tool_name: 'write_file' });
+    expect(e.tool_input.file_path).toBeDefined();
+    expect(JSON.parse(plainEvent({ ...hook, event: 'AfterTool', gate: false }, '/r')).tool_response).toEqual(
+      {},
+    );
+  });
+
   test('verifyFlow refuses without confirmation outside a terminal, and runs with --yes', () => {
     const root = makeRepo({ 'package.json': JSON.stringify({ scripts: { test: 'node -e "0"' } }) });
     const write = vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
