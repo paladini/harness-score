@@ -94,6 +94,11 @@ describe('plugins/shared path config sync', () => {
       'package-lock.json',
       JSON.stringify({ packages: { 'packages/cli': { version: '1.5.3' } } }),
     );
+    writeFixture(
+      root,
+      'server.json',
+      JSON.stringify({ version: '1.5.3', packages: [{ registryType: 'npm', version: '1.5.3' }] }),
+    );
     const action =
       "inputs:\n  version:\n    description: 'version'\n    required: false\n    default: '1.5.3'\n";
     writeFixture(root, 'action.yml', action);
