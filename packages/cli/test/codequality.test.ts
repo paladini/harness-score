@@ -26,6 +26,13 @@ describe('--codequality', () => {
     expect(new Set(issues.map((i: any) => i.fingerprint)).size).toBe(issues.length);
   });
 
+  test('rejects two stdout documents', () => {
+    const dir = path.join(FIXTURES, 'level-1');
+    expect(run([dir, '--codequality', '-', '--json']).status).toBe(2);
+    expect(run([dir, '--codequality', '-', '--sarif', '-']).status).toBe(2);
+    expect(() => JSON.parse(run([dir, '--codequality', '-']).stdout)).not.toThrow();
+  });
+
   test('is deterministic, keeps the gate, rejects bad usage', () => {
     const dir = path.join(FIXTURES, 'level-2');
     expect(run([dir, '--codequality', '-', '--quiet']).stdout).toBe(
