@@ -126,7 +126,10 @@ export default defineConfig({
           { text: 'Showcase', link: SHOWCASE, target: '_self' },
           { text: 'Try it', link: TRY, target: '_self' },
         ],
-        sidebar: [{ text: 'The Guide', items: guideItemsEn.map((i) => ({ ...i })) }],
+        sidebar: [
+          { text: 'The Guide', items: guideItemsEn.map((i) => ({ ...i })) },
+          { text: 'Reference', items: [{ text: 'JSON contract', link: '/reference/json-contract' }] },
+        ],
         footer: {
           message: 'Released under the MIT License.',
           copyright: FOOTER_COPYRIGHT,

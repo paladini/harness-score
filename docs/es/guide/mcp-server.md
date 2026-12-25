@@ -1,5 +1,9 @@
 # Servidor MCP
 
+::: warning Disponible desde la 2.0.0
+El comando `harness-score mcp` llega con la 2.0.0. Las versiones anteriores no lo tienen.
+:::
+
 `harness-score mcp` inicia un servidor [Model Context Protocol](https://modelcontextprotocol.io) por stdio, para que cualquier agente de código que hable MCP puntúe el repositorio en el que trabaja, vea qué corregir primero y compruebe el resultado tras un cambio. Es el mismo escáner determinista de la CLI: local, solo lectura, sin red, sin telemetría, sin LLM.
 
 ## Herramientas
@@ -9,14 +13,16 @@ Todas las herramientas son de solo lectura y devuelven un único bloque corto de
 | Herramienta | Qué hace |
 |---|---|
 | `harness_score` | Nivel (L0–L4), puntos, porcentaje por dimensión, lo que falta para el siguiente nivel y las mejores correcciones por puntos (`limit`, por defecto 5, máximo 10). También devuelve un token `baseline`. |
-| `harness_recheck` | Vuelve a escanear y compara con un `baseline`: cambio de puntos y nivel, comprobaciones `fixed`, comprobaciones `regressed` y las correcciones que quedan. Devuelve un `baseline` nuevo. |
-| `harness_explain_check` | Una comprobación por id, como `CTX-01`: qué mide, la evidencia encontrada, cómo corregirla y el enlace a la documentación. |
+| `harness_recheck` | Vuelve a escanear y compara con un `baseline`: cambio de puntos y nivel, comprobaciones `newly-passing`, comprobaciones `newly-failing` y las correcciones que quedan. Devuelve un `baseline` nuevo. |
+| `harness_explain_check` | Guía estática para un id de comprobación como `CTX-01`: qué busca, por qué importa a un agente, cómo pasarla y el enlace a la documentación. Mismo texto que `harness-score explain`; no se lee nada del repositorio. |
+
+Los resultados son documentos JSON del [contrato JSON](https://paladini.github.io/harness-score/reference/json-contract): `agent-score` y `agent-recheck` incluyen `schemaVersion` y `kind`, usan los mismos nombres de campo que un informe (`level`, `score`, `dimensions`, `fix`, `evidence`, `docsUrl`), y `harness_explain_check` devuelve exactamente lo que imprime `harness-score explain <check> --json`.
 
 Un ciclo típico: el agente llama a `harness_score`, corrige el primer elemento y llama a `harness_recheck` con el `baseline` que guardó. El servidor no guarda estado entre llamadas: el baseline es un token pequeño con los ids de las comprobaciones que fallan, así que funciona incluso tras reiniciar.
 
 ## Configuración
 
-El servidor escanea solo la carpeta para la que se inicia. Pasa la carpeta del proyecto como último argumento cuando el cliente no inicia el servidor dentro del proyecto (`${workspaceFolder}` abajo). Hace falta una versión que incluya el comando `mcp` (posterior a la 1.17.0).
+El servidor escanea solo la carpeta para la que se inicia. Pasa la carpeta del proyecto como último argumento cuando el cliente no inicia el servidor dentro del proyecto (`${workspaceFolder}` abajo).
 
 **Claude Code**
 

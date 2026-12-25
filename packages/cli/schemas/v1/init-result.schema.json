@@ -1,0 +1,121 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://paladini.github.io/harness-score/schemas/v1/init-result.schema.json",
+  "title": "harness-score init result",
+  "description": "Output of `harness-score init --json`.",
+  "type": "object",
+  "properties": {
+    "schemaVersion": {
+      "const": 1,
+      "description": "Version of the JSON contract. Changes only on a breaking change."
+    },
+    "kind": {
+      "const": "init"
+    },
+    "root": {
+      "type": "string"
+    },
+    "written": {
+      "type": "boolean"
+    },
+    "files": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "action": {
+            "type": "string",
+            "enum": ["create", "overwrite", "skip-exists", "skip-symlink"]
+          },
+          "content": {
+            "type": "string"
+          },
+          "basis": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": ["path", "action", "content", "basis"]
+      }
+    },
+    "notGenerated": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": ["path", "reason"]
+      }
+    },
+    "before": {
+      "type": "object",
+      "properties": {
+        "level": {
+          "type": "integer"
+        },
+        "levelName": {
+          "type": "string"
+        },
+        "percent": {
+          "type": "integer"
+        }
+      },
+      "required": ["level", "levelName", "percent"]
+    },
+    "after": {
+      "type": "object",
+      "properties": {
+        "level": {
+          "type": "integer"
+        },
+        "levelName": {
+          "type": "string"
+        },
+        "percent": {
+          "type": "integer"
+        }
+      },
+      "required": ["level", "levelName", "percent"]
+    },
+    "remaining": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "points": {
+            "type": "integer"
+          }
+        },
+        "required": ["id", "title", "points"]
+      }
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "kind",
+    "root",
+    "written",
+    "files",
+    "notGenerated",
+    "before",
+    "after",
+    "remaining"
+  ]
+}

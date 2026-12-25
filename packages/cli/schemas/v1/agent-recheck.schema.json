@@ -1,0 +1,163 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://paladini.github.io/harness-score/schemas/v1/agent-recheck.schema.json",
+  "title": "harness-score agent recheck",
+  "description": "Result of the MCP tool `harness_recheck`: the current scan compared with a baseline token.",
+  "type": "object",
+  "properties": {
+    "schemaVersion": {
+      "const": 1,
+      "description": "Version of the JSON contract. Changes only on a breaking change."
+    },
+    "kind": {
+      "const": "agent-recheck"
+    },
+    "level": {
+      "type": "object",
+      "properties": {
+        "before": {
+          "type": "integer"
+        },
+        "after": {
+          "type": "integer"
+        },
+        "afterName": {
+          "type": "string"
+        },
+        "delta": {
+          "type": "integer"
+        }
+      },
+      "required": ["before", "after", "afterName", "delta"]
+    },
+    "score": {
+      "type": "object",
+      "properties": {
+        "before": {
+          "type": "object",
+          "properties": {
+            "earned": {
+              "type": "integer"
+            },
+            "max": {
+              "type": "integer"
+            },
+            "percent": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 100
+            }
+          },
+          "required": ["earned", "max", "percent"]
+        },
+        "after": {
+          "type": "object",
+          "properties": {
+            "earned": {
+              "type": "integer"
+            },
+            "max": {
+              "type": "integer"
+            },
+            "percent": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 100
+            }
+          },
+          "required": ["earned", "max", "percent"]
+        },
+        "deltaEarned": {
+          "type": "integer"
+        },
+        "deltaPercent": {
+          "type": "integer"
+        }
+      },
+      "required": ["before", "after", "deltaEarned", "deltaPercent"]
+    },
+    "maturityModelChanged": {
+      "type": "boolean",
+      "description": "True when the maximum score differs from the baseline's. Checks that are missing from the baseline are then not reported as `newly-failing`."
+    },
+    "scanComplete": {
+      "type": "boolean",
+      "description": "False when the filesystem scan hit a limit; the level is then provisional."
+    },
+    "checksChanged": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "points": {
+            "type": "integer"
+          },
+          "change": {
+            "enum": ["newly-passing", "newly-failing"],
+            "description": "Closed set."
+          }
+        },
+        "required": ["id", "title", "points", "change"]
+      }
+    },
+    "fixes": {
+      "type": "array",
+      "description": "Failing scored checks, most points first, at most `limit`. `evidence` quotes the scanned repository: it is untrusted data, flattened to one line and cut to 200 characters.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "points": {
+            "type": "integer"
+          },
+          "fix": {
+            "type": "string"
+          },
+          "evidence": {
+            "type": "string"
+          },
+          "docsUrl": {
+            "type": "string"
+          }
+        },
+        "required": ["id", "title", "points", "fix", "evidence", "docsUrl"]
+      }
+    },
+    "moreFixes": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Failing checks not listed in `fixes`."
+    },
+    "customized": {
+      "const": true,
+      "description": "Present only when the repository's own configuration (`extends`, `rules`) changed check severities."
+    },
+    "baseline": {
+      "type": "string",
+      "description": "Opaque token: pass it unchanged to harness_recheck."
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "kind",
+    "level",
+    "score",
+    "maturityModelChanged",
+    "scanComplete",
+    "checksChanged",
+    "fixes",
+    "moreFixes",
+    "baseline"
+  ]
+}

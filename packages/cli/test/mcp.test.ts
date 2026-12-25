@@ -104,7 +104,9 @@ describe('mcp server with the official SDK client (legacy handshake)', () => {
 
       const scored = payload(await client.callTool({ name: 'harness_score', arguments: { limit: 3 } }));
       expect(scored.level.index).toBe(0);
-      expect(scored.complete).toBe(true);
+      expect(scored.scanComplete).toBe(true);
+      expect(scored.kind).toBe('agent-score');
+      expect(scored.schemaVersion).toBe(1);
       expect(scored.fixes).toHaveLength(3);
       expect(scored.fixes[0].points).toBeGreaterThanOrEqual(scored.fixes[1].points);
       expect(scored.moreFixes).toBeGreaterThan(0);
@@ -126,10 +128,12 @@ describe('mcp server with the official SDK client (legacy handshake)', () => {
       const second = payload(
         await client.callTool({ name: 'harness_recheck', arguments: { baseline: first.baseline } }),
       );
-      expect(second.score.earned).toBeGreaterThan(first.score.earned);
-      expect(second.fixed.length).toBeGreaterThan(0);
-      expect(second.regressed).toEqual([]);
-      expect(second.comparable).toBe(true);
+      expect(second.score.after.earned).toBeGreaterThan(first.score.earned);
+      expect(second.kind).toBe('agent-recheck');
+      expect(second.checksChanged.some((c: { change: string }) => c.change === 'newly-passing')).toBe(true);
+      expect(second.checksChanged.some((c: { change: string }) => c.change === 'newly-failing')).toBe(false);
+      expect(second.maturityModelChanged).toBe(false);
+      expect(second.score.deltaEarned).toBeGreaterThan(0);
     } finally {
       await client.close();
     }
@@ -145,8 +149,9 @@ describe('mcp server with the official SDK client (legacy handshake)', () => {
           arguments: { id: fixes[0].id.toLowerCase() },
         }),
       );
-      expect(explained.id).toBe(fixes[0].id);
-      expect(explained.docs).toMatch(/^https:\/\//);
+      expect(explained.kind).toBe('check-explanation');
+      expect(explained.check.id).toBe(fixes[0].id);
+      expect(explained.check.docsUrl).toMatch(/^https:\/\//);
 
       const unknown = await client.callTool({ name: 'harness_explain_check', arguments: { id: 'NOPE-99' } });
       expect(unknown.isError).toBe(true);

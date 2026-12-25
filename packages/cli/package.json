@@ -1,6 +1,6 @@
 {
   "name": "harness-score",
-  "version": "1.16.0",
+  "version": "1.17.0",
   "description": "Deterministic AI coding harness-maturity scanner for AI-assisted repositories (12 AI coding tools natively, including Claude Code, Cursor / Grok Build, GitHub Copilot, Codex, Gemini CLI and Kiro, plus any tool that reads AGENTS.md). Zero LLM calls, zero network, zero runtime dependencies.",
   "type": "module",
   "bin": {
@@ -12,10 +12,12 @@
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
-    }
+    },
+    "./schemas/*": "./schemas/*"
   },
   "files": [
     "dist",
+    "schemas",
     "README.md",
     "LICENSE"
   ],
@@ -67,6 +69,7 @@
     "@types/node": "^18.19.0",
     "@typescript/native": "npm:typescript@^7.0.2",
     "@vitest/coverage-v8": "^5.1.2",
+    "ajv": "^8.20.0",
     "vitest": "^5.0.4"
   }
 }

@@ -97,11 +97,10 @@ describe('tools', () => {
     expect(scored.fixes).toHaveLength(2);
     expect(scored.dimensions.length).toBeGreaterThan(0);
     const again = text(callTool(FIXTURE, 'harness_recheck', { baseline: scored.baseline }));
-    expect(again.fixed).toEqual([]);
-    expect(again.regressed).toEqual([]);
-    expect(again.comparable).toBe(true);
+    expect(again.checksChanged).toEqual([]);
+    expect(again.maturityModelChanged).toBe(false);
     const explained = text(callTool(FIXTURE, 'harness_explain_check', { id: scored.fixes[0].id }));
-    expect(explained.id).toBe(scored.fixes[0].id);
+    expect(explained.check.id).toBe(scored.fixes[0].id);
     expect(callTool(FIXTURE, 'harness_explain_check', { id: 'ZZZ-99' })?.isError).toBe(true);
   });
 
