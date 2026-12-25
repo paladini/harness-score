@@ -22,6 +22,7 @@ import { initDocument, reportDiffDocument, teamDiffDocument } from './json-docum
 import { renderBadge, renderBadgeSnippet } from './report/badge.js';
 import { renderCard } from './report/card.js';
 import { renderMarkdown } from './report/markdown.js';
+import { renderSarif } from './report/sarif.js';
 import { renderTeamMarkdown, renderTeamTerminal } from './report/team.js';
 import { renderTeamHtml } from './report/team-html.js';
 import { renderTerminal } from './report/terminal.js';
@@ -68,6 +69,7 @@ Options:
   --json               Print the full report as JSON instead of the terminal view. Every document carries
                        "schemaVersion"; the schemas are in the package under schemas/
   --md <file|->        Write a markdown report to <file> (or stdout with "-")
+  --sarif <file|->     Write a SARIF 2.1.0 report (GitHub Code Scanning) to <file> (or stdout with "-")
   --badge <file>       Write an SVG maturity badge to <file>
   --card <file>        Write a 1200x630 SVG share card (light and dark mode) for social posts
   --badge-snippet      Print the README badge markdown and a workflow that keeps it current
@@ -116,6 +118,7 @@ interface Args {
   repoDirs: string[];
   json: boolean;
   md: string | null;
+  sarif: string | null;
   badge: string | null;
   card: string | null;
   badgeSnippet: boolean;
@@ -153,6 +156,7 @@ function parseArgs(argv: string[]): Args {
     repoDirs: [],
     json: false,
     md: null,
+    sarif: null,
     badge: null,
     card: null,
     badgeSnippet: false,
@@ -201,6 +205,12 @@ function parseArgs(argv: string[]): Args {
       case '--md':
         args.md = argv[++i] ?? '-';
         break;
+      case '--sarif': {
+        const value = argv[++i];
+        if (!value) return fail('--sarif requires a file path or "-"');
+        args.sarif = value;
+        break;
+      }
       case '--badge': {
         const value = argv[++i];
         if (!value) return fail('--badge requires a file path');
@@ -444,6 +454,7 @@ function runTeam(args: Args): number {
   } else if (!args.quiet) {
     process.stdout.write(`${renderTeamTerminal(team, teamDiff)}\n`);
   }
+  if (args.sarif !== null) return fail('--sarif is not supported in team mode; run it per repository');
   if (args.md !== null) {
     const markdown = renderTeamMarkdown(team, teamDiff);
     if (args.md === '-') process.stdout.write(markdown);
@@ -482,6 +493,33 @@ function runTeam(args: Args): number {
   return 0;
 }
 
+/**
+ * File a SARIF finding is anchored on: the first existing harness entry point,
+ * as a path relative to the Git root (GitHub resolves it against the
+ * repository root), so a scan of a sub-folder still points at a real file.
+ */
+function sarifAnchor(rootAbs: string): string {
+  let gitRoot = rootAbs;
+  for (let dir = rootAbs; ; dir = path.dirname(dir)) {
+    if (fs.existsSync(path.join(dir, '.git'))) {
+      gitRoot = dir;
+      break;
+    }
+    if (path.dirname(dir) === dir) break;
+  }
+  const candidates = [
+    'AGENTS.md',
+    'CLAUDE.md',
+    'GEMINI.md',
+    '.github/copilot-instructions.md',
+    'README.md',
+    'package.json',
+  ];
+  const found = candidates.find((file) => fs.existsSync(path.join(rootAbs, file))) ?? '.';
+  const relative = path.relative(gitRoot, path.join(rootAbs, found)).split(path.sep).join('/');
+  return relative === '' ? '.' : relative;
+}
+
 function runSingle(args: Args): void {
   const rootAbs = path.resolve(args.root);
   if (!fs.existsSync(rootAbs) || !fs.statSync(rootAbs).isDirectory()) {
@@ -500,6 +538,12 @@ function runSingle(args: Args): void {
     fail(String(error).replace(/^Error: /, ''));
   }
 
+  const stdoutDocuments = [args.json, args.md === '-', args.sarif === '-'].filter(Boolean).length;
+  if (stdoutDocuments > 1) {
+    fail(
+      '--json, --md - and --sarif - each write a document to stdout; choose one or write the others to a file.',
+    );
+  }
   const report = buildReport(rootAbs, scanConfig, { references: args.references, conflicts: args.conflicts });
 
   let baseline: Report | null = null;
@@ -532,7 +576,7 @@ function runSingle(args: Args): void {
   if (args.json) {
     const payload = diff ? reportDiffDocument(report, baseline, diff) : report;
     process.stdout.write(`${JSON.stringify(payload, null, 2)}\n`);
-  } else if (!args.quiet) {
+  } else if (!args.quiet && args.sarif !== '-') {
     process.stdout.write(`${renderTerminal(report, diff)}\n`);
   }
 
@@ -543,6 +587,16 @@ function runSingle(args: Args): void {
     } else {
       fs.writeFileSync(args.md, markdown, 'utf8');
       if (!args.quiet) process.stderr.write(`markdown report written to ${args.md}\n`);
+    }
+  }
+
+  if (args.sarif !== null) {
+    const sarif = renderSarif(report, sarifAnchor(rootAbs));
+    if (args.sarif === '-') {
+      process.stdout.write(sarif);
+    } else {
+      fs.writeFileSync(args.sarif, sarif, 'utf8');
+      if (!args.quiet) process.stderr.write(`SARIF report written to ${args.sarif}\n`);
     }
   }
 
