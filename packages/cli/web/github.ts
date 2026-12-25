@@ -66,8 +66,14 @@ export interface WebScanResult {
 
 const NAME = /^[A-Za-z0-9_.-]+$/;
 /** The scanner never reads a body larger than this (same constant as the CLI). */
-export const MAX_FETCHES = 1500;
-const MAX_ROUNDS = 10;
+export const MAX_FETCHES = 3000;
+const MAX_ROUNDS = 60;
+/**
+ * Bodies fetched per round, in the order the scanner asked for them. A check that stops at its first match
+ * keeps asking for the rest while its earlier reads are unloaded, so a small batch keeps the read count
+ * close to what the CLI reads instead of fetching every candidate file.
+ */
+const BATCH = 150;
 const CONCURRENCY = 16;
 
 /** Accepts `owner/repo`, a github.com URL, a `.git` URL or a `/tree/<ref>` URL. */
@@ -217,8 +223,9 @@ export async function scanGithubRepo(spec: RepoSpec, options: WebScanOptions = {
     progress(round === 1 ? 'Scanning…' : `Reading ${filesFetched} files…`);
     const config = resolveScanConfig(ROOT, options.config ?? {});
     report = buildReport(ROOT, config);
-    const need = [...requested].filter((p) => !hasBody(p));
-    if (need.length === 0) break;
+    const missing = [...requested].filter((p) => !hasBody(p));
+    const need = missing.slice(0, BATCH);
+    if (missing.length === 0) break;
     if (filesFetched + need.length > MAX_FETCHES) {
       throw new ScanError(
         'too-large',
@@ -229,6 +236,7 @@ export async function scanGithubRepo(spec: RepoSpec, options: WebScanOptions = {
       const size = entrySize(relPath);
       const body = size === undefined ? null : await fetchBody(relPath);
       filesFetched++;
+      if (filesFetched % 25 === 0) progress(`Reading files… ${filesFetched}`);
       if (body === null) markFailed(relPath);
       else setBody(relPath, body);
     });

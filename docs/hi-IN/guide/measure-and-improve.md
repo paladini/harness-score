@@ -91,6 +91,7 @@ CI में `gate: maturity` रखें जब तक आप जानबू�
 harness-score [path]              # human report (default: current directory)
 harness-score --json              # full report as JSON
 harness-score --md report.md      # markdown report (use "-" for stdout)
+harness-score --sarif harness.sarif   # SARIF 2.1.0 for Code Scanning; findings sit on AGENTS.md (or CLAUDE.md, README.md…) line 1
 harness-score --badge badge.svg   # SVG pill: harness + detected level (L0–L4)
 harness-score --min-level 3       # exit 1 if below L3 — the CI gate (uses gate mode)
 harness-score --diff base.json    # compare maturity against a previous --json report
@@ -770,6 +771,8 @@ tree में कम से कम एक वास्तविक test फ़�
 
 #### CI-01 · CI pipeline configured — 4 pts {#ci-01}
 Buildkite YAML pipelines को किसी भी गहराई पर पहचाना जाता है: `buildkite.yml`, `.buildkite/pipeline.yml`, या `buildkite/pipeline.yml` (`.yaml` रूपों सहित)।
+
+इन्हें भी किसी भी गहराई पर पहचाना जाता है: GitLab CI (`.gitlab-ci.yml` और `.gitlab-ci/` के `include:` फ़ाइलें), Azure Pipelines (`azure-pipelines.yml`), CircleCI (`.circleci/config.yml`), Jenkins (`Jenkinsfile`), Bitbucket Pipelines, Semaphore (`.semaphore/*.yml`), AppVeyor, Cirrus CI (`.cirrus.yml`), Codefresh, Travis, Woodpecker/Drone और Cloud Build। CI-02 और CI-03 हर प्रदाता की केवल command कुंजियाँ पढ़ते हैं, इसलिए इनमें से किसी पर चलने वाले repo को GitHub Actions जितने ही CI अंक मिलते हैं।
 GitHub Actions workflow (या GitLab/CircleCI/Jenkins equivalent), जिसमें
 `cloudbuild/` के अंतर्गत Google Cloud Build configuration या root का `cloudbuild.yaml` भी शामिल है।
 Gitea Actions (`.gitea/workflows/`), Travis CI, Woodpecker और Drone की files (`.travis.yml`, `.woodpecker/*.yaml`, `.woodpecker.yaml`, `.drone.yml`) भी count होती हैं।

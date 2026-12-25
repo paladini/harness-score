@@ -86,6 +86,7 @@ harness-score --gate effective --min-level 2   # gate on effective score
 harness-score [path]              # human report (default: current directory)
 harness-score --json              # full report as JSON
 harness-score --md report.md      # markdown report (use "-" for stdout)
+harness-score --sarif harness.sarif   # SARIF 2.1.0 for Code Scanning; findings sit on AGENTS.md (or CLAUDE.md, README.md…) line 1
 harness-score --badge badge.svg   # SVG pill: harness + detected level (L0–L4)
 harness-score --min-level 3       # exit 1 if below L3 — the CI gate (uses gate mode)
 harness-score --diff base.json    # compare maturity against a previous --json report
@@ -735,6 +736,8 @@ prettier/biome/oxfmt、black/ruff-format、gofmt/rustfmt/dotnet format、rubocop
 
 #### CI-01 · CI pipeline configured — 4 pts {#ci-01}
 Buildkite 的 YAML 流水线也会在任意深度被检测：`buildkite.yml`、`.buildkite/pipeline.yml` 或 `buildkite/pipeline.yml`（也包括 `.yaml` 变体）。
+
+以下也会在任意深度被检测：GitLab CI（`.gitlab-ci.yml` 以及 `.gitlab-ci/` 下的 `include:` 文件）、Azure Pipelines（`azure-pipelines.yml`）、CircleCI（`.circleci/config.yml`）、Jenkins（`Jenkinsfile`）、Bitbucket Pipelines、Semaphore、AppVeyor、Cirrus CI、Codefresh、Travis、Woodpecker/Drone 与 Cloud Build。CI-02 和 CI-03 只读取各平台的命令键，因此使用其中任何一个的仓库与使用 GitHub Actions 的仓库获得相同的 CI 分数。
 GitHub Actions workflow（或 GitLab/CircleCI/Jenkins 等价物），也包括
 `cloudbuild/` 下的 Google Cloud Build 配置或根目录的 `cloudbuild.yaml`。
 Gitea Actions（`.gitea/workflows/`）、Travis CI、Woodpecker 和 Drone 的文件（`.travis.yml`, `.woodpecker/*.yaml`, `.woodpecker.yaml`、`.drone.yml`）同样计入。

@@ -144,8 +144,9 @@ hooks or subagents scored yet), so see the
 | **0** | LLM calls, network requests or sign-ups |
 
 Every release runs on a public corpus of open-source projects pinned to exact
-commits, and a sample was checked against a blind human review. All reports are
-public, so you can see how projects like yours score:
+commits. All reports are public, so you can see how projects like yours score.
+Independent human validation of the maturity levels is still open (see the
+[methodology](https://github.com/paladini/harness-maturity-analysis/blob/main/METHODOLOGY.md#limitations)):
 **[browse the showcase](https://paladini.io/harness-maturity-showcase/)** ·
 **[read the analysis](https://github.com/paladini/harness-maturity-analysis)**.
 

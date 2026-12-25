@@ -102,6 +102,7 @@ self-hosted runners with a populated user harness.
 harness-score [path]              # human report (default: current directory)
 harness-score --json              # full report as JSON
 harness-score --md report.md      # markdown report (use "-" for stdout)
+harness-score --sarif harness.sarif   # SARIF 2.1.0 for Code Scanning; findings sit on AGENTS.md (or CLAUDE.md, README.md…) line 1
 harness-score --badge badge.svg   # SVG pill: harness + detected level (L0–L4)
 harness-score --min-level 3       # exit 1 if below L3 — the CI gate (uses gate mode)
 harness-score --diff base.json    # compare maturity against a previous --json report
@@ -827,6 +828,8 @@ At least one actual test file in the tree.
 
 #### CI-01 · CI pipeline configured — 4 pts {#ci-01}
 Buildkite pipelines are also detected at any depth using `buildkite.yml`, `.buildkite/pipeline.yml`, or `buildkite/pipeline.yml` (including `.yaml` variants).
+
+Also detected at any depth: GitLab CI (`.gitlab-ci.yml` plus `include:` files under `.gitlab-ci/`), Azure Pipelines (`azure-pipelines.yml`), CircleCI (`.circleci/config.yml`), Jenkins (`Jenkinsfile`), Bitbucket Pipelines, Semaphore (`.semaphore/*.yml`), AppVeyor (`appveyor.yml`, `.appveyor.yml`), Cirrus CI (`.cirrus.yml`), Codefresh (`codefresh.yml`), Travis, Woodpecker/Drone and Cloud Build. CI-02 and CI-03 read only each provider's command keys, so a repo on any of them earns the same CI points as one on GitHub Actions. Only layouts confirmed in vendor documentation are matched.
 GitHub Actions or Forgejo Actions workflow (or GitLab/CircleCI/Jenkins
 equivalent), including a Google Cloud Build configuration under `cloudbuild/`
 or a root `cloudbuild.yaml`. Gitea Actions (`.gitea/workflows/`), Travis CI, Woodpecker

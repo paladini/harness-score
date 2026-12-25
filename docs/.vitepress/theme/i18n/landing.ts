@@ -157,7 +157,7 @@ export const LANDING: Record<LocaleId, LandingCopy> = {
     proof: {
       eyebrow: 'Tested in the open',
       title: 'Tested on thousands of real repositories',
-      lede: 'Every release is run on a public corpus of open-source projects pinned to exact commits, and a sample was checked against a blind human review. All reports are public, so you can see how projects like yours score.',
+      lede: 'Every release is run on a public corpus of open-source projects pinned to exact commits. All reports are public, so you can see how projects like yours score. Independent human validation of the levels is still open.',
       stats: [
         { value: '5,900+', label: 'public repositories scored' },
         { value: '14', label: 'AI coding tools recognized' },
@@ -326,7 +326,7 @@ export const LANDING: Record<LocaleId, LandingCopy> = {
     proof: {
       eyebrow: 'Testado em público',
       title: 'Validado em milhares de repositórios reais',
-      lede: 'Cada versão roda num corpus público de projetos open-source fixados em commits exatos, e uma amostra foi conferida por uma revisão humana às cegas. Todos os relatórios são públicos: veja como projetos parecidos com o seu pontuam.',
+      lede: 'Cada versão roda num corpus público de projetos open-source fixados em commits exatos. Todos os relatórios são públicos: veja como projetos parecidos com o seu pontuam. A validação humana independente dos níveis ainda está em aberto.',
       stats: [
         { value: '5.900+', label: 'repositórios públicos avaliados' },
         { value: '14', label: 'ferramentas de IA reconhecidas' },
@@ -495,7 +495,7 @@ export const LANDING: Record<LocaleId, LandingCopy> = {
     proof: {
       eyebrow: 'Probado en abierto',
       title: 'Validado en miles de repositorios reales',
-      lede: 'Cada versión se ejecuta sobre un corpus público de proyectos open source fijados en commits exactos, y una muestra se contrastó con una revisión humana a ciegas. Todos los informes son públicos: mira cómo puntúan proyectos como el tuyo.',
+      lede: 'Cada versión se ejecuta sobre un corpus público de proyectos open source fijados en commits exactos. Todos los informes son públicos: mira cómo puntúan proyectos como el tuyo. La validación humana independiente de los niveles sigue abierta.',
       stats: [
         { value: '5.900+', label: 'repositorios públicos evaluados' },
         { value: '14', label: 'herramientas de IA reconocidas' },
@@ -664,7 +664,7 @@ export const LANDING: Record<LocaleId, LandingCopy> = {
     proof: {
       eyebrow: '公开验证',
       title: '在数千个真实仓库上检验',
-      lede: '每个版本都会在固定到具体 commit 的公开开源项目语料上运行，并抽样与盲评人工审查进行了对照。所有报告公开可查，你可以看到与你相似的项目得分如何。',
+      lede: '每个版本都会在固定到具体 commit 的公开开源项目语料上运行。所有报告公开可查，你可以看到与你相似的项目得分如何。独立的人工验证目前仍未完成。',
       stats: [
         { value: '5,900+', label: '个公开仓库已评分' },
         { value: '14', label: '种 AI 编码工具可识别' },
@@ -833,7 +833,7 @@ export const LANDING: Record<LocaleId, LandingCopy> = {
     proof: {
       eyebrow: 'खुले में परखा गया',
       title: 'हज़ारों असली रिपॉज़िटरी पर जाँचा गया',
-      lede: 'हर रिलीज़ खास commits पर पिन किए गए ओपन-सोर्स प्रोजेक्ट्स के एक सार्वजनिक कॉर्पस पर चलती है, और एक नमूने को ब्लाइंड मानवीय समीक्षा से मिलाया गया। सभी रिपोर्ट सार्वजनिक हैं: देखें कि आप जैसे प्रोजेक्ट कैसा स्कोर करते हैं।',
+      lede: 'हर रिलीज़ खास commits पर पिन किए गए ओपन-सोर्स प्रोजेक्ट्स के एक सार्वजनिक कॉर्पस पर चलती है। सभी रिपोर्ट सार्वजनिक हैं: देखें कि आप जैसे प्रोजेक्ट कैसा स्कोर करते हैं। स्तरों का स्वतंत्र मानवीय सत्यापन अभी खुला है।',
       stats: [
         { value: '5,900+', label: 'सार्वजनिक रिपॉज़िटरी स्कोर की गईं' },
         { value: '14', label: 'AI कोडिंग टूल पहचाने जाते हैं' },
