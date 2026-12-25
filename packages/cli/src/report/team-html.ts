@@ -1,6 +1,7 @@
 import { toolDisplayName } from '../harness/registry.js';
 import type { TeamReport } from '../team.js';
 import type { TeamDiff } from '../team-diff.js';
+import { renderPackagesHtml } from './packages-html.js';
 
 /** One saved run, for the trend chart. */
 export interface TrendPoint {
@@ -172,6 +173,7 @@ export function renderTeamHtml(
     out.push(
       `<tr><td>${esc(r.name)}</td><td>${level}</td><td>${r.score.earned}/${r.score.max} (${r.score.percent}%)</td><td>${tools}</td></tr>`,
     );
+    if (r.packages) out.push(renderPackagesHtml(r));
   }
   out.push('</table>');
   out.push(
