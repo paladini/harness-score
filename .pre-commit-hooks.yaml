@@ -2,7 +2,7 @@
 #
 #   repos:
 #     - repo: https://github.com/paladini/harness-score
-#       rev: v1.22.0            # pin a release tag
+#       rev: v1.22.1            # pin a release tag
 #       hooks:
 #         - id: harness-score   # advisory: prints the level, never blocks
 #         # - id: harness-score-gate   # blocks the commit below L2
@@ -12,7 +12,7 @@
 - id: harness-score
   name: harness-score (report)
   description: Print the AI-harness maturity level of this repository (never fails).
-  entry: npx --yes harness-score@1.22.0
+  entry: npx --yes harness-score@1.22.1
   language: system
   pass_filenames: false
   always_run: true
@@ -21,7 +21,7 @@
 - id: harness-score-gate
   name: harness-score (gate, min level 2)
   description: Fail when the AI-harness maturity level drops below L2. Override with `args`.
-  entry: npx --yes harness-score@1.22.0 --quiet --min-level 2
+  entry: npx --yes harness-score@1.22.1 --quiet --min-level 2
   language: system
   pass_filenames: false
   always_run: true
