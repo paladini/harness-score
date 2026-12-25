@@ -3,7 +3,10 @@ import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 
 const here = (p) => fileURLToPath(new URL(p, import.meta.url));
-const out = process.argv[2] ?? here('../../../docs/public/try/harness-score-web.js');
+const args = process.argv.slice(2);
+// --node builds the same engine for Node (used by `--org`); without it, the browser bundle for /try/.
+const node = args.includes('--node');
+const out = args.find((a) => !a.startsWith('--')) ?? here('../../../docs/public/try/harness-score-web.js');
 
 const shims = {
   'node:fs': here('./vfs.ts'),
@@ -19,11 +22,11 @@ await build({
   outfile: out,
   bundle: true,
   format: 'esm',
-  platform: 'browser',
+  platform: node ? 'node' : 'browser',
   target: 'es2022',
   minify: true,
   legalComments: 'none',
-  inject: [here('./process-shim.ts')],
+  inject: node ? [] : [here('./process-shim.ts')],
   plugins: [
     {
       name: 'node-shims',

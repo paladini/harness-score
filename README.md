@@ -25,6 +25,7 @@
 ```bash
 npx harness-score                 # one repository
 npx harness-score --repos ~/work  # every repository in a folder
+npx harness-score --org acme      # every repository of a GitHub organization, no cloning (opt-in network use)
 npx harness-score init            # preview the AGENTS.md and settings it would write for you
 ```
 

@@ -1,0 +1,74 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://paladini.github.io/harness-score/schemas/v1/org-report.schema.json",
+  "title": "harness-score organization report",
+  "description": "Output of `harness-score --org <name> --json` without a baseline: the team report of the scored repositories plus what the run covered. With a baseline, team mode prints a team-diff instead.",
+  "type": "object",
+  "properties": {
+    "schemaVersion": {
+      "const": 1,
+      "description": "Version of the JSON contract. Changes only on a breaking change."
+    },
+    "kind": {
+      "const": "org-report"
+    },
+    "org": {
+      "type": "string",
+      "description": "The GitHub organization or user that was scanned."
+    },
+    "scanComplete": {
+      "type": "boolean",
+      "description": "True when every repository selected for scanning is in `team`. False when some could not be scored or a rate limit stopped the run; the team averages then cover only the repositories present."
+    },
+    "coverage": {
+      "type": "object",
+      "properties": {
+        "selected": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Repositories selected for scanning after the archived, fork and disabled filters."
+        },
+        "scanned": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Repositories that are in `team`."
+        },
+        "notScanned": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "owner/repo of repositories not reached because a rate limit stopped the run."
+        },
+        "failed": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "repo": { "type": "string" },
+              "message": { "type": "string", "description": "Human text; do not parse it." }
+            },
+            "required": ["repo", "message"]
+          }
+        },
+        "skipped": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "repo": { "type": "string" },
+              "reason": {
+                "type": "string",
+                "description": "Open set. Today: archived, fork, disabled, empty."
+              }
+            },
+            "required": ["repo", "reason"]
+          }
+        }
+      },
+      "required": ["selected", "scanned", "notScanned", "failed", "skipped"]
+    },
+    "team": {
+      "$ref": "team-report.schema.json"
+    }
+  },
+  "required": ["schemaVersion", "kind", "org", "scanComplete", "coverage", "team"]
+}

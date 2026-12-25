@@ -170,6 +170,59 @@ puedes enviarla por correo, adjuntarla a un ticket o abrirla sin conexión.
 harness-score --repos ~/work --teams equipos.json --history ./harness-history --html informe.html
 ```
 
+### Escanear una organización completa de GitHub {#org-mode}
+
+::: warning Disponible desde la 2.0.0
+`--org`, `--include-archived`, `--include-forks`, `--org-cache` y `--org-concurrency` llegan en la 2.0.0.
+:::
+
+`harness-score --org acme` puntúa todos los repositorios de una organización (o
+usuario) de GitHub sin clonar nada e imprime el mismo informe de equipo que
+`--repos`: distribución de niveles, puntuación media y las correcciones de mayor
+alcance. `--json`, `--md`, `--html`, `--teams`, `--history`, `--diff` y
+`--min-level` funcionan, y las puntuaciones coinciden con un escaneo local del mismo commit.
+
+```bash
+export GITHUB_TOKEN=...                       # o: gh auth login
+harness-score --org acme                      # repositorios públicos y privados que el token ve
+harness-score --org acme --html informe.html --history ./harness-history
+harness-score --org acme --org-cache ./.org-cache   # reanudable: una ejecución interrumpida continúa donde quedó
+```
+
+**Este es el único lugar donde el escáner usa la red**, y solo cuando pasas
+`--org`; cualquier otra ejecución sigue sin conexión y el código de red ni siquiera se carga.
+El token se envía únicamente a `api.github.com` y `raw.githubusercontent.com`, y
+el escáner lee la lista de repositorios, cada árbol de archivos y solo los
+archivos que las comprobaciones necesitan. El token sale de `GITHUB_TOKEN`,
+`GH_TOKEN` o de un `gh auth login` existente; nunca se acepta como argumento, se
+imprime ni se guarda. Sin token solo hay acceso a repositorios públicos, con el límite de 60 solicitudes por hora de GitHub.
+
+- **Qué repositorios.** Los archivados y los forks se omiten; usa
+  `--include-archived` o `--include-forks` para puntuarlos. Los repositorios vacíos también se omiten.
+- **Límites de tasa.** Las esperas cortas se hacen solas. Cuando GitHub pide una
+  espera larga, la ejecución se detiene, lista lo que no se escaneó y sale con
+  código 2; con `--org-cache <dir>` (un JSON por repositorio, indexado por commit),
+  repetir el mismo comando continúa desde ahí. Los commits sin cambios salen de la caché.
+- **Organizaciones grandes.** `--org-concurrency <n>` (por defecto 4, máximo 16)
+  fija cuántos repositorios se puntúan en paralelo. Un repositorio demasiado
+  grande para que GitHub lo liste de una vez, o que exija leer más de 1.500
+  archivos, se informa como no escaneado (púntualo en local) y la ejecución sale con código 2.
+- **Límites.** `--config`, `--scope`, `--references` y `--conflicts` leen archivos
+  locales y no están disponibles con `--org`; se respeta el `.harness-score.json`
+  de cada repositorio y nunca se leen archivos de harness a nivel de usuario.
+- **Una ejecución parcial lo dice.** Si falta algún repositorio seleccionado, `--org --json`
+  imprime un documento `org-report` con `scanComplete` y `coverage` (con `scanComplete`, `failed`, `notScanned` y los
+  repositorios omitidos con su motivo) y los informes de terminal, Markdown y HTML
+  empiezan con "INCOMPLETE: N of M repositories", para que un informe parcial no pase por completo.
+- **La caché guarda datos privados.** `--org-cache` almacena el informe de cada
+  repositorio (rutas y líneas de evidencia, también de repositorios privados) en
+  archivos solo del propietario, nunca el token. Mantenla fuera de cualquier
+  repositorio que subas. Una entrada solo se reutiliza para el mismo commit, la
+  misma versión del escáner y las mismas opciones. Sin caché, cada repositorio
+  cuesta de dos a tres solicitudes (60 por hora sin token). Borra la carpeta (`rm -r <dir>`) cuando ya no la necesites.
+- **Configuración por repositorio.** Se respeta el `.harness-score.json` de cada
+  repositorio (incluido `reportOnly`), como en un escaneo local.
+
 ### Seguir puntuación en el tiempo {#diff-mode}
 
 `--diff <file>` compara el scan actual contra reporte baseline guardado de

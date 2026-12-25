@@ -17,6 +17,7 @@ Every document starts with `schemaVersion` and `kind`. `kind` tells you which do
 | `harness-score <path> --json` | `report` | [report](https://paladini.github.io/harness-score/schemas/v1/report.schema.json) |
 | `harness-score <path> --json --diff <baseline>` | `report-diff` | [report-diff](https://paladini.github.io/harness-score/schemas/v1/report-diff.schema.json) |
 | `harness-score --repos <dir> --json` (or several paths) | `team` | [team-report](https://paladini.github.io/harness-score/schemas/v1/team-report.schema.json) |
+| `harness-score --org <name> --json` (2.0.0) | `org-report` | [org-report](https://paladini.github.io/harness-score/schemas/v1/org-report.schema.json) |
 | team mode with `--diff <baseline>`, or `--history` when it finds an earlier snapshot | `team-diff` | [team-diff](https://paladini.github.io/harness-score/schemas/v1/team-diff.schema.json) |
 | a file written by `--history <dir>` | `team` plus `recordedAt` | [team-snapshot](https://paladini.github.io/harness-score/schemas/v1/team-snapshot.schema.json) |
 | `harness-score init --json` | `init` | [init-result](https://paladini.github.io/harness-score/schemas/v1/init-result.schema.json) |

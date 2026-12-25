@@ -18,7 +18,7 @@ import {
 import { computeDiff } from './diff.js';
 import { runExplain } from './explain/index.js';
 import { applyInit, planInit, renderInit } from './init/run.js';
-import { initDocument, reportDiffDocument, teamDiffDocument } from './json-documents.js';
+import { initDocument, orgReportDocument, reportDiffDocument, teamDiffDocument } from './json-documents.js';
 import { isIsoDate } from './policy.js';
 import { harnessAnchor } from './report/anchor.js';
 import { renderBadge, renderBadgeSnippet } from './report/badge.js';
@@ -39,7 +39,7 @@ import { renderTeamHtml } from './report/team-html.js';
 import { renderTerminal } from './report/terminal.js';
 import { newerSchemaMessage, newerSchemaVersion } from './schema-version.js';
 import { buildReport, TOOL_VERSION } from './score.js';
-import { buildTeamReport, discoverRepositories, type TeamReport } from './team.js';
+import { buildTeamReport, discoverRepositories, type TeamCoverage, type TeamReport } from './team.js';
 import { computeTeamDiff, looksLikeTeamReport, type TeamDiff } from './team-diff.js';
 import { groupTeamReport, readTeamsFile } from './team-groups.js';
 import { earlierSnapshots, loadSnapshots, saveSnapshot } from './team-history.js';
@@ -67,6 +67,8 @@ Usage:
   harness-score [path] [options]
   harness-score <path> <path> [...] [options]   Team mode: scan several repositories
   harness-score --repos <dir> [options]         Team mode: scan every Git repository in <dir>
+  harness-score --org <name> [options]          Team mode: scan every repository of a GitHub organization
+                                                (the one option that uses the network; no cloning)
 
 Init (generate missing harness files from facts read in the repo):
   harness-score init [path] [--write] [--force] [--json]
@@ -111,6 +113,12 @@ Options:
   --as-of <date>       Judge waiver expiry against YYYY-MM-DD instead of today (UTC)
   --scope <scopes>     Include global harness scopes: user, system (comma-separated)
   --gate <mode>        Score used for --min-level: maturity (repo-only, default) or effective
+  --org <name>         Team mode over a GitHub organization (or user) without cloning. Opt-in network
+                       use, the only one: reads the repository list, file trees and the files the
+                       checks need from GitHub. Token from GITHUB_TOKEN, GH_TOKEN or \`gh auth login\`
+                       (never an argument). Archived repositories and forks are skipped unless
+                       --include-archived / --include-forks. --org-cache <dir> saves each result
+                       so a stopped run resumes; --org-concurrency <n> sets parallel repositories (default 4)
   --repos <dir>        Team mode: scan each Git repository directly inside <dir> and print one
                        summary (levels, average score, fixes that help the most repositories).
                        Repeatable; combines with paths. --json and --md print the team report;
@@ -143,7 +151,7 @@ Configuration file (optional): .harness-score.json in the scan root.
 See the guide: https://paladini.github.io/harness-score/guide/measure-and-improve
 
 The scan is 100% deterministic: filesystem reads and parsing only.
-No LLM calls, no network, no telemetry.
+No LLM calls, no telemetry, no network (except when you pass --org).
 
 Guide: https://paladini.github.io/harness-score/
 `;
@@ -175,6 +183,11 @@ interface Args {
   history: string | null;
   teams: string | null;
   html: string | null;
+  org: string | null;
+  includeArchived: boolean;
+  includeForks: boolean;
+  orgCache: string | null;
+  orgConcurrency: number;
   verify: boolean;
   verifyStrict: boolean;
   yes: boolean;
@@ -222,6 +235,11 @@ function parseArgs(argv: string[]): Args {
     history: null,
     teams: null,
     html: null,
+    org: null,
+    includeArchived: false,
+    includeForks: false,
+    orgCache: null,
+    orgConcurrency: 4,
     verify: false,
     verifyStrict: false,
     yes: false,
@@ -311,6 +329,32 @@ function parseArgs(argv: string[]): Args {
       case '--badge-snippet':
         args.badgeSnippet = true;
         break;
+      case '--org': {
+        const value = argv[++i];
+        if (!value) return fail('--org requires a GitHub organization or user name');
+        args.org = value;
+        break;
+      }
+      case '--include-archived':
+        args.includeArchived = true;
+        break;
+      case '--include-forks':
+        args.includeForks = true;
+        break;
+      case '--org-cache': {
+        const value = argv[++i];
+        if (!value) return fail('--org-cache requires a directory');
+        args.orgCache = value;
+        break;
+      }
+      case '--org-concurrency': {
+        const value = Number(argv[++i]);
+        if (!Number.isInteger(value) || value < 1 || value > 16) {
+          return fail('--org-concurrency must be an integer from 1 to 16');
+        }
+        args.orgConcurrency = value;
+        break;
+      }
       case '--repos': {
         const value = argv[++i];
         if (!value) return fail('--repos requires a directory');
@@ -393,6 +437,28 @@ function parseArgs(argv: string[]): Args {
     }
   }
   if (args.roots.length > 0) args.root = args.roots[args.roots.length - 1]!;
+  if (args.org !== null) {
+    if (args.roots.length > 0 || args.repoDirs.length > 0)
+      fail('--org cannot be combined with paths or --repos');
+    for (const [flag, used] of [
+      ['--config', args.configPath !== null],
+      ['--scope', args.scopeFlags !== null],
+      ['--references', args.references],
+      ['--conflicts', args.conflicts],
+      ['--policy', args.policyPath !== null],
+      ['--as-of', args.asOf !== null],
+      ['--sarif', args.sarif !== null],
+      ['--junit', args.junit !== null],
+      ['--codequality', args.codequality !== null],
+    ] as const) {
+      if (used)
+        fail(
+          `${flag} is not supported with --org (it reads local files or needs a checkout to anchor findings)`,
+        );
+    }
+  } else if (args.includeArchived || args.includeForks || args.orgCache !== null) {
+    fail('--include-archived, --include-forks and --org-cache need --org');
+  }
   return args;
 }
 
@@ -446,7 +512,11 @@ function todayUtc(): string {
 }
 
 /** Run team mode and return its exit code; the caller sets process.exitCode so piped output is flushed. */
-function runTeam(args: Args): number {
+function runTeam(
+  args: Args,
+  remote: Array<{ path: string; report: Report }> = [],
+  coverage: TeamCoverage | null = null,
+): number {
   if (args.verify || args.verifyStrict) {
     fail('--verify runs one repository you trust; it cannot be combined with team mode');
   }
@@ -461,7 +531,7 @@ function runTeam(args: Args): number {
     paths.push(...found);
   }
   const seen = new Set<string>();
-  const entries: Array<{ path: string; report: Report }> = [];
+  const entries: Array<{ path: string; report: Report }> = [...remote];
   for (const repoPath of paths) {
     const abs = path.resolve(repoPath);
     if (seen.has(abs)) continue;
@@ -553,7 +623,7 @@ function runTeam(args: Args): number {
     fail('--html - (stdout) is only available for a single repository; give the team report a file name');
   if (args.html !== null) {
     const trend = args.history !== null ? loadSnapshots(args.history) : [];
-    fs.writeFileSync(args.html, renderTeamHtml(team, teamDiff, trend), 'utf8');
+    fs.writeFileSync(args.html, renderTeamHtml(team, teamDiff, trend, coverage), 'utf8');
     if (!args.quiet) process.stderr.write(`HTML report written to ${args.html}\n`);
   }
   const stdoutOutputs = [
@@ -569,10 +639,14 @@ function runTeam(args: Args): number {
     );
   }
   if (args.json) {
-    const payload = teamDiff ? teamDiffDocument(team, baseline, teamDiff) : team;
+    const payload = teamDiff
+      ? teamDiffDocument(team, baseline, teamDiff)
+      : coverage
+        ? orgReportDocument(team, coverage)
+        : team;
     process.stdout.write(`${JSON.stringify(payload, null, 2)}\n`);
   } else if (!args.quiet && args.sarif !== '-' && args.junit !== '-' && args.codequality !== '-') {
-    process.stdout.write(`${renderTeamTerminal(team, teamDiff)}\n`);
+    process.stdout.write(`${renderTeamTerminal(team, teamDiff, coverage)}\n`);
   }
   const ciEntries: TeamCiEntry[] = entries.map((entry) => {
     const abs = path.resolve(entry.path);
@@ -594,7 +668,7 @@ function runTeam(args: Args): number {
   writeCi(args.codequality, () => renderTeamCodeQuality(ciEntries), 'Code Quality');
   writeCi(args.sarif, () => renderTeamSarif(ciEntries), 'SARIF');
   if (args.md !== null) {
-    const markdown = renderTeamMarkdown(team, teamDiff);
+    const markdown = renderTeamMarkdown(team, teamDiff, coverage);
     if (args.md === '-') process.stdout.write(markdown);
     else {
       fs.writeFileSync(args.md, markdown, 'utf8');
@@ -880,7 +954,41 @@ if (rawArgv[0] === 'init') {
   process.exitCode = runExplain(rawArgv, stdio, true);
 } else {
   const args = parseArgs(rawArgv);
-  if (args.repoDirs.length > 0 || args.roots.length > 1) {
+  if (args.org !== null) {
+    // Loaded only for --org: every other run stays free of network code.
+    const { OrgError, scanOrganization } = await import('./org/index.js');
+    let scanned: Awaited<ReturnType<typeof scanOrganization>>;
+    try {
+      scanned = await scanOrganization({
+        org: args.org,
+        includeArchived: args.includeArchived,
+        includeForks: args.includeForks,
+        cacheDir: args.orgCache,
+        concurrency: args.orgConcurrency,
+        config: { gate: args.gate, enforceMinLevel: args.enforceMinLevel },
+        onProgress: (message) => {
+          if (!args.quiet) process.stderr.write(`harness-score: ${message}\n`);
+        },
+      });
+    } catch (error) {
+      if (error instanceof OrgError) fail(`--org: ${error.message}`);
+      throw error;
+    }
+    for (const failure of scanned.failed) {
+      process.stderr.write(`harness-score: ${failure.repo}: not scanned: ${failure.message}\n`);
+    }
+    if (scanned.entries.length === 0) fail(`--org: no repository of ${args.org} could be scored`);
+    const code = runTeam(args, scanned.entries, {
+      source: args.org,
+      selected: scanned.selected,
+      scanned: scanned.entries.length,
+      scanComplete: !scanned.incomplete,
+      notScanned: scanned.notScanned,
+      failed: scanned.failed,
+      skipped: scanned.skipped,
+    });
+    process.exitCode = scanned.incomplete ? 2 : code;
+  } else if (args.repoDirs.length > 0 || args.roots.length > 1) {
     process.exitCode = runTeam(args);
   } else {
     runSingle(args);

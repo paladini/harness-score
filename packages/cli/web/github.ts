@@ -4,7 +4,7 @@
  * calls) and file bodies from raw.githubusercontent.com, which is not subject
  * to the REST API rate limit.
  */
-import { resolveScanConfig } from '../src/config.js';
+import { type CliConfigOverrides, resolveScanConfig } from '../src/config.js';
 import { buildReport } from '../src/score.js';
 import type { Report } from '../src/types.js';
 import {
@@ -50,6 +50,8 @@ export interface WebScanOptions {
   /** Test seam: where file bodies come from. */
   rawBase?: string;
   apiBase?: string;
+  /** Gate and enforcement overrides, the same ones the CLI applies (`--gate`, `--enforce-min-level`). */
+  config?: Pick<CliConfigOverrides, 'gate' | 'enforceMinLevel'>;
 }
 
 export interface WebScanResult {
@@ -219,7 +221,7 @@ export async function scanGithubRepo(spec: RepoSpec, options: WebScanOptions = {
   for (let round = 1; round <= MAX_ROUNDS; round++) {
     requested.clear();
     progress(round === 1 ? 'Scanning…' : `Reading ${filesFetched} files…`);
-    const config = resolveScanConfig(ROOT);
+    const config = resolveScanConfig(ROOT, options.config ?? {});
     report = buildReport(ROOT, config);
     const missing = [...requested].filter((p) => !hasBody(p));
     const need = missing.slice(0, BATCH);

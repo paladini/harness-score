@@ -73,6 +73,28 @@ export interface TeamCheckSummary {
   docsUrl: string;
 }
 
+/** What an `--org` run covered. `scanComplete` is false when any selected repository is missing from the report. */
+export interface TeamCoverage {
+  /** The organization or user that was scanned. */
+  source: string;
+  /** Repositories selected for scanning after the archived/fork filters. */
+  selected: number;
+  scanned: number;
+  scanComplete: boolean;
+  notScanned: string[];
+  failed: Array<{ repo: string; message: string }>;
+  skipped: Array<{ repo: string; reason: string }>;
+}
+
+/** One line describing partial coverage, or null when there is nothing to warn about. */
+export function coverageWarning(c: TeamCoverage | null | undefined): string | null {
+  if (!c || c.scanComplete) return null;
+  const parts: string[] = [];
+  if (c.failed.length > 0) parts.push(`${c.failed.length} could not be scored`);
+  if (c.notScanned.length > 0) parts.push(`${c.notScanned.length} not reached (rate limit)`);
+  return `INCOMPLETE: ${c.scanned} of ${c.selected} repositories in ${c.source} are in this report (${parts.join(', ')}); averages cover only those.`;
+}
+
 /** Aggregate report for many repositories. */
 export interface TeamReport {
   /** Version of the JSON contract this document follows; see docs/guide/json-contract.md. */

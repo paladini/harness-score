@@ -22,7 +22,7 @@
     "LICENSE"
   ],
   "scripts": {
-    "build": "tsup",
+    "build": "tsup && node web/build.mjs dist/org-engine.js --node",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "typecheck:consumer": "tsc -p test/types/tsconfig.json",
     "check:types": "attw --pack . --profile esm-only",
