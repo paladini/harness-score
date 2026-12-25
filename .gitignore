@@ -4,6 +4,7 @@ node_modules/
 # Build output
 dist/
 docs/.vitepress/dist/
+docs/public/schemas/
 docs/.vitepress/cache/
 *.tsbuildinfo
 
