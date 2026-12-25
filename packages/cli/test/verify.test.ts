@@ -181,7 +181,7 @@ describe('--verify results', () => {
     const test = report.results.find((r) => r.id === 'cmd:test')!;
     const lint = report.results.find((r) => r.id === 'cmd:lint')!;
     expect(test.status).toBe('fail');
-    expect(test.outputTail).toContain('boom');
+    expect(report.experimental.outputTail['cmd:test']).toContain('boom');
     expect(lint.status).toBe('pass');
     expect(report.summary).toMatchObject({ total: 2, pass: 1, fail: 1 });
   });

@@ -55,7 +55,8 @@ export function renderVerifySection(report: VerifyReport): string[] {
   ];
   for (const r of report.results) {
     lines.push(`   ${MARK[r.status]} ${label(report.plan, r)}`, `       ${safeText(r.summary, 240)}`);
-    if (r.outputTail) for (const l of safeLines(r.outputTail)) lines.push(`       | ${l}`);
+    const tail = report.experimental.outputTail[r.id];
+    if (tail) for (const l of safeLines(tail)) lines.push(`       | ${l}`);
   }
   if (report.changedByRun.length > 0) {
     lines.push(

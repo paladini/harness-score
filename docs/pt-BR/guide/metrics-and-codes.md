@@ -210,9 +210,17 @@ são seguidos e deduplicados, enquanto um alvo fora da raiz reporta
 | `--json` | Relatório completo incluindo `scopes`, `gate`, `effective` e `verdicts` |
 | `--references` | Também verifica as referências a arquivos, diretórios, globs e âncoras escritas em `AGENTS.md`, regras, skills e specs. Informativo: nunca muda a pontuação, o nível nem o exit code. Regras: [`REFERENCE-CHECK.md`](https://github.com/paladini/harness-score/blob/main/packages/cli/REFERENCE-CHECK.md) |
 | `--conflicts` | Também compara `AGENTS.md`, `CLAUDE.md`, instruções do Copilot e regras sempre ativas, e aponta contradições: gerenciador de pacotes, indentação, versão de runtime e comandos de teste/lint/build rotulados, cada uma com arquivo e linha. Informativo: nunca muda a pontuação, o nível nem o exit code |
-| `--verify` | Opt-in: EXECUTA de verdade os comandos de teste, lint e tipos detectados e envia eventos de exemplo aos hooks do repositório, e informa se funcionam. Roda código do repositório, então use só em repositórios em que você confia. Lista todos os comandos antes e pede confirmação (`--yes` fora de um terminal interativo). Só um repositório; nunca faz parte do modo equipe, do `/try/` nem de uma varredura normal. Informativo: nunca altera a pontuação, o nível nem o código de saída |
-| `--yes` | Confirma o `--verify` sem perguntar |
-| `--verify-timeout <s>` | Segundos que cada processo do `--verify` pode rodar antes de ser interrompido (padrão 120) |
+| `--verify` | Opt-in: EXECUTA de verdade os comandos de teste, lint e tipos detectados e envia eventos de exemplo aos hooks do repositório, e informa se funcionam. Roda código do repositório, então use só em repositórios em que você confia. Lista todos os comandos antes e pede confirmação (`--yes` fora de um terminal interativo). Só um repositório; nunca faz parte do modo equipe, do `/try/` nem de uma varredura normal. Informativo: nunca altera a pontuação, o nível nem o código de saída. Disponível a partir da 1.20.0. |
+| `--yes` | Confirma o `--verify` sem perguntar. Disponível a partir da 1.20.0. |
+| `--verify-timeout <s>` | Segundos que cada processo do `--verify` pode rodar antes de ser interrompido (padrão 120). Disponível a partir da 1.20.0. |
+
+### Verificar hooks e testes (`--verify`) {#verify}
+
+Uma varredura normal só confere que comandos de teste e hooks estão *configurados*. `--verify` (disponível a partir da 1.20.0) executa tudo isso e informa se funciona: os comandos de teste, lint e tipos detectados e cada hook de comando em `.claude/settings.json`, `.codex/hooks.json` e `.cursor/hooks.json`, com um evento de exemplo inofensivo. Em um hook de bloqueio, ele também envia, como texto no evento, as chamadas arriscadas que o próprio hook menciona (`rm -rf`, `git push --force`, `.env`…) e confere se o hook as bloqueia. O harness-score nunca executa esses comandos.
+
+Ele **executa código do repositório**: use só em repositórios em que você confia. Nunca faz parte de uma varredura normal, do modo equipe nem do `/try/`, lista tudo antes e pede confirmação, e cada processo é interrompido (com seus filhos) após `--verify-timeout` segundos. Variáveis de ambiente com tokens ou credenciais não são repassadas, mas não há sandbox: arquivos do seu diretório pessoal continuam legíveis por esse código.
+
+Os resultados dependem da máquina. Aparecem na seção `verify` como achados com ids estáveis (`verify-command-failed`, `verify-gate-misses-risky-call`…), uma `severity` e um `fix` pronto para colar, e nunca alteram a pontuação, o nível nem o código de saída.
 
 ## Inputs da GitHub Action
 

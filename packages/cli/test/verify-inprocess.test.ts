@@ -202,7 +202,6 @@ describe('verify in process', () => {
       id: 'h',
       source: 's',
       event: 'PreToolUse',
-      matcher: null,
       command: 'x',
       gate: true,
       flavor: 'claude',

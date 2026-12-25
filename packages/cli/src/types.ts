@@ -1,6 +1,6 @@
 import type { ReferenceState, ResolvedReference, SourceArtifactKind } from './references/types.js';
-import type { VerifyReport } from './verify/types.js';
 import type { SCHEMA_VERSION } from './schema-version.js';
+import type { VerifyReport } from './verify/types.js';
 
 /** Stable identifiers for the six dimensions of the maturity model. */
 export type DimensionId = 'context' | 'skills' | 'hooks' | 'sensors' | 'ci' | 'hygiene';

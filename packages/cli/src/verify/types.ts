@@ -31,7 +31,8 @@ export interface VerifyHookItem {
   /** Hook configuration file, repository-relative. */
   source: string;
   event: string;
-  matcher: string | null;
+  /** Tool-name filter of the hook group; absent when the hook applies to every tool. */
+  matcher?: string;
   /** Command exactly as written in the configuration: a shell line, or the program when `args` is set. */
   command: string;
   /** Exec form: run `command` with these arguments and no shell. */
@@ -75,9 +76,6 @@ export interface VerifyResult {
   /** One-line explanation. */
   summary: string;
   exitCode: number | null;
-  durationMs: number;
-  /** Last lines of combined output of a failing command (truncated). */
-  outputTail?: string;
   /** Gate hooks only. */
   gate?: {
     /** Did the hook let a harmless event through? */
@@ -88,13 +86,35 @@ export interface VerifyResult {
   };
 }
 
+/** One problem `--verify` found, in the shape every finding in the JSON contract has. */
+export interface VerifyFinding {
+  /** Stable id, an open set: verify-command-failed, verify-gate-misses-risky-call… */
+  id: string;
+  severity: 'warn' | 'error';
+  /** Human text; do not parse it. */
+  message: string;
+  /** Paste-ready instruction, a template that is the same on every run. */
+  fix: string;
+  docsUrl: string;
+  /** Id of the plan item this is about (`cmd:test`, `hook:2`), absent for run-wide findings. */
+  target?: string;
+  /** Repository file the item comes from, when there is one. */
+  file?: string;
+}
+
 export interface VerifyReport {
   /** Always true: results depend on this machine and are not part of the score. */
   informational: true;
   timeoutSeconds: number;
   plan: VerifyPlan;
   results: VerifyResult[];
+  findings: VerifyFinding[];
   /** Files the run created, deleted or modified, compared by size and modification time. */
   changedByRun: string[];
   summary: { total: number; pass: number; fail: number; unavailable: number; timeout: number };
+  /**
+   * Values that change between identical runs. Not covered by the JSON contract.
+   * `durationMs` and `outputTail` are keyed by result id.
+   */
+  experimental: { durationMs: Record<string, number>; outputTail: Record<string, string> };
 }

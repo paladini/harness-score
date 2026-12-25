@@ -92,7 +92,7 @@ function claudeShapedHooks(
     for (const group of groups) {
       const g = record(group);
       if (!g || !Array.isArray(g.hooks)) continue;
-      const matcher = typeof g.matcher === 'string' && g.matcher !== '' ? g.matcher : null;
+      const matcher = typeof g.matcher === 'string' && g.matcher !== '' ? g.matcher : undefined;
       for (const handler of g.hooks) {
         const h = record(handler);
         if (h?.type !== 'command' || typeof h.command !== 'string' || h.command.trim() === '') continue;
@@ -106,7 +106,7 @@ function claudeShapedHooks(
           id: `hook:${counter.n}`,
           source: artifact.path,
           event,
-          matcher,
+          ...(matcher && { matcher }),
           command: h.command,
           ...(args && { args }),
           gate: CLAUDE_GATE.has(event),
@@ -140,7 +140,7 @@ function cursorHooks(
         id: `hook:${counter.n}`,
         source: artifact.path,
         event,
-        matcher: typeof h.matcher === 'string' && h.matcher !== '' ? h.matcher : null,
+        ...(typeof h.matcher === 'string' && h.matcher !== '' && { matcher: h.matcher }),
         command: h.command,
         ...(args && { args }),
         gate: CURSOR_GATE.has(event),

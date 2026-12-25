@@ -4,6 +4,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { createScanContext } from '../scan.js';
 import type { ScanContext } from '../types.js';
+import { buildFindings } from './findings.js';
 import { benignEvent, hookText, isBlocked, plainEvent, probesFor } from './gate.js';
 import type {
   GateProbeResult,
@@ -16,6 +17,9 @@ import type {
 } from './types.js';
 
 export const DEFAULT_TIMEOUT_SECONDS = 120;
+/** A result before the machine-dependent parts move to `experimental`. */
+type RawResult = VerifyResult & { durationMs: number; outputTail?: string };
+
 const OUTPUT_LIMIT = 64 * 1024;
 const TAIL_LINES = 8;
 
@@ -182,7 +186,7 @@ function execute(
   }
 }
 
-function runCommand(item: VerifyCommandItem, root: string, timeoutMs: number): VerifyResult {
+function runCommand(item: VerifyCommandItem, root: string, timeoutMs: number): RawResult {
   const r = execute(item.program, item.args, { root, shell: process.platform === 'win32', timeoutMs });
   const base = { id: item.id, kind: 'command' as const, exitCode: r.exitCode, durationMs: r.durationMs };
   switch (r.status) {
@@ -230,7 +234,7 @@ function runHookOnce(hook: VerifyHookItem, root: string, stdin: string, timeoutM
     : execute(hook.command, [], { root, shell: true, input: stdin, timeoutMs });
 }
 
-function runHook(hook: VerifyHookItem, ctx: ScanContext, root: string, timeoutMs: number): VerifyResult {
+function runHook(hook: VerifyHookItem, ctx: ScanContext, root: string, timeoutMs: number): RawResult {
   const label = `${hook.event}${hook.matcher ? ` [${hook.matcher}]` : ''}`;
   if (!hook.gate) {
     const r = runHookOnce(hook, root, plainEvent(hook, root), timeoutMs);
@@ -337,20 +341,28 @@ export function runVerify(ctx: ScanContext, plan: VerifyPlan, options: RunOption
   const timeoutMs = timeoutSeconds * 1000;
   const root = ctx.root;
   const before = snapshot(root, ctx.files);
-  const results = plan.items.map((item) =>
+  const raw = plan.items.map((item) =>
     item.kind === 'command' ? runCommand(item, root, timeoutMs) : runHook(item, ctx, root, timeoutMs),
   );
   const after = snapshot(root, createScanContext(root).files);
   const changedByRun = [...new Set([...before.keys(), ...after.keys()])]
     .filter((rel) => before.get(rel) !== after.get(rel))
     .sort();
+  const experimental: VerifyReport['experimental'] = { durationMs: {}, outputTail: {} };
+  const results: VerifyResult[] = raw.map(({ durationMs, outputTail, ...result }) => {
+    experimental.durationMs[result.id] = durationMs;
+    if (outputTail) experimental.outputTail[result.id] = outputTail;
+    return result;
+  });
   const count = (s: VerifyStatus) => results.filter((r) => r.status === s).length;
   return {
     informational: true,
     timeoutSeconds,
     plan,
     results,
+    findings: buildFindings(plan, results, changedByRun),
     changedByRun,
+    experimental,
     summary: {
       total: results.length,
       pass: count('pass'),

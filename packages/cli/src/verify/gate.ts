@@ -84,8 +84,8 @@ export function hookText(hook: VerifyHookItem, ctx: ScanContext): string {
 }
 
 /** Tool names a matcher accepts, among those the probes need. Null matcher accepts all. */
-function accepts(matcher: string | null, tool: string): boolean {
-  if (matcher === null || matcher === '*') return true;
+function accepts(matcher: string | undefined, tool: string): boolean {
+  if (matcher === undefined || matcher === '*') return true;
   try {
     return new RegExp(`^(?:${matcher})$`).test(tool);
   } catch {

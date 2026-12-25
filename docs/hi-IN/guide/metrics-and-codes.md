@@ -209,9 +209,17 @@ discovered path `unreadable-path` report करता है; जानबूझ
 | `--json` | Full report including `scopes`, `gate`, `effective`, और `verdicts` |
 | `--references` | `AGENTS.md`, rules, skills और specs में लिखे file, directory, glob और anchor references भी check करता है। Informational: score, level या exit code कभी नहीं बदलता। Rules: [`REFERENCE-CHECK.md`](https://github.com/paladini/harness-score/blob/main/packages/cli/REFERENCE-CHECK.md) |
 | `--conflicts` | `AGENTS.md`, `CLAUDE.md`, Copilot instructions और always-on rules की आपस में तुलना करके विरोधाभास बताता है: package manager, indentation, runtime version और labelled test/lint/build commands, हर एक file और line के साथ। Informational: score, level या exit code कभी नहीं बदलता |
-| `--verify` | Opt-in: पहचाने गए test, lint और type कमांड सच में चलाता है, रिपॉज़िटरी के hooks को नमूना इवेंट भेजता है और बताता है कि वे काम करते हैं या नहीं। यह रिपॉज़िटरी का कोड चलाता है, इसलिए इसे केवल भरोसेमंद रिपॉज़िटरी पर इस्तेमाल करें। चलाने से पहले सारे कमांड सूचीबद्ध करता है और पुष्टि माँगता है (इंटरैक्टिव टर्मिनल के बाहर `--yes`)। सिर्फ़ एक रिपॉज़िटरी; टीम मोड, `/try/` या सामान्य स्कैन का हिस्सा कभी नहीं। सूचनात्मक: स्कोर, स्तर या एग्ज़िट कोड कभी नहीं बदलता |
-| `--yes` | `--verify` की पुष्टि बिना पूछे कर देता है |
-| `--verify-timeout <s>` | `--verify` की हर प्रक्रिया रोके जाने से पहले कितने सेकंड चल सकती है (डिफ़ॉल्ट 120) |
+| `--verify` | Opt-in: पहचाने गए test, lint और type कमांड सच में चलाता है, रिपॉज़िटरी के hooks को नमूना इवेंट भेजता है और बताता है कि वे काम करते हैं या नहीं। यह रिपॉज़िटरी का कोड चलाता है, इसलिए इसे केवल भरोसेमंद रिपॉज़िटरी पर इस्तेमाल करें। चलाने से पहले सारे कमांड सूचीबद्ध करता है और पुष्टि माँगता है (इंटरैक्टिव टर्मिनल के बाहर `--yes`)। सिर्फ़ एक रिपॉज़िटरी; टीम मोड, `/try/` या सामान्य स्कैन का हिस्सा कभी नहीं। सूचनात्मक: स्कोर, स्तर या एग्ज़िट कोड कभी नहीं बदलता. 1.20.0 से उपलब्ध। |
+| `--yes` | `--verify` की पुष्टि बिना पूछे कर देता है. 1.20.0 से उपलब्ध। |
+| `--verify-timeout <s>` | `--verify` की हर प्रक्रिया रोके जाने से पहले कितने सेकंड चल सकती है (डिफ़ॉल्ट 120). 1.20.0 से उपलब्ध। |
+
+### hooks और tests की जाँच (`--verify`) {#verify}
+
+सामान्य स्कैन सिर्फ़ यह देखता है कि test कमांड और hooks *कॉन्फ़िगर* हैं। `--verify` (1.20.0 से उपलब्ध) उन्हें चलाकर बताता है कि वे काम करते हैं या नहीं: पहचाने गए test, lint और type कमांड, और `.claude/settings.json`, `.codex/hooks.json` और `.cursor/hooks.json` का हर कमांड hook, एक हानिरहित नमूना इवेंट के साथ। gate hook के लिए यह उन जोखिम भरे कॉल को भी, जिनका ज़िक्र hook खुद करता है (`rm -rf`, `git push --force`, `.env`…), इवेंट में सादे टेक्स्ट की तरह भेजकर जाँचता है कि hook उन्हें रोकता है। harness-score वे कमांड कभी नहीं चलाता।
+
+यह **रिपॉज़िटरी का कोड चलाता है**: इसे सिर्फ़ भरोसेमंद रिपॉज़िटरी पर इस्तेमाल करें। यह सामान्य स्कैन, टीम मोड या `/try/` का हिस्सा कभी नहीं होता, पहले सब कुछ सूचीबद्ध करके पुष्टि माँगता है, और हर प्रक्रिया (अपनी child प्रक्रियाओं सहित) `--verify-timeout` सेकंड बाद रोक दी जाती है। टोकन या क्रेडेंशियल वाले environment variables रोक लिए जाते हैं, पर कोई sandbox नहीं है: आपकी home डायरेक्टरी की फ़ाइलें उस कोड को पढ़ने योग्य रहती हैं।
+
+नतीजे मशीन पर निर्भर हैं। वे `verify` सेक्शन में स्थिर id (`verify-command-failed`, `verify-gate-misses-risky-call`…), `severity` और सीधे पेस्ट करने योग्य `fix` वाले findings के रूप में दिखते हैं, और स्कोर, स्तर या exit code को कभी नहीं बदलते।
 
 ## GitHub Action इनपुट
 

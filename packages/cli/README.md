@@ -134,6 +134,8 @@ level and the exit code are unchanged, and the JSON result is the optional
 
 ### Verify that hooks and tests really run (`--verify`)
 
+Available from 1.20.0.
+
 A scan only checks that a test script or a hook is *configured*. `--verify` runs
 them and tells you whether they work:
 
