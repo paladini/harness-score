@@ -50,7 +50,7 @@ describe('--sarif', () => {
     expect(gated.status).toBe(1);
   });
 
-  test('requires a value and is refused in team mode', () => {
+  test('requires a value and works in team mode', () => {
     expect(run(['--sarif']).status).toBe(2);
     const team = run([
       path.join(FIXTURES, 'level-1'),
@@ -59,7 +59,8 @@ describe('--sarif', () => {
       '-',
       '--quiet',
     ]);
-    expect(team.status).toBe(2);
+    expect(team.status).toBe(0);
+    expect(JSON.parse(team.stdout).runs).toHaveLength(2);
   });
 
   test('rejects two documents on stdout, and a stdout SARIF suppresses the terminal view', () => {

@@ -151,3 +151,43 @@ describe('team mode', () => {
     expect(() => buildTeamReport([])).toThrow('at least one repository');
   });
 });
+
+describe('team mode CI outputs', () => {
+  test('writes SARIF, JUnit and Code Quality for every repository', () => {
+    const out = fs.mkdtempSync(path.join(os.tmpdir(), 'hs-teamci-'));
+    const repos = ['level-1', 'level-3'].map((n) => path.join(workspace, n));
+    const r = run([
+      ...repos,
+      '--quiet',
+      '--sarif',
+      `${out}/a.sarif`,
+      '--junit',
+      `${out}/a.xml`,
+      '--codequality',
+      `${out}/a.json`,
+    ]);
+    expect(r.status).toBe(0);
+    const sarif = JSON.parse(fs.readFileSync(`${out}/a.sarif`, 'utf8'));
+    expect(sarif.runs).toHaveLength(2);
+    expect(
+      new Set(sarif.runs.map((x: { automationDetails: { id: string } }) => x.automationDetails.id)).size,
+    ).toBe(2);
+    const cq = JSON.parse(fs.readFileSync(`${out}/a.json`, 'utf8')) as { fingerprint: string }[];
+    expect(new Set(cq.map((x) => x.fingerprint)).size).toBe(cq.length);
+    const xml = fs.readFileSync(`${out}/a.xml`, 'utf8');
+    expect(xml.startsWith('<?xml')).toBe(true);
+    expect((xml.match(/<testsuites/g) ?? []).length).toBe(1);
+    fs.rmSync(out, { recursive: true, force: true });
+  });
+
+  test('refuses two stdout documents', () => {
+    const r = run([
+      path.join(workspace, 'level-1'),
+      path.join(workspace, 'level-3'),
+      '--sarif',
+      '-',
+      '--json',
+    ]);
+    expect(r.status).toBe(2);
+  });
+});

@@ -19,6 +19,7 @@ import { computeDiff } from './diff.js';
 import { runExplain } from './explain/index.js';
 import { applyInit, planInit, renderInit } from './init/run.js';
 import { initDocument, reportDiffDocument, teamDiffDocument } from './json-documents.js';
+import { harnessAnchor } from './report/anchor.js';
 import { renderBadge, renderBadgeSnippet } from './report/badge.js';
 import { renderCard } from './report/card.js';
 import { renderCodeQuality } from './report/codequality.js';
@@ -26,6 +27,12 @@ import { renderJunit } from './report/junit.js';
 import { renderMarkdown } from './report/markdown.js';
 import { renderSarif } from './report/sarif.js';
 import { renderTeamMarkdown, renderTeamTerminal } from './report/team.js';
+import {
+  renderTeamCodeQuality,
+  renderTeamJunit,
+  renderTeamSarif,
+  type TeamCiEntry,
+} from './report/team-ci.js';
 import { renderTeamHtml } from './report/team-html.js';
 import { renderTerminal } from './report/terminal.js';
 import { newerSchemaMessage, newerSchemaVersion } from './schema-version.js';
@@ -468,16 +475,43 @@ function runTeam(args: Args): number {
     fs.writeFileSync(args.html, renderTeamHtml(team, teamDiff, trend), 'utf8');
     if (!args.quiet) process.stderr.write(`HTML report written to ${args.html}\n`);
   }
+  const stdoutOutputs = [
+    args.json,
+    args.md === '-',
+    args.sarif === '-',
+    args.junit === '-',
+    args.codequality === '-',
+  ];
+  if (stdoutOutputs.filter(Boolean).length > 1) {
+    fail(
+      '--json, --md -, --sarif -, --junit - and --codequality - each write a document to stdout; choose one.',
+    );
+  }
   if (args.json) {
     const payload = teamDiff ? teamDiffDocument(team, baseline, teamDiff) : team;
     process.stdout.write(`${JSON.stringify(payload, null, 2)}\n`);
-  } else if (!args.quiet) {
+  } else if (!args.quiet && args.sarif !== '-' && args.junit !== '-' && args.codequality !== '-') {
     process.stdout.write(`${renderTeamTerminal(team, teamDiff)}\n`);
   }
-  if (args.junit !== null) return fail('--junit is not supported in team mode; run it per repository');
-  if (args.codequality !== null)
-    return fail('--codequality is not supported in team mode; run it per repository');
-  if (args.sarif !== null) return fail('--sarif is not supported in team mode; run it per repository');
+  const ciEntries: TeamCiEntry[] = entries.map((entry) => {
+    const abs = path.resolve(entry.path);
+    return {
+      label: path.relative(process.cwd(), abs).split(path.sep).join('/') || '.',
+      report: entry.report,
+      anchor: harnessAnchor(abs, process.cwd()),
+    };
+  });
+  const writeCi = (target: string | null, document: () => string, name: string) => {
+    if (target === null) return;
+    if (target === '-') process.stdout.write(document());
+    else {
+      fs.writeFileSync(target, document(), 'utf8');
+      if (!args.quiet) process.stderr.write(`${name} report written to ${target}\n`);
+    }
+  };
+  writeCi(args.junit, () => renderTeamJunit(ciEntries), 'JUnit');
+  writeCi(args.codequality, () => renderTeamCodeQuality(ciEntries), 'Code Quality');
+  writeCi(args.sarif, () => renderTeamSarif(ciEntries), 'SARIF');
   if (args.md !== null) {
     const markdown = renderTeamMarkdown(team, teamDiff);
     if (args.md === '-') process.stdout.write(markdown);
@@ -516,32 +550,7 @@ function runTeam(args: Args): number {
   return 0;
 }
 
-/**
- * File a SARIF finding is anchored on: the first existing harness entry point,
- * as a path relative to the Git root (GitHub resolves it against the
- * repository root), so a scan of a sub-folder still points at a real file.
- */
-function sarifAnchor(rootAbs: string): string {
-  let gitRoot = rootAbs;
-  for (let dir = rootAbs; ; dir = path.dirname(dir)) {
-    if (fs.existsSync(path.join(dir, '.git'))) {
-      gitRoot = dir;
-      break;
-    }
-    if (path.dirname(dir) === dir) break;
-  }
-  const candidates = [
-    'AGENTS.md',
-    'CLAUDE.md',
-    'GEMINI.md',
-    '.github/copilot-instructions.md',
-    'README.md',
-    'package.json',
-  ];
-  const found = candidates.find((file) => fs.existsSync(path.join(rootAbs, file))) ?? '.';
-  const relative = path.relative(gitRoot, path.join(rootAbs, found)).split(path.sep).join('/');
-  return relative === '' ? '.' : relative;
-}
+const sarifAnchor = (rootAbs: string): string => harnessAnchor(rootAbs);
 
 function runSingle(args: Args): void {
   const rootAbs = path.resolve(args.root);

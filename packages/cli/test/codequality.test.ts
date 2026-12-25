@@ -48,7 +48,7 @@ describe('--codequality', () => {
     expect(
       run([path.join(FIXTURES, 'level-1'), path.join(FIXTURES, 'level-2'), '--codequality', '-', '--quiet'])
         .status,
-    ).toBe(2);
+    ).toBe(0);
   });
 
   test('anchors on an existing file relative to the git root, like SARIF', () => {

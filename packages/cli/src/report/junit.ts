@@ -36,21 +36,26 @@ function esc(value: string): string {
  * Bitbucket, Buildkite, ...). One suite per dimension, one testcase per check.
  * Failed scored checks are failures; off or not-applicable checks are skipped.
  */
-export function renderJunit(report: Report): string {
-  const suites = report.dimensions.map((dim) => {
+export function junitSuites(report: Report, label = ''): string[] {
+  const prefix = label === '' ? 'harness-score' : `harness-score ${label}`;
+  return report.dimensions.map((dim) => {
     const cases = report.checks.filter((c) => c.dimension === dim.id);
     const failures = cases.filter((c) => checkIsScored(c) && !c.passed).length;
     const skipped = cases.filter((c) => !checkIsScored(c)).length;
     const body = cases
       .map((c) => {
-        const open = `    <testcase classname="${esc(`harness-score.${dim.id}`)}" name="${esc(`${c.id} ${c.title}`)}">`;
+        const open = `    <testcase classname="${esc(label === '' ? `harness-score.${dim.id}` : `harness-score.${label}.${dim.id}`)}" name="${esc(`${c.id} ${c.title}`)}">`;
         if (!checkIsScored(c)) return `${open}\n      <skipped/>\n    </testcase>`;
         if (c.passed) return `${open}\n      <system-out>${esc(c.evidence)}</system-out>\n    </testcase>`;
         return `${open}\n      <failure message="${esc(c.evidence)}" type="${esc(c.id)}">${esc(`${c.evidence}\nFix: ${c.remediation}\n${c.docsUrl}`)}</failure>\n    </testcase>`;
       })
       .join('\n');
-    return `  <testsuite name="${esc(`harness-score ${dim.title}`)}" tests="${cases.length}" failures="${failures}" errors="0" skipped="${skipped}">\n${body}\n  </testsuite>`;
+    return `  <testsuite name="${esc(`${prefix} ${dim.title}`)}" tests="${cases.length}" failures="${failures}" errors="0" skipped="${skipped}">\n${body}\n  </testsuite>`;
   });
+}
+
+export function renderJunit(report: Report): string {
+  const suites = junitSuites(report);
   const all = report.checks;
   const failures = all.filter((c) => checkIsScored(c) && !c.passed).length;
   return `<?xml version="1.0" encoding="UTF-8"?>\n<testsuites name="harness-score" tests="${all.length}" failures="${failures}" errors="0">\n${suites.join('\n')}\n</testsuites>\n`;
