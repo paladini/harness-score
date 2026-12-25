@@ -238,7 +238,7 @@ export const LANDING: Record<LocaleId, LandingCopy> = {
         },
         {
           title: 'From one repo to a company',
-          body: 'Repository, team, monorepo, organization, CI and your coding agent through MCP, with one command. 2.0 changes no existing score.',
+          body: 'Repository, team, monorepo, CI and company policy with one command. Organization scans and an MCP server for your coding agent arrive in 2.0.0. 2.0 changes no existing score.',
           href: '/guide/from-one-repo-to-a-company',
         },
       ],
@@ -412,7 +412,7 @@ export const LANDING: Record<LocaleId, LandingCopy> = {
         },
         {
           title: 'De um repo a uma empresa',
-          body: 'Repositório, time, monorepo, organização, CI e o seu agente de código via MCP, com um só comando. A 2.0 não muda nenhuma pontuação existente.',
+          body: 'Repositório, time, monorepo, CI e política da empresa com um só comando. Scan de organização e um servidor MCP para o seu agente de código chegam na 2.0.0. A 2.0 não muda nenhuma pontuação existente.',
           href: '/pt-BR/guide/from-one-repo-to-a-company',
         },
       ],
@@ -586,7 +586,7 @@ export const LANDING: Record<LocaleId, LandingCopy> = {
         },
         {
           title: 'De un repo a una empresa',
-          body: 'Repositorio, equipo, monorepo, organización, CI y tu agente de código vía MCP, con un solo comando. La 2.0 no cambia ninguna puntuación existente.',
+          body: 'Repositorio, equipo, monorepo, CI y política de empresa con un solo comando. El escaneo de organizaciones y un servidor MCP para tu agente de código llegan en la 2.0.0. La 2.0 no cambia ninguna puntuación existente.',
           href: '/es/guide/from-one-repo-to-a-company',
         },
       ],
@@ -760,7 +760,7 @@ export const LANDING: Record<LocaleId, LandingCopy> = {
         },
         {
           title: '从一个仓库到一家公司',
-          body: '仓库、团队、monorepo、组织、CI,以及通过 MCP 接入的编码智能体,一条命令搞定。2.0 不改变任何现有分数。',
+          body: '仓库、团队、monorepo、CI 和公司策略,一条命令搞定。组织扫描和面向编码智能体的 MCP 服务器将随 2.0.0 推出。2.0 不改变任何现有分数。',
           href: '/zh-CN/guide/from-one-repo-to-a-company',
         },
       ],
@@ -934,7 +934,7 @@ export const LANDING: Record<LocaleId, LandingCopy> = {
         },
         {
           title: 'एक रिपॉज़िटरी से पूरी कंपनी तक',
-          body: 'रिपॉज़िटरी, टीम, monorepo, organization, CI और MCP के ज़रिए आपका कोडिंग एजेंट, एक ही कमांड से। 2.0 किसी मौजूदा स्कोर को नहीं बदलता।',
+          body: 'रिपॉज़िटरी, टीम, monorepo, CI और कंपनी policy, एक ही कमांड से। organization स्कैन और कोडिंग एजेंट के लिए MCP सर्वर 2.0.0 में आ रहे हैं। 2.0 किसी मौजूदा स्कोर को नहीं बदलता।',
           href: '/hi-IN/guide/from-one-repo-to-a-company',
         },
       ],
