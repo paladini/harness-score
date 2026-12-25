@@ -2,7 +2,7 @@
 /**
  * Mirrors packages/cli/package.json's version into every release surface:
  * TOOL_VERSION in score.ts, jsr.json, package-lock.json, both GitHub Action
- * entrypoints, the Action README input table and .pre-commit-hooks.yaml. Run after
+ * entrypoints, the Action README input table, .pre-commit-hooks.yaml and the CI recipes. Run after
  * `npx changeset version` (which only bumps package.json + CHANGELOG.md) and
  * before committing a release.
  */
@@ -72,6 +72,25 @@ fs.writeFileSync(
     .replace(/harness-score@\d+\.\d+\.\d+/g, `harness-score@${version}`)
     .replace(/rev: v\d+\.\d+\.\d+/g, `rev: v${version}`),
 );
+
+// The CI recipes pin the scanner version they run, in every locale of the guide.
+const recipePaths = [
+  path.join(ROOT, 'docs', 'guide', 'ci-recipes.md'),
+  ...['es', 'hi-IN', 'pt-BR', 'zh-CN'].map((l) => path.join(ROOT, 'docs', l, 'guide', 'ci-recipes.md')),
+];
+for (const recipePath of recipePaths) {
+  const recipe = fs.readFileSync(recipePath, 'utf8');
+  if (!/harness-score@\d+\.\d+\.\d+/.test(recipe)) {
+    console.error(`Could not find the pinned version in ${path.relative(ROOT, recipePath)}.`);
+    process.exit(1);
+  }
+  fs.writeFileSync(
+    recipePath,
+    recipe
+      .replace(/harness-score@\d+\.\d+\.\d+/g, `harness-score@${version}`)
+      .replace(/rev: v\d+\.\d+\.\d+/g, `rev: v${version}`),
+  );
+}
 
 const actionReadme = fs.readFileSync(actionReadmePath, 'utf8');
 const actionReadmeVersionRe =

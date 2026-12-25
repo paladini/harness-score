@@ -211,6 +211,7 @@ root reports `outside-root-symlink` and is not traversed or read.
 | `--verify` | Opt-in: actually RUN the detected test, lint and type commands and send sample events to the repository's hooks, then report whether they work. It executes code from the repository, so use it only on repositories you trust. Lists every command first and needs a confirmation (`--yes` outside an interactive terminal). Single repository only; never part of team mode, `/try/` or a normal scan. Informational: never changes the score, the level or the exit code. Available from 1.20.0. |
 | `--yes` | Confirm `--verify` without asking. Available from 1.20.0. |
 | `--verify-timeout <s>` | Seconds each `--verify` process may run before it is stopped (default 120). Available from 1.20.0. |
+| `--packages` | Also score each workspace package declared by the repository (npm/yarn/pnpm workspaces, Lerna, Rush, Nx, Cargo, Go, Gradle, Maven, Bazel, uv, .NET solutions, Dart, Elixir umbrellas). Additional to the repository score, which never changes. See [Per-package scores](#per-package-scores) |
 
 ### Verifying hooks and tests (`--verify`) {#verify}
 
@@ -259,9 +260,26 @@ The Action publishes maturity outputs, badges, and reports only when maturity is
 | `references` | Optional; present only with `--references`, as the last key. Each item of `references.occurrences[]` has one of five states (`consistent`, `inconsistent`, `not-evaluable`, `not-supported`, `ambiguous`) with its rule and evidence. Never affects `level`, `score` or `checks` |
 | `conflicts` | Optional; present only with `--conflicts`. `conflicts.findings[]` lists each contradiction with its `kind` and two `sides` (`file`, `line`, `column`, `text`, `value`). Never affects `level`, `score` or `checks` |
 | `verify` | Optional; present only with `--verify`. `verify.results[]` has one entry per command or hook (`status`: `pass`, `fail`, `unavailable`, `timeout`), `verify.plan` lists what ran, `verify.changedByRun` lists files the run created or changed. Depends on the machine; never affects `level`, `score` or `checks` |
+| `packages` | Optional; present only with `--packages`. `packages.packages[]` has one entry per workspace package (`path`, `name`, `source`, `level`, `score`, `dimensions`, `checks[]` with `origin` `package` or `inherited` on passing checks, `failedChecks`). Never affects the top-level `level`, `score` or `checks` |
 
 `references.npmScripts` separately compares literal `npm run <script>` mentions in root instruction code with the root `package.json`. Clearly labeled examples and commands in code blocks without a direct instruction to run them are not evaluable. Dynamic targets, flags, arguments and shell operators are also reported as not evaluable. The report does not determine whether a command runs or which directory is intended. See the reference specification for details.
 
 `level`, `score`, dimensions, and checks remain present for diagnosis, but are provisional when their verdict is `incomplete`. Terminal and Markdown identify the unavailable snapshot. The badge always represents maturity and uses `incomplete`, never L0-L4, when maturity is incomplete. Old reports without `verdicts` are treated as complete when `truncated` is `false`, and incomplete when it is `true`.
 
 `--diff` compares **maturity** fields by default (top-level `level` / `score` / `checks`) and rejects an incomplete maturity baseline or current result. An incomplete effective snapshot does not block a maturity diff. A check moving between applicable and not applicable is its own delta (`became-applicable` / `became-not-applicable`), separate from newly passing or newly failing.
+
+## Per-package scores
+
+::: warning Available from 1.19.0
+`--packages` and the `packages` JSON section first ship in 1.19.0.
+:::
+
+In a monorepo the repository score hides which app lacks tests, context or guardrails. `--packages` adds a score for each package next to it, in the terminal, `--json`, `--md` and team reports (`--repos` shows the lowest packages of each repository).
+
+**Which packages.** Only those declared by a real workspace definition at the root: `package.json` workspaces (npm, Yarn, Turborepo), `pnpm-workspace.yaml`, `lerna.json`, `rush.json`, Nx `project.json` files, `Cargo.toml` `[workspace]` members, `go.work`, `settings.gradle(.kts)`, Maven `<modules>`, Bazel `BUILD` files in the first two levels, `[tool.uv.workspace]`, `.sln` projects, `melos.yaml` or `pubspec.yaml` workspaces and Elixir umbrella apps. Folder names alone are not enough. Each file belongs to the deepest package that contains it.
+
+**What a package inherits.** A package is scored on its own files plus what it inherits from the repository root: files directly at the root (`AGENTS.md`, `CLAUDE.md`, linter and test configuration, the root manifest) and everything under hidden root folders (`.github`, `.claude`, `.cursor`, `.husky`, ...). A package file wins over the root file with the same name. Other packages and root source folders are not inherited. Every passing check in `--json` says whether its evidence is in the `package` or `inherited` from the root, so you can see which guardrails a package relies on the root for.
+
+**Inherited credit never reads as the package's own.** Every package shows its score on its own files alone next to the combined score (`ownScore`, `ownLevel` and `inheritedPoints` in `--json`). A package with no source file of its own is marked `noOwnCode`, printed as "inherits everything" and left out of the average and the level counts (`withoutOwnCode` counts them).
+
+**What does not change.** The repository score, level, checks and exit code are the same with or without `--packages`; package scores never feed `--min-level`.
