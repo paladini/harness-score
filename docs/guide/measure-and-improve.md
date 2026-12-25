@@ -574,7 +574,8 @@ stable; the CLI links each failure to its entry here.
 
 #### CTX-01 · Agent context file present — 4 pts {#ctx-01}
 A project guide exists: root `AGENTS.md`, `AGENT.md`, `AGENTS.local.md`, `CLAUDE.md`, or `GEMINI.md`, or Claude
-Code instructions at `.claude/CLAUDE.md` or `.claude/AGENTS.md` (session-start
+Code instructions at `.claude/CLAUDE.md` or `.claude/AGENTS.md`, or Command Code project memory at
+`.commandcode/AGENTS.md` (session-start
 memory — not scoped rules), or JetBrains Junie's legacy `.junie/guidelines.md`. Junie's `.junie/AGENTS.md` counts as a nested
 `AGENTS.md` rule (CTX-03..06), as it did before Junie was a supported tool.
 **Fix:** create `AGENTS.md` answering: what is this project, how do I build
@@ -631,7 +632,7 @@ The deprecated single-file format is absent (or modern scoped rules also exist).
 ### Skills & Commands (17 pts)
 
 #### SKL-01 · At least one skill — 4 pts {#skl-01}
-A `SKILL.md` under `.cursor/skills/<name>/`, `.claude/skills/<name>/`, `.agents/skills/<name>/`, `.cline/skills/<name>/`, `.clinerules/skills/<name>/`, `.devin/skills/<name>/`, `.junie/skills/<name>/`, `.kilo/skills/<name>/`, `.kiro/skills/<name>/`, `.grok/skills/<name>/`, `.gemini/skills/<name>/`, `.github/skills/<name>/`, `.opencode/skills/<name>/`, or — when the scan root is a Claude Code or Cursor plugin repository — under default plugin `skills/<name>/` (manifest at `.claude-plugin/plugin.json` or `.cursor-plugin/plugin.json` at the scan root).
+A `SKILL.md` under `.cursor/skills/<name>/`, `.claude/skills/<name>/`, `.commandcode/skills/**/`, `.agents/skills/<name>/`, `.cline/skills/<name>/`, `.clinerules/skills/<name>/`, `.devin/skills/<name>/`, `.junie/skills/<name>/`, `.kilo/skills/<name>/`, `.kiro/skills/<name>/`, `.grok/skills/<name>/`, `.gemini/skills/<name>/`, `.github/skills/<name>/`, `.opencode/skills/<name>/`, or — when the scan root is a Claude Code or Cursor plugin repository — under default plugin `skills/<name>/` (manifest at `.claude-plugin/plugin.json` or `.cursor-plugin/plugin.json` at the scan root).
 **Fix:** package your most repeated procedure (deploy, release, migration)
 as a skill — [chapter 3](/guide/guides-feedforward#skills-the-procedural-layer).
 
@@ -642,7 +643,7 @@ alone; without them the skill is invisible.
 
 #### SKL-03 · Explicit workflows/commands defined — 3 pts {#skl-03}
 Command or workflow files (`.cursor/commands/`, `.windsurf/workflows/`,
-`.claude/commands/`, `.continue/prompts/`, `.zed/commands/`, `.agents/workflows/`, `.github/prompts/`, `.opencode/commands/`, `.devin/workflows/`, `.cline/workflows/`, `.clinerules/workflows/`, `.gemini/commands/`, `.junie/commands/`, `.kilo/commands/`, `.kiro/workflows/`, or plugin `commands/` at the scan root).
+`.claude/commands/`, `.commandcode/commands/**/*.md`, `.continue/prompts/`, `.zed/commands/`, `.agents/workflows/`, `.github/prompts/`, `.opencode/commands/`, `.devin/workflows/`, `.cline/workflows/`, `.clinerules/workflows/`, `.gemini/commands/`, `.junie/commands/`, `.kilo/commands/`, `.kiro/workflows/`, or plugin `commands/` at the scan root).
 **Fix:** encode workflows you trigger deliberately (`/review`, `/release`)
 as command/workflow files.
 
@@ -684,7 +685,7 @@ and other files in the folder are ignored. The executable bit is not checked. Op
 `.opencode/plugins/*.{ts,js}` are code, so they identify OpenCode but do not count toward this dimension.
 
 #### HKS-01 · Hooks configuration present and valid JSON — 4 pts {#hks-01}
-`.cursor/hooks.json`, `.claude/settings.json` (`hooks` key), `.github/hooks/*.json`, `.gemini/settings.json` (`hooks` key), `.agents/hooks.json` (Antigravity), `.kiro/hooks/*.json`, `.cline/hooks/<Event>` / `.clinerules/hooks/<Event>`,
+`.cursor/hooks.json`, `.claude/settings.json` (`hooks` key), `.commandcode/settings.json` (`hooks` key), `.github/hooks/*.json`, `.gemini/settings.json` (`hooks` key), `.agents/hooks.json` (Antigravity), `.kiro/hooks/*.json`, `.cline/hooks/<Event>` / `.clinerules/hooks/<Event>`,
 `.codex/hooks.json` or inline `[[hooks.*]]` in `.codex/config.toml`, plugin `hooks/hooks.json` at the scan root, `.devin/hooks.v1.json` (standalone
 event map), or `.devin/config.json` (`hooks` key) exists and parses as JSON. When several configs
 exist, a valid non-empty config wins; native-root depth, gate and feedback coverage (a gate counts more than feedback), hook scripts
@@ -709,7 +710,7 @@ standalone map documents `PreToolUse`, `PostToolUse`, `PermissionRequest`, `User
 
 #### HKS-03 · Risky operations are gated — 4 pts {#hks-03}
 A gate hook registered (Cursor: `beforeShellExecution`, `beforeMCPExecution`,
-`preToolUse`, or `beforeReadFile`; Claude Code, Codex, or Devin: `PreToolUse` or
+`preToolUse`, or `beforeReadFile`; Claude Code, Command Code, Codex, or Devin: `PreToolUse` or
 `PermissionRequest`; Copilot: `preToolUse` or `permissionRequest`; Antigravity, Cline: `PreToolUse`; Gemini CLI: `BeforeTool`; Kiro: `PreToolUse` or `PermissionRequest`).
 Or a committed declarative guardrail, which the tool enforces without running repository code: `.claude/settings.json` (`permissions.deny`, `permissions.ask` or `sandbox.enabled: true`), `.codex/rules/*.rules` (`prefix_rule` with `decision = "forbidden"` or `"prompt"`), `opencode.json(c)` (`ask`/`deny` permission rules, global or per agent), `.kiro/settings/sandbox.json` (`"enabled": true`). Rules kept outside the repository (Kiro `permissions.yaml`, user-level Grok Build rules) are not read.
 **Fix:** add the destructive-command deny gate from chapter 5 — prose rules
@@ -717,7 +718,7 @@ are requests; gates are facts.
 
 #### HKS-04 · Feedback hook observes output — 2 pts {#hks-04}
 A feedback hook registered (Cursor: `afterFileEdit`, `postToolUse`, …;
-Claude Code/Codex: `PostToolUse`; Devin: `PostToolUse` or `Stop`; Copilot:
+Claude Code/Codex: `PostToolUse`; Command Code: `PostToolUse` or `Stop`; Devin: `PostToolUse` or `Stop`; Copilot:
 `postToolUse`, `postToolUseFailure`, or `agentStop`; Antigravity: `PostToolUse` or `Stop`; Cline: `PostToolUse` or `TaskComplete`; Gemini CLI: `AfterTool` or `AfterAgent`; Kiro: `PostToolUse`, `PostFileSave`, `Stop` or `SubagentStop`).
 **Fix:** format-and-lint on edit gives the agent instant feedback inside the
 session.

@@ -10,7 +10,7 @@ export const contextChecks: Check[] = [
     title: 'Agent context file present (AGENTS.md)',
     points: 4,
     remediation:
-      'Create an AGENTS.md or AGENT.md at the repository root describing what the project is, how to build/test it, and the conventions agents must follow.',
+      'Create an AGENTS.md or AGENT.md at the repository root, or use .commandcode/AGENTS.md for Command Code project memory, describing what the project is, how to build/test it, and the conventions agents must follow.',
     run(ctx) {
       const file = contextRootFile(ctx);
       return file
@@ -21,7 +21,7 @@ export const contextChecks: Check[] = [
         : {
             passed: false,
             evidence:
-              'No AGENTS.md, AGENT.md, AGENTS.local.md, CLAUDE.md, or GEMINI.md at repository root, and no .claude/CLAUDE.md, .claude/AGENTS.md or .junie/guidelines.md project instructions.',
+              'No AGENTS.md, AGENT.md, AGENTS.local.md, CLAUDE.md, or GEMINI.md at repository root, and no .claude/CLAUDE.md, .claude/AGENTS.md, .commandcode/AGENTS.md or .junie/guidelines.md project instructions.',
           };
     },
   },
@@ -31,7 +31,7 @@ export const contextChecks: Check[] = [
     title: 'Agent context file is substantive',
     points: 3,
     remediation:
-      'Flesh out AGENTS.md: add sections for project overview, build & test commands, architecture, and conventions (aim for 20+ meaningful lines with headings).',
+      'Flesh out your project context file (such as AGENTS.md or .commandcode/AGENTS.md): add sections for project overview, build & test commands, architecture, and conventions (aim for 20+ meaningful lines with headings).',
     run(ctx) {
       const file = contextRootFile(ctx);
       const content = file ? ctx.read(file) : null;
@@ -53,7 +53,7 @@ export const contextChecks: Check[] = [
     title: 'Scoped rules in use',
     points: 4,
     remediation:
-      'Add at least one rule file for your AI tool (e.g. .cursor/rules/*.mdc, .windsurf/rules/*.md, .cline/rules/*.md, .devin/rules/*.md, .github/instructions/*.instructions.md, .kiro/steering/*.md, .grok/rules/*.md, .junie/rules/*.md, .kilo/rules/*.md, or .rules) or a nested AGENTS.md/CLAUDE.md in a subdirectory, stating the project non-negotiables.',
+      'Add at least one rule file for your AI tool (e.g. .cursor/rules/*.mdc, .windsurf/rules/*.md, .cline/rules/*.md, .devin/rules/*.md, .github/instructions/*.instructions.md, .kiro/steering/*.md, .grok/rules/*.md, .junie/rules/*.md, .kilo/rules/*.md, or .rules) or a nested AGENTS.md/CLAUDE.md/.commandcode/AGENTS.md in a subdirectory, stating the project non-negotiables.',
     run(ctx) {
       const rules = collectRules(ctx);
       return rules.length > 0
@@ -61,7 +61,7 @@ export const contextChecks: Check[] = [
         : {
             passed: false,
             evidence:
-              'No scoped rule files found (.cursor/rules, .windsurf/rules, .clinerules, .cline/rules, .continue/rules, .github/instructions, .agents/rules, .devin/rules, .claude/rules, .junie/rules, .kilo/rules, nested AGENTS.md/CLAUDE.md, …).',
+              'No scoped rule files found (.cursor/rules, .windsurf/rules, .clinerules, .cline/rules, .continue/rules, .github/instructions, .agents/rules, .devin/rules, .claude/rules, .junie/rules, .kilo/rules, nested AGENTS.md/CLAUDE.md/.commandcode/AGENTS.md, …).',
           };
     },
   },
