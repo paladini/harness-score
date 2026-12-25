@@ -222,7 +222,7 @@ são seguidos e deduplicados, enquanto um alvo fora da raiz reporta
 
 ### Verificar hooks e testes (`--verify`) {#verify}
 
-Uma varredura normal só confere que comandos de teste e hooks estão *configurados*. `--verify` (disponível a partir da 1.20.0) executa tudo isso e informa se funciona: os comandos de teste, lint e tipos detectados e cada hook de comando em `.claude/settings.json`, `.codex/hooks.json` e `.cursor/hooks.json`, com um evento de exemplo inofensivo. Em um hook de bloqueio, ele também envia, como texto no evento, as chamadas arriscadas que o próprio hook menciona (`rm -rf`, `git push --force`, `.env`…) e confere se o hook as bloqueia. O harness-score nunca executa esses comandos.
+Uma varredura normal só confere que comandos de teste e hooks estão *configurados*. `--verify` (disponível a partir da 1.20.0) executa tudo isso e informa se funciona: os comandos de teste, lint e tipos detectados e cada hook de comando em `.claude/settings.json`, `.codex/hooks.json` e `.cursor/hooks.json` (e `.gemini/settings.json`), com um evento de exemplo inofensivo. Em um hook de bloqueio, ele também envia, como texto no evento, as chamadas arriscadas que o próprio hook menciona (`rm -rf`, `git push --force`, `.env`…) e confere se o hook as bloqueia. O harness-score nunca executa esses comandos.
 
 Ele **executa código do repositório**: use só em repositórios em que você confia. Nunca faz parte de uma varredura normal, do modo equipe nem do `/try/`, lista tudo antes e pede confirmação, e cada processo é interrompido (com seus filhos) após `--verify-timeout` segundos. Variáveis de ambiente com tokens ou credenciais não são repassadas, mas não há sandbox: arquivos do seu diretório pessoal continuam legíveis por esse código.
 
