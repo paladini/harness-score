@@ -123,6 +123,14 @@ describe('--verify safety', () => {
     expect(fs.existsSync(path.join(root, 'ran.txt'))).toBe(false);
   });
 
+  test('with nothing to run there is nothing to confirm', () => {
+    const root = makeRepo({ 'README.md': '# x\n' });
+    const res = cli([root, '--verify']);
+    expect(res.status).toBe(0);
+    expect(res.stderr).toContain('nothing to run');
+    expect(res.stderr).not.toContain('--yes');
+  });
+
   test('a normal scan never runs anything', () => {
     const root = repo();
     expect(cli([root]).status).toBe(0);
