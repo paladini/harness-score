@@ -138,6 +138,10 @@ harness-score --repos ~/work --teams teams.json --history ./harness-history --ht
 
 ### 扫描整个 GitHub 组织 {#org-mode}
 
+::: warning 自 2.0.0 起可用
+`--org`、`--include-archived`、`--include-forks`、`--org-cache` 和 `--org-concurrency` 自 2.0.0 起提供。
+:::
+
 `harness-score --org acme` 无需克隆，即可为 GitHub 组织（或用户）的每个仓库打分，
 并输出与 `--repos` 相同的团队报告：等级分布、平均分，以及惠及面最广的修复。
 `--json`、`--md`、`--html`、`--teams`、`--history`、`--diff` 和 `--min-level` 均可使用，
@@ -167,7 +171,7 @@ harness-score --org acme --org-cache ./.org-cache   # 可续跑：中断的运�
 - **限制。** `--config`、`--scope`、`--references` 和 `--conflicts` 读取本地文件，
   不能与 `--org` 一起使用；各仓库自己的 `.harness-score.json` 会被遵守，用户级 harness 文件绝不会被读取。
 
-- **部分运行会明确提示。** 只要有已选仓库缺失，JSON 会带上 `coverage`（含 `incomplete`、
+- **部分运行会明确提示。** 只要有已选仓库缺失，JSON 会带上 `coverage`（含 `scanComplete`、
   `failed`、`notScanned` 以及带原因的跳过仓库），终端、Markdown 和 HTML 报告开头会写
   "INCOMPLETE: N of M repositories"，避免不完整的报告被当成完整报告。
 - **缓存含私有数据。** `--org-cache` 会把每个仓库的报告（路径和证据行，私有仓库也一样）

@@ -6,7 +6,7 @@
 import type { ReportDiff } from './diff.js';
 import type { InitResult } from './init/run.js';
 import { SCHEMA_VERSION } from './schema-version.js';
-import type { TeamReport } from './team.js';
+import type { TeamCoverage, TeamReport } from './team.js';
 import type { TeamDiff } from './team-diff.js';
 import type { Report } from './types.js';
 
@@ -28,6 +28,30 @@ export interface TeamDiffDocument {
   /** The baseline exactly as it was read, so it may follow an older shape than `current`. */
   baseline: unknown;
   diff: TeamDiff;
+}
+
+/** Output of `--org --json`: the team report plus what the run covered. */
+export interface OrgReportDocument {
+  schemaVersion: typeof SCHEMA_VERSION;
+  kind: 'org-report';
+  /** The organization or user that was scanned. */
+  org: string;
+  /** True when every repository selected for scanning is in `team`. */
+  scanComplete: boolean;
+  coverage: Omit<TeamCoverage, 'source' | 'scanComplete'>;
+  team: TeamReport;
+}
+
+export function orgReportDocument(team: TeamReport, coverage: TeamCoverage): OrgReportDocument {
+  const { source, scanComplete, ...rest } = coverage;
+  return {
+    schemaVersion: SCHEMA_VERSION,
+    kind: 'org-report',
+    org: source,
+    scanComplete,
+    coverage: rest,
+    team,
+  };
 }
 
 /** Output of `init --json`. */

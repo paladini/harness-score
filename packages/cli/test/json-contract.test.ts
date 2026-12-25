@@ -6,6 +6,8 @@ import { fileURLToPath } from 'node:url';
 import Ajv2020 from 'ajv/dist/2020.js';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { SCHEMA_BASE_URL, SCHEMA_VERSION } from '../src/index.js';
+import { orgReportDocument } from '../src/json-documents.js';
+import type { TeamReport } from '../src/team.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const CLI = path.join(here, '..', 'dist', 'cli.js');
@@ -66,6 +68,7 @@ describe('JSON contract: schemas', () => {
       'check-explanation.schema.json',
       'check-list.schema.json',
       'init-result.schema.json',
+      'org-report.schema.json',
       'report-diff.schema.json',
       'report.schema.json',
       'team-diff.schema.json',
@@ -159,6 +162,32 @@ describe('JSON contract: real output validates against the strict schemas', () =
     const diff = runJson([path.join(FIXTURES, 'level-3'), '--diff', baseline]);
     expectValid('report-diff.schema.json', diff);
     expect((diff.baseline as Json).schemaVersion).toBeUndefined();
+  });
+
+  test('org report: a complete and a partial run validate against the strict schema', () => {
+    const team = runJson(['--repos', repos]) as unknown as TeamReport;
+    const base = {
+      source: 'acme',
+      selected: 3,
+      scanned: 3,
+      scanComplete: true,
+      notScanned: [],
+      failed: [],
+      skipped: [],
+    };
+    const complete = orgReportDocument(team, base);
+    expectValid('org-report.schema.json', complete as unknown as Json);
+    const partial = orgReportDocument(team, {
+      ...base,
+      scanned: 1,
+      scanComplete: false,
+      notScanned: ['acme/c'],
+      failed: [{ repo: 'acme/b', message: 'too big' }],
+      skipped: [{ repo: 'acme/old', reason: 'archived' }],
+    });
+    expectValid('org-report.schema.json', partial as unknown as Json);
+    expect(partial.scanComplete).toBe(false);
+    expect(looseCheck('org-report.schema.json', { ...complete, kind: 'team' }).ok).toBe(false);
   });
 
   test('team report, grouped team report, snapshot and team diff', () => {

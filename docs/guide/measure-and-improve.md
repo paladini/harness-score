@@ -166,6 +166,10 @@ harness-score --repos ~/work --teams teams.json --history ./harness-history --ht
 
 ### Scanning a whole GitHub organization {#org-mode}
 
+::: warning Available from 2.0.0
+`--org`, `--include-archived`, `--include-forks`, `--org-cache` and `--org-concurrency` first ship in 2.0.0.
+:::
+
 `harness-score --org acme` scores every repository of a GitHub organization (or
 user) without cloning anything, then prints the same team report as `--repos`:
 the level spread, the average score and the fixes with the widest reach.
@@ -203,9 +207,9 @@ public repositories are reachable, at GitHub's 60 requests per hour.
   files and are not available with `--org`; a repository's own
   `.harness-score.json` is honored, and user-level harness files are never read.
 
-- **A partial run says so.** When any selected repository is missing, the
-  JSON gets `coverage` (with `incomplete`, `failed`, `notScanned` and the
-  skipped repositories with reasons), and the terminal, Markdown and HTML reports
+- **A partial run says so.** `--org --json` prints an `org-report` document with
+  `scanComplete` and a `coverage` block (`selected`, `scanned`, `failed`,
+  `notScanned` and the skipped repositories with reasons), the team report under `team`,, and the terminal, Markdown and HTML reports
   start with "INCOMPLETE: N of M repositories", so a partial report cannot pass
   for a full one.
 - **The cache holds private data.** `--org-cache` stores each repository's

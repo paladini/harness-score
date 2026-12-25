@@ -5,13 +5,14 @@ import * as path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { resolveScanConfig } from '../src/config.js';
+import { orgReportDocument } from '../src/json-documents.js';
 import { createGithubFetch, listOrgRepos, OrgError } from '../src/org/github-api.js';
 import { type OrgEngine, scanOrganization } from '../src/org/run.js';
 import { resolveGithubToken } from '../src/org/token.js';
 import { renderTeamMarkdown, renderTeamTerminal } from '../src/report/team.js';
 import { renderTeamHtml } from '../src/report/team-html.js';
 import { buildReport } from '../src/score.js';
-import { buildTeamReport, coverageWarning } from '../src/team.js';
+import { buildTeamReport, coverageWarning, type TeamCoverage } from '../src/team.js';
 
 const cliDir = path.resolve(__dirname, '..');
 const repoRoot = path.resolve(cliDir, '../..');
@@ -325,23 +326,26 @@ describe('scanOrganization', () => {
       engines: await engines(1),
     });
     const team = buildTeamReport(ok.entries);
-    team.coverage = {
+    const coverage: TeamCoverage = {
       source: 'acme',
       selected: 3,
       scanned: 2,
-      incomplete: true,
+      scanComplete: false,
       notScanned: ['acme/c'],
       failed: [],
       skipped: [],
     };
-    const warning = coverageWarning(team)!;
+    const warning = coverageWarning(coverage)!;
     expect(warning).toContain('2 of 3 repositories in acme');
-    expect(JSON.stringify(team)).toContain('"incomplete":true');
-    expect(renderTeamMarkdown(team)).toContain(warning);
-    expect(renderTeamTerminal(team)).toContain(warning);
-    expect(renderTeamHtml(team, null, [])).toContain('INCOMPLETE');
-    team.coverage.incomplete = false;
-    expect(coverageWarning(team)).toBeNull();
+    expect(orgReportDocument(team, coverage)).toMatchObject({
+      kind: 'org-report',
+      scanComplete: false,
+      org: 'acme',
+    });
+    expect(renderTeamMarkdown(team, null, coverage)).toContain(warning);
+    expect(renderTeamTerminal(team, null, coverage)).toContain(warning);
+    expect(renderTeamHtml(team, null, [], coverage)).toContain('INCOMPLETE');
+    expect(coverageWarning({ ...coverage, scanComplete: true })).toBeNull();
   });
 
   test('a repository that cannot be scored is reported, the rest still count', async () => {

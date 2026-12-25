@@ -150,6 +150,10 @@ harness-score --repos ~/work --teams teams.json --history ./harness-history --ht
 
 ### पूरे GitHub संगठन को स्कैन करना {#org-mode}
 
+::: warning 2.0.0 से उपलब्ध
+`--org`, `--include-archived`, `--include-forks`, `--org-cache` और `--org-concurrency` 2.0.0 से उपलब्ध हैं।
+:::
+
 `harness-score --org acme` बिना कुछ क्लोन किए GitHub संगठन (या यूज़र) की हर रिपॉज़िटरी
 को स्कोर करता है और `--repos` जैसी ही टीम रिपोर्ट छापता है: लेवल का बँटवारा, औसत स्कोर
 और सबसे व्यापक असर वाले सुधार। `--json`, `--md`, `--html`, `--teams`, `--history`,
@@ -183,7 +187,7 @@ harness-score --org acme --org-cache ./.org-cache   # दोबारा शु�
   यूज़र-स्तर की harness फ़ाइलें कभी नहीं पढ़ी जातीं।
 
 - **अधूरा रन खुद बताता है।** अगर कोई चुनी हुई रिपॉज़िटरी छूट जाए, तो JSON में `coverage`
-  (`incomplete`, `failed`, `notScanned` और कारण सहित छोड़ी गई रिपॉज़िटरी) जुड़ता है, और टर्मिनल,
+  (`scanComplete`, `failed`, `notScanned` और कारण सहित छोड़ी गई रिपॉज़िटरी) जुड़ता है, और टर्मिनल,
   Markdown व HTML रिपोर्ट "INCOMPLETE: N of M repositories" से शुरू होती हैं, ताकि अधूरी रिपोर्ट पूरी न लगे।
 - **कैश में निजी डेटा होता है।** `--org-cache` हर रिपॉज़िटरी की रिपोर्ट (पाथ और सबूत की पंक्तियाँ, प्राइवेट
   रिपॉज़िटरी की भी) सिर्फ़ मालिक के पढ़ने लायक फ़ाइलों में रखता है, टोकन कभी नहीं। इसे किसी कमिट होने वाली

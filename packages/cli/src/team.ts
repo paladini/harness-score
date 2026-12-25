@@ -48,22 +48,22 @@ export interface TeamCheckSummary {
   docsUrl: string;
 }
 
-/** What an `--org` run covered. `incomplete` is true when any selected repository is missing from the report. */
+/** What an `--org` run covered. `scanComplete` is false when any selected repository is missing from the report. */
 export interface TeamCoverage {
+  /** The organization or user that was scanned. */
   source: string;
   /** Repositories selected for scanning after the archived/fork filters. */
   selected: number;
   scanned: number;
-  incomplete: boolean;
+  scanComplete: boolean;
   notScanned: string[];
   failed: Array<{ repo: string; message: string }>;
   skipped: Array<{ repo: string; reason: string }>;
 }
 
 /** One line describing partial coverage, or null when there is nothing to warn about. */
-export function coverageWarning(team: TeamReport): string | null {
-  const c = team.coverage;
-  if (!c?.incomplete) return null;
+export function coverageWarning(c: TeamCoverage | null | undefined): string | null {
+  if (!c || c.scanComplete) return null;
   const parts: string[] = [];
   if (c.failed.length > 0) parts.push(`${c.failed.length} could not be scored`);
   if (c.notScanned.length > 0) parts.push(`${c.notScanned.length} not reached (rate limit)`);
@@ -78,8 +78,6 @@ export interface TeamReport {
   kind: 'team';
   gate: Report['gate'];
   repos: TeamRepoSummary[];
-  /** Present only for `--org`: what the run covered, so a partial report cannot pass as complete. */
-  coverage?: TeamCoverage;
   /** Present only when a teams file was given (`--teams`). */
   groups?: TeamGroupSummary[];
   summary: {

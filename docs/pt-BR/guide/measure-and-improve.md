@@ -169,6 +169,10 @@ harness-score --repos ~/work --teams times.json --history ./harness-history --ht
 
 ### Escanear uma organização inteira do GitHub {#org-mode}
 
+::: warning Disponível a partir da 2.0.0
+`--org`, `--include-archived`, `--include-forks`, `--org-cache` e `--org-concurrency` chegam na 2.0.0.
+:::
+
 `harness-score --org acme` pontua todos os repositórios de uma organização (ou
 usuário) do GitHub sem clonar nada e imprime o mesmo relatório de equipe do
 `--repos`: distribuição de níveis, pontuação média e as correções de maior

@@ -1,5 +1,5 @@
 import { toolDisplayName } from '../harness/registry.js';
-import { coverageWarning, type TeamReport, type TeamRepoSummary } from '../team.js';
+import { coverageWarning, type TeamCoverage, type TeamReport, type TeamRepoSummary } from '../team.js';
 import type { TeamDiff } from '../team-diff.js';
 
 const useColor = process.stdout.isTTY === true && process.env.NO_COLOR === undefined;
@@ -112,7 +112,11 @@ function diffTerminal(diff: TeamDiff): string[] {
 }
 
 /** Render a team report for the terminal. */
-export function renderTeamTerminal(team: TeamReport, diff: TeamDiff | null = null): string {
+export function renderTeamTerminal(
+  team: TeamReport,
+  diff: TeamDiff | null = null,
+  coverage: TeamCoverage | null = null,
+): string {
   const { summary } = team;
   const lines: string[] = [];
   lines.push('');
@@ -120,7 +124,7 @@ export function renderTeamTerminal(team: TeamReport, diff: TeamDiff | null = nul
     bold(`  harness-score team ${team.tool.version}`) +
       dim(` · ${summary.repoCount} repositories · gate: ${team.gate}`),
   );
-  const warning = coverageWarning(team);
+  const warning = coverageWarning(coverage);
   if (warning) lines.push(yellow(`  ${warning}`));
   lines.push('');
   const nameWidth = Math.max(10, ...team.repos.map((r) => r.name.length)) + 2;
@@ -229,14 +233,18 @@ function cell(text: string): string {
 }
 
 /** Render a team report as GitHub-flavored Markdown. */
-export function renderTeamMarkdown(team: TeamReport, diff: TeamDiff | null = null): string {
+export function renderTeamMarkdown(
+  team: TeamReport,
+  diff: TeamDiff | null = null,
+  coverage: TeamCoverage | null = null,
+): string {
   const { summary } = team;
   const out: string[] = [];
   out.push(`# Harness Score — team report`);
   out.push('');
   out.push(`${summary.repoCount} repositories · gate: ${team.gate} · harness-score ${team.tool.version}`);
   out.push('');
-  const warning = coverageWarning(team);
+  const warning = coverageWarning(coverage);
   if (warning) {
     out.push(`> **${warning}**`);
     out.push('');

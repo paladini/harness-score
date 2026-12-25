@@ -18,7 +18,7 @@ import {
 import { computeDiff } from './diff.js';
 import { runExplain } from './explain/index.js';
 import { applyInit, planInit, renderInit } from './init/run.js';
-import { initDocument, reportDiffDocument, teamDiffDocument } from './json-documents.js';
+import { initDocument, orgReportDocument, reportDiffDocument, teamDiffDocument } from './json-documents.js';
 import { renderBadge, renderBadgeSnippet } from './report/badge.js';
 import { renderCard } from './report/card.js';
 import { renderMarkdown } from './report/markdown.js';
@@ -450,7 +450,6 @@ function runTeam(
   let baseline: TeamReport | null = null;
   try {
     team = buildTeamReport(entries);
-    if (coverage) team.coverage = coverage;
   } catch (error) {
     fail(String(error).replace(/^Error: /, ''));
   }
@@ -508,18 +507,22 @@ function runTeam(
   }
   if (args.html !== null) {
     const trend = args.history !== null ? loadSnapshots(args.history) : [];
-    fs.writeFileSync(args.html, renderTeamHtml(team, teamDiff, trend), 'utf8');
+    fs.writeFileSync(args.html, renderTeamHtml(team, teamDiff, trend, coverage), 'utf8');
     if (!args.quiet) process.stderr.write(`HTML report written to ${args.html}\n`);
   }
   if (args.json) {
-    const payload = teamDiff ? teamDiffDocument(team, baseline, teamDiff) : team;
+    const payload = teamDiff
+      ? teamDiffDocument(team, baseline, teamDiff)
+      : coverage
+        ? orgReportDocument(team, coverage)
+        : team;
     process.stdout.write(`${JSON.stringify(payload, null, 2)}\n`);
   } else if (!args.quiet) {
-    process.stdout.write(`${renderTeamTerminal(team, teamDiff)}\n`);
+    process.stdout.write(`${renderTeamTerminal(team, teamDiff, coverage)}\n`);
   }
   if (args.sarif !== null) return fail('--sarif is not supported in team mode; run it per repository');
   if (args.md !== null) {
-    const markdown = renderTeamMarkdown(team, teamDiff);
+    const markdown = renderTeamMarkdown(team, teamDiff, coverage);
     if (args.md === '-') process.stdout.write(markdown);
     else {
       fs.writeFileSync(args.md, markdown, 'utf8');
@@ -768,7 +771,7 @@ if (rawArgv[0] === 'init') {
       source: args.org,
       selected: scanned.selected,
       scanned: scanned.entries.length,
-      incomplete: scanned.incomplete,
+      scanComplete: !scanned.incomplete,
       notScanned: scanned.notScanned,
       failed: scanned.failed,
       skipped: scanned.skipped,
