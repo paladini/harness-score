@@ -1,3 +1,4 @@
+import * as path from 'node:path';
 import type { ScanContext } from '../types.js';
 import { compareLexically, safeJsonParse } from '../util.js';
 import { CODEX_RULES_PATH } from './registry.js';
@@ -16,6 +17,8 @@ export interface DeclarativeGuardrail {
 
 interface GuardrailSpec {
   pathRegex: RegExp;
+  /** Tool-native directory that may itself be used as the scan root (see #46). */
+  nativeRoot?: string;
   detect(content: string): string | null;
 }
 
@@ -133,21 +136,41 @@ function detectKiroSandbox(content: string): string | null {
  * shared through version control and are not read here.
  */
 const GUARDRAIL_SPECS: GuardrailSpec[] = [
-  { pathRegex: /(^|\/)\.claude\/settings\.json$/, detect: detectClaude },
-  { pathRegex: CODEX_RULES_PATH, detect: detectCodexRules },
+  { pathRegex: /(^|\/)\.claude\/settings\.json$/, nativeRoot: '.claude', detect: detectClaude },
+  { pathRegex: CODEX_RULES_PATH, nativeRoot: '.codex', detect: detectCodexRules },
   { pathRegex: /(^|\/)opencode\.jsonc?$/, detect: detectOpencode },
-  { pathRegex: /(^|\/)\.kiro\/settings\/sandbox\.json$/, detect: detectKiroSandbox },
+  {
+    pathRegex: /(^|\/)\.kiro\/settings\/sandbox\.json$/,
+    nativeRoot: '.kiro',
+    detect: detectKiroSandbox,
+  },
 ];
 
 function depth(file: string): number {
   return file.split('/').length;
 }
 
+/**
+ * Files matching a spec, including the physical paths seen when the
+ * tool-native directory itself is the scan root (e.g. scanning `.claude/`
+ * directly, where the config is just `settings.json`) — the same
+ * canonicalization `matchPathSpec` applies to PATH_SPECS.
+ */
+function guardrailFiles(ctx: ScanContext, spec: GuardrailSpec): string[] {
+  const files = new Set(ctx.matching(spec.pathRegex));
+  if (spec.nativeRoot && path.basename(ctx.root) === spec.nativeRoot) {
+    for (const file of ctx.files) {
+      if (spec.pathRegex.test(`${spec.nativeRoot}/${file}`)) files.add(file);
+    }
+  }
+  return [...files];
+}
+
 /** Every committed declarative guardrail, shallowest file first. */
 export function findDeclarativeGuardrails(ctx: ScanContext): DeclarativeGuardrail[] {
   const found: DeclarativeGuardrail[] = [];
   for (const spec of GUARDRAIL_SPECS) {
-    for (const file of ctx.matching(spec.pathRegex)) {
+    for (const file of guardrailFiles(ctx, spec)) {
       const content = ctx.read(file);
       if (content === null) continue;
       const detail = spec.detect(content);
