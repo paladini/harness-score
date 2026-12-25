@@ -12,7 +12,7 @@ Runs locally in seconds: no AI, no network, no sign-up.
 AI-assisted development: `AGENTS.md`, rules, skills, commands, subagents,
 hooks, tests/linters/types, CI, and secret hygiene. It recognizes Claude Code,
 Cursor / Grok Build, GitHub Copilot, Codex, Devin Local (including legacy
-Windsurf files), Cline, Continue, OpenCode, Antigravity, Gemini CLI, JetBrains Junie, Kilo Code, Kiro, and Zed, and its
+Windsurf files), Cline, Continue, OpenCode, Antigravity, Gemini CLI, JetBrains Junie, Kilo Code, Kiro, Zed, Command Code, and its
 tool-agnostic checks help any tool that reads `AGENTS.md`. Per-tool coverage is
 in the [support matrix](https://paladini.github.io/harness-score/guide/multi-harness#supported-tools).
 It scores 36 checks
@@ -142,7 +142,7 @@ them and tells you whether they work:
 - the test, lint and type commands the scanner already detects (`package.json`
   scripts through your package manager, `go test`, `cargo test`, pytest, ruff);
 - every command hook in `.claude/settings.json`, `.codex/hooks.json` and
-  `.cursor/hooks.json`, started with a harmless sample event on stdin;
+  `.cursor/hooks.json` and `.gemini/settings.json` (the latter from 1.22.0), started with a harmless sample event on stdin;
 - for **gate hooks** (`PreToolUse`, `beforeShellExecution`…): a harmless call must
   go through, and every risky call the hook itself mentions (`rm -rf`,
   `git push --force`, `.env`…) must be blocked. The risky command is only text in
@@ -172,7 +172,7 @@ reported in their own section and the JSON `verify` field. The score, the level
 and the exit code are unchanged, unless you add `--verify-strict` (available from 1.21.0), which exits 1
 when verification finds an error (a failing or timed-out command or hook, or a gate
 hook that blocks everything or lets a risky call through). A missing tool only
-warns. Hook formats other than the three above are
+warns. Hook formats other than the four above are
 listed as not verified.
 
 ### Reference check (`--references`)
