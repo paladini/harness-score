@@ -465,12 +465,13 @@ runs:
         }
         // Finding text can come from the repository: escape it for workflow commands and for markdown.
         const cmd = (text) => String(text).replace(/%/g, '%25').replace(/\r/g, '%0D').replace(/\n/g, '%0A');
-        const md = (text) => String(text).replace(/\s+/g, ' ').replace(/[`|<>@]/g, (c) => `\\${c}`);
+        const prop = (text) => cmd(text).replace(/:/g, '%3A').replace(/,/g, '%2C');
+        const md = (text) => String(text).replace(/\s+/g, ' ').replace(/[`|<>@\[\]!]/g, (c) => `\\${c}`);
         const errors = verify.findings.filter((f) => f.severity === 'error');
         const lines = ['## Harness Score verify', '', `${verify.summary.pass}/${verify.summary.total} passed. Results depend on this runner and do not change the score.`, ''];
         for (const f of verify.findings) {
           const level = f.severity === 'error' ? 'error' : 'warning';
-          console.log(`::${level} title=${cmd(f.id)}::${cmd(f.message)}`);
+          console.log(`::${level} title=${prop(f.id)}::${cmd(f.message)}`);
           lines.push(`- **${md(f.id)}** (${f.severity}): ${md(f.message)}`);
         }
         if (verify.findings.length === 0) lines.push('No findings.');

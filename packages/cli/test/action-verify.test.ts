@@ -63,7 +63,10 @@ function runStep(
   const outputFile = path.join(dir, 'output.txt');
   fs.writeFileSync(summaryFile, '');
   fs.writeFileSync(outputFile, '');
-  const res = spawnSync('bash', ['-c', verifyScript()], {
+  // Run it from a file, as GitHub does: passing a long script as an argument is mangled by Windows quoting.
+  const scriptFile = path.join(dir, 'step.sh');
+  fs.writeFileSync(scriptFile, verifyScript());
+  const res = spawnSync('bash', [scriptFile.replaceAll('\\', '/')], {
     cwd: work,
     encoding: 'utf8',
     env: {
@@ -164,6 +167,8 @@ describe('Action verify step', () => {
               message: 'bad\n::set-output name=x::y | `code` <b> @user',
             },
             { id: 'verify-gate-untested', severity: 'warn', message: 'meh' },
+            { id: 'x,file=evil:1', severity: 'warn', message: 'id with property separators' },
+            { id: 'verify-link', severity: 'warn', message: '![img](http://x) [t](http://y)' },
           ],
           { total: 2, pass: 0, fail: 1, unavailable: 0, timeout: 0 },
         ),
@@ -176,6 +181,9 @@ describe('Action verify step', () => {
     expect(r.stdout).toContain('::warning title=verify-gate-untested::meh');
     expect(r.summary).toContain('\\@user');
     expect(r.summary).toContain('\\`code\\`');
+    expect(r.stdout).toContain('::warning title=x%2Cfile=evil%3A1::id with property separators');
+    expect(r.stdout).not.toContain('title=x,file');
+    expect(r.summary).toContain('\\!\\[img\\](http://x) \\[t\\](http://y)');
     expect(r.outputs).toContain('verify-errors=1');
   });
 
