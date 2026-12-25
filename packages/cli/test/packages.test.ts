@@ -8,6 +8,7 @@ import { score } from '../src/index.js';
 import { InheritedMatches, packageContext } from '../src/package-scores.js';
 import { renderMarkdown } from '../src/report/markdown.js';
 import { renderTeamMarkdown, renderTeamTerminal } from '../src/report/team.js';
+import { renderTeamHtml } from '../src/report/team-html.js';
 import { renderTerminal } from '../src/report/terminal.js';
 import { buildTeamReport } from '../src/team.js';
 import { discoverWorkspaces } from '../src/workspaces.js';
@@ -399,5 +400,18 @@ describe('workspace globs cannot leave the root', () => {
     expect(mixed.packages.map((p) => p.path)).toEqual(['packages/in']);
     expect(JSON.stringify(mixed)).not.toContain('outside');
     fs.rmSync(outer, { recursive: true, force: true });
+  });
+});
+
+describe('team HTML report', () => {
+  test('shows the lowest packages of each repository under its row, escaped', () => {
+    const team = buildTeamReport([{ path: dir, report: score(dir, { packages: true }) }]);
+    team.repos[0]!.packages!.lowest[0]!.path = '<b>x</b>';
+    const html = renderTeamHtml(team);
+    expect(html).toContain('2 packages with code, average');
+    expect(html).toContain('<code>&lt;b&gt;x&lt;/b&gt;</code>');
+    expect(html).not.toContain('<b>x</b>');
+    const plain = renderTeamHtml(buildTeamReport([{ path: dir, report: score(dir) }]));
+    expect(plain).not.toContain('with code, average');
   });
 });
