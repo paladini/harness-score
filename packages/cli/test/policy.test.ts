@@ -6,7 +6,15 @@ import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { parseConfigObject, resolveScanConfig } from '../src/config.js';
 import { buildReport, renderMarkdown, renderTerminal } from '../src/index.js';
-import { evaluatePolicy, isIsoDate, parsePolicyObject } from '../src/policy.js';
+import {
+  describePolicy,
+  evaluatePolicy,
+  isIsoDate,
+  loadPolicyFile,
+  parsePolicyObject,
+  parseWaivers,
+  todayUtc,
+} from '../src/policy.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const CLI = path.join(here, '..', 'dist', 'cli.js');
@@ -234,5 +242,79 @@ describe('command line', () => {
   });
   test('no policy, no policy key in the report', () => {
     expect(JSON.parse(run(repo({}), '--json').stdout).policy).toBeUndefined();
+  });
+});
+
+describe('policy module in process', () => {
+  test('parsePolicyObject validates every field', () => {
+    expect(() => parsePolicyObject([], 'p')).toThrow(/JSON object/);
+    expect(() => parsePolicyObject({ name: '' }, 'p')).toThrow(/name/);
+    expect(() => parsePolicyObject({ maxWaiverDays: 0 }, 'p')).toThrow(/maxWaiverDays/);
+    expect(() => parsePolicyObject({ allowRepoWaivers: 'no' }, 'p')).toThrow(/allowRepoWaivers/);
+    expect(() => parsePolicyObject({ require: 'CTX-01' }, 'p')).toThrow(/array/);
+    expect(() => parsePolicyObject({ require: ['NOPE-9'] }, 'p')).toThrow(/unknown check/);
+    expect(() =>
+      parsePolicyObject({ approvedWaivers: [waiver({ check: 'HYG-03' })] }, 'p', new Set(['HYG-03'])),
+    ).toThrow(/never be waived/);
+    expect(
+      parsePolicyObject({ name: ' Acme ', minLevel: 2, maxWaiverDays: 5, allowRepoWaivers: false }, 'p'),
+    ).toMatchObject({
+      name: 'Acme',
+      minLevel: 2,
+      maxWaiverDays: 5,
+      allowRepoWaivers: false,
+    });
+  });
+  test('parseWaivers rejects bad shapes', () => {
+    const none = new Set<string>();
+    expect(() => parseWaivers({}, 'c', none)).toThrow(/array/);
+    expect(() => parseWaivers(['x'], 'c', none)).toThrow(/object/);
+    expect(parseWaivers(undefined, 'c', none)).toEqual([]);
+    expect(() => parseWaivers([waiver({ reason: 'x'.repeat(501) })], 'c', none)).toThrow(/longer/);
+  });
+  test('loadPolicyFile reports unreadable and malformed files without content', () => {
+    expect(() => loadPolicyFile(path.join(ws, 'nope.json'))).toThrow(/could not read policy/);
+    const bad = path.join(ws, 'bad2.json');
+    fs.writeFileSync(bad, '{ SECRET');
+    expect(() => loadPolicyFile(bad)).toThrow(/not valid JSON/);
+    expect(() => loadPolicyFile(bad)).not.toThrow(/SECRET/);
+    const good = path.join(ws, 'good.json');
+    fs.writeFileSync(good, JSON.stringify({ require: ['CTX-01'] }));
+    expect(loadPolicyFile(good, 'good.json').source).toBe('good.json');
+    expect(() => loadPolicyFile(good, 'good.json', { insideRoot: path.join(ws, 'r-none') })).toThrow(
+      /outside/,
+    );
+    expect(loadPolicyFile(good, 'good.json', { insideRoot: ws }).require).toEqual(['CTX-01']);
+  });
+  test('todayUtc is a valid date', () => {
+    expect(isIsoDate(todayUtc())).toBe(true);
+  });
+  test('evaluatePolicy covers effective gate, n/a checks and level', () => {
+    const dir = repo({ waivers: [waiver()] });
+    const r = buildReport(dir, resolveScanConfig(dir, { asOf: '2027-01-01' }));
+    const eff = { ...r, gate: 'effective' as const };
+    const out = evaluatePolicy(eff, {
+      policy: {
+        ...parsePolicyObject({ require: ['HKS-01', 'HYG-08'], minLevel: 1, name: 'N' }, 'p'),
+        source: 'p',
+      },
+      waivers: [waiver(), waiver({ check: 'CTX-01' })],
+      asOf: '2027-01-01',
+    });
+    expect(out.name).toBe('N');
+    expect(out.passed).toBe(true);
+    expect(out.waivers.map((w) => w.status).sort()).toEqual(['active', 'unused']);
+    const text = describePolicy(out);
+    expect(text.heading).toContain('met');
+    expect(text.lines.join('\n')).toContain('granted by repo config');
+    const bad = evaluatePolicy(r, {
+      policy: { ...parsePolicyObject({ require: ['CI-01'] }, 'p'), source: 'p' },
+      waivers: [],
+      asOf: '2027-01-01',
+    });
+    expect(describePolicy(bad).heading).toContain('1 violation');
+    expect(
+      describePolicy({ ...bad, name: undefined, source: undefined, violations: [], waivers: [] }).heading,
+    ).toContain('waivers');
   });
 });
