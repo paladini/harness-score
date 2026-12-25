@@ -344,6 +344,7 @@ O que cada parte faz:
 - Desligar (`off`) um check exigido em `rules` é uma violação, não uma isenção.
 - `minLevel` é o nível que o repositório precisa realmente atingir.
 - `allowRepoWaivers: false` faz a política ignorar dispensas escritas na configuração do próprio repositório (aparecem como `rejected`). Só contam as `approvedWaivers` da política (mesmos campos de uma dispensa, aplicadas a todo repositório que usa a política). Use quando as dispensas devem ser aprovadas pela empresa, e não pela equipe verificada.
+- `noExclude: true` faz qualquer repositório que defina `scan.exclude` violar a política. Sem isso, um check exigido que falha e só passa porque `scan.exclude` esconde a evidência é uma violação `required-excluded` (disponível a partir da 1.21.0).
 
 **A pontuação nunca muda.** Uma dispensa altera só o veredito da política. Pontos, percentual, nível, dimensões e cada resultado de check continuam exatamente como medidos, então dois repositórios seguem comparáveis. Todo relatório (terminal, Markdown e JSON) lista cada dispensa com responsável, validade, motivo e status (`active`, `expired`, `unused` ou `rejected`) no bloco `policy`. Dispensas que não perdoam mais nada aparecem como `unused` para serem removidas.
 

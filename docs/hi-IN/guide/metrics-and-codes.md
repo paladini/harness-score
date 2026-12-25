@@ -140,7 +140,8 @@ Scan root पर optional JSON (strict schema — unknown keys error):
     "system": false
   },
   "scan": {
-    "includePaths": ["build/ci"]
+    "includePaths": ["build/ci"],
+    "exclude": ["test/fixtures"]
   },
   "extraRoots": [
     { "id": "team-shared", "path": "../shared-harness" }
@@ -158,6 +159,7 @@ Scan root पर optional JSON (strict schema — unknown keys error):
 | `scopes.user` | boolean | `false` | User-level harness overlay include करें |
 | `scopes.system` | boolean | `false` | System-level overlay include करें |
 | `scan.includePaths` | `string[]` | `[]` | Normally skipped directories के भीतर scan करने के लिए exact repo-relative paths; globs नहीं |
+| `scan.exclude` | `string[]` | `[]` | सभी checks से छिपाए गए exact repo-relative files/directories (जैसे test fixtures); globs नहीं। 1.21.0 से उपलब्ध |
 | `extraRoots` | `{ id, path }[]` | `[]` | Effective में merge होने वाली extra harness trees |
 | `gate` | `"maturity"` \| `"effective"` | `"maturity"` | `--min-level` कौन-सा score use करता है |
 | `extends` | `string[]` | `[]` | Apply करने के लिए named presets (नीचे देखें) |
@@ -167,6 +169,8 @@ Scan root पर optional JSON (strict schema — unknown keys error):
 Precedence: **CLI flags → Action inputs → config file → defaults**। `scan.includePaths`, `extends`, और `rules` config file में set होते हैं; इन्हें परिभाषित करने वाली `.harness-score.json` के लिए `--config <path>` use करें। GitHub Action भी यही config file पढ़ता है।
 
 `scan.includePaths` repository root के सापेक्ष exact paths स्वीकार करता है और `/` separators इस्तेमाल करता है। Path किसी file या directory को बता सकता है; चुनी गई directories के descendants recursively शामिल होते हैं। Absolute paths, `..`, और globs स्वीकार नहीं हैं। Missing paths अनदेखे रहते हैं। चुने गए paths के बाहर default exclusions लागू रहते हैं, और प्रभावी सूची reports में दिखती है तथा baselines से compare होती है।
+
+`scan.exclude` exact paths (एक file या पूरी directory) को हर check से छिपाता है, `scan.includePaths` जैसे ही path नियमों के साथ; कोई path दोनों सूचियों में नहीं हो सकता। इसे fixtures और vendored samples के लिए इस्तेमाल करें जिनमें ऐसी harness files हैं जो आपकी नहीं हैं। _1.21.0 से उपलब्ध।_ बाहर रखना दिखाई देता है, कभी चुपचाप नहीं: सेट होने पर हर report बाहर रखे गए paths और उन checks को सूचीबद्ध करता है जिनका परिणाम उनसे बदला (JSON में `scan.exclude.changedChecks`, जैसे `CTX-07 (pass → fail)`), या बताता है कि कोई परिणाम नहीं बदला। बाहर रखे गए paths baseline से अलग scan सेटिंग भी माने जाते हैं। Credential checks (`HYG-03`, `HYG-04`, `HYG-06`, `HYG-08`) हमेशा हर path देखते हैं, इसलिए exclusion कभी लीक हुआ secret नहीं छिपा सकता।
 
 ### Team customization: `extends` और `rules` {#team-customization}
 

@@ -43,7 +43,9 @@ function diffHtml(diff: ReportDiff): string[] {
     );
   }
   if (diff.scanIncludePathsChanged) {
-    out.push('<div class="note">The baseline used different <code>scan.includePaths</code>.</div>');
+    out.push(
+      '<div class="note">The baseline used different <code>scan.includePaths</code> or <code>scan.exclude</code>.</div>',
+    );
   }
   const cls = diff.level.delta > 0 ? 'good' : diff.level.delta < 0 ? 'bad' : 'mute';
   out.push(

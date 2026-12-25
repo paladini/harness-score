@@ -173,7 +173,7 @@ export function renderTeamHtml(
         ? '-'
         : esc(r.detectedHarnesses.map((id) => toolDisplayName(id)).join(', '));
     out.push(
-      `<tr><td>${esc(r.name)}</td><td>${level}</td><td>${r.score.earned}/${r.score.max} (${r.score.percent}%)</td><td>${tools}</td></tr>`,
+      `<tr><td>${esc(r.name)}${r.scanExclude ? `<div class="mute">excludes ${r.scanExclude.count} path${r.scanExclude.count === 1 ? '' : 's'}${r.scanExclude.changedChecks.length > 0 ? `, changes ${esc(r.scanExclude.changedChecks.join(' '))}` : ''}</div>` : ''}</td><td>${level}</td><td>${r.score.earned}/${r.score.max} (${r.score.percent}%)</td><td>${tools}</td></tr>`,
     );
     if (r.packages) out.push(renderPackagesHtml(r));
   }

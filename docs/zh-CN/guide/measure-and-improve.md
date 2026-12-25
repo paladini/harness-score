@@ -297,6 +297,7 @@ _自 1.20.0 起可用。_旧版本会把 `policy`、`waivers` 和 `--policy` 当
 - 在 `rules` 中把必需 check 设为 `off` 是违规，而不是豁免。
 - `minLevel` 是仓库必须真正达到的等级。
 - `allowRepoWaivers: false` 让策略忽略写在仓库自身配置中的豁免（显示为 `rejected`）。只有策略自己的 `approvedWaivers`（字段与豁免相同，适用于所有使用该策略的仓库）有效。当豁免必须由公司而不是被检查的团队批准时使用。
+- `noExclude: true` 会让任何设置了 `scan.exclude` 的仓库违反策略。不设置时，如果某个必需 check 本应失败、只因 `scan.exclude` 隐藏了证据才通过，就属于 `required-excluded` 违规（自 1.21.0 起可用）。
 
 **分数从不改变。**豁免只改变策略结论。得分、百分比、等级、各维度和每个 check 的结果都保持测量时的样子，因此不同仓库仍然可以比较。每份报告（终端、Markdown、JSON）都会在 `policy` 块中列出每条豁免的负责人、到期日、原因和状态（`active`、`expired`、`unused` 或 `rejected`）。不再免除任何内容的豁免会被标为 `unused`，以便删除。
 

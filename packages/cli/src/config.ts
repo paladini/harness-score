@@ -26,6 +26,8 @@ export interface ExtraRootEntry {
 export interface ScanConfig {
   /** Exact repo-relative paths made visible inside otherwise skipped directories. */
   includePaths: string[];
+  /** Exact repo-relative files or directories hidden from every check (for example test fixtures). */
+  exclude?: string[];
 }
 
 /** Parsed team configuration for a scan. */
@@ -113,7 +115,7 @@ const ALLOWED_TOP_KEYS = new Set([
   'policy',
 ]);
 const ALLOWED_SCOPE_KEYS = new Set(['user', 'system']);
-const ALLOWED_SCAN_KEYS = new Set(['includePaths']);
+const ALLOWED_SCAN_KEYS = new Set(['includePaths', 'exclude']);
 const VALID_SEVERITIES = new Set(['off', 'warn', 'error']);
 const CHECK_IDS = new Set(ALL_CHECKS.map((c) => c.id));
 
@@ -188,13 +190,23 @@ function parseScan(value: unknown, source: string): ScanConfig {
   for (const key of Object.keys(obj)) {
     if (!ALLOWED_SCAN_KEYS.has(key)) configError(`${source}: unknown scan key "${key}"`);
   }
-  const paths = obj.includePaths;
-  if (paths === undefined) return { includePaths: [] };
-  if (!Array.isArray(paths)) configError(`${source}.scan.includePaths must be an array`);
+  const includePaths = parsePathList(obj.includePaths, `${source}.scan.includePaths`);
+  const exclude = parsePathList(obj.exclude, `${source}.scan.exclude`);
+  for (const entry of exclude) {
+    if (includePaths.includes(entry)) {
+      configError(`${source}.scan: "${entry}" is in both includePaths and exclude`);
+    }
+  }
+  return { includePaths, ...(exclude.length > 0 && { exclude }) };
+}
 
+/** Validate a list of exact repo-relative paths: no globs, no absolute paths, no `..`, no `.git`. Sorted and de-duplicated. */
+function parsePathList(paths: unknown, source: string): string[] {
+  if (paths === undefined) return [];
+  if (!Array.isArray(paths)) configError(`${source} must be an array`);
   const normalized = new Set<string>();
   paths.forEach((entry, index) => {
-    const label = `${source}.scan.includePaths[${index}]`;
+    const label = `${source}[${index}]`;
     if (typeof entry !== 'string' || entry.trim() === '') {
       configError(`${label}: must be a non-empty relative path`);
     }
@@ -214,7 +226,7 @@ function parseScan(value: unknown, source: string): ScanConfig {
     }
     normalized.add(segments.join('/'));
   });
-  return { includePaths: [...normalized].sort() };
+  return [...normalized].sort();
 }
 
 function parseExtraRoots(value: unknown, source: string): ExtraRootEntry[] {
