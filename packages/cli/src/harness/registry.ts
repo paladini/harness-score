@@ -20,7 +20,8 @@ export type ToolId =
   | 'kiro'
   | 'grok-build'
   | 'junie'
-  | 'kilo';
+  | 'kilo'
+  | 'commandcode';
 
 export type HarnessKind = 'rules' | 'skills' | 'commands' | 'subagents' | 'hooks' | 'mcp';
 
@@ -42,6 +43,7 @@ export const TOOL_DISPLAY_NAMES: Record<ToolId, string> = {
   'grok-build': 'Grok Build (.grok/)',
   junie: 'JetBrains Junie',
   kilo: 'Kilo Code',
+  commandcode: 'Command Code',
 };
 
 /** Display name for a detected tool id; unknown ids pass through as-is. */
@@ -138,6 +140,8 @@ export const CONTEXT_ROOT_FILES = [
   // a guide here: it counts as a nested AGENTS.md rule, as before Junie was a tool,
   // so making it a guide too would score the same file twice.
   '.junie/guidelines.md',
+  // Command Code's documented alternative to a root AGENTS.md.
+  '.commandcode/AGENTS.md',
 ] as const;
 
 /**
@@ -147,7 +151,11 @@ export const CONTEXT_ROOT_FILES = [
  * it counted as a nested AGENTS.md rule before Junie was a tool, and dropping
  * it from the rules would lower existing scores.
  */
-export const CLAUDE_PROJECT_GUIDE_PATHS = new Set<string>(['.claude/CLAUDE.md', '.claude/AGENTS.md']);
+export const CLAUDE_PROJECT_GUIDE_PATHS = new Set<string>([
+  '.claude/CLAUDE.md',
+  '.claude/AGENTS.md',
+  '.commandcode/AGENTS.md',
+]);
 
 /** Date of the last vendor-docs audit (see the tool-support audit, Dec 2026). */
 const VERIFIED = '2026-12-16';
@@ -159,6 +167,7 @@ const DOCS = {
   antigravityMcp: 'https://antigravity.google/docs/mcp',
   antigravityRules: 'https://antigravity.google/docs/rules',
   claudeDirectory: 'https://code.claude.com/docs/en/claude-directory',
+  commandCode: 'https://commandcode.ai/docs',
   claudeSettings: 'https://code.claude.com/docs/en/settings',
   clineOverview: 'https://docs.cline.bot/customization/overview',
   clineRules: 'https://docs.cline.bot/customization/cline-rules',
@@ -430,9 +439,21 @@ export const PATH_SPECS: PathSpec[] = [
   // guidance loaded automatically by Codex/Cursor (AGENTS.md), Claude Code
   // (CLAUDE.md), and Gemini CLI (GEMINI.md).
   {
+    toolId: 'commandcode',
+    kind: 'rules',
+    pathRegex: /(^|\/)\.commandcode\/AGENTS\.md$/,
+    doc: {
+      label: '`.commandcode/AGENTS.md`',
+      example: '.commandcode/AGENTS.md',
+      source: DOCS.commandCode,
+      verifiedOn: VERIFIED,
+      note: 'nested',
+    },
+  },
+  {
     toolId: 'codex',
     kind: 'rules',
-    pathRegex: /.\/AGENTS\.md$/,
+    pathRegex: /^(?!.*(?:^|\/)\.commandcode\/AGENTS\.md$).+\/AGENTS\.md$/,
     doc: {
       label: '`AGENTS.md`',
       example: 'src/AGENTS.md',
@@ -444,7 +465,7 @@ export const PATH_SPECS: PathSpec[] = [
   {
     toolId: 'devin',
     kind: 'rules',
-    pathRegex: /.\/(?:AGENT|AGENTS|AGENTS\.local)\.md$/,
+    pathRegex: /^(?!.*(?:^|\/)\.commandcode\/AGENTS\.md$).+\/(?:AGENT|AGENTS|AGENTS\.local)\.md$/,
     doc: {
       label: '`AGENT.md`, `AGENTS.md`, `AGENTS.local.md`',
       example: 'src/AGENT.md',
@@ -500,6 +521,18 @@ export const PATH_SPECS: PathSpec[] = [
       label: '`.claude/skills/*/SKILL.md`',
       example: '.claude/skills/deploy/SKILL.md',
       source: DOCS.claudeDirectory,
+      verifiedOn: VERIFIED,
+    },
+  },
+  {
+    toolId: 'commandcode',
+    kind: 'skills',
+    pathRegex: /(^|\/)\.commandcode\/skills\/.+\/SKILL\.md$/,
+    nativeRoot: '.commandcode',
+    doc: {
+      label: '`.commandcode/skills/**/SKILL.md`',
+      example: '.commandcode/skills/deploy/SKILL.md',
+      source: DOCS.commandCode,
       verifiedOn: VERIFIED,
     },
   },
@@ -676,6 +709,18 @@ export const PATH_SPECS: PathSpec[] = [
     },
   },
   {
+    toolId: 'commandcode',
+    kind: 'commands',
+    pathRegex: /(^|\/)\.commandcode\/commands\/.+\.md$/,
+    nativeRoot: '.commandcode',
+    doc: {
+      label: '`.commandcode/commands/**/*.md`',
+      example: '.commandcode/commands/review.md',
+      source: DOCS.commandCode,
+      verifiedOn: VERIFIED,
+    },
+  },
+  {
     toolId: 'windsurf',
     kind: 'commands',
     pathRegex: /(^|\/)\.windsurf\/workflows\/[^/]+\.md$/,
@@ -845,6 +890,18 @@ export const PATH_SPECS: PathSpec[] = [
       label: '`.claude/agents/*.md`',
       example: '.claude/agents/reviewer.md',
       source: DOCS.claudeDirectory,
+      verifiedOn: VERIFIED,
+    },
+  },
+  {
+    toolId: 'commandcode',
+    kind: 'subagents',
+    pathRegex: /(^|\/)\.commandcode\/agents\/[^/]+\.md$/,
+    nativeRoot: '.commandcode',
+    doc: {
+      label: '`.commandcode/agents/*.md`',
+      example: '.commandcode/agents/reviewer.md',
+      source: DOCS.commandCode,
       verifiedOn: VERIFIED,
     },
   },
@@ -1094,6 +1151,18 @@ export const PATH_SPECS: PathSpec[] = [
       label: '`.claude/settings.json` (`hooks`)',
       example: '.claude/settings.json',
       source: DOCS.claudeSettings,
+      verifiedOn: VERIFIED,
+    },
+  },
+  {
+    toolId: 'commandcode',
+    kind: 'hooks',
+    pathRegex: /(^|\/)\.commandcode\/settings\.json$/,
+    nativeRoot: '.commandcode',
+    doc: {
+      label: '`.commandcode/settings.json` (`hooks`)',
+      example: '.commandcode/settings.json',
+      source: DOCS.commandCode,
       verifiedOn: VERIFIED,
     },
   },

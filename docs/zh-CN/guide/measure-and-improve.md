@@ -632,7 +632,7 @@ context 文件 — 按设计即通过。
 ### Skills & Commands (17 pts)
 
 #### SKL-01 · At least one skill — 4 pts {#skl-01}
-`.cursor/skills/<name>/`、`.claude/skills/<name>/`、`.agents/skills/<name>/`、`.cline/skills/<name>/`、`.clinerules/skills/<name>/`、`.devin/skills/<name>/`、`.junie/skills/<name>/`、`.kilo/skills/<name>/`、`.kiro/skills/<name>/`、`.grok/skills/<name>/`、`.gemini/skills/<name>/`、`.github/skills/<name>/` 或 `.opencode/skills/<name>/` 下存在 `SKILL.md`；或当扫描根为 Claude Code / Cursor plugin 仓库时，在默认 plugin `skills/<name>/` 下（扫描根存在 `.claude-plugin/plugin.json` 或 `.cursor-plugin/plugin.json`）。
+`.cursor/skills/<name>/`、`.claude/skills/<name>/`、`.commandcode/skills/**/`、`.agents/skills/<name>/`、`.cline/skills/<name>/`、`.clinerules/skills/<name>/`、`.devin/skills/<name>/`、`.junie/skills/<name>/`、`.kilo/skills/<name>/`、`.kiro/skills/<name>/`、`.grok/skills/<name>/`、`.gemini/skills/<name>/`、`.github/skills/<name>/` 或 `.opencode/skills/<name>/` 下存在 `SKILL.md`；或当扫描根为 Claude Code / Cursor plugin 仓库时，在默认 plugin `skills/<name>/` 下（扫描根存在 `.claude-plugin/plugin.json` 或 `.cursor-plugin/plugin.json`）。
 **修复：** 将最常重复的流程（部署、发布、迁移）
 封装为 skill — [第 3 章](./guides-feedforward#skills-the-procedural-layer)。
 
@@ -643,7 +643,7 @@ context 文件 — 按设计即通过。
 
 #### SKL-03 · Explicit workflows/commands defined — 3 pts {#skl-03}
 存在 command 或 workflow 文件（`.cursor/commands/`、`.windsurf/workflows/`、
-`.claude/commands/`、`.continue/prompts/`、`.zed/commands/`、`.agents/workflows/`、`.github/prompts/`、`.opencode/commands/`、`.devin/workflows/`、`.cline/workflows/`、`.clinerules/workflows/`、`.gemini/commands/`、`.junie/commands/`、`.kilo/commands/`、`.kiro/workflows/`，或扫描根下的 plugin `commands/`）。
+`.claude/commands/`、`.commandcode/commands/**/*.md`、`.continue/prompts/`、`.zed/commands/`、`.agents/workflows/`、`.github/prompts/`、`.opencode/commands/`、`.devin/workflows/`、`.cline/workflows/`、`.clinerules/workflows/`、`.gemini/commands/`、`.junie/commands/`、`.kilo/commands/`、`.kiro/workflows/`，或扫描根下的 plugin `commands/`）。
 **修复：** 将你有意触发的 workflow（`/review`、`/release`）
 编码为 command/workflow 文件。
 
@@ -680,7 +680,7 @@ Harness 工件既可从仓库根目录按规范路径识别，也可在工具目
 `.opencode/plugins/*.{ts,js}` 中的 OpenCode 插件是代码：它们用于识别 OpenCode，但不计入本维度。
 
 #### HKS-01 · Hooks configuration present and valid JSON — 4 pts {#hks-01}
-`.cursor/hooks.json`、`.claude/settings.json`（`hooks` 键）、`.github/hooks/*.json`、`.gemini/settings.json`（`hooks` 键）、`.agents/hooks.json`（Antigravity）、`.kiro/hooks/*.json`、`.cline/hooks/<Event>` / `.clinerules/hooks/<Event>`、`.codex/hooks.json` 或 `.codex/config.toml` 中的 `[[hooks.*]]`、扫描根下的 plugin `hooks/hooks.json`、`.devin/hooks.v1.json`（独立
+`.cursor/hooks.json`、`.claude/settings.json`（`hooks` 键）、`.commandcode/settings.json`（`hooks` 键）、`.github/hooks/*.json`、`.gemini/settings.json`（`hooks` 键）、`.agents/hooks.json`（Antigravity）、`.kiro/hooks/*.json`、`.cline/hooks/<Event>` / `.clinerules/hooks/<Event>`、`.codex/hooks.json` 或 `.codex/config.toml` 中的 `[[hooks.*]]`、扫描根下的 plugin `hooks/hooks.json`、`.devin/hooks.v1.json`（独立
 event 映射）或 `.devin/config.json`（`hooks` 键）存在且可解析为 JSON。当存在多个配置时，优先选择有效且非空的配置；再依次按原生根目录深度、gate 与 feedback 覆盖（gate 权重高于 feedback）、hook 脚本是否存在、事件数量
 和路径字典序进行确定性选择。gitignore 的 `.devin/config.local.json` 不会被扫描。
 **修复：** 创建 hooks 配置，并按
