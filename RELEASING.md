@@ -119,6 +119,24 @@ The final job independently verifies npm, GitHub Packages, JSR, the GitHub
 Release, the stable Action tag, the Marketplace's advertised latest release,
 and the Pages deployment for the release commit, with retries for propagation.
 
+Releases may be published back to back; each publish runs its own workflow
+in parallel, so the order they finish is not guaranteed. The workflow is
+therefore order-independent: only the **highest stable tag** gets npm `latest`
+(older versions are published under the `older` dist-tag), may move the stable
+Action tag, and is held to the Marketplace check. A lower version published
+late never takes any of them from a newer one. Even so, publish drafts in
+version order and let each workflow finish before the next, as that keeps every
+verify job green.
+
+To publish a release whose run failed or was skipped (for example because a
+newer one was published at the same time), open **Actions, Publish release, Run
+workflow** on `main` and enter its tag (`v1.20.0`). Re-running a failed run
+instead uses the workflow file as it was at that tag, without these guards. A
+backfilled release that is not the highest is published with the `older`
+dist-tag and leaves `latest`, the stable tag and the Marketplace untouched. A
+registry rejects a version that is already published, so only dispatch it for a
+tag that is missing there.
+
 If one publication job fails, fix its one-time configuration and use
 **Re-run failed jobs**. Do not re-run every successful registry job: registries
 reject publishing the same immutable version twice.
