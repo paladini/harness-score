@@ -1,5 +1,7 @@
 # Receitas de CI
 
+> **Disponível a partir da 1.18.0.** As flags `--sarif`, `--junit` e `--codequality` e os hooks do pre-commit chegam pela primeira vez na 1.18.0. Até lá, use a 1.17.0 apenas para o gate (`--min-level`).
+
 O harness-score roda igual em qualquer lugar: `npx -y harness-score@1.18.0` exige só Node.js 18+, sem rede na hora do scan, sem LLM, sem conta. Escolha a receita do seu pipeline. Todas barram abaixo de um nível mínimo (`--min-level 2`; suba conforme o harness amadurece) e publicam um relatório que a plataforma entende.
 
 | Pipeline | Gate | Relatório |
@@ -20,6 +22,8 @@ O próprio arquivo de pipeline também vale pontos: um repositório em qualquer 
 
 Use a Action para o gate, o badge e o comentário no PR, e envie o SARIF para cada check reprovado aparecer na aba Security.
 
+O envio do SARIF precisa de `security-events: write`, que o GitHub não concede a pull requests de forks, então a etapa de envio só funciona onde o token permite.
+
 ```yaml
 name: harness
 on: [push, pull_request]
@@ -30,7 +34,7 @@ jobs:
   harness:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       - uses: paladini/harness-score@v1
         with:
           min-level: '2'

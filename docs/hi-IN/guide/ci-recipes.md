@@ -1,5 +1,7 @@
 # CI रेसिपी
 
+> **1.18.0 से उपलब्ध।** `--sarif`, `--junit` और `--codequality` फ़्लैग तथा pre-commit hooks पहली बार 1.18.0 में आते हैं। तब तक 1.17.0 का उपयोग केवल gate (`--min-level`) के लिए करें।
+
 harness-score हर जगह एक जैसा चलता है: `npx -y harness-score@1.18.0` को सिर्फ़ Node.js 18+ चाहिए, स्कैन के समय नेटवर्क नहीं, LLM नहीं, अकाउंट नहीं। अपने pipeline की रेसिपी चुनें। हर रेसिपी न्यूनतम स्तर (`--min-level 2`; harness परिपक्व होने पर बढ़ाएँ) से नीचे रोकती है और ऐसी रिपोर्ट देती है जिसे प्लेटफ़ॉर्म समझता है।
 
 | Pipeline | Gate | रिपोर्ट |
@@ -20,6 +22,8 @@ harness-score हर जगह एक जैसा चलता है: `npx -y 
 
 Gate, badge और PR टिप्पणी के लिए Action का उपयोग करें, और SARIF अपलोड करें ताकि हर फ़ेल check Security टैब में दिखे।
 
+SARIF अपलोड के लिए `security-events: write` चाहिए, जो GitHub forks से आए pull requests को नहीं देता, इसलिए अपलोड चरण केवल वहीं चलता है जहाँ टोकन अनुमति देता है।
+
 ```yaml
 name: harness
 on: [push, pull_request]
@@ -30,7 +34,7 @@ jobs:
   harness:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       - uses: paladini/harness-score@v1
         with:
           min-level: '2'

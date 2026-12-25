@@ -1,5 +1,7 @@
 # CI 配方
 
+> **自 1.18.0 起提供。** `--sarif`、`--junit`、`--codequality` 选项和 pre-commit 钩子首次随 1.18.0 发布。在此之前，1.17.0 仅可用于门禁（`--min-level`）。
+
 harness-score 在任何地方运行方式都相同：`npx -y harness-score@1.18.0` 只需要 Node.js 18+，扫描时不联网、不调用 LLM、无需账号。选择与你的流水线对应的配方。每个配方都在低于最低等级时拦截（`--min-level 2`；随着 harness 成熟再提高），并发布平台能识别的报告。
 
 | 流水线 | 门禁 | 报告 |
@@ -20,6 +22,8 @@ harness-score 在任何地方运行方式都相同：`npx -y harness-score@1.18.
 
 用 Action 完成门禁、徽章和 PR 评论，并上传 SARIF，让每个失败的检查出现在 Security 标签页。
 
+上传 SARIF 需要 `security-events: write`，GitHub 不会把它授予来自 fork 的 pull request，因此上传步骤只在令牌允许的地方生效。
+
 ```yaml
 name: harness
 on: [push, pull_request]
@@ -30,7 +34,7 @@ jobs:
   harness:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       - uses: paladini/harness-score@v1
         with:
           min-level: '2'
