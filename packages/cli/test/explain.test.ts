@@ -48,7 +48,7 @@ describe('check guidance stays in sync with the scanner and the docs', () => {
   });
 
   test('catalog.generated.json is what the English docs table produces', () => {
-    expect(fs.readFileSync(TARGET, 'utf8'), 'run: npm run docs:catalog').toBe(
+    expect(fs.readFileSync(TARGET, 'utf8').replace(/\r\n/g, '\n'), 'run: npm run docs:catalog').toBe(
       render(fs.readFileSync(SOURCE, 'utf8')),
     );
   });

@@ -25,6 +25,7 @@ import { renderMarkdown } from './report/markdown.js';
 import { renderTeamMarkdown, renderTeamTerminal } from './report/team.js';
 import { renderTeamHtml } from './report/team-html.js';
 import { renderTerminal } from './report/terminal.js';
+import { newerSchemaMessage, newerSchemaVersion } from './schema-version.js';
 import { buildReport, TOOL_VERSION } from './score.js';
 import { buildTeamReport, discoverRepositories, type TeamReport } from './team.js';
 import { computeTeamDiff, looksLikeTeamReport, type TeamDiff } from './team-diff.js';
@@ -394,6 +395,8 @@ function runTeam(args: Args): number {
     } catch (error) {
       throw new Error(`could not read/parse baseline at ${file}: ${String(error)}`);
     }
+    const newer = newerSchemaVersion(parsed);
+    if (newer !== null) throw new Error(newerSchemaMessage(file, newer));
     if (!looksLikeTeamReport(parsed)) {
       throw new Error(
         `${file} is not a team report (expected the JSON output of a previous team-mode run, ` +
@@ -508,6 +511,8 @@ function runSingle(args: Args): void {
     } catch (error) {
       fail(`--diff: could not read/parse baseline report at ${args.diff}: ${String(error)}`);
     }
+    const newer = newerSchemaVersion(parsed);
+    if (newer !== null) fail(`--diff: ${newerSchemaMessage(args.diff, newer)}`);
     if (!looksLikeReport(parsed)) {
       fail(
         `--diff: ${args.diff} does not look like a harness-score report ` +

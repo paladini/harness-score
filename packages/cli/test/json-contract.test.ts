@@ -238,3 +238,133 @@ describe('JSON contract: the fix field', () => {
     expect(run([work, '--json']).stdout).toBe(run([work, '--json']).stdout);
   });
 });
+
+describe('JSON contract: documents from a newer tool', () => {
+  let work: string;
+  beforeAll(() => {
+    work = fs.mkdtempSync(path.join(os.tmpdir(), 'hs-newer-'));
+  });
+  afterAll(() => fs.rmSync(work, { recursive: true, force: true }));
+
+  test('--diff names the newer schemaVersion and exits 2, for a report and a team report', () => {
+    const report = { ...runJson([path.join(FIXTURES, 'level-1')]), schemaVersion: 99 };
+    const reportFile = path.join(work, 'report.json');
+    fs.writeFileSync(reportFile, JSON.stringify(report));
+    const single = run([path.join(FIXTURES, 'level-3'), '--diff', reportFile, '--quiet']);
+    expect(single.status).toBe(2);
+    expect(single.stderr).toContain('newer harness-score (schemaVersion 99');
+    expect(single.stderr).toContain('Upgrade harness-score or regenerate');
+
+    const repos = path.join(work, 'repos');
+    fs.cpSync(path.join(FIXTURES, 'level-1'), path.join(repos, 'a'), { recursive: true });
+    fs.mkdirSync(path.join(repos, 'a', '.git'));
+    const team = { ...runJson(['--repos', repos]), schemaVersion: 2 };
+    const teamFile = path.join(work, 'team.json');
+    fs.writeFileSync(teamFile, JSON.stringify(team));
+    const viaDiff = run(['--repos', repos, '--diff', teamFile, '--quiet']);
+    expect(viaDiff.status).toBe(2);
+    expect(viaDiff.stderr).toContain('newer harness-score (schemaVersion 2');
+  });
+
+  test('--history skips a snapshot from a newer tool with a warning and still succeeds', () => {
+    const repos = path.join(work, 'repos');
+    const history = path.join(work, 'history');
+    fs.mkdirSync(history);
+    const team = runJson(['--repos', repos]);
+    fs.writeFileSync(
+      path.join(history, '2020-01-01.json'),
+      JSON.stringify({ recordedAt: '2020-01-01', ...team, schemaVersion: 2 }),
+    );
+    const result = run(['--repos', repos, '--history', history, '--json', '--quiet']);
+    expect(result.status).toBe(0);
+    expect(result.stderr).toContain('skipped');
+    expect(result.stderr).toContain('newer harness-score');
+    expect(JSON.parse(result.stdout).kind).toBe('team');
+  });
+});
+
+describe('JSON contract: promises the schemas make', () => {
+  const SRC = path.join(here, '..', 'src');
+
+  /** The quoted literals of `type <name> = 'a' | 'b'` or `<field>: 'a' | 'b'` in a source file. */
+  function literals(file: string, declaration: string): string[] {
+    const text = fs.readFileSync(path.join(SRC, file), 'utf8');
+    const start = text.indexOf(declaration);
+    expect(start, `${declaration} in ${file}`).toBeGreaterThanOrEqual(0);
+    const end = text.indexOf(';', start);
+    return [...text.slice(start, end).matchAll(/'([^']+)'/g)].map((m) => m[1]!).sort();
+  }
+
+  function enumAt(schemaFile: string, pointer: string[]): string[] {
+    let node: any = loose.get(schemaFile);
+    for (const key of pointer) node = node[key];
+    expect(node.enum, `${schemaFile} ${pointer.join('/')}`).toBeDefined();
+    return [...node.enum].sort();
+  }
+
+  test.each([
+    [
+      'config.ts',
+      'type Severity =',
+      'report.schema.json',
+      ['$defs', 'checkResult', 'properties', 'severity'],
+    ],
+    ['config.ts', 'type GateMode =', 'report.schema.json', ['properties', 'gate']],
+    [
+      'types.ts',
+      'type ScanVerdictStatus =',
+      'report.schema.json',
+      ['$defs', 'verdict', 'properties', 'status'],
+    ],
+    ['types.ts', 'reason: ', 'report.schema.json', ['properties', 'enforcement', 'properties', 'reason']],
+    ['references/types.ts', 'type ReferenceState =', 'report.schema.json', ['$defs', 'byState']],
+    [
+      'init/run.ts',
+      'type FileAction =',
+      'init-result.schema.json',
+      ['properties', 'files', 'items', 'properties', 'action'],
+    ],
+    [
+      'team-diff.ts',
+      'type TeamRepoChange =',
+      'team-diff.schema.json',
+      ['$defs', 'teamDiff', 'properties', 'repos', 'items', 'properties', 'change'],
+    ],
+    [
+      'diff.ts',
+      'change: ',
+      'report-diff.schema.json',
+      ['$defs', 'reportDiff', 'properties', 'checksChanged', 'items', 'properties', 'change'],
+    ],
+  ] as const)('closed enum in %s (%s) equals the schema', (file, declaration, schemaFile, pointer) => {
+    let expected = literals(file, declaration);
+    if (declaration === 'type ReferenceState =') {
+      const props = (loose.get(schemaFile) as any).$defs.byState.properties;
+      expect(Object.keys(props).sort()).toEqual(expected);
+      return;
+    }
+    if (declaration === 'reason: ') expected = literals(file, "reason: 'report-only'");
+    expect(enumAt(schemaFile, [...pointer])).toEqual(expected);
+  });
+
+  test('checks come in catalog order, as the contract page says', async () => {
+    const { ALL_CHECKS } = await import('../src/index.js');
+    const report = runJson([path.join(FIXTURES, 'level-2')]) as unknown as { checks: Array<{ id: string }> };
+    expect(report.checks.map((c) => c.id)).toEqual(ALL_CHECKS.map((c) => c.id));
+  });
+
+  test('the contract page lists every open-set field it promises', () => {
+    const page = fs.readFileSync(
+      path.join(here, '..', '..', '..', 'docs', 'reference', 'json-contract.md'),
+      'utf8',
+    );
+    for (const open of [
+      'dimensions[].id',
+      'detectedHarnesses',
+      'reasonCode',
+      'sourceArtifactKind',
+      'policy.asOf',
+    ])
+      expect(page, open).toContain(open);
+  });
+});

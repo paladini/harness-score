@@ -1,4 +1,3 @@
-#!/usr/bin/env node
 /**
  * Builds packages/cli/src/explain/catalog.generated.json from the English check table in
  * docs/guide/metrics-and-codes.md, so `harness-score explain` says what the documentation says.
