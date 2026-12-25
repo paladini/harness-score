@@ -207,9 +207,8 @@ token só há acesso a repositórios públicos, com o limite de 60 requisições
 - **Limites.** `--config`, `--scope`, `--references` e `--conflicts` leem arquivos
   locais e não existem com `--org`; o `.harness-score.json` de cada repositório é
   respeitado e arquivos de harness do nível do usuário nunca são lidos.
-
-- **Uma execução parcial avisa.** Se algum repositório selecionado faltar, o JSON
-  ganha `coverage` (com `scanComplete`, `failed`, `notScanned` e os repositórios
+- **Uma execução parcial avisa.** Se algum repositório selecionado faltar, `--org --json`
+  imprime um documento `org-report` com `scanComplete` e `coverage` (com `scanComplete`, `failed`, `notScanned` e os repositórios
   ignorados com o motivo) e os relatórios de terminal, Markdown e HTML começam
   com "INCOMPLETE: N of M repositories", para que um relatório parcial não passe por completo.
 - **O cache guarda dados privados.** `--org-cache` armazena o relatório de cada

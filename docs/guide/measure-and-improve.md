@@ -206,12 +206,11 @@ public repositories are reachable, at GitHub's 60 requests per hour.
 - **Limits.** `--config`, `--scope`, `--references` and `--conflicts` read local
   files and are not available with `--org`; a repository's own
   `.harness-score.json` is honored, and user-level harness files are never read.
-
 - **A partial run says so.** `--org --json` prints an `org-report` document with
   `scanComplete` and a `coverage` block (`selected`, `scanned`, `failed`,
-  `notScanned` and the skipped repositories with reasons), the team report under `team`,, and the terminal, Markdown and HTML reports
-  start with "INCOMPLETE: N of M repositories", so a partial report cannot pass
-  for a full one.
+  `notScanned` and the skipped repositories with reasons), the team report under
+  `team`. The terminal, Markdown and HTML reports start with "INCOMPLETE: N of M
+  repositories", so a partial report cannot pass for a full one.
 - **The cache holds private data.** `--org-cache` stores each repository's
   report (paths and evidence lines, even for private repositories) in owner-only
   files, never the token. Keep it out of any repository you commit. An entry is

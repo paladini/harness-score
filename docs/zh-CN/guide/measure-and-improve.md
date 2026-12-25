@@ -171,7 +171,7 @@ harness-score --org acme --org-cache ./.org-cache   # 可续跑：中断的运�
 - **限制。** `--config`、`--scope`、`--references` 和 `--conflicts` 读取本地文件，
   不能与 `--org` 一起使用；各仓库自己的 `.harness-score.json` 会被遵守，用户级 harness 文件绝不会被读取。
 
-- **部分运行会明确提示。** 只要有已选仓库缺失，JSON 会带上 `coverage`（含 `scanComplete`、
+- **部分运行会明确提示。** 只要有已选仓库缺失，`--org --json` 会输出 `org-report` 文档，含 `scanComplete` 和 `coverage`（含 
   `failed`、`notScanned` 以及带原因的跳过仓库），终端、Markdown 和 HTML 报告开头会写
   "INCOMPLETE: N of M repositories"，避免不完整的报告被当成完整报告。
 - **缓存含私有数据。** `--org-cache` 会把每个仓库的报告（路径和证据行，私有仓库也一样）

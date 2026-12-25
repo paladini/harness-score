@@ -207,9 +207,8 @@ imprime ni se guarda. Sin token solo hay acceso a repositorios públicos, con el
 - **Límites.** `--config`, `--scope`, `--references` y `--conflicts` leen archivos
   locales y no están disponibles con `--org`; se respeta el `.harness-score.json`
   de cada repositorio y nunca se leen archivos de harness a nivel de usuario.
-
-- **Una ejecución parcial lo dice.** Si falta algún repositorio seleccionado, el
-  JSON incluye `coverage` (con `scanComplete`, `failed`, `notScanned` y los
+- **Una ejecución parcial lo dice.** Si falta algún repositorio seleccionado, `--org --json`
+  imprime un documento `org-report` con `scanComplete` y `coverage` (con `scanComplete`, `failed`, `notScanned` y los
   repositorios omitidos con su motivo) y los informes de terminal, Markdown y HTML
   empiezan con "INCOMPLETE: N of M repositories", para que un informe parcial no pase por completo.
 - **La caché guarda datos privados.** `--org-cache` almacena el informe de cada
