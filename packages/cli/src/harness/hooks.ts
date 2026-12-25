@@ -615,7 +615,7 @@ function tomlValue(source: string): unknown {
 }
 
 /** Parse the documented Codex [[hooks.Event]] TOML subset without a runtime dependency. */
-function normalizeCodexToml(artifact: HarnessArtifact, content: string): NormalizedHooks | null {
+export function parseCodexTomlHooks(content: string): Record<string, Array<Record<string, unknown>>> | null {
   const hooks: Record<string, Array<Record<string, unknown>>> = {};
   let currentGroup: Record<string, unknown> | null = null;
   let currentHandler: Record<string, unknown> | null = null;
@@ -655,8 +655,12 @@ function normalizeCodexToml(artifact: HarnessArtifact, content: string): Normali
     if (value !== undefined) target[assignment[1]!] = value;
   }
 
-  if (!foundHooksTable) return null;
-  return normalizeClaude(artifact, JSON.stringify({ hooks }), 'codex');
+  return foundHooksTable ? hooks : null;
+}
+
+function normalizeCodexToml(artifact: HarnessArtifact, content: string): NormalizedHooks | null {
+  const hooks = parseCodexTomlHooks(content);
+  return hooks ? normalizeClaude(artifact, JSON.stringify({ hooks }), 'codex') : null;
 }
 
 function validateDevinHandler(

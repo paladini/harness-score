@@ -141,7 +141,7 @@ them and tells you whether they work:
 
 - the test, lint and type commands the scanner already detects (`package.json`
   scripts through your package manager, `go test`, `cargo test`, pytest, ruff);
-- every command hook in `.claude/settings.json`, `.codex/hooks.json` and
+- every command hook in `.claude/settings.json`, `.codex/hooks.json` (and `.codex/config.toml` from 2.0.0),
   `.cursor/hooks.json`, `.gemini/settings.json` and `.github/hooks/*.json` (the last two from 1.22.0), started with a harmless sample event on stdin;
 - for **gate hooks** (`PreToolUse`, `beforeShellExecution`…): a harmless call must
   go through, and every risky call the hook itself mentions (`rm -rf`,
