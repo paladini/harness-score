@@ -1,4 +1,5 @@
 import type { ReferenceState, ResolvedReference, SourceArtifactKind } from './references/types.js';
+import type { SCHEMA_VERSION } from './schema-version.js';
 
 /** Stable identifiers for the six dimensions of the maturity model. */
 export type DimensionId = 'context' | 'skills' | 'hooks' | 'sensors' | 'ci' | 'hygiene';
@@ -126,6 +127,11 @@ export interface CheckResult {
   applicable: boolean;
   /** Non-fatal diagnostics emitted while evaluating this check. */
   warnings?: ScanDiagnostic[];
+  /**
+   * Paste-ready instruction that fixes the check: imperative, self-contained, the same on every run (a template,
+   * never model output). Present only on checks that failed, apply and are not switched off.
+   */
+  fix?: string;
 }
 
 /** Points and applicability for a single maturity dimension. */
@@ -185,6 +191,10 @@ export interface EnforcementInfo {
 
 /** Complete scan report, including repository and effective snapshots. */
 export interface Report {
+  /** Version of the JSON contract this document follows; see docs/guide/json-contract.md. */
+  schemaVersion: typeof SCHEMA_VERSION;
+  /** Document type; lets a consumer tell a report from a team report or a diff without guessing. */
+  kind: 'report';
   tool: { name: string; version: string };
   root: string;
   /** Compatibility alias: true whenever the maturity or effective snapshot is incomplete. */

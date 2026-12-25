@@ -53,9 +53,31 @@ export interface WaiverEntry extends Waiver {
 export type PolicyViolationKind = 'required-failing' | 'required-off' | 'below-min-level' | 'waiver-rejected';
 
 export interface PolicyViolation {
+  /** Stable, e.g. `required-failing:HKS-01`; `below-min-level` has no check. */
+  id: string;
   kind: PolicyViolationKind;
+  /** Always `error`: a violation fails the run. */
+  severity: 'error';
   check?: string;
   message: string;
+  /** Paste-ready instruction that clears the violation. */
+  fix: string;
+  docsUrl: string;
+}
+
+export const POLICY_DOCS_URL =
+  'https://paladini.github.io/harness-score/guide/measure-and-improve#policies-and-waivers';
+
+function violation(kind: PolicyViolationKind, message: string, fix: string, check?: string): PolicyViolation {
+  return {
+    id: check ? `${kind}:${check}` : kind,
+    kind,
+    severity: 'error',
+    ...(check !== undefined && { check }),
+    message,
+    fix,
+    docsUrl: POLICY_DOCS_URL,
+  };
 }
 
 /** Policy outcome in a report; present only when a policy or a waiver is configured. */
@@ -271,17 +293,38 @@ export function evaluatePolicy(
         result !== undefined && result.applicable !== false && result.severity !== 'off' && !result.passed;
       if (w.source === 'repo' && policy && !policy.allowRepoWaivers) {
         const note = 'the policy does not accept waivers from a repository config; add it to approvedWaivers';
-        violations.push({ kind: 'waiver-rejected', check: w.check, message: `${w.check}: ${note}` });
+        violations.push(
+          violation(
+            'waiver-rejected',
+            `${w.check}: ${note}`,
+            `Remove the ${w.check} waiver from .harness-score.json, or have the company add it to approvedWaivers in the policy file.`,
+            w.check,
+          ),
+        );
         return { ...base, status: 'rejected' as const, note };
       }
       if (noWaiver.has(w.check)) {
         const note = `policy does not allow waiving ${w.check}`;
-        violations.push({ kind: 'waiver-rejected', check: w.check, message: `${w.check}: ${note}` });
+        violations.push(
+          violation(
+            'waiver-rejected',
+            `${w.check}: ${note}`,
+            `Fix ${w.check} instead of waiving it; the policy forbids a waiver for this check.`,
+            w.check,
+          ),
+        );
         return { ...base, status: 'rejected' as const, note };
       }
       if (policy?.maxWaiverDays !== undefined && dayNumber(w.expires) - today > policy.maxWaiverDays) {
         const note = `expires more than ${policy.maxWaiverDays} days from ${asOf}`;
-        violations.push({ kind: 'waiver-rejected', check: w.check, message: `${w.check}: waiver ${note}` });
+        violations.push(
+          violation(
+            'waiver-rejected',
+            `${w.check}: waiver ${note}`,
+            `Set the ${w.check} waiver's expires date no more than ${policy.maxWaiverDays} days after ${asOf}.`,
+            w.check,
+          ),
+        );
         return { ...base, status: 'rejected' as const, note };
       }
       if (dayNumber(w.expires) < today) {
@@ -302,22 +345,35 @@ export function evaluatePolicy(
     const result = checks.get(id);
     if (!result) continue;
     if (result.severity === 'off') {
-      violations.push({
-        kind: 'required-off',
-        check: id,
-        message: `${id} is required by the policy but turned off in this repository's configuration`,
-      });
+      violations.push(
+        violation(
+          'required-off',
+          `${id} is required by the policy but turned off in this repository's configuration`,
+          `Remove ${id} from rules (or the preset that turns it off) in .harness-score.json.`,
+          id,
+        ),
+      );
     } else if (result.applicable !== false && !result.passed && !active.has(id)) {
       const waiver = entries.find((e) => e.check === id);
       const why = waiver && waiver.status === 'expired' ? ` (waiver ${waiver.note})` : '';
-      violations.push({ kind: 'required-failing', check: id, message: `${id} is required and fails${why}` });
+      violations.push(
+        violation(
+          'required-failing',
+          `${id} is required and fails${why}`,
+          `${result.remediation} Or add a waiver for ${id} with a reason, an owner and an expiry date if the policy allows it.`,
+          id,
+        ),
+      );
     }
   }
   if (policy?.minLevel !== undefined && report.level && gatedLevelIndex(report) < policy.minLevel) {
-    violations.push({
-      kind: 'below-min-level',
-      message: `level L${gatedLevelIndex(report)} is below the policy minimum L${policy.minLevel}`,
-    });
+    violations.push(
+      violation(
+        'below-min-level',
+        `level L${gatedLevelIndex(report)} is below the policy minimum L${policy.minLevel}`,
+        `Raise the repository to at least L${policy.minLevel}; run harness-score to see the next level's gaps. Waivers do not count.`,
+      ),
+    );
   }
 
   return {

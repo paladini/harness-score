@@ -101,6 +101,7 @@ runners self-hosted con harness de usuario poblado.
 harness-score [path]              # human report (default: current directory)
 harness-score --json              # full report as JSON
 harness-score --md report.md      # markdown report (use "-" for stdout)
+harness-score --sarif harness.sarif   # SARIF 2.1.0 for Code Scanning; findings sit on AGENTS.md (or CLAUDE.md, README.md…) line 1
 harness-score --badge badge.svg   # SVG pill: harness + detected level (L0–L4)
 harness-score --min-level 3       # exit 1 if below L3 — the CI gate (uses gate mode)
 harness-score --diff base.json    # compare maturity against a previous --json report
@@ -297,6 +298,8 @@ mínimo. `enforce-min-level: 'true'` también requiere 1.17.0 o posterior.
 
 ### Política de la empresa y excepciones {#policies-and-waivers}
 
+_Disponible desde la 1.20.0._ Las versiones anteriores rechazan `policy`, `waivers` y `--policy` por desconocidos.
+
 Una empresa puede fijar su propio listón y registrar excepciones justificadas, sin tocar la puntuación. Son dos piezas.
 
 **Una política compartida** es un archivo JSON local que reutilizan muchos repositorios:
@@ -351,6 +354,8 @@ harness-score --policy ../policies/acme.json --as-of 2027-04-01   # qué vence a
 En modo equipo (`--repos`), cada repositorio se juzga con sus propias excepciones y cada violación se lista en stderr con la ruta del repositorio.
 
 **Gobernanza.** Quien pueda editar `.harness-score.json` puede añadir una excepción, también en el pull request que se está comprobando. Toda excepción activa que viene del repositorio se imprime en stderr como "waiver granted by repo config", pero eso no es aprobación: los revisores deben aprobar las ediciones de este archivo, idealmente con `CODEOWNERS` en `.harness-score.json`. Para quitar la decisión al repositorio, pasa `--policy` desde un workflow que el pull request no pueda editar, con `"allowRepoWaivers": false`. `reportOnly` relaja solo `--min-level`; las violaciones de la política siguen haciendo fallar la ejecución.
+
+En `--json`, el bloque `policy` (documentado en el [contrato JSON](/reference/json-contract)) lista cada excepción y cada violación como un finding con `id` estable (como `required-failing:HKS-01`), `severity`, `message`, un `fix` listo para pegar y un `docsUrl`. Es la única sección opcional que cambia el código de salida, y `policy.asOf` es la única fecha de un informe: el día con que se juzgó el vencimiento, no una marca de tiempo.
 
 ## Muestra tu madurez {#show-your-maturity}
 
@@ -832,6 +837,8 @@ At least one actual test file in the tree.
 
 #### CI-01 · CI pipeline configured — 4 pts {#ci-01}
 También se detectan pipelines YAML de Buildkite a cualquier profundidad: `buildkite.yml`, `.buildkite/pipeline.yml` o `buildkite/pipeline.yml` (incluidas las variantes `.yaml`).
+
+También se detectan a cualquier profundidad: GitLab CI (`.gitlab-ci.yml` y los archivos `include:` en `.gitlab-ci/`), Azure Pipelines (`azure-pipelines.yml`), CircleCI (`.circleci/config.yml`), Jenkins (`Jenkinsfile`), Bitbucket Pipelines, Semaphore (`.semaphore/*.yml`), AppVeyor, Cirrus CI (`.cirrus.yml`), Codefresh, Travis, Woodpecker/Drone y Cloud Build. CI-02 y CI-03 leen solo las claves de comandos de cada proveedor, así que un repo en cualquiera de ellos obtiene los mismos puntos de CI que uno en GitHub Actions.
 Flujo de trabajo de GitHub Actions (o equivalente de GitLab/CircleCI/Jenkins),
 incluida una configuración de Google Cloud Build en `cloudbuild/` o un `cloudbuild.yaml` en la raíz.
 También cuentan los archivos de Gitea Actions (`.gitea/workflows/`), Travis CI, Woodpecker

@@ -86,6 +86,7 @@ harness-score --gate effective --min-level 2   # gate on effective score
 harness-score [path]              # human report (default: current directory)
 harness-score --json              # full report as JSON
 harness-score --md report.md      # markdown report (use "-" for stdout)
+harness-score --sarif harness.sarif   # SARIF 2.1.0 for Code Scanning; findings sit on AGENTS.md (or CLAUDE.md, README.md…) line 1
 harness-score --badge badge.svg   # SVG pill: harness + detected level (L0–L4)
 harness-score --min-level 3       # exit 1 if below L3 — the CI gate (uses gate mode)
 harness-score --diff base.json    # compare maturity against a previous --json report
@@ -250,6 +251,8 @@ pull request 中这样做。请要求对该文件进行审查（例如使用 `CO
 
 ### 公司策略与豁免 {#policies-and-waivers}
 
+_自 1.20.0 起可用。_旧版本会把 `policy`、`waivers` 和 `--policy` 当作未知项而拒绝。
+
 公司可以设定自己的标准并记录有理由的例外，而不改变分数。这由两部分组成。
 
 **共享策略**是一个本地 JSON 文件，可被多个仓库复用：
@@ -304,6 +307,8 @@ harness-score --policy ../policies/acme.json --as-of 2027-04-01   # 到四月前
 在团队模式（`--repos`）下，每个仓库按自己的豁免判断，所有违规会连同仓库路径一起列在 stderr 上。
 
 **治理。**任何能编辑 `.harness-score.json` 的人都可以添加豁免，包括在正在检查的 pull request 里。每条生效的仓库内豁免都会在 stderr 上打印为 "waiver granted by repo config"，但这不等于批准：评审者必须批准对该文件的修改，最好在 `.harness-score.json` 上设置 `CODEOWNERS`。若要把决定权从仓库手中拿走，请在 pull request 无法编辑的 workflow 中传入 `--policy`，并设置 `"allowRepoWaivers": false`。`reportOnly` 只放宽 `--min-level`；策略违规仍会使运行失败。
+
+在 `--json` 中，`policy` 块（见 [JSON 契约](/reference/json-contract)）把每条豁免和每个违规列为 finding，带有稳定的 `id`（如 `required-failing:HKS-01`）、`severity`、`message`、可直接粘贴的 `fix` 和 `docsUrl`。它是唯一会改变退出码的可选部分，`policy.asOf` 是报告中唯一的日期：判断到期所用的日期，而不是时间戳。
 
 ## 展示成熟度 {#show-your-maturity}
 
@@ -753,6 +758,8 @@ prettier/biome/oxfmt、black/ruff-format、gofmt/rustfmt/dotnet format、rubocop
 
 #### CI-01 · CI pipeline configured — 4 pts {#ci-01}
 Buildkite 的 YAML 流水线也会在任意深度被检测：`buildkite.yml`、`.buildkite/pipeline.yml` 或 `buildkite/pipeline.yml`（也包括 `.yaml` 变体）。
+
+以下也会在任意深度被检测：GitLab CI（`.gitlab-ci.yml` 以及 `.gitlab-ci/` 下的 `include:` 文件）、Azure Pipelines（`azure-pipelines.yml`）、CircleCI（`.circleci/config.yml`）、Jenkins（`Jenkinsfile`）、Bitbucket Pipelines、Semaphore、AppVeyor、Cirrus CI、Codefresh、Travis、Woodpecker/Drone 与 Cloud Build。CI-02 和 CI-03 只读取各平台的命令键，因此使用其中任何一个的仓库与使用 GitHub Actions 的仓库获得相同的 CI 分数。
 GitHub Actions workflow（或 GitLab/CircleCI/Jenkins 等价物），也包括
 `cloudbuild/` 下的 Google Cloud Build 配置或根目录的 `cloudbuild.yaml`。
 Gitea Actions（`.gitea/workflows/`）、Travis CI、Woodpecker 和 Drone 的文件（`.travis.yml`, `.woodpecker/*.yaml`, `.woodpecker.yaml`、`.drone.yml`）同样计入。

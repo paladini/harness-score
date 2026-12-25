@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://paladini.github.io/harness-score/schemas/v1/team-snapshot.schema.json",
+  "title": "harness-score team history snapshot",
+  "description": "A file written by `--history <dir>`: a team report plus the day it was recorded.",
+  "allOf": [
+    {
+      "$ref": "team-report.schema.json"
+    },
+    {
+      "type": "object",
+      "properties": {
+        "recordedAt": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "description": "UTC date, YYYY-MM-DD."
+        }
+      },
+      "required": ["recordedAt"]
+    }
+  ]
+}

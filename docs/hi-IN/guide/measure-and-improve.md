@@ -91,6 +91,7 @@ CI में `gate: maturity` रखें जब तक आप जानबू�
 harness-score [path]              # human report (default: current directory)
 harness-score --json              # full report as JSON
 harness-score --md report.md      # markdown report (use "-" for stdout)
+harness-score --sarif harness.sarif   # SARIF 2.1.0 for Code Scanning; findings sit on AGENTS.md (or CLAUDE.md, README.md…) line 1
 harness-score --badge badge.svg   # SVG pill: harness + detected level (L0–L4)
 harness-score --min-level 3       # exit 1 if below L3 — the CI gate (uses gate mode)
 harness-score --diff base.json    # compare maturity against a previous --json report
@@ -267,6 +268,8 @@ version चाहिए।
 
 ### कंपनी नीति और छूट {#policies-and-waivers}
 
+_1.20.0 से उपलब्ध।_ पुराने संस्करण `policy`, `waivers` और `--policy` को अज्ञात मानकर अस्वीकार कर देते हैं।
+
 कंपनी अपना मानक तय कर सकती है और स्कोर को छुए बिना उचित कारण वाले अपवाद दर्ज कर सकती है। इसके दो हिस्से हैं।
 
 **साझा नीति** एक लोकल JSON फ़ाइल है जिसे कई रिपॉज़िटरी दोबारा उपयोग करती हैं:
@@ -321,6 +324,8 @@ harness-score --policy ../policies/acme.json --as-of 2027-04-01   # अप्र
 टीम मोड (`--repos`) में हर रिपॉज़िटरी को उसकी अपनी छूटों से परखा जाता है और हर उल्लंघन रिपॉज़िटरी पाथ के साथ stderr पर सूचीबद्ध होता है।
 
 **गवर्नेंस।** जो भी `.harness-score.json` संपादित कर सकता है वह छूट जोड़ सकता है, जाँचे जा रहे pull request में भी। रिपॉज़िटरी की हर सक्रिय छूट stderr पर "waiver granted by repo config" के रूप में छपती है, पर यह स्वीकृति नहीं है: समीक्षकों को इस फ़ाइल के बदलाव स्वीकृत करने होंगे, बेहतर हो कि `.harness-score.json` पर `CODEOWNERS` हो। निर्णय रिपॉज़िटरी से हटाने के लिए `--policy` ऐसे workflow से दें जिसे pull request बदल न सके, और `"allowRepoWaivers": false` रखें। `reportOnly` केवल `--min-level` को ढीला करता है; नीति के उल्लंघन फिर भी रन को विफल करते हैं।
+
+`--json` में `policy` ब्लॉक ([JSON अनुबंध](/reference/json-contract) में वर्णित) हर छूट और हर उल्लंघन को एक finding के रूप में सूचीबद्ध करता है, जिसमें स्थिर `id` (जैसे `required-failing:HKS-01`), `severity`, `message`, चिपकाने योग्य `fix` और `docsUrl` होते हैं। यह एकमात्र वैकल्पिक भाग है जो एग्ज़िट कोड बदलता है, और `policy.asOf` रिपोर्ट की एकमात्र तिथि है: वह दिन जिससे समाप्ति जाँची गई, टाइमस्टैम्प नहीं।
 
 ## अपनी परिपक्वता दिखाएँ {#show-your-maturity}
 
@@ -783,6 +788,8 @@ tree में कम से कम एक वास्तविक test फ़�
 
 #### CI-01 · CI pipeline configured — 4 pts {#ci-01}
 Buildkite YAML pipelines को किसी भी गहराई पर पहचाना जाता है: `buildkite.yml`, `.buildkite/pipeline.yml`, या `buildkite/pipeline.yml` (`.yaml` रूपों सहित)।
+
+इन्हें भी किसी भी गहराई पर पहचाना जाता है: GitLab CI (`.gitlab-ci.yml` और `.gitlab-ci/` के `include:` फ़ाइलें), Azure Pipelines (`azure-pipelines.yml`), CircleCI (`.circleci/config.yml`), Jenkins (`Jenkinsfile`), Bitbucket Pipelines, Semaphore (`.semaphore/*.yml`), AppVeyor, Cirrus CI (`.cirrus.yml`), Codefresh, Travis, Woodpecker/Drone और Cloud Build। CI-02 और CI-03 हर प्रदाता की केवल command कुंजियाँ पढ़ते हैं, इसलिए इनमें से किसी पर चलने वाले repo को GitHub Actions जितने ही CI अंक मिलते हैं।
 GitHub Actions workflow (या GitLab/CircleCI/Jenkins equivalent), जिसमें
 `cloudbuild/` के अंतर्गत Google Cloud Build configuration या root का `cloudbuild.yaml` भी शामिल है।
 Gitea Actions (`.gitea/workflows/`), Travis CI, Woodpecker और Drone की files (`.travis.yml`, `.woodpecker/*.yaml`, `.woodpecker.yaml`, `.drone.yml`) भी count होती हैं।

@@ -1,12 +1,12 @@
 {
   "name": "@paladini/harness-score",
-  "version": "1.16.0",
+  "version": "1.17.0",
   "license": "MIT",
   "exports": {
     ".": "./src/index.ts",
     "./cli": "./src/cli.ts"
   },
   "publish": {
-    "include": ["src/**/*.ts", "README.md", "LICENSE"]
+    "include": ["src/**/*.ts", "src/**/*.json", "schemas/**/*.json", "README.md", "LICENSE"]
   }
 }

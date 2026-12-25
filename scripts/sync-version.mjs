@@ -2,7 +2,7 @@
 /**
  * Mirrors packages/cli/package.json's version into every release surface:
  * TOOL_VERSION in score.ts, jsr.json, package-lock.json, both GitHub Action
- * entrypoints, and the Action README input table. Run after
+ * entrypoints, the Action README input table and .pre-commit-hooks.yaml. Run after
  * `npx changeset version` (which only bumps package.json + CHANGELOG.md) and
  * before committing a release.
  */
@@ -19,6 +19,7 @@ const scorePath = path.join(CLI_DIR, 'src', 'score.ts');
 const jsrPath = path.join(CLI_DIR, 'jsr.json');
 const lockPath = path.join(ROOT, 'package-lock.json');
 const actionPaths = [path.join(ROOT, 'action.yml'), path.join(ROOT, 'action', 'action.yml')];
+const preCommitPath = path.join(ROOT, '.pre-commit-hooks.yaml');
 const actionReadmePath = path.join(ROOT, 'action', 'README.md');
 
 const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'));
@@ -58,6 +59,19 @@ for (const actionPath of actionPaths) {
   }
   fs.writeFileSync(actionPath, metadata.replace(actionVersionRe, `$1${version}$2`));
 }
+
+// The pre-commit hooks pin the scanner version they run (npx harness-score@X.Y.Z).
+const preCommit = fs.readFileSync(preCommitPath, 'utf8');
+if (!/harness-score@\d+\.\d+\.\d+/.test(preCommit) || !/rev: v\d+\.\d+\.\d+/.test(preCommit)) {
+  console.error('Could not find the pinned versions in .pre-commit-hooks.yaml.');
+  process.exit(1);
+}
+fs.writeFileSync(
+  preCommitPath,
+  preCommit
+    .replace(/harness-score@\d+\.\d+\.\d+/g, `harness-score@${version}`)
+    .replace(/rev: v\d+\.\d+\.\d+/g, `rev: v${version}`),
+);
 
 const actionReadme = fs.readFileSync(actionReadmePath, 'utf8');
 const actionReadmeVersionRe =
