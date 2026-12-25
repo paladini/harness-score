@@ -12,6 +12,12 @@ deterministically, with zero LLM calls — and let the agent fix the gaps.
   "fix the audit findings", the agent follows the guide's recipes to write
   your AGENTS.md, scoped rules, skills, gate hooks, and CI sensors.
 
+- **MCP server** (available from harness-score 2.0.0) — `mcp.json` registers
+  `harness-score mcp`, a read-only server with three tools (`harness_score`,
+  `harness_recheck`, `harness_explain_check`) so the agent can check its own
+  work without leaving the chat. Details:
+  https://paladini.github.io/harness-score/guide/mcp-server
+
 The analysis itself never uses AI: results are reproducible, diffable, and
 CI-gateable. The model only presents findings and applies fixes you request.
 

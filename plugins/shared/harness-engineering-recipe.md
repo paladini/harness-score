@@ -57,5 +57,12 @@ real env files; replace inlined keys in `{{MCP_CONFIG_PATH}}` with
 
 ## After fixing
 
+If the `harness-score` MCP server is connected (tools `harness_score`,
+`harness_recheck`, `harness_explain_check`), call `harness_recheck` with the
+`baseline` from your last `harness_score` call instead of shelling out: it
+reports the level change and which checks started passing or failing. Use
+`harness_explain_check` for the full guidance on one check id. Otherwise
+re-run the scanner from the command line.
+
 Re-run the scanner, report old level → new level, and if the user wants it
 to stick, add the `--min-level` gate to CI so maturity only ratchets up.

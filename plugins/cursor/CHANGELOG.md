@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.0 — unreleased (ships with harness-score 2.0.0)
+
+- Bundles the harness-score MCP server (`mcp.json`, `npx -y harness-score@2 mcp`)
+  so the agent can score the repository, fix the top item and recheck it.
+  Requires harness-score 2.0.0 or later; the `/harness-audit` command is unchanged.
+- `harness-engineering` skill: recheck with `harness_recheck` when the MCP
+  server is connected.
+
 ## 0.1.1 — 2026-07-15
 
 Content-only maintenance release — no new commands or skills.
