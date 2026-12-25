@@ -9,6 +9,8 @@
 
 ### Patch Changes
 
+**Scores (applies to the four CI-02/CI-03 fixes below):** a repository whose only test or lint evidence in CI was a commented-out command, a command that swallows its failure (`|| true`, `; exit 0`) or a step with `continue-on-error`/`allow_failure`/`soft_fail` loses the CI-02 and CI-03 points it was wrongly given; a nested Cloud Build config now gains them. In our audit of 43 real repositories one changed (redis/redis, CI-03 3 to 0, score 42 to 39, level unchanged).
+
 - 6202d19: CI-02 and CI-03 no longer credit commented-out commands: a `# npm test` line inside a workflow `run: |` block, or a trailing `# npm run lint` comment, used to pass the test/lint checks even though nothing executed. Shell comments are now stripped (quote-aware, so a quoted `#` or a URL fragment is untouched) before the CI command content is matched, including before composer script expansion.
   
   Thanks to [@zhaozhan110527-commits](https://github.com/zhaozhan110527-commits) for contributing this change in [#222](https://github.com/paladini/harness-score/pull/222).
