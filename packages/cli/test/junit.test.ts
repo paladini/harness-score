@@ -84,4 +84,21 @@ describe('renderJunit unit', () => {
     expect(xml).toContain('<system-out>');
     expect(xml).toContain('tests="4" failures="1"');
   });
+
+  test('keeps the XML well-formed for U+FFFE, U+FFFF, lone surrogates and NUL, and keeps emoji', async () => {
+    const { renderJunit } = await import('../src/report/junit.js');
+    const evidence = `a\u0000b\uFFFEc\uFFFFd\ud83de 😀 ok`;
+    const xml = renderJunit({ ...report, checks: [{ ...base, evidence }] });
+    expect(xml).toContain('abcde 😀 ok');
+    const parsed = spawnSync(
+      'python3',
+      ['-c', 'import sys, xml.dom.minidom as m; m.parseString(sys.stdin.buffer.read()); print("ok")'],
+      {
+        input: xml,
+        encoding: 'utf8',
+      },
+    );
+    if (parsed.error) return; // python3 missing: the structural assertions above still ran
+    expect(parsed.stdout.trim(), parsed.stderr).toBe('ok');
+  });
 });

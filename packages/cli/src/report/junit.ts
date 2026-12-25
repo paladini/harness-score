@@ -1,14 +1,26 @@
 import { checkIsScored } from '../score.js';
 import type { Report } from '../types.js';
 
-/** XML 1.0 forbids C0 control characters other than tab, LF and CR. */
+/**
+ * Keep only the XML 1.0 `Char` production: U+0009, U+000A, U+000D, U+0020-U+D7FF,
+ * U+E000-U+FFFD and U+10000-U+10FFFF. Everything else (C0 controls, U+FFFE,
+ * U+FFFF, lone surrogates) would make parsers reject the whole file.
+ */
 function stripControl(value: string): string {
-  return Array.from(value)
-    .filter((ch) => {
-      const code = ch.charCodeAt(0);
-      return code >= 0x20 || code === 0x09 || code === 0x0a || code === 0x0d;
-    })
-    .join('');
+  let out = '';
+  for (const ch of value) {
+    // Iterating by code point: a lone surrogate comes through as its own element.
+    const code = ch.codePointAt(0) as number;
+    const ok =
+      code === 0x9 ||
+      code === 0xa ||
+      code === 0xd ||
+      (code >= 0x20 && code <= 0xd7ff) ||
+      (code >= 0xe000 && code <= 0xfffd) ||
+      (code >= 0x10000 && code <= 0x10ffff);
+    if (ok) out += ch;
+  }
+  return out;
 }
 
 function esc(value: string): string {
