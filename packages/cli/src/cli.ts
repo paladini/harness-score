@@ -630,7 +630,7 @@ function runSingle(args: Args): void {
   }
 
   if (args.codequality !== null) {
-    const codequality = renderCodeQuality(report);
+    const codequality = renderCodeQuality(report, sarifAnchor(rootAbs));
     if (args.codequality === '-') {
       process.stdout.write(codequality);
     } else {

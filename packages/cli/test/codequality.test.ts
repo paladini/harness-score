@@ -1,4 +1,6 @@
 import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, test } from 'vitest';
@@ -20,7 +22,8 @@ describe('--codequality', () => {
     for (const issue of issues) {
       expect(issue.fingerprint).toMatch(/^[0-9a-f]{64}$/);
       expect(['minor', 'major']).toContain(issue.severity);
-      expect(issue.location).toEqual({ path: 'AGENTS.md', lines: { begin: 1 } });
+      expect(issue.location.lines).toEqual({ begin: 1 });
+      expect(issue.location.path).toMatch(/AGENTS\.md$/);
       expect(typeof issue.description).toBe('string');
     }
     expect(new Set(issues.map((i: any) => i.fingerprint)).size).toBe(issues.length);
@@ -46,5 +49,23 @@ describe('--codequality', () => {
       run([path.join(FIXTURES, 'level-1'), path.join(FIXTURES, 'level-2'), '--codequality', '-', '--quiet'])
         .status,
     ).toBe(2);
+  });
+
+  test('anchors on an existing file relative to the git root, like SARIF', () => {
+    const repo = fs.mkdtempSync(path.join(os.tmpdir(), 'hs-cq-anchor-'));
+    fs.mkdirSync(path.join(repo, '.git'));
+    fs.mkdirSync(path.join(repo, 'pkg', 'a'), { recursive: true });
+    const paths = (root: string) =>
+      new Set(JSON.parse(run([root, '--codequality', '-']).stdout).map((i: any) => i.location.path));
+    try {
+      fs.writeFileSync(path.join(repo, 'README.md'), '# x\n');
+      expect(paths(repo)).toEqual(new Set(['README.md']));
+      fs.writeFileSync(path.join(repo, 'AGENTS.md'), '# a\n');
+      expect(paths(repo)).toEqual(new Set(['AGENTS.md']));
+      fs.writeFileSync(path.join(repo, 'pkg', 'a', 'AGENTS.md'), '# n\n');
+      expect(paths(path.join(repo, 'pkg', 'a'))).toEqual(new Set(['pkg/a/AGENTS.md']));
+    } finally {
+      fs.rmSync(repo, { recursive: true, force: true });
+    }
   });
 });
