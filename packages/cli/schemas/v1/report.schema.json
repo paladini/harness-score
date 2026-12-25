@@ -1173,7 +1173,7 @@
                   },
                   "flavor": {
                     "type": "string",
-                    "description": "Hooks only. Open set: claude, cursor."
+                    "description": "Hooks only. Open set: claude, cursor, gemini."
                   }
                 },
                 "required": ["kind", "id", "source", "details"]

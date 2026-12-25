@@ -1,6 +1,6 @@
 # Multi-Harness Support
 
-Starting from **v0.4.0**, Harness Score measures the maturity of your AI coding harness across tools, not just Cursor. It reads the native config of **14 tools**: Claude Code, Cursor / Grok Build, GitHub Copilot, Codex, Devin Local (including legacy Windsurf files), Cline, Continue, OpenCode, Antigravity, Gemini CLI, JetBrains Junie, Kilo Code, Kiro, and Zed. Any other tool that reads shared files like `AGENTS.md` benefits from the tool-agnostic checks. The same 108-point scoring model applies to all of them, but coverage differs per tool: the [support matrix](#supported-tools) below shows exactly what each one gets.
+Starting from **v0.4.0**, Harness Score measures the maturity of your AI coding harness across tools, not just Cursor. It reads the native config of **15 tools**: Claude Code, Cursor / Grok Build, GitHub Copilot, Codex, Devin Local (including legacy Windsurf files), Cline, Continue, OpenCode, Antigravity, Gemini CLI, JetBrains Junie, Kilo Code, Kiro, Zed, and Command Code. Any other tool that reads shared files like `AGENTS.md` benefits from the tool-agnostic checks. The same 108-point scoring model applies to all of them, but coverage differs per tool: the [support matrix](#supported-tools) below shows exactly what each one gets.
 
 ::: info Tool names as of 2026-12-16
 Cursor was renamed **Grok Build** on 2026-11-30, and its desktop app still reads `.cursor/`. Windsurf became **Devin Desktop** on 2026-06-02 (legacy Cascade ran until 2026-07-01), so `.windsurf/` files are listed as legacy, next to Devin Local.

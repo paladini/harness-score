@@ -253,3 +253,199 @@ export function parseTomlTopLevelStrings(content: string): Record<string, string
   }
   return result;
 }
+
+/**
+ * Split a shell command line into its top-level `;`-separated segments,
+ * dropping a trailing `# comment`. Quotes and parentheses are tracked so a
+ * `;` inside `echo "a;b"` or a subshell handler (`|| (echo failed; exit 1)`)
+ * does not split. Single linear scan: a regex such as /\s+#.*$/ backtracks
+ * quadratically over a long whitespace run with no comment after it.
+ */
+function shellCommandSegments(line: string): string[] {
+  const segments: string[] = [];
+  let start = 0;
+  let depth = 0;
+  let segmentHasContent = false;
+  let quote: "'" | '"' | null = null;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i]!;
+    if (quote !== null) {
+      if (ch === '\\' && quote === '"') i++;
+      else if (ch === quote) quote = null;
+      continue;
+    }
+    const hadContent = segmentHasContent;
+    if (!/\s/.test(ch)) segmentHasContent = true;
+    if (ch === '\\') {
+      i++;
+    } else if (ch === "'" || ch === '"') {
+      quote = ch;
+    } else if (ch === '(') {
+      depth++;
+    } else if (ch === ')') {
+      if (depth > 0) depth--;
+    } else if (ch === '#' && depth === 0 && (!hadContent || /\s/.test(line[i - 1]!))) {
+      segments.push(line.slice(start, i));
+      return segments;
+    } else if (ch === ';' && depth === 0) {
+      segments.push(line.slice(start, i));
+      start = i + 1;
+      segmentHasContent = false;
+    }
+  }
+  segments.push(line.slice(start));
+  return segments;
+}
+
+/**
+ * Segment text with surrounding whitespace and one YAML quote layer removed.
+ * The quote layer is removed only when it encloses the complete segment, so
+ * a quoted argument such as `npm test -- '|| true'` keeps its quotes and the
+ * operator inside them is not mistaken for a shell fallback.
+ */
+function unquotedSegment(segment: string): string {
+  const trimmed = segment.trim();
+  const first = trimmed.at(0);
+  if ((first === "'" || first === '"') && trimmed.length >= 2 && trimmed.at(-1) === first) {
+    return trimmed.slice(1, -1).trim();
+  }
+  return trimmed;
+}
+
+/**
+ * Index of the last top-level `||` operator in a segment, ignoring operators
+ * inside quotes or parentheses (`npm test -- '|| true'` has none), or -1.
+ * Single linear scan.
+ */
+function lastTopLevelOrIndex(text: string): number {
+  let depth = 0;
+  let quote: "'" | '"' | null = null;
+  let found = -1;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i]!;
+    if (quote !== null) {
+      if (ch === '\\' && quote === '"') i++;
+      else if (ch === quote) quote = null;
+      continue;
+    }
+    if (ch === '\\') {
+      i++;
+    } else if (ch === "'" || ch === '"') {
+      quote = ch;
+    } else if (ch === '(') {
+      depth++;
+    } else if (ch === ')') {
+      if (depth > 0) depth--;
+    } else if (ch === '|' && text[i + 1] === '|' && depth === 0) {
+      found = i;
+      i++;
+    }
+  }
+  return found;
+}
+
+/** Whether text contains an unquoted shell separator (`;`, `|`, `&`). */
+function hasUnquotedSeparator(text: string): boolean {
+  let quote: "'" | '"' | null = null;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i]!;
+    if (quote !== null) {
+      if (ch === '\\' && quote === '"') i++;
+      else if (ch === quote) quote = null;
+      continue;
+    }
+    if (ch === '\\') i++;
+    else if (ch === "'" || ch === '"') quote = ch;
+    else if (ch === ';' || ch === '|' || ch === '&') return true;
+  }
+  return false;
+}
+
+/**
+ * Whether one command segment discards its own failure: `cmd || true`,
+ * `cmd || :`, `cmd || exit 0`, or `cmd || echo …` (a handler that itself
+ * succeeds). A retry (`cmd || cmd`) and a handler that exits non-zero
+ * (`cmd || (echo failed; exit 1)`) do not swallow the failure. Only a
+ * top-level, unquoted `||` counts, so a quoted argument is not a fallback.
+ */
+function segmentFailureSwallowed(segment: string): boolean {
+  const text = unquotedSegment(segment);
+  const orIndex = lastTopLevelOrIndex(text);
+  if (orIndex === -1) return false;
+  const handler = text.slice(orIndex + 2).trim();
+  if (/^(?:true|:|exit\s+0)$/.test(handler)) return true;
+  return /^(?:echo|printf)\b/.test(handler) && !hasUnquotedSeparator(handler);
+}
+
+/** Whether a segment's top-level `||` handler exits non-zero on failure. */
+function segmentExitsNonZeroOnFailure(segment: string): boolean {
+  const text = unquotedSegment(segment);
+  const orIndex = lastTopLevelOrIndex(text);
+  if (orIndex === -1) return false;
+  const handler = text.slice(orIndex + 2).trim();
+  return /^(?:exit\s+[1-9]\d*|.*(?:&&|;)\s*exit\s+[1-9]\d*\s*\)?)$/.test(handler);
+}
+
+/**
+ * The `set -e` (errexit) state after a standalone `set` segment, or null when
+ * the segment is not a `set` command. Handles combined flags
+ * (`set -euo pipefail`), `set -o errexit`, and disabling (`set +e`,
+ * `set +o errexit`), applied in order.
+ */
+function errexitAfterSetSegment(segment: string, current: boolean): boolean | null {
+  const text = unquotedSegment(segment);
+  const tokens = text.split(/\s+/).filter(Boolean);
+  if (tokens[0] !== 'set') return null;
+  let errexit = current;
+  for (let i = 1; i < tokens.length; i++) {
+    const token = tokens[i]!;
+    if (token === '--') break;
+    if (!/^[-+][A-Za-z]+$/.test(token)) continue;
+    const enabling = token.startsWith('-');
+    const flags = token.slice(1);
+    for (let j = 0; j < flags.length; j++) {
+      const flag = flags[j]!;
+      if (flag === 'e') {
+        errexit = enabling;
+      } else if (flag === 'o') {
+        const option = flags.slice(j + 1) || tokens[++i];
+        if (option === 'errexit') errexit = enabling;
+        break;
+      }
+    }
+  }
+  return errexit;
+}
+
+/**
+ * The segments of a shell command line whose failure can still fail CI.
+ * Filtering is per segment, not per line: in
+ * `npm test || exit 1; echo telemetry || true` only the telemetry segment is
+ * swallowed, so the test invocation still counts, while in
+ * `npm test || true; echo telemetry` it does not. A standalone `exit 0`
+ * segment masks the segment before it (`npm test; exit 0`) and ends the
+ * line, unless that segment already exits non-zero on failure
+ * (`npm test || exit 1; exit 0` never reaches the `exit 0`) or ran under
+ * `set -e`, where a failure exits before the `exit 0` is reached
+ * (`set -e; npm test; exit 0` still gates).
+ */
+export function gatingCommandSegments(line: string): string[] {
+  const gating: { segment: string; failFast: boolean }[] = [];
+  let failFast = false;
+  for (const segment of shellCommandSegments(line)) {
+    if (/^exit\s+0$/.test(unquotedSegment(segment))) {
+      const previous = gating.at(-1);
+      if (previous !== undefined && !previous.failFast && !segmentExitsNonZeroOnFailure(previous.segment)) {
+        gating.pop();
+      }
+      break;
+    }
+    if (segment.trim() === '') continue;
+    const afterSet = errexitAfterSetSegment(segment, failFast);
+    const segmentFailFast =
+      afterSet !== null && /\s&&\s/.test(unquotedSegment(segment)) ? afterSet : failFast;
+    if (!segmentFailureSwallowed(segment)) gating.push({ segment, failFast: segmentFailFast });
+    if (afterSet !== null) failFast = afterSet;
+  }
+  return gating.map((entry) => entry.segment);
+}

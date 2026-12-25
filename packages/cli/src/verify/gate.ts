@@ -84,10 +84,10 @@ export function hookText(hook: VerifyHookItem, ctx: ScanContext): string {
 }
 
 /** Tool names a matcher accepts, among those the probes need. Null matcher accepts all. */
-function accepts(matcher: string | undefined, tool: string): boolean {
+function accepts(matcher: string | undefined, tool: string, anchored = true): boolean {
   if (matcher === undefined || matcher === '*') return true;
   try {
-    return new RegExp(`^(?:${matcher})$`).test(tool);
+    return new RegExp(anchored ? `^(?:${matcher})$` : matcher).test(tool);
   } catch {
     return false;
   }
@@ -107,9 +107,10 @@ interface Tools {
 }
 
 function toolsFor(hook: VerifyHookItem): Tools {
-  return hook.flavor === 'cursor'
-    ? { shell: 'Shell', read: 'Read', write: 'Write' }
-    : { shell: 'Bash', read: 'Read', write: 'Write' };
+  if (hook.flavor === 'cursor') return { shell: 'Shell', read: 'Read', write: 'Write' };
+  // Gemini CLI tool names, from geminicli.com/docs/tools (shell, file-system), checked 2026-12-25.
+  if (hook.flavor === 'gemini') return { shell: 'run_shell_command', read: 'read_file', write: 'write_file' };
+  return { shell: 'Bash', read: 'Read', write: 'Write' };
 }
 
 function cwdOf(root: string): string {
@@ -141,14 +142,16 @@ function fileEvent(hook: VerifyHookItem, root: string, file: string): SampleEven
 function takesShell(hook: VerifyHookItem): boolean {
   if (hook.event === 'beforeReadFile') return false;
   if (hook.event === 'beforeShellExecution') return true;
-  return accepts(hook.matcher, toolsFor(hook).shell);
+  return accepts(hook.matcher, toolsFor(hook).shell, hook.flavor !== 'gemini');
 }
 
 /** File tool a hook's matcher accepts (Read, then Edit, then Write), or null when it sees no file tool. */
 function fileTool(hook: VerifyHookItem): string | null {
   if (hook.event === 'beforeShellExecution') return null;
   if (hook.event === 'beforeReadFile') return toolsFor(hook).read;
-  return ['Read', 'Edit', 'Write'].find((tool) => accepts(hook.matcher, tool)) ?? null;
+  const candidates =
+    hook.flavor === 'gemini' ? ['read_file', 'replace', 'write_file'] : ['Read', 'Edit', 'Write'];
+  return candidates.find((tool) => accepts(hook.matcher, tool, hook.flavor !== 'gemini')) ?? null;
 }
 
 function takesFile(hook: VerifyHookItem): boolean {
@@ -181,7 +184,9 @@ export function plainEvent(hook: VerifyHookItem, root: string): string {
   const e = benignEvent(hook, root);
   const body = JSON.parse(e.stdin) as Record<string, unknown>;
   body.hook_event_name = hook.event;
-  if (/^PostToolUse/.test(hook.event) || hook.event === 'postToolUse') body.tool_response = {};
+  if (/^PostToolUse/.test(hook.event) || hook.event === 'postToolUse' || hook.event === 'AfterTool') {
+    body.tool_response = {};
+  }
   return JSON.stringify(body);
 }
 
