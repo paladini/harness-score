@@ -97,6 +97,53 @@
               }
             },
             "required": ["enforced", "reason"]
+          },
+          "packages": {
+            "type": "object",
+            "description": "Present only when packages were scored (--packages) and the repository declares at least one.",
+            "properties": {
+              "count": {
+                "type": "integer"
+              },
+              "averagePercent": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100
+              },
+              "levels": {
+                "type": "array",
+                "items": {
+                  "type": "integer"
+                },
+                "minItems": 5,
+                "maxItems": 5
+              },
+              "lowest": {
+                "type": "array",
+                "maxItems": 5,
+                "description": "Lowest scoring packages, lowest first.",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "path": {
+                      "type": "string"
+                    },
+                    "level": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 4
+                    },
+                    "percent": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 100
+                    }
+                  },
+                  "required": ["path", "level", "percent"]
+                }
+              }
+            },
+            "required": ["count", "averagePercent", "levels", "lowest"]
           }
         },
         "required": ["name", "path", "complete", "level", "score", "detectedHarnesses", "failedChecks"]

@@ -101,6 +101,8 @@ Options:
   --conflicts          Also compare AGENTS.md, CLAUDE.md, Copilot instructions and always-on rules and
                        report contradictions (package manager, indentation, runtime version,
                        test/lint/build commands). Informational: never changes the score or exit code
+  --packages           Also score each workspace package (npm/pnpm/yarn, Nx, Turborepo, Cargo, Go, Gradle,
+                       Maven, Bazel, uv, ...). Additional to the repository score, which never changes
   --quiet              Suppress the terminal report
   --version            Print version
   --help               Show this help
@@ -137,6 +139,7 @@ interface Args {
   gate: GateMode | null;
   references: boolean;
   conflicts: boolean;
+  packages: boolean;
   history: string | null;
   teams: string | null;
   html: string | null;
@@ -177,6 +180,7 @@ function parseArgs(argv: string[]): Args {
     gate: null,
     references: false,
     conflicts: false,
+    packages: false,
     history: null,
     teams: null,
     html: null,
@@ -202,6 +206,9 @@ function parseArgs(argv: string[]): Args {
         break;
       case '--conflicts':
         args.conflicts = true;
+        break;
+      case '--packages':
+        args.packages = true;
         break;
       case '--references':
         args.references = true;
@@ -400,7 +407,11 @@ function runTeam(args: Args): number {
     }
     entries.push({
       path: repoPath,
-      report: buildReport(abs, config, { references: args.references, conflicts: args.conflicts }),
+      report: buildReport(abs, config, {
+        references: args.references,
+        conflicts: args.conflicts,
+        packages: args.packages,
+      }),
     });
   }
   let team: TeamReport;
@@ -573,7 +584,11 @@ function runSingle(args: Args): void {
       '--json, --md -, --sarif -, --junit - and --codequality - each write a document to stdout; choose one or write the others to a file.',
     );
   }
-  const report = buildReport(rootAbs, scanConfig, { references: args.references, conflicts: args.conflicts });
+  const report = buildReport(rootAbs, scanConfig, {
+    references: args.references,
+    conflicts: args.conflicts,
+    packages: args.packages,
+  });
 
   let baseline: Report | null = null;
   let diff: ReturnType<typeof computeDiff> | null = null;

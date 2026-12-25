@@ -177,11 +177,23 @@ const SECRET_PATTERNS: Array<{ name: string; re: RegExp }> = [
   { name: 'Private key block', re: /-----BEGIN [A-Z ]*PRIVATE KEY-----/ },
 ];
 
+/** Results by exact content: the scan is a pure function of the text, and per-package scoring re-reads the same shared root files. */
+const secretCache = new Map<string, string | null>();
+const SECRET_CACHE_LIMIT = 4096;
+
 export function findSecret(content: string): string | null {
+  const cached = secretCache.get(content);
+  if (cached !== undefined) return cached;
+  let found: string | null = null;
   for (const { name, re } of SECRET_PATTERNS) {
-    if (re.test(content)) return name;
+    if (re.test(content)) {
+      found = name;
+      break;
+    }
   }
-  return null;
+  if (secretCache.size >= SECRET_CACHE_LIMIT) secretCache.clear();
+  secretCache.set(content, found);
+  return found;
 }
 
 /**

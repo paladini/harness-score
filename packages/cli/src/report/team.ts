@@ -1,6 +1,7 @@
 import { toolDisplayName } from '../harness/registry.js';
 import type { TeamReport, TeamRepoSummary } from '../team.js';
 import type { TeamDiff } from '../team-diff.js';
+import { renderTeamPackages } from './packages.js';
 
 const useColor = process.stdout.isTTY === true && process.env.NO_COLOR === undefined;
 const paint = (code: string) => (text: string) => (useColor ? `\u001b[${code}m${text}\u001b[0m` : text);
@@ -133,6 +134,7 @@ export function renderTeamTerminal(team: TeamReport, diff: TeamDiff | null = nul
     lines.push(repo.complete ? line : yellow(`${line}  (incomplete scan)`));
   }
   lines.push('');
+  lines.push(...renderTeamPackages(team, 'terminal'));
   lines.push(bold('  Summary'));
   lines.push(
     `  Levels: ${summary.levels.map((n, i) => `L${i} ${n}`).join(' · ')}` +
@@ -242,6 +244,7 @@ export function renderTeamMarkdown(team: TeamReport, diff: TeamDiff | null = nul
       `| ${cell(repo.name)} | ${cell(level + enforcementMark(repo))} | ${repo.score.earned}/${repo.score.max} (${repo.score.percent}%) | ${cell(tools(repo.detectedHarnesses))} |`,
     );
   }
+  out.push(...renderTeamPackages(team, 'markdown'));
   out.push('');
   out.push('## Summary');
   out.push('');
