@@ -94,6 +94,27 @@ function show(msg, cls) {
   $('status').replaceChildren(msg ? el('div', { className: `box ${cls}`, textContent: msg }) : '');
 }
 
+// Rasterizes the CLI's SVG share card (1200x630) with a canvas; no library needed.
+// The card's dark-mode rule is switched off so a shared image looks the same for everyone.
+function downloadCard(res, name, btn) {
+  const svg = web.renderCard(res.report, { name }).replace('@media (prefers-color-scheme: dark)', '@media not all');
+  const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
+  const img = new Image();
+  img.onload = () => {
+    const canvas = el('canvas', { width: 1200, height: 630 });
+    canvas.getContext('2d').drawImage(img, 0, 0, 1200, 630);
+    URL.revokeObjectURL(url);
+    canvas.toBlob((blob) => {
+      if (!blob) return;
+      const a = el('a', { href: URL.createObjectURL(blob), download: `harness-score-${name.replace('/', '-')}.png` });
+      a.click();
+      URL.revokeObjectURL(a.href);
+    }, 'image/png');
+  };
+  img.onerror = () => { btn.textContent = 'Could not render the card'; };
+  img.src = url;
+}
+
 function render(res) {
   const r = res.report;
   const complete = r.verdicts ? r.verdicts.maturity.status === 'complete' : !r.truncated;
@@ -148,7 +169,9 @@ function render(res) {
   };
   const share = el('button', { className: 'ghost', textContent: 'Copy share link' });
   share.onclick = copy(link, share, 'Copy share link');
-  out.append(el('div', { className: 'actions' }, share));
+  const png = el('button', { className: 'ghost', textContent: 'Download PNG card' });
+  png.onclick = () => downloadCard(res, name, png);
+  out.append(el('div', { className: 'actions' }, share, png));
   out.append(el('div', { className: 'cli' },
     el('div', { textContent: 'Want this on every commit, offline, with all checks and CI gating?' }),
     el('p', {}, el('code', { textContent: "npx harness-score ." })),
