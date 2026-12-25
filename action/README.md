@@ -106,6 +106,15 @@ jobs:
           comment: 'true'
 ```
 
+The comment shows the level and score before and after, the dimensions that
+moved, and, for every check that newly fails, the title, its points and how to
+fix it. It is posted even when the run fails the `min-level` gate, which is when
+a pull request needs it most, with a line saying the gate failed. The comment
+steps never fail the job themselves: if the base branch cannot be scanned or
+compared (for example it has no harness yet), or the comment cannot be posted
+(pull requests from forks have a read-only token), the step prints a warning and
+a line in the job summary, and the gate result stands.
+
 Under the hood this scans the PR head (the normal step above), then scans
 the base branch's tip commit into a temporary `git worktree` and diffs the
 two with `harness-score --diff` — no extra checkout step needed, and no
