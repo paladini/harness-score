@@ -34,7 +34,8 @@ export function verifyFlow(options: VerifyFlowOptions): VerifyFlowResult {
   const ctx = createScanContext(options.root);
   const plan = buildVerifyPlan(ctx);
   process.stderr.write(`${renderVerifyPlan(plan, timeoutSeconds)}\n\n`);
-  if (!options.yes) {
+  // Nothing to execute means nothing to confirm.
+  if (!options.yes && plan.items.length > 0) {
     const interactive = process.stdin.isTTY === true && process.stderr.isTTY === true;
     if (!interactive) {
       return {
