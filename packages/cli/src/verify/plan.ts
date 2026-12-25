@@ -1,5 +1,6 @@
 import type { HarnessArtifact } from '../harness/collectors.js';
 import { collectHookConfigs } from '../harness/collectors.js';
+import { parseCodexTomlHooks } from '../harness/hooks.js';
 import type { ScanContext } from '../types.js';
 import { safeJsonParse } from '../util.js';
 import { hookScripts } from './gate.js';
@@ -208,7 +209,7 @@ function cursorHooks(
 
 /**
  * List what `--verify` would execute, without executing anything. Hook formats other than
- * Claude Code, Codex (`hooks.json`), Cursor, Gemini CLI and GitHub Copilot are listed as skipped.
+ * Claude Code, Codex (`hooks.json` and `config.toml`), Cursor, Gemini CLI and GitHub Copilot are listed as skipped.
  */
 export function buildVerifyPlan(ctx: ScanContext): VerifyPlan {
   const items: VerifyItem[] = detectCommands(ctx);
@@ -221,7 +222,7 @@ export function buildVerifyPlan(ctx: ScanContext): VerifyPlan {
         artifact.toolId === 'codex' ||
         artifact.toolId === 'gemini-cli' ||
         artifact.toolId === 'copilot') &&
-      artifact.path.endsWith('.json');
+      (artifact.path.endsWith('.json') || (artifact.toolId === 'codex' && artifact.path.endsWith('.toml')));
     if (!supported) {
       skipped.push({ source: artifact.path, reason: `${artifact.toolId} hook format is not verified yet` });
       continue;
@@ -234,8 +235,11 @@ export function buildVerifyPlan(ctx: ScanContext): VerifyPlan {
       });
       continue;
     }
-    const parsed = record(safeJsonParse(ctx.read(artifact.path) ?? ''));
-    const hooks = record(parsed?.hooks);
+    const raw = ctx.read(artifact.path) ?? '';
+    // Codex also accepts the same hooks inline in config.toml as [[hooks.Event]] tables.
+    const hooks = artifact.path.endsWith('.toml')
+      ? record(parseCodexTomlHooks(raw))
+      : record(record(safeJsonParse(raw))?.hooks);
     if (!hooks) {
       skipped.push({ source: artifact.path, reason: 'no hooks object to read' });
       continue;

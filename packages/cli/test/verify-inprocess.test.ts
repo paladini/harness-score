@@ -136,7 +136,7 @@ describe('verify in process', () => {
     expect(report.results[3]!.gate!.unprobed).toBe(true);
     expect(report.results[2]!.gate!.allowsBenign).toBe(false);
     const text = renderVerifySection(report).join('\n');
-    expect(text).toContain('blocks 1/1');
+    expect(text).toContain('blocks 2/2');
     expect(text).toContain('| ');
   });
 
@@ -296,5 +296,45 @@ describe('verify in process', () => {
     } finally {
       write.mockRestore();
     }
+  });
+});
+
+describe('verify: Codex config.toml hooks', () => {
+  test('reads [[hooks.Event]] tables like hooks.json and skips nested configs', () => {
+    const toml = [
+      '[[hooks.PreToolUse]]',
+      'matcher = "^Bash$"',
+      '',
+      '[[hooks.PreToolUse.hooks]]',
+      'type = "command"',
+      'command = "node gate.cjs"',
+      'timeout = 30',
+      '',
+      '[[hooks.PostToolUse.hooks]]',
+      'type = "command"',
+      'command = "node after.cjs"',
+      '',
+    ].join('\n');
+    const plan = buildVerifyPlan(createScanContext(makeRepo({ '.codex/config.toml': toml })));
+    const hooks = plan.items.filter((i): i is VerifyHookItem => i.kind === 'hook');
+    expect(hooks.map((h) => `${h.source}:${h.event}:${h.matcher ?? ''}:${h.gate}`)).toEqual([
+      '.codex/config.toml:PreToolUse:^Bash$:true',
+      '.codex/config.toml:PostToolUse::false',
+    ]);
+  });
+
+  test('a TOML gate is run end to end', () => {
+    const { report } = run({
+      'gate.cjs': `${GATE}// rm -rf`,
+      '.codex/config.toml': [
+        '[[hooks.PreToolUse]]',
+        'matcher = "^Bash$"',
+        '[[hooks.PreToolUse.hooks]]',
+        'type = "command"',
+        'command = "node gate.cjs"',
+      ].join('\n'),
+    });
+    expect(report.results.map((r) => r.status)).toEqual(['pass']);
+    expect(report.results[0]?.summary).toContain('blocks 2/2');
   });
 });
