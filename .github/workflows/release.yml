@@ -236,9 +236,10 @@ jobs:
             local attempt
             for attempt in $(seq 1 "${RETRIES:-60}"); do
               if "$@"; then return 0; fi
-              echo "Attempt $attempt did not observe the artifact yet; retrying in 10 seconds."
+              echo "$1: attempt $attempt did not observe the artifact yet; retrying in 10 seconds."
               sleep 10
             done
+            echo "::error::$1 did not pass after ${RETRIES:-60} attempts."
             return 1
           }
 
