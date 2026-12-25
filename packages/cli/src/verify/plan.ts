@@ -13,6 +13,8 @@ import type {
 } from './types.js';
 
 const CLAUDE_GATE = new Set(['PreToolUse', 'PermissionRequest']);
+/** Gemini CLI: only BeforeTool can block a tool call. */
+const GEMINI_GATE = new Set(['BeforeTool']);
 const CURSOR_GATE = new Set(['beforeShellExecution', 'beforeMCPExecution', 'preToolUse', 'beforeReadFile']);
 
 const SCRIPT_NAMES: Record<VerifyCommandRole, string[]> = {
@@ -85,6 +87,7 @@ function claudeShapedHooks(
   artifact: HarnessArtifact,
   hooks: Record<string, unknown>,
   counter: { n: number },
+  flavor: 'claude' | 'gemini' = 'claude',
 ): VerifyHookItem[] {
   const out: VerifyHookItem[] = [];
   for (const [event, groups] of Object.entries(hooks)) {
@@ -109,8 +112,8 @@ function claudeShapedHooks(
           ...(matcher && { matcher }),
           command: h.command,
           ...(args && { args }),
-          gate: CLAUDE_GATE.has(event),
-          flavor: 'claude',
+          gate: (flavor === 'gemini' ? GEMINI_GATE : CLAUDE_GATE).has(event),
+          flavor,
           details: [],
         });
       }
@@ -154,7 +157,7 @@ function cursorHooks(
 
 /**
  * List what `--verify` would execute, without executing anything. Hook formats other than
- * Claude Code, Codex (`hooks.json`) and Cursor are listed as skipped.
+ * Claude Code, Codex (`hooks.json`), Cursor and Gemini CLI are listed as skipped.
  */
 export function buildVerifyPlan(ctx: ScanContext): VerifyPlan {
   const items: VerifyItem[] = detectCommands(ctx);
@@ -162,7 +165,10 @@ export function buildVerifyPlan(ctx: ScanContext): VerifyPlan {
   const counter = { n: 0 };
   for (const artifact of collectHookConfigs(ctx)) {
     const supported =
-      (artifact.toolId === 'claude-code' || artifact.toolId === 'cursor' || artifact.toolId === 'codex') &&
+      (artifact.toolId === 'claude-code' ||
+        artifact.toolId === 'cursor' ||
+        artifact.toolId === 'codex' ||
+        artifact.toolId === 'gemini-cli') &&
       artifact.path.endsWith('.json');
     if (!supported) {
       skipped.push({ source: artifact.path, reason: `${artifact.toolId} hook format is not verified yet` });
@@ -185,7 +191,12 @@ export function buildVerifyPlan(ctx: ScanContext): VerifyPlan {
     items.push(
       ...(artifact.toolId === 'cursor'
         ? cursorHooks(artifact, hooks, counter)
-        : claudeShapedHooks(artifact, hooks, counter)),
+        : claudeShapedHooks(
+            artifact,
+            hooks,
+            counter,
+            artifact.toolId === 'gemini-cli' ? 'gemini' : 'claude',
+          )),
     );
   }
   for (const item of items) {

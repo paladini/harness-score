@@ -17,6 +17,8 @@ const WOODPECKER_DRONE_RES = [
 ];
 /** Default file name; matched at the root only, since `cloudbuild.yaml` elsewhere may be any YAML. */
 const CLOUDBUILD_ROOT_RE = /^cloudbuild\.(yml|yaml)$/;
+/** Configs under a `cloudbuild/` directory, at any depth (a sub-repository's own pipeline). */
+const CLOUDBUILD_DIR_RE = /(^|\/)cloudbuild\/.+\.(yml|yaml)$/;
 /**
  * Main config names lefthook loads (https://lefthook.dev/configuration/):
  * `lefthook.<ext>` and `.lefthook.<ext>` at the root, and only the undotted
@@ -46,7 +48,7 @@ const OTHER_CI_RES = [
   CIRRUS_RE,
   CODEFRESH_RE,
   /(^|\/)bitbucket-pipelines\.yml$/,
-  /(^|\/)cloudbuild\/.+\.(yml|yaml)$/,
+  CLOUDBUILD_DIR_RE,
   CLOUDBUILD_ROOT_RE,
   TRAVIS_RE,
   ...WOODPECKER_DRONE_RES,
@@ -222,10 +224,14 @@ function ciCommandContent(ctx: ScanContext): string {
       const content = ctx.read(file) ?? '';
       if (JENKINS_RE.test(file)) return extractJenkinsCommands(content);
 
+      // Provider-specific paths first: CLOUDBUILD_DIR_RE is broad enough to also
+      // match another provider's config inside a project named "cloudbuild"
+      // (e.g. services/cloudbuild/.github/workflows/ci.yml), whose commands
+      // live under run/command/bash rather than args/entrypoint/script.
       const keys = BUILDKITE_RES.some((re) => re.test(file))
         ? CI_COMMAND_KEYS.buildkite
-        : file.startsWith('cloudbuild/') || CLOUDBUILD_ROOT_RE.test(file)
-          ? CI_COMMAND_KEYS.cloudbuild
+        : WORKFLOW_RE.test(file)
+          ? CI_COMMAND_KEYS.workflow
           : TRAVIS_RE.test(file)
             ? CI_COMMAND_KEYS.travis
             : WOODPECKER_DRONE_RES.some((re) => re.test(file))
@@ -246,9 +252,40 @@ function ciCommandContent(ctx: ScanContext): string {
                             ? null
                             : file.endsWith('bitbucket-pipelines.yml')
                               ? CI_COMMAND_KEYS.bitbucket
-                              : CI_COMMAND_KEYS.workflow;
+                              : CLOUDBUILD_DIR_RE.test(file) || CLOUDBUILD_ROOT_RE.test(file)
+                                ? CI_COMMAND_KEYS.cloudbuild
+                                : CI_COMMAND_KEYS.workflow;
 
       return keys === null ? extractCircleCiCommands(content) : extractYamlCommands(content, keys);
+    })
+    .join('\n');
+}
+
+/**
+ * Drop shell comments so a commented-out command earns no credit: a `#` at
+ * the start of a word (line start, or after whitespace or a command
+ * separator) comments out the rest of the line, unless it is quoted.
+ * A `#` glued to a word (`build#v1`, a URL fragment) is not a comment.
+ */
+function stripShellComments(content: string): string {
+  return content
+    .split('\n')
+    .map((line) => {
+      let quote: "'" | '"' | null = null;
+      for (let i = 0; i < line.length; i++) {
+        const char = line[i]!;
+        if (quote !== null) {
+          if (char === '\\' && quote === '"') i++;
+          else if (char === quote) quote = null;
+        } else if (char === "'" || char === '"') {
+          quote = char;
+        } else if (char === '\\') {
+          i++;
+        } else if (char === '#' && (i === 0 || /[\s;&|()]/.test(line[i - 1]!))) {
+          return line.slice(0, i);
+        }
+      }
+      return line;
     })
     .join('\n');
 }
@@ -259,7 +296,9 @@ const inspectable = new WeakMap<ScanContext, string>();
 function ciInspectableContent(ctx: ScanContext): string {
   let value = inspectable.get(ctx);
   if (value === undefined) {
-    value = expandCiWithComposerScripts(ciCommandContent(ctx), ctx);
+    // Strip before composer expansion too, so a commented-out
+    // `composer <script>` invocation does not pull the script body in.
+    value = stripShellComments(expandCiWithComposerScripts(stripShellComments(ciCommandContent(ctx)), ctx));
     inspectable.set(ctx, value);
   }
   return value;
