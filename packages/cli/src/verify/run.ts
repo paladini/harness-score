@@ -6,6 +6,7 @@ import { createScanContext } from '../scan.js';
 import type { ScanContext } from '../types.js';
 import { buildFindings } from './findings.js';
 import { benignEvent, hookText, isBlocked, plainEvent, probesFor } from './gate.js';
+import { safeText } from './sanitize.js';
 import type {
   GateProbeResult,
   VerifyCommandItem,
@@ -350,6 +351,8 @@ export function runVerify(ctx: ScanContext, plan: VerifyPlan, options: RunOption
     .sort();
   const experimental: VerifyReport['experimental'] = { durationMs: {}, outputTail: {} };
   const results: VerifyResult[] = raw.map(({ durationMs, outputTail, ...result }) => {
+    // Summaries quote hook events and commands from the repository: keep them to one safe line.
+    result.summary = safeText(result.summary, 300);
     experimental.durationMs[result.id] = durationMs;
     if (outputTail) experimental.outputTail[result.id] = outputTail;
     return result;

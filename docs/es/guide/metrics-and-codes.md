@@ -234,6 +234,9 @@ Los resultados dependen de la máquina. Aparecen en la sección `verify` como ha
 | `config` | `''` | Pasa `--config` cuando está definido |
 | `min-level` | `0` | Falla cuando el puntaje gated está bajo el nivel |
 | `enforce-min-level` | `false` | Pasa `--enforce-min-level` cuando es `true` |
+| `verify` | `false` | Ejecuta `--verify` (ejecuta código del repositorio; se omite en forks y eventos no confiables). Disponible desde la 1.21.0 |
+| `verify-strict` | `false` | Con `verify`: falla el paso cuando la verificación encuentra un error (`--verify-strict`) |
+| `verify-timeout` | `120` | Con `verify`: segundos que cada comando o hook puede ejecutarse |
 
 Outputs: `level`, `level-name`, `percent` (maturity); `effective-level`, `effective-percent`. `enforced` es `false` cuando `reportOnly` está en vigor y `true` en los demás casos.
 La Action publica outputs, badge y reporte de maturity solo cuando maturity está completo, y outputs de effective solo cuando effective está completo. Si solo effective está incompleto, `gate: maturity` puede pasar con una advertencia; `gate: effective` retorna exit 2. Maturity incompleto no publica outputs de maturity, badge, reporte o comentario en la PR.

@@ -227,6 +227,9 @@ untracked 和 ignored 文件。仓库扫描中的 `file-count-limit` 表示 1,00
 | `config` | `''` | 设置时传递 `--config` |
 | `min-level` | `0` | gated 分数低于等级时失败 |
 | `enforce-min-level` | `false` | 为 `true` 时传递 `--enforce-min-level` |
+| `verify` | `false` | 运行 `--verify`（会执行仓库代码；在 fork 和不受信任的事件上跳过）。自 1.21.0 起可用 |
+| `verify-strict` | `false` | 与 `verify` 一起使用：验证发现错误时使该步骤失败（`--verify-strict`） |
+| `verify-timeout` | `120` | 与 `verify` 一起使用：每个命令或 hook 最多运行的秒数 |
 
 Outputs：`level`、`level-name`、`percent`（maturity）；`effective-level`、`effective-percent`。`enforced` 在 `reportOnly` 生效时为 `false`，其他情况为 `true`。
 Action 仅在 maturity 完整时发布 maturity outputs、badge 和报告，仅在 effective 完整时发布 effective outputs。若只有 effective 不完整，`gate: maturity` 可在给出警告后通过；`gate: effective` 返回 exit 2。Maturity 不完整时不发布 maturity outputs、badge、报告或 PR comment。

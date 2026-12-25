@@ -232,6 +232,9 @@ Results depend on the machine. They appear in the `verify` section as findings w
 | `config` | `''` | Pass `--config` when set |
 | `min-level` | `0` | Fail when gated score is below level |
 | `enforce-min-level` | `false` | Pass `--enforce-min-level` when `true` |
+| `verify` | `false` | Run `--verify` (executes repository code; skipped on forks and untrusted events). Available from 1.21.0 |
+| `verify-strict` | `false` | With `verify`: fail the step when verification finds an error (`--verify-strict`) |
+| `verify-timeout` | `120` | With `verify`: seconds each command or hook may run |
 
 Outputs: `level`, `level-name`, `percent` (maturity); `effective-level`, `effective-percent`. `enforced` is `false` when `reportOnly` applies and `true` otherwise.
 The Action publishes maturity outputs, badges, and reports only when maturity is complete, and effective outputs only when effective is complete. If only effective is incomplete, `gate: maturity` can pass with a warning; `gate: effective` exits 2. An incomplete maturity snapshot publishes no maturity outputs, badge, report, or PR comment.

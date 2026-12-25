@@ -140,11 +140,55 @@ concurrency:
 | `sarif` | _(empty)_ | SARIF 2.1.0 output path for GitHub Code Scanning (upload it with `github/codeql-action/upload-sarif`). Available from harness-score 1.18.0 |
 | `working-directory` | `.` | Directory to scan |
 | `version` | `1.20.0` | harness-score npm version or package spec |
+| `verify` | `false` | Run `harness-score --verify`: executes the repository's test, lint and type commands and hooks and reports whether they work. Skipped (with a warning) on fork pull requests and untrusted events. Needs `version` 1.20.0 or later. See [Verify hooks and tests](#verify-hooks-and-tests-opt-in) |
+| `verify-strict` | `false` | With `verify`: fail the step when verification finds an error. Needs harness-score 1.21.0 or later |
+| `verify-timeout` | `120` | With `verify`: seconds each command or hook may run before it is stopped |
 | `comment` | `false` | Post/update a sticky PR comment with the score delta (`pull_request` events only; requires `pull-requests: write`) |
 | `include-user-harness` | `false` | Include the user-level harness in the effective snapshot |
 | `include-system-harness` | `false` | Include the system-level harness in the effective snapshot |
 | `gate` | `maturity` | Select which snapshot `min-level` and incomplete-scan failures use |
 | `config` | _(empty)_ | Pass a specific scanner configuration file |
+
+## Verify hooks and tests (opt-in)
+
+`verify: 'true'` runs `harness-score --verify`, which **executes code from the
+checked-out repository** (its test, lint and type commands, and its hooks) and
+reports whether they work. It is off by default, results are shown as
+annotations and in the job summary, and they never change the score or the
+level. Add `verify-strict: 'true'` (harness-score 1.21.0 or later) to fail the
+step on a verification error.
+
+Because it runs repository code, the step refuses to run where that code is not
+trusted, prints a warning and continues without failing:
+
+- on `pull_request` events from a fork,
+- on `pull_request_target`, `issue_comment`, `workflow_run` and any other event
+  that is not `push`, `pull_request`, `workflow_dispatch`, `schedule` or
+  `merge_group`,
+- when the checkout left credentials in `.git/config`.
+
+Use it like this:
+
+```yaml
+permissions:
+  contents: read
+jobs:
+  harness:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: paladini/harness-score@v1
+        with:
+          version: '1.21.0'
+          verify: 'true'
+          verify-strict: 'true'
+```
+
+Give the job `contents: read` and no secrets: the code it runs is the
+repository's own and is not sandboxed. A skipped verification is not a passing
+one, so do not treat `verify-strict` as a gate for pull requests from forks.
 
 ## Outputs
 
@@ -152,6 +196,7 @@ concurrency:
 only when maturity is complete. `effective-level` and `effective-percent` are
 published only when the effective snapshot is complete. `enforced` is published
 with the maturity outputs: `false` when `reportOnly` applies, otherwise `true`.
+`verify-errors` is the number of verification findings with severity `error`; it is empty when verification did not run.
 
 ## Report-only repositories
 

@@ -233,6 +233,9 @@ discovered path `unreadable-path` report करता है; जानबूझ
 | `config` | `''` | Set होने पर `--config` pass करता है |
 | `min-level` | `0` | Gated score level से नीचे हो तो fail |
 | `enforce-min-level` | `false` | `true` होने पर `--enforce-min-level` pass करता है |
+| `verify` | `false` | `--verify` चलाता है (रिपॉज़िटरी का कोड चलाता है; fork और अविश्वसनीय इवेंट पर छोड़ दिया जाता है)। 1.21.0 से उपलब्ध |
+| `verify-strict` | `false` | `verify` के साथ: verification में त्रुटि मिलने पर स्टेप विफल करता है (`--verify-strict`) |
+| `verify-timeout` | `120` | `verify` के साथ: हर कमांड या hook कितने सेकंड चल सकता है |
 
 Outputs: `level`, `level-name`, `percent` (maturity); `effective-level`, `effective-percent`. `reportOnly` लागू होने पर `enforced` `false` होता है, बाकी मामलों में `true`।
 Action maturity complete होने पर ही maturity outputs, badge, और report publish करती है, और effective complete होने पर ही effective outputs publish करती है। अगर केवल effective incomplete है, तो `gate: maturity` warning के साथ pass हो सकता है; `gate: effective` exit 2 देता है। Maturity incomplete होने पर maturity outputs, badge, report, या PR comment publish नहीं होते।
