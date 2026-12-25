@@ -134,6 +134,35 @@ describe('JSON contract: real output validates against the strict schemas', () =
     ).toBeGreaterThan(0);
   });
 
+  test('policy section, waived and violated', () => {
+    const dir = fs.mkdtempSync(path.join(work, 'pol-'));
+    fs.cpSync(path.join(FIXTURES, 'level-2'), dir, { recursive: true });
+    const waiver = {
+      check: 'HKS-01',
+      reason: 'Sandbox blocks hooks',
+      owner: 'platform',
+      expires: '2027-03-31',
+    };
+    fs.writeFileSync(path.join(dir, '.harness-score.json'), JSON.stringify({ waivers: [waiver] }));
+    const policyFile = path.join(work, 'pol.json');
+    fs.writeFileSync(
+      policyFile,
+      JSON.stringify({ name: 'Acme', require: ['HKS-01'], minLevel: 1, maxWaiverDays: 400 }),
+    );
+    const ok = runJson([dir, '--policy', policyFile, '--as-of', '2027-01-01']);
+    expectValid('report.schema.json', ok);
+    expect((ok.policy as { passed: boolean }).passed).toBe(true);
+    const bad = run([dir, '--policy', policyFile, '--as-of', '2027-06-01', '--json', '--quiet']);
+    expect(bad.status).toBe(1);
+    const doc = JSON.parse(bad.stdout) as Json;
+    expectValid('report.schema.json', doc);
+    const v = (doc.policy as { violations: Array<{ id: string; fix: string; docsUrl: string }> }).violations;
+    expect(v[0]?.id).toBe('required-failing:HKS-01');
+    expect(v[0]?.fix).toContain('waiver');
+    expect(v[0]?.docsUrl).toContain('#policies-and-waivers');
+    expect(JSON.parse(run([repo, '--json', '--quiet']).stdout).policy).toBeUndefined();
+  });
+
   test('per-package scores, alone and in a team report', () => {
     const mono = path.join(work, 'mono');
     fs.mkdirSync(path.join(mono, 'packages', 'a', 'src'), { recursive: true });

@@ -169,6 +169,7 @@ export interface ScoreSnapshot {
 }
 
 import type { GateMode, Severity } from './config.js';
+import type { PolicyReport } from './policy.js';
 
 /** Local team customization actually applied to this scan, always present and never hidden behind a flag. */
 export interface PresetInfo {
@@ -219,6 +220,8 @@ export interface Report {
   effective: ScoreSnapshot;
   /** Team customization (extends/rules) actually applied to this scan. */
   preset: PresetInfo;
+  /** Company policy and waivers; present only when either is configured. Never changes the score. */
+  policy?: PolicyReport;
   /** Extra repo-relative paths made visible inside normally skipped directories. */
   scan?: { includePaths: string[] };
   /**

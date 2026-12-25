@@ -193,6 +193,113 @@
     "conflicts": {
       "$ref": "#/$defs/conflictReport"
     },
+    "policy": {
+      "type": "object",
+      "description": "Company policy and waivers. Present only when a policy or a waiver is configured. A violation makes the run exit 1; waivers never change score or level. asOf is the date expiry was judged against (today in UTC unless --as-of is given), not a timestamp of the run.",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "source": {
+          "type": "string",
+          "description": "The policy path as it was given."
+        },
+        "asOf": {
+          "type": "string",
+          "description": "YYYY-MM-DD"
+        },
+        "required": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "minLevel": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4
+        },
+        "maxWaiverDays": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "waivers": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "check": {
+                "type": "string"
+              },
+              "reason": {
+                "type": "string"
+              },
+              "owner": {
+                "type": "string"
+              },
+              "expires": {
+                "type": "string",
+                "description": "Last day the waiver is honored, YYYY-MM-DD (UTC), inclusive."
+              },
+              "source": {
+                "type": "string",
+                "enum": ["repo", "policy"],
+                "description": "Closed list: who granted the waiver."
+              },
+              "status": {
+                "type": "string",
+                "enum": ["active", "expired", "unused", "rejected"],
+                "description": "Closed list."
+              },
+              "note": {
+                "type": "string",
+                "description": "Human text; do not parse."
+              }
+            },
+            "required": ["check", "reason", "owner", "expires", "source", "status", "note"]
+          }
+        },
+        "violations": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "description": "Stable finding id such as required-failing:HKS-01."
+              },
+              "kind": {
+                "type": "string",
+                "enum": ["required-failing", "required-off", "below-min-level", "waiver-rejected"],
+                "description": "Open set: new kinds may appear."
+              },
+              "severity": {
+                "type": "string",
+                "enum": ["error"]
+              },
+              "check": {
+                "type": "string",
+                "description": "Check id; absent for below-min-level."
+              },
+              "message": {
+                "type": "string"
+              },
+              "fix": {
+                "type": "string"
+              },
+              "docsUrl": {
+                "type": "string"
+              }
+            },
+            "required": ["id", "kind", "severity", "message", "fix", "docsUrl"]
+          }
+        },
+        "passed": {
+          "type": "boolean"
+        }
+      },
+      "required": ["asOf", "required", "waivers", "violations", "passed"]
+    },
     "packages": {
       "$ref": "#/$defs/packageReport"
     }

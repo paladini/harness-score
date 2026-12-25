@@ -299,6 +299,67 @@ el repositorio y solo después haz commit de la clave. Una Action antigua que ej
 una CLI más nueva mediante `version` ignora la declaración y sigue exigiendo el
 mínimo. `enforce-min-level: 'true'` también requiere 1.17.0 o posterior.
 
+### Política de la empresa y excepciones {#policies-and-waivers}
+
+_Disponible desde la 1.20.0._ Las versiones anteriores rechazan `policy`, `waivers` y `--policy` por desconocidos.
+
+Una empresa puede fijar su propio listón y registrar excepciones justificadas, sin tocar la puntuación. Son dos piezas.
+
+**Una política compartida** es un archivo JSON local que reutilizan muchos repositorios:
+
+```json
+{
+  "name": "Acme engineering baseline",
+  "require": ["CTX-01", "HKS-03", "CI-02"],
+  "minLevel": 2,
+  "maxWaiverDays": 90,
+  "noWaiver": ["HKS-03"],
+  "allowRepoWaivers": false,
+  "approvedWaivers": []
+}
+```
+
+Aplícala con `--policy ../policies/acme.json`. Un repositorio también puede nombrar una en su `.harness-score.json` con `"policy": "policies/acme.json"`, pero esa ruta debe quedar dentro del repositorio (se rechazan los enlaces simbólicos que salen de él), porque el archivo lo controla quien edita el repositorio. El archivo se lee solo del disco: harness-score nunca lo descarga, nunca ejecuta código de un repositorio escaneado y nunca imprime el contenido de un archivo de política en un error.
+
+**Las excepciones (`waivers`)** viven en el `.harness-score.json` del repositorio. Cada una exige un check, un motivo, un responsable y una fecha de vencimiento:
+
+```json
+{
+  "waivers": [
+    {
+      "check": "HKS-03",
+      "reason": "Vendor sandbox blocks hooks until the migration ends",
+      "owner": "platform-team",
+      "expires": "2027-03-31"
+    }
+  ]
+}
+```
+
+Qué hace cada parte:
+
+- `require` lista los checks que deben pasar en todo repositorio. Un check requerido que falla es una violación de la política y la ejecución termina con código 1.
+- Una excepción perdona un check requerido que falla hasta la fecha `expires`, inclusive. Pasado ese día la violación vuelve, así las excepciones no se eternizan.
+- `maxWaiverDays` rechaza excepciones que vencen demasiado lejos. `noWaiver` lista checks que nadie puede exceptuar. `HYG-03`, `HYG-04` y `HYG-06` (credenciales filtradas) nunca pueden exceptuarse.
+- Apagar (`off`) un check requerido en `rules` es una violación, no una exención.
+- `minLevel` es el nivel que el repositorio debe alcanzar de verdad.
+- `allowRepoWaivers: false` hace que la política ignore las excepciones escritas en la configuración del propio repositorio (aparecen como `rejected`). Solo cuentan las `approvedWaivers` de la política (mismos campos que una excepción, aplicadas a todo repositorio que use la política). Úsalo cuando las excepciones deban aprobarlas la empresa y no el equipo comprobado.
+
+**La puntuación nunca cambia.** Una excepción solo cambia el veredicto de la política. Puntos, porcentaje, nivel, dimensiones y cada resultado de check quedan exactamente como se midieron, así que dos repositorios siguen siendo comparables. Todo informe (terminal, Markdown y JSON) lista cada excepción con responsable, vencimiento, motivo y estado (`active`, `expired`, `unused` o `rejected`) en el bloque `policy`. Las excepciones que ya no perdonan nada aparecen como `unused` para que se eliminen.
+
+**El resultado depende del día.** El vencimiento se juzga con la fecha de hoy (UTC) y el informe la registra en `policy.asOf`. Para obtener la misma respuesta cualquier día, en pruebas o para ver qué vence el mes próximo, usa `--as-of 2027-04-01`. Nada más en harness-score lee el reloj.
+
+```bash
+harness-score --policy ../policies/acme.json --min-level 2
+harness-score --policy ../policies/acme.json --as-of 2027-04-01   # qué vence antes de abril
+```
+
+En modo equipo (`--repos`), cada repositorio se juzga con sus propias excepciones y cada violación se lista en stderr con la ruta del repositorio.
+
+**Gobernanza.** Quien pueda editar `.harness-score.json` puede añadir una excepción, también en el pull request que se está comprobando. Toda excepción activa que viene del repositorio se imprime en stderr como "waiver granted by repo config", pero eso no es aprobación: los revisores deben aprobar las ediciones de este archivo, idealmente con `CODEOWNERS` en `.harness-score.json`. Para quitar la decisión al repositorio, pasa `--policy` desde un workflow que el pull request no pueda editar, con `"allowRepoWaivers": false`. `reportOnly` relaja solo `--min-level`; las violaciones de la política siguen haciendo fallar la ejecución.
+
+En `--json`, el bloque `policy` (documentado en el [contrato JSON](/reference/json-contract)) lista cada excepción y cada violación como un finding con `id` estable (como `required-failing:HKS-01`), `severity`, `message`, un `fix` listo para pegar y un `docsUrl`. Es la única sección opcional que cambia el código de salida, y `policy.asOf` es la única fecha de un informe: el día con que se juzgó el vencimiento, no una marca de tiempo.
+
 ## Muestra tu madurez {#show-your-maturity}
 
 Harness Score entrega **dos formatos SVG con marca** en el mismo lenguaje visual
