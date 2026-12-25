@@ -213,6 +213,7 @@ recorre ni se lee.
 | `--verify` | Opt-in: EJECUTA de verdad los comandos de test, lint y tipos detectados y envía eventos de muestra a los hooks del repositorio, e informa si funcionan. Ejecuta código del repositorio, así que úsalo solo en repositorios de confianza. Lista todos los comandos antes y pide confirmación (`--yes` fuera de una terminal interactiva). Un solo repositorio; nunca forma parte del modo equipo, de `/try/` ni de un análisis normal. Informativo: nunca cambia la puntuación, el nivel ni el código de salida. Disponible desde la 1.20.0. |
 | `--yes` | Confirma `--verify` sin preguntar. Disponible desde la 1.20.0. |
 | `--verify-timeout <s>` | Segundos que cada proceso de `--verify` puede ejecutarse antes de detenerse (por defecto 120). Disponible desde la 1.20.0. |
+| `--verify-strict` | Con `--verify`: sale con código 1 cuando la verificación encuentra un comando o hook que falla o agota el tiempo, o un hook de bloqueo que bloquea todo o deja pasar una llamada de riesgo (hallazgos con severidad `error`). Las herramientas ausentes solo avisan. Sin él, la verificación nunca cambia el código de salida. Disponible desde la 1.21.0. |
 | `--packages` | También puntúa cada paquete de workspace declarado por el repositorio (workspaces npm/yarn/pnpm, Lerna, Rush, Nx, Cargo, Go, Gradle, Maven, Bazel, uv, soluciones .NET, Dart, umbrellas Elixir). Adicional a la puntuación del repositorio, que nunca cambia. Ver [Puntuación por paquete](#puntuacion-por-paquete) |
 
 ### Verificar hooks y tests (`--verify`) {#verify}
@@ -221,7 +222,7 @@ Un análisis normal solo comprueba que los comandos de test y los hooks están *
 
 **Ejecuta código del repositorio**: úsalo solo en repositorios de confianza. Nunca forma parte de un análisis normal, del modo equipo ni de `/try/`, lista todo antes y pide confirmación, y cada proceso se detiene (con sus hijos) tras `--verify-timeout` segundos. Las variables de entorno con tokens o credenciales no se pasan, pero no hay sandbox: los archivos de tu directorio personal siguen siendo legibles por ese código.
 
-Los resultados dependen de la máquina. Aparecen en la sección `verify` como hallazgos con ids estables (`verify-command-failed`, `verify-gate-misses-risky-call`…), una `severity` y un `fix` listo para pegar, y nunca cambian la puntuación, el nivel ni el código de salida.
+Los resultados dependen de la máquina. Aparecen en la sección `verify` como hallazgos con ids estables (`verify-command-failed`, `verify-gate-misses-risky-call`…), una `severity` y un `fix` listo para pegar, y nunca cambian la puntuación, el nivel ni el código de salida. Añade `--verify-strict` para que un error de verificación haga fallar el comando (código 1), por ejemplo en CI. Las herramientas ausentes solo avisan.
 
 ## Inputs de GitHub Action
 
