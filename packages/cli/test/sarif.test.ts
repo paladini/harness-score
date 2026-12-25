@@ -60,7 +60,7 @@ describe('--sarif', () => {
       '--quiet',
     ]);
     expect(team.status).toBe(0);
-    expect(JSON.parse(team.stdout).runs).toHaveLength(2);
+    expect(JSON.parse(team.stdout).runs).toHaveLength(1);
   });
 
   test('rejects two documents on stdout, and a stdout SARIF suppresses the terminal view', () => {

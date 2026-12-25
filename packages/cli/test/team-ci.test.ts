@@ -22,13 +22,24 @@ describe('team CI renderers', () => {
     expect(xml).toContain('harness-score level-3 ');
   });
 
-  test('SARIF has one run per repository', () => {
+  test('SARIF is one run (GitHub allows 20 per file), also for 25 repositories', () => {
     const doc = JSON.parse(renderTeamSarif(entries));
     expect(doc.version).toBe('2.1.0');
-    expect(doc.runs.map((r: { automationDetails: { id: string } }) => r.automationDetails.id)).toEqual([
-      'harness-score/level-1',
-      'harness-score/level-3',
-    ]);
+    expect(doc.runs).toHaveLength(1);
+    expect(doc.runs[0].automationDetails.id).toBe('harness-score/team');
+    const results = doc.runs[0].results as {
+      message: { text: string };
+      partialFingerprints: Record<string, string>;
+    }[];
+    expect(results.some((r) => r.message.text.startsWith('[level-1] '))).toBe(true);
+    expect(results.some((r) => r.message.text.startsWith('[level-3] '))).toBe(true);
+    const many = Array.from({ length: 25 }, (_, i) => ({ ...entries[0], label: `repo-${i}` }));
+    const big = JSON.parse(renderTeamSarif(many));
+    expect(big.runs.length).toBeLessThanOrEqual(20);
+    const fps = big.runs[0].results.map(
+      (r: { partialFingerprints: Record<string, string> }) => r.partialFingerprints['harnessScoreCheck/v1'],
+    );
+    expect(new Set(fps).size).toBe(fps.length);
   });
 
   test('Code Quality prefixes the repository and keeps fingerprints unique', () => {

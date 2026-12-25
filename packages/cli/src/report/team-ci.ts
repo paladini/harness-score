@@ -20,16 +20,37 @@ export function renderTeamJunit(entries: TeamCiEntry[]): string {
   return `<?xml version="1.0" encoding="UTF-8"?>\n<testsuites name="harness-score" tests="${all.length}" failures="${failures}" errors="0">\n${suites.join('\n')}\n</testsuites>\n`;
 }
 
-/** SARIF 2.1.0 for team mode: one run per repository, identified by `automationDetails.id`. */
+/**
+ * SARIF 2.1.0 for team mode: ONE run for the whole team (`automationDetails.id`
+ * is `harness-score/team`), because GitHub rejects files with more than 20 runs.
+ * Every result is anchored on its own repository's anchor path, carries the
+ * repository label in its message, and has a per-repository fingerprint.
+ */
 export function renderTeamSarif(entries: TeamCiEntry[]): string {
-  const runs = entries.flatMap((e) => {
-    const doc = JSON.parse(renderSarif(e.report, e.anchor));
-    return doc.runs.map((run: Record<string, unknown>) => ({
-      ...run,
-      automationDetails: { id: `harness-score/${e.label}` },
-    }));
-  });
-  return `${JSON.stringify({ $schema: 'https://json.schemastore.org/sarif-2.1.0.json', version: '2.1.0', runs }, null, 2)}\n`;
+  const docs = entries.map((e) => ({ e, run: JSON.parse(renderSarif(e.report, e.anchor)).runs[0] }));
+  const first = docs[0]?.run;
+  const results = docs.flatMap(({ e, run }) =>
+    (run.results as Array<Record<string, unknown>>).map((r) => ({
+      ...r,
+      message: { text: `[${e.label}] ${(r.message as { text: string }).text}` },
+      partialFingerprints: { 'harnessScoreCheck/v1': `${e.label}:${String(r.ruleId)}` },
+    })),
+  );
+  const run = first
+    ? {
+        tool: first.tool,
+        automationDetails: { id: 'harness-score/team' },
+        results,
+        properties: {
+          repositories: entries.map((e) => ({
+            label: e.label,
+            level: e.report.level.index,
+            score: e.report.score,
+          })),
+        },
+      }
+    : undefined;
+  return `${JSON.stringify({ $schema: 'https://json.schemastore.org/sarif-2.1.0.json', version: '2.1.0', runs: run ? [run] : [] }, null, 2)}\n`;
 }
 
 /** GitLab Code Quality for team mode: issues from every repository, fingerprinted per repository. */

@@ -168,10 +168,8 @@ describe('team mode CI outputs', () => {
     ]);
     expect(r.status).toBe(0);
     const sarif = JSON.parse(fs.readFileSync(`${out}/a.sarif`, 'utf8'));
-    expect(sarif.runs).toHaveLength(2);
-    expect(
-      new Set(sarif.runs.map((x: { automationDetails: { id: string } }) => x.automationDetails.id)).size,
-    ).toBe(2);
+    expect(sarif.runs).toHaveLength(1);
+    expect(sarif.runs[0].automationDetails.id).toBe('harness-score/team');
     const cq = JSON.parse(fs.readFileSync(`${out}/a.json`, 'utf8')) as { fingerprint: string }[];
     expect(new Set(cq.map((x) => x.fingerprint)).size).toBe(cq.length);
     const xml = fs.readFileSync(`${out}/a.xml`, 'utf8');
