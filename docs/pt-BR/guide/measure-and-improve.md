@@ -102,6 +102,9 @@ harness-score [path]              # human report (default: current directory)
 harness-score --json              # full report as JSON
 harness-score --md report.md      # markdown report (use "-" for stdout)
 harness-score --sarif harness.sarif   # SARIF 2.1.0 for Code Scanning; findings sit on AGENTS.md (or CLAUDE.md, README.md…) line 1
+harness-score --html report.html  # uma página HTML autocontida: abre offline, sem scripts, fácil de compartilhar. Disponível a partir da 1.19.0 para um repositório (modo time: 1.17.0)
+harness-score --junit junit.xml       # JUnit XML for the CI test-report tab (available from 1.18.0)
+harness-score --codequality gl-code-quality-report.json   # GitLab Code Quality widget (available from 1.18.0)
 harness-score --badge badge.svg   # SVG pill: harness + detected level (L0–L4)
 harness-score --min-level 3       # exit 1 if below L3 — the CI gate (uses gate mode)
 harness-score --diff base.json    # compare maturity against a previous --json report
@@ -216,7 +219,7 @@ token só há acesso a repositórios públicos, com o limite de 60 requisições
   privados) em arquivos só do dono, nunca o token. Mantenha-o fora de qualquer
   repositório versionado. Uma entrada só é reaproveitada para o mesmo commit, a
   mesma versão do scanner e as mesmas opções. Sem cache, cada repositório custa
-  de duas a três requisições (60 por hora sem token).
+  de duas a três requisições (60 por hora sem token). Apague a pasta (`rm -r <dir>`) quando não precisar mais dela.
 - **Configuração por repositório.** O `.harness-score.json` de cada repositório
   (inclusive `reportOnly`) é respeitado, como em um scan local.
 
@@ -348,6 +351,68 @@ primeiro todas as versões fixadas da CLI e da Action que escaneiam o repositór
 só depois faça o commit da chave. Uma Action antiga que roda uma CLI mais nova via
 `version` ignora a declaração e continua exigindo o mínimo.
 `enforce-min-level: 'true'` também exige 1.17.0 ou mais recente.
+
+### Política da empresa e dispensas {#policies-and-waivers}
+
+_Disponível a partir da 1.20.0._ Versões anteriores rejeitam `policy`, `waivers` e `--policy` como desconhecidos.
+
+Uma empresa pode definir o próprio padrão e registrar exceções justificadas, sem alterar a pontuação. São duas peças.
+
+**Uma política compartilhada** é um arquivo JSON local que vários repositórios reutilizam:
+
+```json
+{
+  "name": "Acme engineering baseline",
+  "require": ["CTX-01", "HKS-03", "CI-02"],
+  "minLevel": 2,
+  "maxWaiverDays": 90,
+  "noWaiver": ["HKS-03"],
+  "allowRepoWaivers": false,
+  "approvedWaivers": []
+}
+```
+
+Aplique-a com `--policy ../policies/acme.json`. Um repositório também pode indicar uma no seu `.harness-score.json` com `"policy": "policies/acme.json"`, mas esse caminho deve ficar dentro do repositório (links simbólicos que saem dele são recusados), porque o arquivo é controlado por quem edita o repositório. O arquivo é lido só do disco: o harness-score nunca o baixa, nunca executa código de um repositório escaneado (a menos que você passe `--verify`) e nunca imprime o conteúdo de um arquivo de política em um erro.
+
+**Dispensas (`waivers`)** ficam no `.harness-score.json` do repositório. Cada uma exige um check, um motivo, um responsável e uma data de validade:
+
+```json
+{
+  "waivers": [
+    {
+      "check": "HKS-03",
+      "reason": "Vendor sandbox blocks hooks until the migration ends",
+      "owner": "platform-team",
+      "expires": "2027-03-31"
+    }
+  ]
+}
+```
+
+O que cada parte faz:
+
+- `require` lista checks que devem passar em todo repositório. Um check exigido que falha é uma violação de política e a execução termina com código 1.
+- Uma dispensa perdoa um check exigido que falha até a data `expires`, inclusive. Depois desse dia a violação volta, então exceções não ficam para sempre.
+- `maxWaiverDays` rejeita dispensas que vencem longe demais. `noWaiver` lista checks que ninguém pode dispensar. `HYG-03`, `HYG-04` e `HYG-06` (credenciais vazadas) nunca podem ser dispensados.
+- Desligar (`off`) um check exigido em `rules` é uma violação, não uma isenção.
+- `minLevel` é o nível que o repositório precisa realmente atingir.
+- `allowRepoWaivers: false` faz a política ignorar dispensas escritas na configuração do próprio repositório (aparecem como `rejected`). Só contam as `approvedWaivers` da política (mesmos campos de uma dispensa, aplicadas a todo repositório que usa a política). Use quando as dispensas devem ser aprovadas pela empresa, e não pela equipe verificada.
+- `noExclude: true` faz qualquer repositório que defina `scan.exclude` violar a política. Sem isso, um check exigido que falha e só passa porque `scan.exclude` esconde a evidência é uma violação `required-excluded` (disponível a partir da 1.21.0).
+
+**A pontuação nunca muda.** Uma dispensa altera só o veredito da política. Pontos, percentual, nível, dimensões e cada resultado de check continuam exatamente como medidos, então dois repositórios seguem comparáveis. Todo relatório (terminal, Markdown e JSON) lista cada dispensa com responsável, validade, motivo e status (`active`, `expired`, `unused` ou `rejected`) no bloco `policy`. Dispensas que não perdoam mais nada aparecem como `unused` para serem removidas.
+
+**O resultado depende do dia.** A validade é julgada pela data de hoje (UTC), e o relatório a registra em `policy.asOf`. Para obter a mesma resposta em qualquer dia, em testes ou para ver o que vence no mês que vem, use `--as-of 2027-04-01`. Nada mais no harness-score lê o relógio.
+
+```bash
+harness-score --policy ../policies/acme.json --min-level 2
+harness-score --policy ../policies/acme.json --as-of 2027-04-01   # o que vence até abril
+```
+
+No modo equipe (`--repos`), cada repositório é julgado pelas próprias dispensas e toda violação é listada no stderr com o caminho do repositório.
+
+**Governança.** Quem pode editar o `.harness-score.json` pode adicionar uma dispensa, inclusive no pull request que está sendo verificado. Toda dispensa ativa vinda do repositório é impressa no stderr como "waiver granted by repo config", mas isso não é aprovação: revisores devem aprovar as edições desse arquivo, de preferência com `CODEOWNERS` em `.harness-score.json`. Para tirar a decisão do repositório, passe `--policy` de um workflow que o pull request não consiga editar, com `"allowRepoWaivers": false`. `reportOnly` relaxa apenas `--min-level`; violações de política continuam falhando a execução.
+
+No `--json`, o bloco `policy` (documentado no [contrato JSON](/reference/json-contract)) lista cada dispensa e cada violação como um finding com `id` estável (como `required-failing:HKS-01`), `severity`, `message`, um `fix` pronto para colar e um `docsUrl`. É a única seção opcional que muda o código de saída, e `policy.asOf` é a única data de um relatório: o dia usado para julgar a validade, não um timestamp.
 
 ## Mostre sua maturidade {#show-your-maturity}
 
@@ -685,7 +750,7 @@ The deprecated single-file format is absent (or modern scoped rules also exist).
 ### Skills & Commands (17 pts)
 
 #### SKL-01 · At least one skill — 4 pts {#skl-01}
-A `SKILL.md` under `.cursor/skills/<name>/`, `.claude/skills/<name>/`, `.agents/skills/<name>/`, `.cline/skills/<name>/`, `.clinerules/skills/<name>/`, `.devin/skills/<name>/`, `.junie/skills/<name>/`, `.kilo/skills/<name>/`, `.kiro/skills/<name>/`, `.grok/skills/<name>/`, `.gemini/skills/<name>/`, `.github/skills/<name>/`, `.opencode/skills/<name>/`, or — when the scan root is a Claude Code or Cursor plugin repository — under default plugin `skills/<name>/` (manifest at `.claude-plugin/plugin.json` or `.cursor-plugin/plugin.json` at the scan root).
+A `SKILL.md` under `.cursor/skills/<name>/`, `.claude/skills/<name>/`, `.commandcode/skills/**/`, `.agents/skills/<name>/`, `.cline/skills/<name>/`, `.clinerules/skills/<name>/`, `.devin/skills/<name>/`, `.junie/skills/<name>/`, `.kilo/skills/<name>/`, `.kiro/skills/<name>/`, `.grok/skills/<name>/`, `.gemini/skills/<name>/`, `.github/skills/<name>/`, `.opencode/skills/<name>/`, or — when the scan root is a Claude Code or Cursor plugin repository — under default plugin `skills/<name>/` (manifest at `.claude-plugin/plugin.json` or `.cursor-plugin/plugin.json` at the scan root).
 **Correção:** package your most repeated procedure (deploy, release, migration)
 as a skill — [capítulo 3](./guides-feedforward#skills-the-procedural-layer).
 
@@ -696,7 +761,7 @@ alone; without them the skill is invisible.
 
 #### SKL-03 · Explicit workflows/commands defined — 3 pts {#skl-03}
 Command or workflow files (`.cursor/commands/`, `.windsurf/workflows/`,
-`.claude/commands/`, `.continue/prompts/`, `.zed/commands/`, `.agents/workflows/`, `.github/prompts/`, `.opencode/commands/`, `.devin/workflows/`, `.cline/workflows/`, `.clinerules/workflows/`, `.gemini/commands/`, `.junie/commands/`, `.kilo/commands/`, `.kiro/workflows/`, or plugin `commands/` at the scan root).
+`.claude/commands/`, `.commandcode/commands/**/*.md`, `.continue/prompts/`, `.zed/commands/`, `.agents/workflows/`, `.github/prompts/`, `.opencode/commands/`, `.devin/workflows/`, `.cline/workflows/`, `.clinerules/workflows/`, `.gemini/commands/`, `.junie/commands/`, `.kilo/commands/`, `.kiro/workflows/`, or plugin `commands/` at the scan root).
 **Correção:** encode workflows you trigger deliberately (`/review`, `/release`)
 as command/workflow files.
 

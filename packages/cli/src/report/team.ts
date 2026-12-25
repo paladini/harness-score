@@ -1,6 +1,7 @@
 import { toolDisplayName } from '../harness/registry.js';
 import { coverageWarning, type TeamCoverage, type TeamReport, type TeamRepoSummary } from '../team.js';
 import type { TeamDiff } from '../team-diff.js';
+import { renderTeamPackages } from './packages.js';
 
 const useColor = process.stdout.isTTY === true && process.env.NO_COLOR === undefined;
 const paint = (code: string) => (text: string) => (useColor ? `\u001b[${code}m${text}\u001b[0m` : text);
@@ -22,6 +23,14 @@ function enforcementMark(repo: TeamRepoSummary): string {
   return repo.enforcement.enforced ? ' (report-only overridden)' : ' (report-only)';
 }
 
+/** Marker shown next to a repository that hides paths with `scan.exclude`. */
+function excludeMark(repo: TeamRepoSummary): string {
+  const ex = repo.scanExclude;
+  if (!ex) return '';
+  const changed = ex.changedChecks.length > 0 ? `, changes ${ex.changedChecks.join(' ')}` : '';
+  return ` (excludes ${ex.count} path${ex.count === 1 ? '' : 's'}${changed})`;
+}
+
 /** Summary sentences that explain the markers, one per policy in use. */
 function enforcementNotes(team: TeamReport): string[] {
   const declared = team.repos.filter((repo) => repo.enforcement);
@@ -35,6 +44,10 @@ function enforcementNotes(team: TeamReport): string[] {
   }
   if (forced > 0) {
     notes.push(`Report-only overridden: ${forced} (enforced by --enforce-min-level)`);
+  }
+  const excluding = team.repos.filter((repo) => repo.scanExclude).length;
+  if (excluding > 0) {
+    notes.push(`Scan exclusions: ${excluding} (scan.exclude hides paths from the checks; see the marker)`);
   }
   return notes;
 }
@@ -135,10 +148,11 @@ export function renderTeamTerminal(
   for (const repo of team.repos) {
     const score = scoreText(repo);
     const level = repo.complete ? `L${repo.level.index}` : 'n/a';
-    const line = `  ${pad(repo.name, nameWidth)}${pad(level, 7)}${pad(score, scoreWidth)}${tools(repo.detectedHarnesses)}${enforcementMark(repo)}`;
+    const line = `  ${pad(repo.name, nameWidth)}${pad(level, 7)}${pad(score, scoreWidth)}${tools(repo.detectedHarnesses)}${enforcementMark(repo)}${excludeMark(repo)}`;
     lines.push(repo.complete ? line : yellow(`${line}  (incomplete scan)`));
   }
   lines.push('');
+  lines.push(...renderTeamPackages(team, 'terminal'));
   lines.push(bold('  Summary'));
   lines.push(
     `  Levels: ${summary.levels.map((n, i) => `L${i} ${n}`).join(' · ')}` +
@@ -254,9 +268,10 @@ export function renderTeamMarkdown(
   for (const repo of team.repos) {
     const level = repo.complete ? `L${repo.level.index} ${repo.level.name}` : 'incomplete scan';
     out.push(
-      `| ${cell(repo.name)} | ${cell(level + enforcementMark(repo))} | ${repo.score.earned}/${repo.score.max} (${repo.score.percent}%) | ${cell(tools(repo.detectedHarnesses))} |`,
+      `| ${cell(repo.name)} | ${cell(level + enforcementMark(repo) + excludeMark(repo))} | ${repo.score.earned}/${repo.score.max} (${repo.score.percent}%) | ${cell(tools(repo.detectedHarnesses))} |`,
     );
   }
+  out.push(...renderTeamPackages(team, 'markdown'));
   out.push('');
   out.push('## Summary');
   out.push('');

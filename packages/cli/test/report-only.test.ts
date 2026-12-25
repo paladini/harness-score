@@ -225,6 +225,7 @@ describe.skipIf(!hasBash)('GitHub Action scan step', { timeout: 60_000 }, () => 
         HS_INCLUDE_USER_HARNESS: 'false',
         HS_MIN_LEVEL: '2',
         HS_REPORT: '',
+        HS_SARIF: '',
         HS_VERSION: 'test',
         ...env,
       },

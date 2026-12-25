@@ -1,6 +1,7 @@
 import { toolDisplayName } from '../harness/registry.js';
 import { coverageWarning, type TeamCoverage, type TeamReport } from '../team.js';
 import type { TeamDiff } from '../team-diff.js';
+import { renderPackagesHtml } from './packages-html.js';
 
 /** One saved run, for the trend chart. */
 export interface TrendPoint {
@@ -8,12 +9,14 @@ export interface TrendPoint {
   team: TeamReport;
 }
 
-const esc = (value: string | number): string =>
+/** Escape text for HTML (shared with the single-repository report). */
+export const esc = (value: string | number): string =>
   String(value).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
-const signed = (n: number): string => (n > 0 ? `+${n}` : `${n}`);
+export const signed = (n: number): string => (n > 0 ? `+${n}` : `${n}`);
 
-const CSS = `
+/** Stylesheet shared by the team and single-repository reports. */
+export const CSS = `
 :root{color-scheme:light dark;--bg:#fff;--fg:#1c2128;--mute:#5b6572;--line:#d8dee4;--card:#f6f8fa;--good:#1a7f37;--bad:#cf222e;--accent:#0969da}
 @media(prefers-color-scheme:dark){:root{--bg:#0d1117;--fg:#e6edf3;--mute:#8b949e;--line:#30363d;--card:#161b22;--good:#3fb950;--bad:#f85149;--accent:#58a6ff}}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif}
@@ -175,8 +178,9 @@ export function renderTeamHtml(
         ? '-'
         : esc(r.detectedHarnesses.map((id) => toolDisplayName(id)).join(', '));
     out.push(
-      `<tr><td>${esc(r.name)}</td><td>${level}</td><td>${r.score.earned}/${r.score.max} (${r.score.percent}%)</td><td>${tools}</td></tr>`,
+      `<tr><td>${esc(r.name)}${r.scanExclude ? `<div class="mute">excludes ${r.scanExclude.count} path${r.scanExclude.count === 1 ? '' : 's'}${r.scanExclude.changedChecks.length > 0 ? `, changes ${esc(r.scanExclude.changedChecks.join(' '))}` : ''}</div>` : ''}</td><td>${level}</td><td>${r.score.earned}/${r.score.max} (${r.score.percent}%)</td><td>${tools}</td></tr>`,
     );
+    if (r.packages) out.push(renderPackagesHtml(r));
   }
   out.push('</table>');
   out.push(

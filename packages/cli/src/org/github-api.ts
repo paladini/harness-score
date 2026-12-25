@@ -85,7 +85,8 @@ export function createGithubFetch(options: GithubFetchOptions): GithubFetch {
       const location = res.headers.get('location');
       if (![301, 302, 303, 307, 308].includes(res.status) || !location) return res;
       const target = new URL(location, current);
-      if (target.protocol !== 'https:' && target.host !== current.host) return res;
+      // Never follow into clear text, on any host: the 3xx is returned unchanged.
+      if (target.protocol !== 'https:') return res;
       if (!hosts.has(target.host)) {
         headers = new Headers(headers);
         headers.delete('authorization');

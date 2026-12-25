@@ -6,6 +6,7 @@ import { pathToFileURL } from 'node:url';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { resolveScanConfig } from '../src/config.js';
 import { orgReportDocument } from '../src/json-documents.js';
+import { readCached, writeCached } from '../src/org/cache.js';
 import { createGithubFetch, listOrgRepos, OrgError } from '../src/org/github-api.js';
 import { type OrgEngine, scanOrganization } from '../src/org/run.js';
 import { resolveGithubToken } from '../src/org/token.js';
@@ -427,6 +428,25 @@ describe('scanOrganization', () => {
   });
 });
 
+describe('cache file names', () => {
+  const key = (fullName: string) => ({
+    fullName,
+    sha: 'a'.repeat(40),
+    toolVersion: '1',
+    settings: '{}',
+    fingerprint: 'f',
+  });
+  test('a repository name can never point outside the cache directory', () => {
+    const dir = path.join(tmp, 'cache-names');
+    const report = { level: { index: 0 } } as never;
+    for (const bad of ['../x', 'a/..', '../..', 'a/b/c', 'a\\b/c', '/etc/passwd', 'a/.', 'a b/c', '']) {
+      expect(() => writeCached(dir, key(bad), report), bad).toThrow(/unexpected repository name/);
+      expect(readCached(dir, key(bad)), bad).toBeNull();
+    }
+    expect(fs.existsSync(path.join(tmp, 'x.json'))).toBe(false);
+  });
+});
+
 describe('token resolution', () => {
   test('prefers the environment, then gh, and reports where it came from', () => {
     expect(resolveGithubToken({ GITHUB_TOKEN: ' a ', GH_TOKEN: 'b' }, () => 'c')).toEqual({
@@ -516,6 +536,19 @@ describe('createGithubFetch', () => {
     expect(seen[1]).toMatchObject({ url: 'https://evil.example/steal', auth: null });
   });
 
+  test('never follows a redirect to clear text, even on the same host', async () => {
+    const seen: string[] = [];
+    const g = createGithubFetch({
+      token: TOKEN,
+      fetch: (async (input: RequestInfo | URL) => {
+        seen.push(String(input));
+        return new Response(null, { status: 301, headers: { location: 'http://api.github.com/x' } });
+      }) as typeof fetch,
+    });
+    expect((await g.fetch('https://api.github.com/x')).status).toBe(301);
+    expect(seen).toEqual(['https://api.github.com/x']);
+  });
+
   test('does not send the token to other hosts', async () => {
     let auth: string | null = 'unset';
     const g = createGithubFetch({
@@ -586,6 +619,10 @@ describe('command line', () => {
   test('rejects mixing --org with local paths and local-only options', () => {
     expect(run('--org', 'acme', '--repos', '.').stderr).toMatch(/cannot be combined/);
     expect(run('--org', 'acme', '--config', 'x.json').stderr).toMatch(/not supported with --org/);
+    for (const flag of ['--sarif', '--junit', '--codequality']) {
+      expect(run('--org', 'acme', flag, 'out').stderr, flag).toMatch(/not supported with --org/);
+    }
+    expect(run('--org', 'acme', '--policy', 'p.json').stderr).toMatch(/not supported with --org/);
     expect(run('--include-forks').stderr).toMatch(/need --org/);
     expect(run('--org', 'acme', '--org-concurrency', '99').status).toBe(2);
   });

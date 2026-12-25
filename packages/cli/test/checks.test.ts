@@ -708,6 +708,36 @@ describe('hook checks', () => {
       expect(result.evidence).toMatch(/^Declarative guardrail in \.claude\/settings\.json/);
     });
 
+    test('recognizes guardrails when the tool-native directory is the scan root (#46)', async () => {
+      const runAt = async (files: Record<string, string>, root: string) =>
+        (await check('HKS-03')).run(fakeContext(files, root));
+
+      const claude = await runAt(
+        { 'settings.json': '{"permissions":{"deny":["Bash(rm *)"]}}' },
+        '/repo/.claude',
+      );
+      expect(claude.passed).toBe(true);
+      expect(claude.evidence).toContain('settings.json: 1 permissions.deny rule(s)');
+
+      const codex = await runAt(
+        { 'rules/default.rules': 'prefix_rule(pattern = ["git"], decision = "forbidden")\n' },
+        '/repo/.codex',
+      );
+      expect(codex.passed).toBe(true);
+      expect(codex.evidence).toContain('rules/default.rules');
+
+      const kiro = await runAt({ 'settings/sandbox.json': '{"enabled":true}' }, '/repo/.kiro');
+      expect(kiro.passed).toBe(true);
+      expect(kiro.evidence).toContain('settings/sandbox.json');
+    });
+
+    test('does not treat a generic settings.json as a guardrail under an arbitrary root', async () => {
+      const result = (await check('HKS-03')).run(
+        fakeContext({ 'settings.json': '{"permissions":{"deny":["Bash(rm *)"]}}' }, '/repo/arbitrary'),
+      );
+      expect(result.passed).toBe(false);
+    });
+
     test('malformed files never pass', async () => {
       expect((await run({ '.claude/settings.json': '{"permissions":{"deny":["x"]' })).passed).toBe(false);
       expect((await run({ 'opencode.json': 'not json' })).passed).toBe(false);
@@ -1108,6 +1138,38 @@ describe('ci checks', () => {
     expect((await check('CI-02')).run(ctx).passed).toBe(false);
   });
 
+  test('CI-02 and CI-03 ignore commented-out commands', async () => {
+    const blockComment = fakeContext({
+      '.github/workflows/ci.yml':
+        'jobs:\n  check:\n    steps:\n      - run: |\n          # npm test\n          # npm run lint\n          echo building',
+    });
+    expect((await check('CI-02')).run(blockComment).passed).toBe(false);
+    expect((await check('CI-03')).run(blockComment).passed).toBe(false);
+
+    const trailingComment = fakeContext({
+      '.gitlab-ci.yml':
+        'build:\n  script:\n    - echo building # npm test\n    - echo checking # npm run lint',
+    });
+    expect((await check('CI-02')).run(trailingComment).passed).toBe(false);
+    expect((await check('CI-03')).run(trailingComment).passed).toBe(false);
+
+    const commentedComposer = fakeContext({
+      'composer.json': JSON.stringify({ scripts: { teste: 'vendor/bin/pest' } }),
+      '.github/workflows/ci.yml':
+        'jobs:\n  check:\n    steps:\n      - run: |\n          # composer teste\n          echo building',
+    });
+    expect((await check('CI-02')).run(commentedComposer).passed).toBe(false);
+  });
+
+  test('CI-02 and CI-03 still match real commands around comments and quoted #', async () => {
+    const ctx = fakeContext({
+      '.github/workflows/ci.yml':
+        'jobs:\n  check:\n    steps:\n      - run: echo "release #1" && npm test # test suite\n      - run: curl -fsSL https://example.com/#anchor && npm run lint',
+    });
+    expect((await check('CI-02')).run(ctx).passed).toBe(true);
+    expect((await check('CI-03')).run(ctx).passed).toBe(true);
+  });
+
   test('CI-02 and CI-03 continue to match executed commands across supported YAML providers', async () => {
     const cases = [
       ['.gitlab-ci.yml', 'test:\n  script:\n    - npm test\nlint:\n  script:\n    - npm run lint'],
@@ -1119,6 +1181,76 @@ describe('ci checks', () => {
       [
         'bitbucket-pipelines.yml',
         'pipelines:\n  default:\n    - step:\n        script:\n          - npm test\n          - npm run lint',
+      ],
+    ] as const;
+
+    for (const [file, content] of cases) {
+      const ctx = fakeContext({ [file]: content });
+      expect((await check('CI-02')).run(ctx).passed, file).toBe(true);
+      expect((await check('CI-03')).run(ctx).passed, file).toBe(true);
+    }
+  });
+
+  // A test/lint step whose failure cannot turn CI red is not a sensor:
+  // continue-on-error (GitHub/Forgejo), allow_failure (GitLab) and
+  // soft_fail (Buildkite) neutralise the step/job they belong to.
+  test('CI-02 and CI-03 ignore commands neutralised by continue-on-error / allow_failure / soft_fail', async () => {
+    const cases = [
+      // GitHub Actions, step level
+      [
+        '.github/workflows/ci.yml',
+        'jobs:\n  check:\n    steps:\n      - run: npm test\n        continue-on-error: true\n      - run: npm run lint\n        continue-on-error: true',
+      ],
+      // GitHub Actions, job level
+      [
+        '.github/workflows/ci.yml',
+        'jobs:\n  check:\n    continue-on-error: true\n    steps:\n      - run: npm test\n      - run: npm run lint',
+      ],
+      // GitLab CI, job level (script list form)
+      [
+        '.gitlab-ci.yml',
+        'test:\n  script:\n    - npm test\n  allow_failure: true\nlint:\n  script: npm run lint\n  allow_failure: true',
+      ],
+      // GitLab CI, default block inherited by every job
+      [
+        '.gitlab-ci.yml',
+        'default:\n  allow_failure: true\ntest:\n  script: npm test\nlint:\n  script: npm run lint',
+      ],
+      // Buildkite, step level
+      [
+        'buildkite.yml',
+        'steps:\n  - command: go test ./...\n    soft_fail: true\n  - command: npm run lint\n    soft_fail: true',
+      ],
+    ] as const;
+
+    for (const [file, content] of cases) {
+      const ctx = fakeContext({ [file]: content });
+      expect((await check('CI-02')).run(ctx).passed, file).toBe(false);
+      expect((await check('CI-03')).run(ctx).passed, file).toBe(false);
+    }
+  });
+
+  test('CI-02 and CI-03 still count non-neutralised commands beside neutralised ones', async () => {
+    const cases = [
+      // Neutralised step plus a gating step in the same job
+      [
+        '.github/workflows/ci.yml',
+        'jobs:\n  check:\n    steps:\n      - run: npm test\n        continue-on-error: true\n      - run: npm test\n      - run: npm run lint',
+      ],
+      // Explicit false and expression values do not neutralise
+      [
+        '.github/workflows/ci.yml',
+        'jobs:\n  check:\n    steps:\n      - run: npm test\n        continue-on-error: false\n      - run: npm run lint\n        continue-on-error: ${{ matrix.experimental }}',
+      ],
+      // GitLab job opts back out of a neutralising default
+      [
+        '.gitlab-ci.yml',
+        'default:\n  allow_failure: true\ntest:\n  script: npm test\n  allow_failure: false\nlint:\n  script: npm run lint\n  allow_failure: false',
+      ],
+      // Buildkite gating step beside a soft-fail step
+      [
+        'buildkite.yml',
+        'steps:\n  - command: go test ./...\n    soft_fail: true\n  - command: go test ./...\n  - command: npm run lint',
       ],
     ] as const;
 
@@ -1195,6 +1327,51 @@ describe('ci checks', () => {
     });
     expect((await check('CI-02')).run(ctx).passed).toBe(true);
     expect((await check('CI-03')).run(ctx).passed).toBe(true);
+  });
+
+  test('CI-02 and CI-03 inspect Cloud Build configs nested below a sub-repository', async () => {
+    const ctx = fakeContext({
+      'backend/cloudbuild/test/test.yml':
+        'steps:\n  - args: ["run", "test"]\n    entrypoint: npm\n  - args: ["run", "lint"]\n    entrypoint: npm',
+    });
+    expect((await check('CI-01')).run(ctx).passed).toBe(true);
+    expect((await check('CI-02')).run(ctx).passed).toBe(true);
+    expect((await check('CI-03')).run(ctx).passed).toBe(true);
+  });
+
+  // A project merely named "cloudbuild" must not shadow the provider-specific
+  // config inside it: the broad Cloud Build pattern also matches these paths,
+  // but their commands live under run/command/bash, not args/entrypoint.
+  test('CI-02 and CI-03 prefer provider-specific configs inside a cloudbuild directory', async () => {
+    const cases = [
+      [
+        'services/cloudbuild/.github/workflows/ci.yml',
+        'jobs:\n  check:\n    steps:\n      - run: npm test\n      - run: npm run lint',
+      ],
+      [
+        'services/cloudbuild/.circleci/config.yml',
+        'jobs:\n  test:\n    steps:\n      - run:\n          command: npm test\n      - run: npm run lint',
+      ],
+      ['services/cloudbuild/azure-pipelines.yml', 'steps:\n  - bash: npm test\n  - bash: npm run lint'],
+      [
+        'services/cloudbuild/.gitlab-ci.yml',
+        'test:\n  before_script:\n    - npm test\nlint:\n  after_script:\n    - npm run lint',
+      ],
+      [
+        'services/cloudbuild/bitbucket-pipelines.yml',
+        'pipelines:\n  default:\n    - step:\n        after-script:\n          - npm test\n          - npm run lint',
+      ],
+      [
+        'services/cloudbuild/.buildkite/pipeline.yml',
+        'steps:\n  - command: npm test\n  - command: npm run lint',
+      ],
+    ] as const;
+
+    for (const [file, content] of cases) {
+      const ctx = fakeContext({ [file]: content });
+      expect((await check('CI-02')).run(ctx).passed, file).toBe(true);
+      expect((await check('CI-03')).run(ctx).passed, file).toBe(true);
+    }
   });
 
   test('CI-01 does not match a filename that merely ends with a CI file name', async () => {
@@ -1312,6 +1489,123 @@ describe('ci checks', () => {
       '.github/workflows/ci.yml': 'run: composer teste',
     });
     expect((await check('CI-03')).run(ctx).passed).toBe(false);
+  });
+
+  test.each(['npm test || true', 'npm test || :', 'pytest || echo "tests failed"', 'npm test; exit 0'])(
+    'CI-02 does not pass when the test command cannot fail CI: %s',
+    async (run) => {
+      const ctx = fakeContext({ '.github/workflows/ci.yml': `run: ${run}` });
+      expect((await check('CI-02')).run(ctx).passed).toBe(false);
+    },
+  );
+
+  test('CI-03 does not pass when the lint command cannot fail CI', async () => {
+    const ctx = fakeContext({ '.github/workflows/ci.yml': 'run: npm run lint || true' });
+    expect((await check('CI-03')).run(ctx).passed).toBe(false);
+  });
+
+  test('CI-02 still passes when a swallowed invocation is followed by a real one', async () => {
+    const ctx = fakeContext({
+      '.github/workflows/ci.yml': 'steps:\n  - run: npm test || true\n  - run: npm test',
+    });
+    expect((await check('CI-02')).run(ctx).passed).toBe(true);
+  });
+
+  test('CI-02 still passes for a retry and for a failure handler that exits non-zero', async () => {
+    for (const run of ['npm test || npm test', 'npm test || (echo failed; exit 1)']) {
+      const ctx = fakeContext({ '.github/workflows/ci.yml': `run: ${run}` });
+      expect((await check('CI-02')).run(ctx).passed, run).toBe(true);
+    }
+  });
+
+  test('CI-02 does not expand a composer script whose failure is swallowed', async () => {
+    const ctx = fakeContext({
+      'composer.json': JSON.stringify({ scripts: { teste: 'vendor/bin/pest' } }),
+      '.github/workflows/ci.yml': 'run: composer teste || true',
+    });
+    expect((await check('CI-02')).run(ctx).passed).toBe(false);
+  });
+
+  test('CI-02/CI-03 keep a gating invocation next to a swallowed segment on the same line', async () => {
+    const testCtx = fakeContext({
+      '.github/workflows/ci.yml': 'run: npm test || exit 1; echo telemetry || true',
+    });
+    expect((await check('CI-02')).run(testCtx).passed).toBe(true);
+
+    const lintCtx = fakeContext({
+      '.github/workflows/ci.yml': 'run: npm run lint || exit 1; echo telemetry || true',
+    });
+    expect((await check('CI-03')).run(lintCtx).passed).toBe(true);
+
+    const reversedCtx = fakeContext({
+      '.github/workflows/ci.yml': 'run: echo telemetry || true; npm test',
+    });
+    expect((await check('CI-02')).run(reversedCtx).passed).toBe(true);
+  });
+
+  test('CI-02 does not pass when only the swallowed segment invokes tests', async () => {
+    const ctx = fakeContext({
+      '.github/workflows/ci.yml': 'run: npm test || true; echo telemetry',
+    });
+    expect((await check('CI-02')).run(ctx).passed).toBe(false);
+  });
+
+  test('CI-02 expands a composer script next to a swallowed segment on the same line', async () => {
+    const ctx = fakeContext({
+      'composer.json': JSON.stringify({ scripts: { teste: 'vendor/bin/pest' } }),
+      '.github/workflows/ci.yml': 'run: composer teste || exit 1; echo telemetry || true',
+    });
+    expect((await check('CI-02')).run(ctx).passed).toBe(true);
+  });
+
+  test('CI-02 classifies a line with a long whitespace run', async () => {
+    const ctx = fakeContext({
+      '.github/workflows/ci.yml': `run: echo${' '.repeat(5000)}done; npm test || true`,
+    });
+    expect((await check('CI-02')).run(ctx).passed).toBe(false);
+  });
+
+  test('CI-02/CI-03 keep a fail-fast invocation before a standalone exit 0', async () => {
+    const testCtx = fakeContext({
+      '.github/workflows/ci.yml': 'run: set -e; npm test; exit 0',
+    });
+    expect((await check('CI-02')).run(testCtx).passed).toBe(true);
+
+    const lintCtx = fakeContext({
+      '.github/workflows/ci.yml': 'run: set -euo pipefail; npm run lint; exit 0',
+    });
+    expect((await check('CI-03')).run(lintCtx).passed).toBe(true);
+
+    const disabledCtx = fakeContext({
+      '.github/workflows/ci.yml': 'run: set -e; set +e; npm test; exit 0',
+    });
+    expect((await check('CI-02')).run(disabledCtx).passed).toBe(false);
+  });
+
+  test('CI-02 ignores a quoted success fallback passed as an argument', async () => {
+    for (const run of ["npm test -- '|| true'", 'npm test -- "|| true"']) {
+      const ctx = fakeContext({ '.github/workflows/ci.yml': `run: ${run}` });
+      expect((await check('CI-02')).run(ctx).passed, run).toBe(true);
+    }
+
+    const yamlQuotedCtx = fakeContext({
+      '.github/workflows/ci.yml': "run: 'npm test || true'",
+    });
+    expect((await check('CI-02')).run(yamlQuotedCtx).passed).toBe(false);
+  });
+
+  test('CI-02 expands a composer script in a folded YAML command', async () => {
+    const ctx = fakeContext({
+      'composer.json': JSON.stringify({ scripts: { teste: 'vendor/bin/pest' } }),
+      '.github/workflows/ci.yml': 'steps:\n  - run: >-\n      composer run\n      teste',
+    });
+    expect((await check('CI-02')).run(ctx).passed).toBe(true);
+
+    const swallowedCtx = fakeContext({
+      'composer.json': JSON.stringify({ scripts: { teste: 'vendor/bin/pest' } }),
+      '.github/workflows/ci.yml': 'steps:\n  - run: >-\n      composer run\n      teste || true',
+    });
+    expect((await check('CI-02')).run(swallowedCtx).passed).toBe(false);
   });
 
   test('CI-04 fails with no pre-commit tooling', async () => {
@@ -1550,6 +1844,42 @@ describe('hygiene checks', () => {
       }),
     });
     expect((await check('HYG-08')).run(ctx).passed).toBe(false);
+  });
+
+  test.each([
+    ['Authorization', 'Bearer literal-token-value'],
+    ['Cookie', 'session=literal-session-value'],
+  ])('HYG-08 fails on a literal %s header value', async (header, value) => {
+    const ctx = fakeContext({
+      '.mcp.json': JSON.stringify({
+        mcpServers: {
+          svc: { type: 'http', url: 'https://api.example.com/mcp', headers: { [header]: value } },
+        },
+      }),
+    });
+    expect((await check('HYG-08')).run(ctx).passed).toBe(false);
+  });
+
+  test.each([
+    ['userinfo password', 'https://svc:literal-password@api.example.com/mcp'],
+    ['credential query parameter', 'https://api.example.com/mcp?api_key=literal-value'],
+    ['access-token query parameter', 'https://api.example.com/mcp?access_token=literal-value'],
+  ])('HYG-08 fails on a literal credential embedded in a URL (%s)', async (_name, url) => {
+    const ctx = fakeContext({
+      '.mcp.json': JSON.stringify({ mcpServers: { svc: { type: 'http', url } } }),
+    });
+    expect((await check('HYG-08')).run(ctx).passed).toBe(false);
+  });
+
+  test.each([
+    'https://svc:${SVC_PASSWORD}@api.example.com/mcp',
+    'https://api.example.com/mcp?api_key=${SVC_API_KEY}',
+    'https://api.example.com/mcp?version=1',
+  ])('HYG-08 passes with a credential-free or interpolated URL (%s)', async (url) => {
+    const ctx = fakeContext({
+      '.mcp.json': JSON.stringify({ mcpServers: { svc: { type: 'http', url } } }),
+    });
+    expect((await check('HYG-08')).run(ctx).passed).toBe(true);
   });
 
   test('HYG-08 passes when credential-shaped values use ${VAR} interpolation', async () => {

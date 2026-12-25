@@ -31,6 +31,31 @@ export interface TeamRepoSummary {
   failedChecks: string[];
   /** Present only when the repository's configuration declares `reportOnly: true`; absent means enforced. */
   enforcement?: EnforcementInfo;
+  /** Present only when the repository sets `scan.exclude`: how many paths it hides and which checks that changed. */
+  scanExclude?: { count: number; changedChecks: string[] };
+  /** Present only when packages were scored (`--packages`) and the repository declares at least one. */
+  packages?: TeamPackageSummary;
+}
+
+/** The packages of one repository, reduced to what a team overview needs. */
+export interface TeamPackageSummary {
+  count: number;
+  averagePercent: number;
+  /** Count of packages at L0..L4. */
+  levels: [number, number, number, number, number];
+  /** The lowest scoring packages (at most 5), lowest first. */
+  lowest: Array<{ path: string; level: number; percent: number }>;
+}
+
+export function summarizePackages(report: Report): TeamPackageSummary | undefined {
+  const pk = report.packages;
+  if (!pk || pk.averagePercent === null) return undefined;
+  const counted = pk.packages.filter((p) => !p.noOwnCode);
+  const lowest = [...counted]
+    .sort((a, b) => a.score.percent - b.score.percent || (a.path < b.path ? -1 : a.path > b.path ? 1 : 0))
+    .slice(0, 5)
+    .map((p) => ({ path: p.path, level: p.level.index, percent: p.score.percent }));
+  return { count: counted.length, averagePercent: pk.averagePercent, levels: pk.levels, lowest };
 }
 
 /** A check that fails in more than one place across the team. */
@@ -164,6 +189,13 @@ export function buildTeamReport(entries: Array<{ path: string; report: Report }>
       detectedHarnesses: [...snap.detectedHarnesses],
       failedChecks: scored.filter((c) => !c.passed).map((c) => c.id),
       ...(report.enforcement && { enforcement: report.enforcement }),
+      ...(report.scan?.exclude && {
+        scanExclude: {
+          count: report.scan.exclude.paths.length,
+          changedChecks: report.scan.exclude.changedChecks.map((c) => c.id),
+        },
+      }),
+      ...(report.packages && summarizePackages(report) && { packages: summarizePackages(report) }),
     });
     if (!complete) continue;
     completeCount += 1;

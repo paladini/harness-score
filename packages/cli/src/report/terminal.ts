@@ -1,5 +1,6 @@
 import type { ReportDiff } from '../diff.js';
 import { toolDisplayName } from '../harness/registry.js';
+import { describePolicy } from '../policy.js';
 import { label, referenceOverview } from '../references/format.js';
 import { checkIsScored } from '../score.js';
 import type { CheckResult, ConflictReport, ReferenceReport, Report } from '../types.js';
@@ -9,6 +10,8 @@ import {
   reportScopeIsComplete,
   reportVerdict,
 } from '../verdict.js';
+import { renderVerifySection } from '../verify/render.js';
+import { renderPackagesTerminal } from './packages.js';
 
 const useColor = process.stdout.isTTY === true && process.env.NO_COLOR === undefined;
 
@@ -58,7 +61,7 @@ function renderDiffSection(diff: ReportDiff): string[] {
   if (diff.scanIncludePathsChanged) {
     lines.push(
       yellow(
-        `  ${WARN} Baseline used different scan.includePaths ${MIDDOT} score deltas may reflect visibility of additional repository paths.`,
+        `  ${WARN} Baseline used different scan.includePaths or scan.exclude ${MIDDOT} score deltas may reflect visibility of additional repository paths.`,
       ),
     );
   }
@@ -273,10 +276,29 @@ export function renderTerminal(report: Report, diff?: ReportDiff | null): string
     const extendsLabel = report.preset.extends.length > 0 ? report.preset.extends.join(', ') : 'local rules';
     const offIds = report.preset.resolved.filter((r) => r.severity === 'off').map((r) => r.id);
     const offText = offIds.length > 0 ? ` ${MIDDOT} ${offIds.join(', ')} ${ARROW} off` : '';
-    lines.push(dim(`  Preset: ${extendsLabel}${offText}`));
+    const warnIds = report.preset.resolved.filter((r) => r.severity === 'warn').map((r) => r.id);
+    const warnText =
+      warnIds.length > 0 ? ` ${MIDDOT} ${warnIds.join(', ')} ${ARROW} warn (scored, advisory)` : '';
+    lines.push(dim(`  Preset: ${extendsLabel}${offText}${warnText}`));
+  }
+  if (report.policy) {
+    const { heading, lines: details } = describePolicy(report.policy);
+    lines.push(report.policy.passed ? dim(`  ${heading}`) : red(`  ${heading}`));
+    for (const detail of details) lines.push(dim(`    ${detail}`));
   }
   const includePaths = report.scan?.includePaths ?? [];
   if (includePaths.length > 0) lines.push(dim(`  Scan include paths: ${includePaths.join(', ')}`));
+  if (report.scan?.exclude) {
+    const { paths, changedChecks } = report.scan.exclude;
+    lines.push(dim(`  Scan excluded paths: ${paths.join(', ')}`));
+    lines.push(
+      dim(
+        changedChecks.length > 0
+          ? `  Excluded paths changed: ${changedChecks.map((c) => `${c.id} (${c.without} ${ARROW} ${c.with})`).join(', ')}`
+          : '  Excluded paths changed no check result.',
+      ),
+    );
+  }
   lines.push('');
   if (diff) {
     lines.push(...renderDiffSection(diff));
@@ -305,7 +327,10 @@ export function renderTerminal(report: Report, diff?: ReportDiff | null): string
   } else {
     lines.push(bold(`  ${maturityComplete ? '' : 'Provisional '}Improvements (${failed.length}):`));
     for (const check of failed) {
-      lines.push(`   ${red(CROSS)} ${bold(check.id)} ${check.title} ${dim(`(+${check.points} pts)`)}`);
+      const advisory = check.severity === 'warn' ? ` ${yellow('warn')}` : '';
+      lines.push(
+        `   ${red(CROSS)} ${bold(check.id)} ${check.title} ${dim(`(+${check.points} pts)`)}${advisory}`,
+      );
       lines.push(`     ${check.remediation}`);
       lines.push(`     ${dim(check.evidence)}`);
       lines.push(`     ${cyan(check.docsUrl)}`);
@@ -348,5 +373,7 @@ export function renderTerminal(report: Report, diff?: ReportDiff | null): string
   }
   if (report.references) lines.push(...renderReferencesSection(report.references));
   if (report.conflicts) lines.push(...renderConflictsSection(report.conflicts));
+  if (report.verify) lines.push(...renderVerifySection(report.verify));
+  if (report.packages) lines.push(...renderPackagesTerminal(report.packages));
   return lines.join('\n');
 }

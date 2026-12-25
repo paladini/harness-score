@@ -135,7 +135,8 @@
     "system": false
   },
   "scan": {
-    "includePaths": ["build/ci"]
+    "includePaths": ["build/ci"],
+    "exclude": ["test/fixtures"]
   },
   "extraRoots": [
     { "id": "team-shared", "path": "../shared-harness" }
@@ -153,6 +154,7 @@
 | `scopes.user` | boolean | `false` | 包含用户级 harness overlay |
 | `scopes.system` | boolean | `false` | 包含系统级 overlay |
 | `scan.includePaths` | `string[]` | `[]` | 在通常跳过的目录中额外扫描的精确仓库相对路径；不支持 glob |
+| `scan.exclude` | `string[]` | `[]` | 对所有 check 隐藏的、相对仓库根目录的精确文件/目录（例如测试 fixtures）；不支持 glob。自 1.21.0 起可用 |
 | `extraRoots` | `{ id, path }[]` | `[]` | 合并到 effective 的额外 harness 树 |
 | `gate` | `"maturity"` \| `"effective"` | `"maturity"` | `--min-level` 使用的分数 |
 | `extends` | `string[]` | `[]` | 要应用的具名 preset（见下文） |
@@ -163,11 +165,13 @@
 
 `scan.includePaths` 接受相对于仓库根目录的精确路径，并使用 `/` 分隔符。路径可以指向文件或目录；选中的目录会递归包含其后代。不能使用绝对路径、`..` 或 glob。不存在的路径会被忽略。选中路径之外仍应用默认排除规则；报告会显示生效的路径列表，并与基线进行比较。
 
+`scan.exclude` 对所有 check 隐藏精确路径（一个文件或整个目录），路径规则与 `scan.includePaths` 相同；同一路径不能同时出现在两个列表中。用于 fixtures 和 vendored 示例中那些不属于你的 harness 文件。_自 1.21.0 起可用。_排除是可见的，绝不静默：设置后，每份报告都会列出被排除的路径以及结果因此改变的 check（JSON 中的 `scan.exclude.changedChecks`，例如 `CTX-07 (pass → fail)`），或声明没有结果改变。被排除的路径也会被视为与 baseline 不同的扫描设置。凭证类 check（`HYG-03`、`HYG-04`、`HYG-06`、`HYG-08`）始终检查所有路径，因此排除永远无法隐藏泄露的密钥。
+
 ### 团队定制：`extends` 与 `rules` {#team-customization}
 
 这套词汇直接借用自 ESLint，因为大多数团队已经熟悉它：
 
-- **`rules`** 按 check ID 覆盖单个 check 的 severity：`"HYG-05": "off"`。本版本 severity 只接受 `"off"` 或 `"error"` — `"error"` 是每个 check 的隐式默认值，`"off"` 会把该 check 同时从其 dimension 分数的**分子和分母**中移除（结构性排除，永不计为 fail）。`"warn"` 是一个被识别但目前故意拒绝的值，会给出清晰的「尚未支持」错误 — 预留给未来的 advisory、non-blocking 模式。
+- **`rules`** 按 check ID 覆盖单个 check 的 severity：`"HYG-05": "off"`。severity 可以是 `"off"`、`"warn"` 或 `"error"`。`"error"` 是每个 check 的隐式默认值。`"off"` 会把该 check 同时从其 dimension 分数的**分子和分母**中移除（结构性排除，永不计为 fail）。`"warn"` 的计分方式与 `"error"` 完全相同，因此仓库之间的分数和等级仍然可比，它只把该 check 标为建议性：报告、SARIF 和 Code Quality 会把它标为警告。策略要求的 check 即使设为 `warn` 仍然有效。_`"warn"` 自 1.21.0 起可用；旧版本会拒绝它。_
 - **`extends`** 应用一个由 maintainer 精心维护的具名 preset — 是经过版本管理、PR review 的一组 `rules` overrides，而不是自由裁量的 per-repo 例外。这保持了与保护 checks 目录相同的治理方式：提出新 preset 需要走 review（见 [CONTRIBUTING.md](https://github.com/paladini/harness-score/blob/main/CONTRIBUTING.md#proposing-a-preset)），而不是静默的本地 opt-out。`extends` 中的 preset 按数组顺序应用，`rules` 中任何显式条目始终优先于 preset。
 
 任何被 `extends`/`rules` 排除的 check 都始终会被披露 — 在终端输出中（`Preset: ...` 行）、Markdown 报告中（`**Preset:**` 行以及 checks 表格中的 `➖` 状态）、以及 `--json` 的 `preset` 字段中 — 绝不会被静默隐藏在某个 flag 后面。
@@ -203,6 +207,19 @@ untracked 和 ignored 文件。仓库扫描中的 `file-count-limit` 表示 1,00
 | `--json` | 完整报告，含 `scopes`、`gate`、`effective` 与 `verdicts` |
 | `--references` | 同时检查 `AGENTS.md`、规则、skills 与 specs 中写出的文件、目录、glob 与锚点引用。仅供参考：不会改变分数、等级或 exit code。规则见 [`REFERENCE-CHECK.md`](https://github.com/paladini/harness-score/blob/main/packages/cli/REFERENCE-CHECK.md) |
 | `--conflicts` | 同时比较 `AGENTS.md`、`CLAUDE.md`、Copilot 指令和始终生效的规则，并报告其中的矛盾：包管理器、缩进、运行时版本以及带标签的 test/lint/build 命令，均附文件与行号。仅供参考：不会改变分数、等级或 exit code |
+| `--verify` | 可选：真正运行检测到的测试、lint 和类型检查命令，并向仓库的 hook 发送示例事件，报告它们是否有效。它会执行仓库中的代码，请只在你信任的仓库上使用。运行前会列出所有命令并要求确认（在非交互终端中使用 `--yes`）。仅限单个仓库；绝不属于团队模式、`/try/` 或常规扫描。仅供参考：不会改变分数、等级或退出码 自 1.20.0 起可用。 |
+| `--yes` | 不再询问，直接确认 `--verify` 自 1.20.0 起可用。 |
+| `--verify-timeout <s>` | `--verify` 的每个进程在被停止前最多运行的秒数（默认 120） 自 1.20.0 起可用。 |
+| `--verify-strict` | 与 `--verify` 一起使用：当验证发现失败或超时的命令或 hook，或拦截一切或放过高风险调用的拦截型 hook（严重级别为 `error` 的发现）时，以退出码 1 退出。缺少工具只会警告。不使用它时，验证绝不改变退出码。自 1.21.0 起可用。 |
+| `--packages` | 同时为仓库声明的每个工作区包打分（npm/yarn/pnpm workspaces、Lerna、Rush、Nx、Cargo、Go、Gradle、Maven、Bazel、uv、.NET 解决方案、Dart、Elixir umbrella）。是对仓库分数的补充，仓库分数不会改变。见[按包评分](#按包评分) |
+
+### 验证 hook 和测试（`--verify`） {#verify}
+
+普通扫描只检查测试命令和 hook 是否*已配置*。`--verify`（自 1.20.0 起可用）会真正运行它们并报告是否有效：检测到的测试、lint 和类型检查命令，以及 `.claude/settings.json`、`.codex/hooks.json` 和 `.cursor/hooks.json`（以及 `.gemini/settings.json`、`.github/hooks/*.json`，均自 1.22.0 起）  中的每个命令 hook，使用无害的示例事件。对于拦截型 hook，它还会把 hook 自身提到的高风险调用（`rm -rf`、`git push --force`、`.env`……）作为纯文本放入事件，检查 hook 是否会拦截。harness-score 绝不会执行这些命令。
+
+它会**执行仓库中的代码**：只在你信任的仓库上使用。它绝不属于普通扫描、团队模式或 `/try/`，运行前会列出全部内容并要求确认，每个进程（连同其子进程）在 `--verify-timeout` 秒后被停止。持有令牌或凭据的环境变量不会传入，但没有沙箱：你主目录中的文件仍可被该代码读取。
+
+结果取决于机器。它们出现在 `verify` 部分，以带稳定 id（`verify-command-failed`、`verify-gate-misses-risky-call`……）、`severity` 和可直接粘贴的 `fix` 的发现呈现，绝不改变分数、等级或退出码。 加上 `--verify-strict` 可让验证错误使命令失败（退出码 1），例如在 CI 中。缺少工具只会警告。
 
 ## GitHub Action 输入
 
@@ -214,6 +231,9 @@ untracked 和 ignored 文件。仓库扫描中的 `file-count-limit` 表示 1,00
 | `config` | `''` | 设置时传递 `--config` |
 | `min-level` | `0` | gated 分数低于等级时失败 |
 | `enforce-min-level` | `false` | 为 `true` 时传递 `--enforce-min-level` |
+| `verify` | `false` | 运行 `--verify`（会执行仓库代码；在 fork 和不受信任的事件上跳过）。自 1.21.0 起可用 |
+| `verify-strict` | `false` | 与 `verify` 一起使用：验证发现错误时使该步骤失败（`--verify-strict`） |
+| `verify-timeout` | `120` | 与 `verify` 一起使用：每个命令或 hook 最多运行的秒数 |
 
 Outputs：`level`、`level-name`、`percent`（maturity）；`effective-level`、`effective-percent`。`enforced` 在 `reportOnly` 生效时为 `false`，其他情况为 `true`。
 Action 仅在 maturity 完整时发布 maturity outputs、badge 和报告，仅在 effective 完整时发布 effective outputs。若只有 effective 不完整，`gate: maturity` 可在给出警告后通过；`gate: effective` 返回 exit 2。Maturity 不完整时不发布 maturity outputs、badge、报告或 PR comment。
@@ -237,6 +257,8 @@ Action 仅在 maturity 完整时发布 maturity outputs、badge 和报告，仅�
 | `checks[].warnings` | 可选的非致命诊断 `{ code, message, source? }`；terminal 与 Markdown 会显示它们，但不改变分数 |
 | `references` | 可选；仅在使用 `--references` 时出现，且为最后一个键。`references.occurrences[]` 中的每一项具有五种状态之一（`consistent`、`inconsistent`、`not-evaluable`、`not-supported`、`ambiguous`），并附规则与证据。不影响 `level`、`score` 或 `checks` |
 | `conflicts` | 可选；仅在使用 `--conflicts` 时出现。`conflicts.findings[]` 列出每处矛盾及其 `kind` 与两个 `sides`（`file`、`line`、`column`、`text`、`value`）。不影响 `level`、`score` 或 `checks` |
+| `verify` | 可选；仅在使用 `--verify` 时出现。`verify.results[]` 为每个命令或 hook 一项（`status`：`pass`、`fail`、`unavailable`、`timeout`），`verify.plan` 列出实际运行的内容，`verify.changedByRun` 列出运行期间被改动的路径。取决于机器；绝不影响 `level`、`score` 或 `checks` |
+| `packages` | 可选；仅在使用 `--packages` 时出现。`packages.packages[]` 每个工作区包一项（`path`、`name`、`source`、`level`、`score`、`dimensions`、`checks[]`，通过的检查带有 `origin`：`package` 或 `inherited`，以及 `failedChecks`）。绝不影响顶层的 `level`、`score` 或 `checks` |
 | `effective` | 相同结构：`{ level, score, dimensions, checks, detectedHarnesses }` |
 | `detectedHarnesses` | **repo** 中看到的工具（仅供参考） |
 | `verdicts.maturity`、`verdicts.effective` | 每个 snapshot 的完整性状态与确定性原因：`complete` 或 `incomplete` |
@@ -248,3 +270,19 @@ Action 仅在 maturity 完整时发布 maturity outputs、badge 和报告，仅�
 `level`、`score`、dimensions 与 checks 仍会保留用于诊断，但对应 verdict 为 `incomplete` 时仅是 provisional。Terminal 与 Markdown 会明确指出不可用的 snapshot。Badge 始终表示 maturity；当 maturity 不完整时值为 `incomplete`，绝不显示 L0-L4。旧报告缺少 `verdicts` 时，`truncated: false` 视为完整，`truncated: true` 视为不完整。
 
 `--diff` 默认比较 **maturity** 字段（顶层 `level` / `score` / `checks`），并拒绝 maturity 不完整的 baseline 或当前结果。Effective 不完整不会阻止 maturity diff。Check 在适用与不适用之间变化时是单独的 delta（`became-applicable` / `became-not-applicable`），与 newly passing 或 newly failing 分开。
+
+## 按包评分
+
+::: warning 自 1.19.0 起可用
+`--packages` 和 JSON 的 `packages` 部分从 1.19.0 开始提供。
+:::
+
+在 monorepo 中，仓库分数会掩盖哪个应用缺少测试、上下文或护栏。`--packages` 在仓库分数旁为每个包增加一份分数，出现在终端、`--json`、`--md` 和团队报告中（`--repos` 会显示每个仓库中得分最低的包）。
+
+**哪些包。** 仅限根目录中真实的工作区定义所声明的包：`package.json` workspaces（npm、Yarn、Turborepo）、`pnpm-workspace.yaml`、`lerna.json`、`rush.json`、Nx 的 `project.json`、`Cargo.toml` 的 `[workspace]` 成员、`go.work`、`settings.gradle(.kts)`、Maven 的 `<modules>`、前两级目录中的 Bazel `BUILD` 文件、`[tool.uv.workspace]`、`.sln` 项目、`melos.yaml` 或 `pubspec.yaml` 工作区以及 Elixir umbrella 应用。仅凭文件夹名称不算。每个文件归属于包含它的最深一层的包。
+
+**包继承什么。** 包按自己的文件，加上从仓库根目录继承的内容来评分：直接位于根目录的文件（`AGENTS.md`、`CLAUDE.md`、lint 与测试配置、根清单文件）以及根目录下隐藏文件夹中的全部内容（`.github`、`.claude`、`.cursor`、`.husky` 等）。包内同名文件优先于根目录文件。其他包和根目录的源码文件夹不会被继承。`--json` 中每个通过的检查都会说明证据来自 `package` 还是从根目录 `inherited`。
+
+**继承的得分绝不会被当作包自己的。** 每个包都会在综合分数旁显示仅凭自身文件得到的分数（`--json` 中的 `ownScore`、`ownLevel` 和 `inheritedPoints`）。没有任何自有源码文件的包会标记为 `noOwnCode`，显示为“继承全部”，并且不计入平均分和等级统计（`withoutOwnCode` 为其数量）。
+
+**什么不变。** 无论是否使用 `--packages`，仓库的分数、等级、检查和退出码都相同；按包评分绝不会用于 `--min-level`。

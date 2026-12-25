@@ -140,7 +140,8 @@ Scan root पर optional JSON (strict schema — unknown keys error):
     "system": false
   },
   "scan": {
-    "includePaths": ["build/ci"]
+    "includePaths": ["build/ci"],
+    "exclude": ["test/fixtures"]
   },
   "extraRoots": [
     { "id": "team-shared", "path": "../shared-harness" }
@@ -158,6 +159,7 @@ Scan root पर optional JSON (strict schema — unknown keys error):
 | `scopes.user` | boolean | `false` | User-level harness overlay include करें |
 | `scopes.system` | boolean | `false` | System-level overlay include करें |
 | `scan.includePaths` | `string[]` | `[]` | Normally skipped directories के भीतर scan करने के लिए exact repo-relative paths; globs नहीं |
+| `scan.exclude` | `string[]` | `[]` | सभी checks से छिपाए गए exact repo-relative files/directories (जैसे test fixtures); globs नहीं। 1.21.0 से उपलब्ध |
 | `extraRoots` | `{ id, path }[]` | `[]` | Effective में merge होने वाली extra harness trees |
 | `gate` | `"maturity"` \| `"effective"` | `"maturity"` | `--min-level` कौन-सा score use करता है |
 | `extends` | `string[]` | `[]` | Apply करने के लिए named presets (नीचे देखें) |
@@ -168,11 +170,13 @@ Precedence: **CLI flags → Action inputs → config file → defaults**। `sca
 
 `scan.includePaths` repository root के सापेक्ष exact paths स्वीकार करता है और `/` separators इस्तेमाल करता है। Path किसी file या directory को बता सकता है; चुनी गई directories के descendants recursively शामिल होते हैं। Absolute paths, `..`, और globs स्वीकार नहीं हैं। Missing paths अनदेखे रहते हैं। चुने गए paths के बाहर default exclusions लागू रहते हैं, और प्रभावी सूची reports में दिखती है तथा baselines से compare होती है।
 
+`scan.exclude` exact paths (एक file या पूरी directory) को हर check से छिपाता है, `scan.includePaths` जैसे ही path नियमों के साथ; कोई path दोनों सूचियों में नहीं हो सकता। इसे fixtures और vendored samples के लिए इस्तेमाल करें जिनमें ऐसी harness files हैं जो आपकी नहीं हैं। _1.21.0 से उपलब्ध।_ बाहर रखना दिखाई देता है, कभी चुपचाप नहीं: सेट होने पर हर report बाहर रखे गए paths और उन checks को सूचीबद्ध करता है जिनका परिणाम उनसे बदला (JSON में `scan.exclude.changedChecks`, जैसे `CTX-07 (pass → fail)`), या बताता है कि कोई परिणाम नहीं बदला। बाहर रखे गए paths baseline से अलग scan सेटिंग भी माने जाते हैं। Credential checks (`HYG-03`, `HYG-04`, `HYG-06`, `HYG-08`) हमेशा हर path देखते हैं, इसलिए exclusion कभी लीक हुआ secret नहीं छिपा सकता।
+
 ### Team customization: `extends` और `rules` {#team-customization}
 
 यह vocabulary सीधे ESLint से लिया गया है, क्योंकि ज़्यादातर teams इसे पहले से जानती हैं:
 
-- **`rules`** किसी single check की severity को ID से override करता है: `"HYG-05": "off"`। इस release में severity `"off"` या `"error"` — `"error"` हर check का implicit default, और `"off"` check को उसकी dimension के score के **numerator और denominator दोनों** से हटा देता है (structurally excluded, कभी fail नहीं गिना जाता)। `"warn"` एक recognized पर आज जानबूझकर rejected value है, साफ़ "not supported yet" error के साथ — future advisory, non-blocking mode के लिए reserved।
+- **`rules`** किसी single check की severity को ID से override करता है: `"HYG-05": "off"`. severity `"off"`, `"warn"` या `"error"` हो सकती है। `"error"` हर check का implicit default है। `"off"` check को उसकी dimension के score के **numerator और denominator दोनों** से हटा देता है (structurally excluded, कभी failure के रूप में नहीं गिना जाता)। `"warn"` check को ठीक `"error"` की तरह score करता है, इसलिए repositories के बीच score और level तुलनीय रहते हैं, और उसे केवल सलाहकारी चिह्नित करता है: reports, SARIF और Code Quality उसे warning कहते हैं। नीति द्वारा ज़रूरी check `warn` पर भी गिना जाता है। _`"warn"` 1.21.0 से उपलब्ध है; पुराने संस्करण इसे अस्वीकार करते हैं।_
 - **`extends`** maintainers द्वारा curate किया named preset apply करता है — `rules` overrides का versioned, PR-reviewed bundle, free-form per-repo exception नहीं। यह वही governance बनाए रखता है जो checks catalog को पहले से protect करती है: नया preset propose करना review से गुज़रता है ([CONTRIBUTING.md](https://github.com/paladini/harness-score/blob/main/CONTRIBUTING.md#proposing-a-preset) देखें), silent local opt-out नहीं। `extends` में presets array क्रम में apply होते हैं, और `rules` की कोई explicit entry हमेशा preset पर prevail करती है।
 
 `extends`/`rules` द्वारा excluded हर check हमेशा disclose होता है — terminal output में (`Preset: ...` line), Markdown report में (`**Preset:**` line और checks table में `➖` status), और `--json` के `preset` field में — कभी किसी flag के पीछे silently छुपा नहीं।
@@ -209,6 +213,19 @@ discovered path `unreadable-path` report करता है; जानबूझ
 | `--json` | Full report including `scopes`, `gate`, `effective`, और `verdicts` |
 | `--references` | `AGENTS.md`, rules, skills और specs में लिखे file, directory, glob और anchor references भी check करता है। Informational: score, level या exit code कभी नहीं बदलता। Rules: [`REFERENCE-CHECK.md`](https://github.com/paladini/harness-score/blob/main/packages/cli/REFERENCE-CHECK.md) |
 | `--conflicts` | `AGENTS.md`, `CLAUDE.md`, Copilot instructions और always-on rules की आपस में तुलना करके विरोधाभास बताता है: package manager, indentation, runtime version और labelled test/lint/build commands, हर एक file और line के साथ। Informational: score, level या exit code कभी नहीं बदलता |
+| `--verify` | Opt-in: पहचाने गए test, lint और type कमांड सच में चलाता है, रिपॉज़िटरी के hooks को नमूना इवेंट भेजता है और बताता है कि वे काम करते हैं या नहीं। यह रिपॉज़िटरी का कोड चलाता है, इसलिए इसे केवल भरोसेमंद रिपॉज़िटरी पर इस्तेमाल करें। चलाने से पहले सारे कमांड सूचीबद्ध करता है और पुष्टि माँगता है (इंटरैक्टिव टर्मिनल के बाहर `--yes`)। सिर्फ़ एक रिपॉज़िटरी; टीम मोड, `/try/` या सामान्य स्कैन का हिस्सा कभी नहीं। सूचनात्मक: स्कोर, स्तर या एग्ज़िट कोड कभी नहीं बदलता. 1.20.0 से उपलब्ध। |
+| `--yes` | `--verify` की पुष्टि बिना पूछे कर देता है. 1.20.0 से उपलब्ध। |
+| `--verify-timeout <s>` | `--verify` की हर प्रक्रिया रोके जाने से पहले कितने सेकंड चल सकती है (डिफ़ॉल्ट 120). 1.20.0 से उपलब्ध। |
+| `--verify-strict` | `--verify` के साथ: जब verification में कोई कमांड या hook विफल या timeout होता है, या कोई gate hook सब कुछ रोक देता है या जोखिम भरा कॉल निकल जाने देता है (severity `error` वाले findings), तब exit 1 देता है। गायब tools सिर्फ़ चेतावनी देते हैं। इसके बिना verification exit code कभी नहीं बदलता। 1.21.0 से उपलब्ध। |
+| `--packages` | रिपॉज़िटरी द्वारा घोषित हर workspace पैकेज को भी स्कोर करता है (npm/yarn/pnpm workspaces, Lerna, Rush, Nx, Cargo, Go, Gradle, Maven, Bazel, uv, .NET solutions, Dart, Elixir umbrella)। रिपॉज़िटरी स्कोर के अतिरिक्त है, जो कभी नहीं बदलता। देखें [पैकेज के अनुसार स्कोर](#पैकेज-के-अनुसार-स्कोर) |
+
+### hooks और tests की जाँच (`--verify`) {#verify}
+
+सामान्य स्कैन सिर्फ़ यह देखता है कि test कमांड और hooks *कॉन्फ़िगर* हैं। `--verify` (1.20.0 से उपलब्ध) उन्हें चलाकर बताता है कि वे काम करते हैं या नहीं: पहचाने गए test, lint और type कमांड, और `.claude/settings.json`, `.codex/hooks.json` और `.cursor/hooks.json` (और `.gemini/settings.json`, `.github/hooks/*.json`, दोनों 1.22.0 से)  का हर कमांड hook, एक हानिरहित नमूना इवेंट के साथ। gate hook के लिए यह उन जोखिम भरे कॉल को भी, जिनका ज़िक्र hook खुद करता है (`rm -rf`, `git push --force`, `.env`…), इवेंट में सादे टेक्स्ट की तरह भेजकर जाँचता है कि hook उन्हें रोकता है। harness-score वे कमांड कभी नहीं चलाता।
+
+यह **रिपॉज़िटरी का कोड चलाता है**: इसे सिर्फ़ भरोसेमंद रिपॉज़िटरी पर इस्तेमाल करें। यह सामान्य स्कैन, टीम मोड या `/try/` का हिस्सा कभी नहीं होता, पहले सब कुछ सूचीबद्ध करके पुष्टि माँगता है, और हर प्रक्रिया (अपनी child प्रक्रियाओं सहित) `--verify-timeout` सेकंड बाद रोक दी जाती है। टोकन या क्रेडेंशियल वाले environment variables रोक लिए जाते हैं, पर कोई sandbox नहीं है: आपकी home डायरेक्टरी की फ़ाइलें उस कोड को पढ़ने योग्य रहती हैं।
+
+नतीजे मशीन पर निर्भर हैं। वे `verify` सेक्शन में स्थिर id (`verify-command-failed`, `verify-gate-misses-risky-call`…), `severity` और सीधे पेस्ट करने योग्य `fix` वाले findings के रूप में दिखते हैं, और स्कोर, स्तर या exit code को कभी नहीं बदलते। `--verify-strict` जोड़ने से verification की त्रुटि कमांड को विफल (exit 1) कर देती है, जैसे CI में। गायब tools सिर्फ़ चेतावनी देते हैं।
 
 ## GitHub Action इनपुट
 
@@ -220,6 +237,9 @@ discovered path `unreadable-path` report करता है; जानबूझ
 | `config` | `''` | Set होने पर `--config` pass करता है |
 | `min-level` | `0` | Gated score level से नीचे हो तो fail |
 | `enforce-min-level` | `false` | `true` होने पर `--enforce-min-level` pass करता है |
+| `verify` | `false` | `--verify` चलाता है (रिपॉज़िटरी का कोड चलाता है; fork और अविश्वसनीय इवेंट पर छोड़ दिया जाता है)। 1.21.0 से उपलब्ध |
+| `verify-strict` | `false` | `verify` के साथ: verification में त्रुटि मिलने पर स्टेप विफल करता है (`--verify-strict`) |
+| `verify-timeout` | `120` | `verify` के साथ: हर कमांड या hook कितने सेकंड चल सकता है |
 
 Outputs: `level`, `level-name`, `percent` (maturity); `effective-level`, `effective-percent`. `reportOnly` लागू होने पर `enforced` `false` होता है, बाकी मामलों में `true`।
 Action maturity complete होने पर ही maturity outputs, badge, और report publish करती है, और effective complete होने पर ही effective outputs publish करती है। अगर केवल effective incomplete है, तो `gate: maturity` warning के साथ pass हो सकता है; `gate: effective` exit 2 देता है। Maturity incomplete होने पर maturity outputs, badge, report, या PR comment publish नहीं होते।
@@ -248,9 +268,27 @@ Action maturity complete होने पर ही maturity outputs, badge, औ
 | `checks[].warnings` | Optional non-fatal diagnostics `{ code, message, source? }`; terminal और Markdown इन्हें points बदले बिना दिखाते हैं |
 | `references` | Optional; सिर्फ `--references` के साथ, आखिरी key के रूप में। `references.occurrences[]` के हर item की पाँच states में से एक होती है (`consistent`, `inconsistent`, `not-evaluable`, `not-supported`, `ambiguous`), rule और evidence के साथ। `level`, `score` या `checks` को कभी affect नहीं करता |
 | `conflicts` | Optional; सिर्फ `--conflicts` के साथ। `conflicts.findings[]` हर विरोधाभास को उसके `kind` और दो `sides` (`file`, `line`, `column`, `text`, `value`) के साथ सूचीबद्ध करता है। `level`, `score` या `checks` को कभी affect नहीं करता |
+| `verify` | Optional; सिर्फ़ `--verify` के साथ दिखता है। `verify.results[]` में हर कमांड या hook की एक प्रविष्टि होती है (`status`: `pass`, `fail`, `unavailable`, `timeout`), `verify.plan` बताता है क्या चला और `verify.changedByRun` वे पाथ जो रन से बदले। मशीन पर निर्भर; `level`, `score` या `checks` को कभी प्रभावित नहीं करता |
+| `packages` | Optional; सिर्फ `--packages` के साथ। `packages.packages[]` में हर workspace पैकेज की एक प्रविष्टि है (`path`, `name`, `source`, `level`, `score`, `dimensions`, `checks[]` जिनमें पास हुई जाँचों पर `origin` `package` या `inherited`, और `failedChecks`)। शीर्ष-स्तर के `level`, `score` या `checks` को कभी प्रभावित नहीं करता |
 
 `references.npmScripts` root निर्देशों के code में लिखे literal `npm run <script>` को root `package.json` से अलग से मिलाता है। स्पष्ट रूप से example चिह्नित उल्लेख और बिना सीधे चलाने के निर्देश वाले code blocks evaluable नहीं होते। Dynamic targets, विकल्प, arguments और shell operators भी evaluable नहीं होते। Report यह तय नहीं करता कि command चलेगा या कौन सा directory लागू है। विवरण के लिए reference specification देखें।
 
 `level`, `score`, dimensions, और checks diagnosis के लिए मौजूद रहते हैं, लेकिन संबंधित verdict `incomplete` होने पर provisional हैं। Terminal और Markdown unavailable snapshot को पहचानते हैं। Badge हमेशा maturity को दिखाता है और maturity incomplete होने पर `incomplete` value इस्तेमाल करता है, कभी L0-L4 नहीं। `verdicts` के बिना पुराने reports में `truncated: false` complete और `truncated: true` incomplete माना जाता है।
 
 `--diff` default में **maturity** fields compare करता है (top-level `level` / `score` / `checks`) और incomplete maturity baseline या current result को reject करता है। Incomplete effective snapshot maturity diff को block नहीं करता। Check का applicable और not applicable के बीच बदलना अपना delta है (`became-applicable` / `became-not-applicable`), newly passing या newly failing से अलग।
+
+## पैकेज के अनुसार स्कोर
+
+::: warning 1.19.0 से उपलब्ध
+`--packages` और JSON का `packages` सेक्शन 1.19.0 से उपलब्ध हैं।
+:::
+
+Monorepo में रिपॉज़िटरी स्कोर यह छिपा देता है कि किस ऐप में टेस्ट, संदर्भ या guardrails की कमी है। `--packages` उसके साथ हर पैकेज का स्कोर जोड़ता है: टर्मिनल, `--json`, `--md` और टीम रिपोर्ट में (`--repos` हर रिपॉज़िटरी के सबसे कमज़ोर पैकेज दिखाता है)।
+
+**कौन से पैकेज।** सिर्फ़ वे जो रूट में असली workspace परिभाषा से घोषित हैं: `package.json` workspaces (npm, Yarn, Turborepo), `pnpm-workspace.yaml`, `lerna.json`, `rush.json`, Nx की `project.json` फ़ाइलें, `Cargo.toml` के `[workspace]` members, `go.work`, `settings.gradle(.kts)`, Maven के `<modules>`, पहले दो स्तरों की Bazel `BUILD` फ़ाइलें, `[tool.uv.workspace]`, `.sln` प्रोजेक्ट, `melos.yaml` या `pubspec.yaml` workspaces और Elixir umbrella ऐप्स। सिर्फ़ फ़ोल्डर का नाम काफ़ी नहीं है। हर फ़ाइल उस सबसे गहरे पैकेज की मानी जाती है जिसमें वह है।
+
+**पैकेज क्या विरासत में लेता है।** पैकेज को उसकी अपनी फ़ाइलों और रिपॉज़िटरी रूट से विरासत में मिली चीज़ों पर स्कोर किया जाता है: रूट पर सीधे रखी फ़ाइलें (`AGENTS.md`, `CLAUDE.md`, linter और टेस्ट कॉन्फ़िगरेशन, रूट मैनिफ़ेस्ट) और रूट के छिपे फ़ोल्डरों (`.github`, `.claude`, `.cursor`, `.husky`, ...) की सारी सामग्री। पैकेज की अपनी फ़ाइल उसी नाम की रूट फ़ाइल पर भारी पड़ती है। दूसरे पैकेज और रूट के सोर्स फ़ोल्डर विरासत में नहीं मिलते। `--json` में हर पास हुई जाँच बताती है कि प्रमाण `package` में है या रूट से `inherited`।
+
+**विरासत में मिला श्रेय कभी पैकेज का अपना नहीं दिखता।** हर पैकेज संयुक्त स्कोर के साथ सिर्फ़ अपनी फ़ाइलों का स्कोर भी दिखाता है (`--json` में `ownScore`, `ownLevel` और `inheritedPoints`)। जिस पैकेज में अपनी कोई सोर्स फ़ाइल नहीं है उसे `noOwnCode` चिह्नित किया जाता है, "सब कुछ विरासत में" दिखाया जाता है और औसत व स्तर-गणना से बाहर रखा जाता है (`withoutOwnCode` उनकी गिनती है)।
+
+**क्या नहीं बदलता।** `--packages` के साथ या बिना, रिपॉज़िटरी का स्कोर, स्तर, जाँचें और exit code एक जैसे रहते हैं; पैकेज स्कोर कभी `--min-level` में नहीं गिने जाते।

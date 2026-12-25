@@ -1,6 +1,7 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { ALL_CHECKS } from './checks/index.js';
+import { type LoadedPolicy, loadPolicyFile, parseWaivers, todayUtc, type Waiver } from './policy.js';
 
 /** Snapshot used to decide whether a maturity gate passes. */
 export type GateMode = 'maturity' | 'effective';
@@ -8,10 +9,10 @@ export type GateMode = 'maturity' | 'effective';
 export type ScopeFlag = 'user' | 'system';
 
 /**
- * A check's scoring severity, borrowing ESLint's own vocabulary. Only 'off'
- * and 'error' are accepted in v1.5 — 'warn' is a recognized value that's
- * deliberately rejected for now (reserved for a future "advisory, non-blocking"
- * mode), not an unrecognized one.
+ * A check's scoring severity, borrowing ESLint's own vocabulary. 'error' is
+ * the default. 'off' removes the check from the score. 'warn' scores the check
+ * exactly like 'error' (so score and level stay comparable between
+ * repositories) and only labels it advisory in reports, SARIF and Code Quality.
  */
 export type Severity = 'off' | 'warn' | 'error';
 
@@ -25,6 +26,8 @@ export interface ExtraRootEntry {
 export interface ScanConfig {
   /** Exact repo-relative paths made visible inside otherwise skipped directories. */
   includePaths: string[];
+  /** Exact repo-relative files or directories hidden from every check (for example test fixtures). */
+  exclude?: string[];
 }
 
 /** Parsed team configuration for a scan. */
@@ -42,6 +45,12 @@ export interface HarnessScoreConfig {
   rules: Record<string, Severity>;
   /** When true, a level below `--min-level` is reported but does not fail the run. */
   reportOnly?: boolean;
+  /** Justified, time-boxed exceptions. They never change the score (see policy.ts). */
+  waivers: Waiver[];
+  /** Path of a local shared policy file, relative to the directory of this config file. */
+  policy?: string;
+  /** Directory of the file this was read from; set by loadConfigFile. */
+  configDir?: string;
 }
 
 /** Configuration after defaults and command-line overrides have been applied. */
@@ -61,6 +70,10 @@ export interface ResolvedScanConfig {
   reportOnly?: boolean;
   /** The caller enforces `--min-level` even when the configuration declares `reportOnly`. */
   enforceMinLevel?: boolean;
+  waivers?: Waiver[];
+  policy?: LoadedPolicy;
+  /** Date (YYYY-MM-DD, UTC) that waiver expiry is judged against. */
+  asOf?: string;
 }
 
 /** Default configuration when the repository supplies no overrides. */
@@ -71,6 +84,7 @@ export const DEFAULT_CONFIG: HarnessScoreConfig = {
   gate: 'maturity',
   extends: [],
   rules: {},
+  waivers: [],
 };
 
 /** Name of the repository configuration file. */
@@ -89,10 +103,20 @@ export const PRESET_REGISTRY: Record<string, Record<string, Severity>> = {
   ),
 };
 
-const ALLOWED_TOP_KEYS = new Set(['scan', 'scopes', 'extraRoots', 'gate', 'extends', 'rules', 'reportOnly']);
+const ALLOWED_TOP_KEYS = new Set([
+  'scan',
+  'scopes',
+  'extraRoots',
+  'gate',
+  'extends',
+  'rules',
+  'reportOnly',
+  'waivers',
+  'policy',
+]);
 const ALLOWED_SCOPE_KEYS = new Set(['user', 'system']);
-const ALLOWED_SCAN_KEYS = new Set(['includePaths']);
-const VALID_SEVERITIES = new Set(['off', 'error']);
+const ALLOWED_SCAN_KEYS = new Set(['includePaths', 'exclude']);
+const VALID_SEVERITIES = new Set(['off', 'warn', 'error']);
 const CHECK_IDS = new Set(ALL_CHECKS.map((c) => c.id));
 
 /**
@@ -112,6 +136,10 @@ export interface CliConfigOverrides {
   gate?: GateMode | null;
   /** Enforce the minimum level even when the configuration declares `reportOnly`. */
   enforceMinLevel?: boolean;
+  /** Shared policy file given on the command line; replaces the config file's `policy`. */
+  policyPath?: string | null;
+  /** Date (YYYY-MM-DD, UTC) for waiver expiry; defaults to today. */
+  asOf?: string | null;
 }
 
 function configError(message: string): never {
@@ -162,13 +190,23 @@ function parseScan(value: unknown, source: string): ScanConfig {
   for (const key of Object.keys(obj)) {
     if (!ALLOWED_SCAN_KEYS.has(key)) configError(`${source}: unknown scan key "${key}"`);
   }
-  const paths = obj.includePaths;
-  if (paths === undefined) return { includePaths: [] };
-  if (!Array.isArray(paths)) configError(`${source}.scan.includePaths must be an array`);
+  const includePaths = parsePathList(obj.includePaths, `${source}.scan.includePaths`);
+  const exclude = parsePathList(obj.exclude, `${source}.scan.exclude`);
+  for (const entry of exclude) {
+    if (includePaths.includes(entry)) {
+      configError(`${source}.scan: "${entry}" is in both includePaths and exclude`);
+    }
+  }
+  return { includePaths, ...(exclude.length > 0 && { exclude }) };
+}
 
+/** Validate a list of exact repo-relative paths: no globs, no absolute paths, no `..`, no `.git`. Sorted and de-duplicated. */
+function parsePathList(paths: unknown, source: string): string[] {
+  if (paths === undefined) return [];
+  if (!Array.isArray(paths)) configError(`${source} must be an array`);
   const normalized = new Set<string>();
   paths.forEach((entry, index) => {
-    const label = `${source}.scan.includePaths[${index}]`;
+    const label = `${source}[${index}]`;
     if (typeof entry !== 'string' || entry.trim() === '') {
       configError(`${label}: must be a non-empty relative path`);
     }
@@ -188,7 +226,7 @@ function parseScan(value: unknown, source: string): ScanConfig {
     }
     normalized.add(segments.join('/'));
   });
-  return { includePaths: [...normalized].sort() };
+  return [...normalized].sort();
 }
 
 function parseExtraRoots(value: unknown, source: string): ExtraRootEntry[] {
@@ -233,13 +271,8 @@ function parseExtends(value: unknown, source: string): string[] {
 }
 
 function parseSeverityValue(value: unknown, source: string, checkId: string): Severity {
-  if (value === 'warn') {
-    configError(
-      `${source}.rules["${checkId}"]: severity "warn" is not supported yet (only "off" and "error")`,
-    );
-  }
   if (typeof value !== 'string' || !VALID_SEVERITIES.has(value)) {
-    configError(`${source}.rules["${checkId}"]: severity must be "off" or "error"`);
+    configError(`${source}.rules["${checkId}"]: severity must be "off", "warn" or "error"`);
   }
   return value as Severity;
 }
@@ -266,6 +299,16 @@ function parseRules(value: unknown, source: string): Record<string, Severity> {
   return rules;
 }
 
+function parsePolicyPath(value: unknown, source: string): string {
+  if (typeof value !== 'string' || value.trim() === '') {
+    configError(`${source}: policy must be a path to a local JSON file`);
+  }
+  if (/^[a-z][a-z0-9+.-]*:\/\//i.test(value)) {
+    configError(`${source}: policy must be a local file path; harness-score never fetches from the network`);
+  }
+  return value;
+}
+
 /** Parse and validate a config object (strict — unknown keys are rejected). */
 export function parseConfigObject(raw: unknown, source: string): HarnessScoreConfig {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
@@ -285,6 +328,8 @@ export function parseConfigObject(raw: unknown, source: string): HarnessScoreCon
     extends: parseExtends(obj.extends, source),
     rules: parseRules(obj.rules, source),
     ...(obj.reportOnly !== undefined && { reportOnly: parseReportOnly(obj.reportOnly, source) }),
+    waivers: parseWaivers(obj.waivers, source, PROTECTED_CHECKS),
+    ...(obj.policy !== undefined && { policy: parsePolicyPath(obj.policy, source) }),
   };
 }
 
@@ -329,7 +374,7 @@ export function loadConfigFile(configPath: string): HarnessScoreConfig {
   } catch (error) {
     configError(`could not read/parse ${configPath}: ${String(error)}`);
   }
-  return parseConfigObject(raw, configPath);
+  return { ...parseConfigObject(raw, configPath), configDir: path.dirname(path.resolve(configPath)) };
 }
 
 /** Load the repository's configuration file, or return null if it does not exist. */
@@ -364,6 +409,7 @@ export function resolveScanConfig(repoRoot: string, overrides: CliConfigOverride
     extraRoots: [],
     extends: [],
     rules: {},
+    waivers: [],
   };
 
   const explicitConfigPath = overrides.configPath;
@@ -390,6 +436,21 @@ export function resolveScanConfig(repoRoot: string, overrides: CliConfigOverride
     if (!effectiveScopes.includes(extra.id)) effectiveScopes.push(extra.id);
   }
 
+  let policy: LoadedPolicy | undefined;
+  if (overrides.policyPath) {
+    policy = loadPolicyFile(path.resolve(overrides.policyPath), overrides.policyPath, {
+      protectedChecks: PROTECTED_CHECKS,
+    });
+  } else if (base.policy !== undefined) {
+    // A config found inside the scanned repository is untrusted input: its policy path must stay inside that
+    // repository. A config the caller named with --config is as trusted as --policy itself.
+    policy = loadPolicyFile(path.resolve(base.configDir ?? repoRoot, base.policy), base.policy, {
+      ...(!explicitConfigPath && { insideRoot: repoRoot }),
+      protectedChecks: PROTECTED_CHECKS,
+    });
+  }
+  const asOf = overrides.asOf ?? todayUtc();
+
   return {
     scan: base.scan,
     scopes: { user, system },
@@ -400,5 +461,8 @@ export function resolveScanConfig(repoRoot: string, overrides: CliConfigOverride
     rules: base.rules,
     reportOnly: base.reportOnly === true,
     enforceMinLevel: overrides.enforceMinLevel === true,
+    waivers: base.waivers,
+    ...(policy && { policy }),
+    asOf,
   };
 }

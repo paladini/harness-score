@@ -136,7 +136,8 @@ JSON opcional na raiz do scan (schema estrito — chaves desconhecidas geram err
 ```json
 {
   "scan": {
-    "includePaths": ["build/ci"]
+    "includePaths": ["build/ci"],
+    "exclude": ["test/fixtures"]
   },
   "scopes": {
     "user": false,
@@ -159,6 +160,7 @@ JSON opcional na raiz do scan (schema estrito — chaves desconhecidas geram err
 | `scopes.system` | boolean | `false` | Incluir overlay em nível de sistema |
 | `extraRoots` | `{ id, path }[]` | `[]` | Árvores extras de harness mescladas no effective |
 | `scan.includePaths` | `string[]` | `[]` | Arquivos/diretórios exatos, relativos à raiz, a incluir em pastas normalmente ignoradas; sem curingas |
+| `scan.exclude` | `string[]` | `[]` | Arquivos/diretórios exatos, relativos à raiz, ocultos de todos os checks (por exemplo fixtures de teste); sem globs. Disponível a partir da 1.21.0 |
 | `gate` | `"maturity"` \| `"effective"` | `"maturity"` | Qual pontuação o `--min-level` usa |
 | `extends` | `string[]` | `[]` | Presets nomeados a aplicar (veja abaixo) |
 | `rules` | `Record<checkId, severity>` | `{}` | Override de severidade por check, aplicado depois de cada preset em `extends` |
@@ -168,11 +170,13 @@ Precedência: **flags da CLI → inputs da Action → arquivo de config → padr
 
 `scan.includePaths` aceita caminhos exatos relativos à raiz do repositório, com separadores `/`. Um caminho pode indicar um arquivo ou diretório; diretórios selecionados incluem os descendentes recursivamente. Caminhos absolutos, `..` e curingas não são aceitos. Caminhos inexistentes são ignorados. As exclusões padrão continuam valendo fora dos caminhos selecionados, e a lista efetiva aparece nos relatórios e é comparada com baselines.
 
+`scan.exclude` oculta caminhos exatos (um arquivo ou um diretório inteiro) de todos os checks, com as mesmas regras de caminho de `scan.includePaths`; um caminho não pode estar nas duas listas. Use para fixtures e amostras vendorizadas que contêm arquivos de harness que não são seus. _Disponível a partir da 1.21.0._ Excluir é visível, nunca silencioso: quando definido, todo relatório lista os caminhos excluídos e os checks cujo resultado eles mudaram (`scan.exclude.changedChecks` no JSON, por exemplo `CTX-07 (pass → fail)`), ou diz que nenhum resultado mudou. Caminhos excluídos também contam como uma configuração de scan diferente de um baseline. Os checks de credenciais (`HYG-03`, `HYG-04`, `HYG-06`, `HYG-08`) sempre olham todos os caminhos, então uma exclusão nunca esconde um segredo vazado.
+
 ### Personalização por equipe: `extends` e `rules` {#team-customization}
 
 O vocabulário é emprestado diretamente do ESLint, porque é um vocabulário que a maioria das equipes já conhece:
 
-- **`rules`** sobrescreve a severidade de um check específico por ID: `"HYG-05": "off"`. A severidade é `"off"` ou `"error"` nesta versão — `"error"` é o padrão implícito de todo check, e `"off"` remove o check **do numerador e do denominador** da pontuação da sua dimensão (é excluído estruturalmente, nunca contado como falha). `"warn"` é um valor reconhecido mas deliberadamente rejeitado hoje com um erro claro de "ainda não suportado" — reservado para um modo futuro, consultivo e não-bloqueante.
+- **`rules`** sobrescreve a severidade de um check específico por ID: `"HYG-05": "off"`. A severidade é `"off"`, `"warn"` ou `"error"`. `"error"` é o padrão implícito de todo check. `"off"` remove o check **do numerador e do denominador** da pontuação da sua dimensão (é excluído estruturalmente, nunca contado como falha). `"warn"` pontua o check exatamente como `"error"`, então pontuações e níveis continuam comparáveis entre repositórios, e apenas o marca como consultivo: relatórios, SARIF e Code Quality o rotulam como aviso. Um check exigido pela política em `warn` continua valendo. _`"warn"` está disponível a partir da 1.21.0; versões anteriores o rejeitam._
 - **`extends`** aplica um preset nomeado e curado pelos mantenedores — um pacote versionado e revisado via PR de overrides de `rules`, não uma isenção livre por repositório. Isso preserva a mesma governança que já protege o catálogo de checks: propor um preset novo passa por revisão (veja [CONTRIBUTING.md](https://github.com/paladini/harness-score/blob/main/CONTRIBUTING.md#proposing-a-preset)), não é um opt-out local silencioso. Presets em `extends` são aplicados na ordem do array, e qualquer entrada explícita em `rules` sempre prevalece sobre um preset.
 
 Todo check excluído por `extends`/`rules` é sempre divulgado — na saída do terminal (linha `Preset: ...`), no relatório Markdown (linha `**Preset:**` e status `➖` na tabela de checks) e no campo `preset` do `--json` — nunca escondido silenciosamente atrás de uma flag.
@@ -210,6 +214,19 @@ são seguidos e deduplicados, enquanto um alvo fora da raiz reporta
 | `--json` | Relatório completo incluindo `scopes`, `gate`, `effective` e `verdicts` |
 | `--references` | Também verifica as referências a arquivos, diretórios, globs e âncoras escritas em `AGENTS.md`, regras, skills e specs. Informativo: nunca muda a pontuação, o nível nem o exit code. Regras: [`REFERENCE-CHECK.md`](https://github.com/paladini/harness-score/blob/main/packages/cli/REFERENCE-CHECK.md) |
 | `--conflicts` | Também compara `AGENTS.md`, `CLAUDE.md`, instruções do Copilot e regras sempre ativas, e aponta contradições: gerenciador de pacotes, indentação, versão de runtime e comandos de teste/lint/build rotulados, cada uma com arquivo e linha. Informativo: nunca muda a pontuação, o nível nem o exit code |
+| `--verify` | Opt-in: EXECUTA de verdade os comandos de teste, lint e tipos detectados e envia eventos de exemplo aos hooks do repositório, e informa se funcionam. Roda código do repositório, então use só em repositórios em que você confia. Lista todos os comandos antes e pede confirmação (`--yes` fora de um terminal interativo). Só um repositório; nunca faz parte do modo equipe, do `/try/` nem de uma varredura normal. Informativo: nunca altera a pontuação, o nível nem o código de saída. Disponível a partir da 1.20.0. |
+| `--yes` | Confirma o `--verify` sem perguntar. Disponível a partir da 1.20.0. |
+| `--verify-timeout <s>` | Segundos que cada processo do `--verify` pode rodar antes de ser interrompido (padrão 120). Disponível a partir da 1.20.0. |
+| `--verify-strict` | Com `--verify`: sai com código 1 quando a verificação encontra um comando ou hook que falha ou estoura o tempo, ou um hook de bloqueio que bloqueia tudo ou deixa passar uma chamada de risco (achados com severidade `error`). Ferramentas ausentes só geram aviso. Sem ele, a verificação nunca altera o código de saída. Disponível a partir da 1.21.0. |
+| `--packages` | Também pontua cada pacote de workspace declarado pelo repositório (workspaces npm/yarn/pnpm, Lerna, Rush, Nx, Cargo, Go, Gradle, Maven, Bazel, uv, soluções .NET, Dart, umbrellas Elixir). Adicional à pontuação do repositório, que nunca muda. Veja [Pontuação por pacote](#pontuacao-por-pacote) |
+
+### Verificar hooks e testes (`--verify`) {#verify}
+
+Uma varredura normal só confere que comandos de teste e hooks estão *configurados*. `--verify` (disponível a partir da 1.20.0) executa tudo isso e informa se funciona: os comandos de teste, lint e tipos detectados e cada hook de comando em `.claude/settings.json`, `.codex/hooks.json` e `.cursor/hooks.json` (e `.gemini/settings.json` e `.github/hooks/*.json`, ambos a partir da 1.22.0), com um evento de exemplo inofensivo. Em um hook de bloqueio, ele também envia, como texto no evento, as chamadas arriscadas que o próprio hook menciona (`rm -rf`, `git push --force`, `.env`…) e confere se o hook as bloqueia. O harness-score nunca executa esses comandos.
+
+Ele **executa código do repositório**: use só em repositórios em que você confia. Nunca faz parte de uma varredura normal, do modo equipe nem do `/try/`, lista tudo antes e pede confirmação, e cada processo é interrompido (com seus filhos) após `--verify-timeout` segundos. Variáveis de ambiente com tokens ou credenciais não são repassadas, mas não há sandbox: arquivos do seu diretório pessoal continuam legíveis por esse código.
+
+Os resultados dependem da máquina. Aparecem na seção `verify` como achados com ids estáveis (`verify-command-failed`, `verify-gate-misses-risky-call`…), uma `severity` e um `fix` pronto para colar, e nunca alteram a pontuação, o nível nem o código de saída. Adicione `--verify-strict` para que um erro de verificação faça o comando falhar (código 1), por exemplo na CI. Ferramentas ausentes só geram aviso.
 
 ## Inputs da GitHub Action
 
@@ -221,6 +238,9 @@ são seguidos e deduplicados, enquanto um alvo fora da raiz reporta
 | `config` | `''` | Passa `--config` quando definido |
 | `min-level` | `0` | Falha quando pontuação gated está abaixo do nível |
 | `enforce-min-level` | `false` | Passa `--enforce-min-level` quando `true` |
+| `verify` | `false` | Executa `--verify` (roda código do repositório; ignorado em forks e eventos não confiáveis). Disponível a partir da 1.21.0 |
+| `verify-strict` | `false` | Com `verify`: falha o passo quando a verificação encontra um erro (`--verify-strict`) |
+| `verify-timeout` | `120` | Com `verify`: segundos que cada comando ou hook pode rodar |
 
 Outputs: `level`, `level-name`, `percent` (maturity); `effective-level`, `effective-percent`. `enforced` é `false` quando `reportOnly` está valendo e `true` nos demais casos.
 A Action publica outputs, badge e relatório de maturity somente quando maturity está completo, e outputs de effective somente quando effective está completo. Se apenas effective estiver incompleto, `gate: maturity` pode passar com um aviso; `gate: effective` retorna exit 2. Maturity incompleto não publica outputs de maturity, badge, relatório ou comentário na PR.
@@ -249,9 +269,27 @@ A Action publica outputs, badge e relatório de maturity somente quando maturity
 | `checks[].warnings` | Diagnósticos opcionais e não fatais `{ code, message, source? }`; terminal e Markdown os exibem sem alterar pontos |
 | `references` | Opcional; aparece só com `--references`, como última chave. Cada item de `references.occurrences[]` tem um de cinco estados (`consistent`, `inconsistent`, `not-evaluable`, `not-supported`, `ambiguous`), com a regra e a evidência. Nunca afeta `level`, `score` nem `checks` |
 | `conflicts` | Opcional; aparece só com `--conflicts`. `conflicts.findings[]` lista cada contradição com seu `kind` e dois `sides` (`file`, `line`, `column`, `text`, `value`). Nunca afeta `level`, `score` nem `checks` |
+| `verify` | Opcional; aparece só com `--verify`. `verify.results[]` tem uma entrada por comando ou hook (`status`: `pass`, `fail`, `unavailable`, `timeout`), `verify.plan` lista o que foi executado e `verify.changedByRun` os caminhos alterados pela execução. Depende da máquina; nunca afeta `level`, `score` nem `checks` |
+| `packages` | Opcional; aparece só com `--packages`. `packages.packages[]` tem uma entrada por pacote (`path`, `name`, `source`, `level`, `score`, `dimensions`, `checks[]` com `origin` `package` ou `inherited` nas verificações aprovadas, `failedChecks`). Nunca afeta `level`, `score` ou `checks` do topo |
 
 `references.npmScripts` compara menções literais a `npm run <script>` em código de instruções da raiz com o `package.json` da raiz. Exemplos claramente marcados e comandos em blocos de código sem instrução direta para executá-los não são avaliáveis. Destinos dinâmicos, opções, argumentos e operadores de shell também são informados como não avaliáveis. O relatório não determina se o comando funciona nem qual diretório se aplica. Consulte a especificação de referências para detalhes.
 
 `level`, `score`, dimensões e checks continuam presentes para diagnóstico, mas são provisórios quando o veredito correspondente é `incomplete`. Terminal e Markdown identificam o snapshot indisponível. O badge sempre representa maturity e usa `incomplete`, nunca L0-L4, quando maturity está incompleto. Relatórios antigos sem `verdicts` são completos quando `truncated` é `false` e incompletos quando é `true`.
 
 `--diff` compara campos de **maturity** por padrão (top-level `level` / `score` / `checks`) e rejeita baseline ou resultado atual com maturity incompleto. Effective incompleto não bloqueia um diff de maturity. Um check que passa de aplicável para não aplicável (ou o inverso) é um delta próprio (`became-applicable` / `became-not-applicable`), separado de newly passing ou newly failing.
+
+## Pontuação por pacote
+
+::: warning Disponível a partir da 1.19.0
+`--packages` e a seção JSON `packages` chegam na 1.19.0.
+:::
+
+Em um monorepo, a pontuação do repositório esconde qual app não tem testes, contexto ou guardrails. `--packages` acrescenta uma pontuação por pacote ao lado dela, no terminal, em `--json`, `--md` e nos relatórios de equipe (`--repos` mostra os pacotes mais fracos de cada repositório).
+
+**Quais pacotes.** Apenas os declarados por uma definição real de workspace na raiz: workspaces do `package.json` (npm, Yarn, Turborepo), `pnpm-workspace.yaml`, `lerna.json`, `rush.json`, arquivos `project.json` do Nx, membros de `[workspace]` no `Cargo.toml`, `go.work`, `settings.gradle(.kts)`, `<modules>` do Maven, arquivos `BUILD` do Bazel nos dois primeiros níveis, `[tool.uv.workspace]`, projetos de `.sln`, workspaces de `melos.yaml` ou `pubspec.yaml` e apps de umbrellas Elixir. Nome de pasta sozinho não basta. Cada arquivo pertence ao pacote mais profundo que o contém.
+
+**O que um pacote herda.** Um pacote é pontuado pelos próprios arquivos mais o que herda da raiz do repositório: arquivos diretamente na raiz (`AGENTS.md`, `CLAUDE.md`, configuração de linter e testes, o manifesto raiz) e tudo dentro de pastas ocultas da raiz (`.github`, `.claude`, `.cursor`, `.husky`, ...). Um arquivo do pacote vence o arquivo da raiz com o mesmo nome. Outros pacotes e pastas de código da raiz não são herdados. Cada verificação aprovada no `--json` diz se a evidência está no `package` ou foi `inherited` da raiz.
+
+**Crédito herdado nunca parece do pacote.** Cada pacote mostra a pontuação só com os próprios arquivos ao lado da combinada (`ownScore`, `ownLevel` e `inheritedPoints` no `--json`). Um pacote sem arquivo de código próprio é marcado `noOwnCode`, exibido como "herda tudo" e fica fora da média e da contagem de níveis (`withoutOwnCode` os conta).
+
+**O que não muda.** A pontuação, o nível, as verificações e o código de saída do repositório são os mesmos com ou sem `--packages`; as pontuações por pacote nunca alimentam `--min-level`.

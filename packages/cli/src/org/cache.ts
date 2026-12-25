@@ -39,8 +39,15 @@ function looksLikeReport(value: unknown): value is Report {
   );
 }
 
+const FULL_NAME = /^[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+$/;
+
+/** The cache file of a repository; throws for a name that could point outside the cache directory. */
 function fileFor(dir: string, fullName: string): string {
-  return path.join(dir, `${fullName.replace('/', '__')}.json`);
+  const [owner, repo] = fullName.split('/');
+  if (!FULL_NAME.test(fullName) || [owner, repo].some((part) => part === '.' || part === '..')) {
+    throw new Error(`refusing to cache unexpected repository name: ${JSON.stringify(fullName)}`);
+  }
+  return path.join(dir, `${owner}__${repo}.json`);
 }
 
 export function readCached(dir: string, key: CacheKey): Report | null {

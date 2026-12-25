@@ -254,3 +254,5 @@ export async function scanGithubRepo(spec: RepoSpec, options: WebScanOptions = {
     apiCalls,
   };
 }
+
+export { renderCard } from '../src/report/card.js';
