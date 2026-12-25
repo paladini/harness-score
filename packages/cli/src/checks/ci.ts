@@ -1,5 +1,5 @@
 import type { Check, ScanContext } from '../types.js';
-import { safeJsonParse } from '../util.js';
+import { gatingCommandSegments, safeJsonParse } from '../util.js';
 import { expandCiWithComposerScripts } from './composer.js';
 
 // Every provider is matched depth-independently: in a workspace layout the
@@ -145,20 +145,35 @@ function computeYamlCommands(content: string, keys: readonly string[], emptyValu
   // unless the key is itself a list item, where that dash is the next sibling.
   let listAtKeyIndent = false;
   let inBlockScalar = false;
+  // A folded block scalar (`run: >-`) joins its physical lines with spaces,
+  // so `composer run` / `teste` on separate lines is one command. Buffer
+  // those lines and emit the reconstructed command; literal blocks (`|`)
+  // and nested lists keep one command per line.
+  let foldedLines: string[] | null = null;
+  const flushFolded = () => {
+    if (foldedLines !== null && foldedLines.length > 0) commands.push(foldedLines.join(' '));
+    if (foldedLines !== null) foldedLines = [];
+  };
 
   for (const line of content.split(/\r?\n/)) {
     const indent = line.match(/^\s*/)?.[0].length ?? 0;
     if (blockIndent !== null) {
       if (line.trim() === '') {
+        // A blank line inside a folded block ends the paragraph; the block
+        // stays open for further folded lines.
+        flushFolded();
         commands.push('');
         continue;
       }
       if (indent > blockIndent || (listAtKeyIndent && indent === blockIndent && /^\s*-\s/.test(line))) {
-        commands.push(line.slice(blockIndent + 1));
+        if (foldedLines !== null) foldedLines.push(line.trim());
+        else commands.push(line.slice(blockIndent + 1));
         continue;
       }
       // A YAML comment never ends a list, whatever its indent.
       if (!inBlockScalar && /^\s*#/.test(line)) continue;
+      flushFolded();
+      foldedLines = null;
       blockIndent = null;
     }
 
@@ -166,16 +181,19 @@ function computeYamlCommands(content: string, keys: readonly string[], emptyValu
     if (!match) continue;
 
     const value = match[1]!.trim();
-    if (value === '' || /^[|>][+-]?$/.test(value)) {
+    const blockHeader = /^([|>])(?:[+-]?\d*|\d+[+-]?)?(?:\s+#.*)?$/.exec(value);
+    if (value === '' || blockHeader) {
       if (value !== '' || emptyValueIsBlock) {
         blockIndent = indent;
         inBlockScalar = value !== '';
         listAtKeyIndent = value === '' && !/^\s*-/.test(line);
+        foldedLines = blockHeader?.[1] === '>' ? [] : null;
       }
     } else {
       commands.push(value);
     }
   }
+  flushFolded();
 
   return commands.join('\n');
 }
@@ -259,6 +277,21 @@ const SHELL_TEST_BUILTIN_RE = /(^|[;&|(!]|\b(?:if|elif|then|else|do|while|until)
 const LINT_CMD_RE =
   /\blint\b|eslint|biome|ruff|flake8|pylint|clippy|golangci|tsc\b|typecheck|type-check|mypy|pyright|(?:uv\s+run\s+|uvx\s+)?\bty(?:@\S+)?\s+check\b|rubocop|phpstan|psalm|\bphpcs\b|\bpint\b|php-cs-fixer|\brector\b|\becs\b|checkstyle/i;
 
+/**
+ * First test/lint invocation that can actually fail CI. An invocation whose
+ * failure is swallowed (`npm test || true`) still runs the suite, but it is
+ * not a sensor: no change can merge red because of it, so it earns no points.
+ */
+function gatingMatch(content: string, re: RegExp): RegExpMatchArray | null {
+  for (const line of content.split(/\r?\n/)) {
+    for (const segment of gatingCommandSegments(line)) {
+      const match = segment.match(re);
+      if (match) return match;
+    }
+  }
+  return null;
+}
+
 export const ciChecks: Check[] = [
   {
     id: 'CI-01',
@@ -288,7 +321,10 @@ export const ciChecks: Check[] = [
       if (ciFiles(ctx).length === 0) {
         return { passed: false, evidence: 'No CI configuration to inspect.' };
       }
-      const match = ciInspectableContent(ctx).replace(SHELL_TEST_BUILTIN_RE, '$1$2').match(TEST_CMD_RE);
+      const match = gatingMatch(
+        ciInspectableContent(ctx).replace(SHELL_TEST_BUILTIN_RE, '$1$2'),
+        TEST_CMD_RE,
+      );
       return match
         ? { passed: true, evidence: `CI invokes tests ("${match[0]}").` }
         : { passed: false, evidence: 'CI configuration does not appear to run tests.' };
@@ -305,7 +341,7 @@ export const ciChecks: Check[] = [
       if (ciFiles(ctx).length === 0) {
         return { passed: false, evidence: 'No CI configuration to inspect.' };
       }
-      const match = ciInspectableContent(ctx).match(LINT_CMD_RE);
+      const match = gatingMatch(ciInspectableContent(ctx), LINT_CMD_RE);
       return match
         ? { passed: true, evidence: `CI invokes static checks ("${match[0]}").` }
         : { passed: false, evidence: 'CI configuration does not appear to run lint or type checks.' };
