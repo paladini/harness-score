@@ -131,35 +131,144 @@ function memoized(kind: string, content: string, compute: () => string): string 
   return value;
 }
 
-function extractYamlCommands(content: string, keys: readonly string[], emptyValueIsBlock = true): string {
-  return memoized(`yaml|${keys.join(',')}|${emptyValueIsBlock}`, content, () =>
-    computeYamlCommands(content, keys, emptyValueIsBlock),
+/**
+ * Failure-neutralising settings: a test/lint command under one of these
+ * cannot turn CI red, so it is not evidence for CI-02/CI-03. Only a literal
+ * `true` neutralises — an expression (`${{ matrix.experimental }}`) may be
+ * false for the runs that matter, so those commands still count.
+ */
+interface NeutraliserSpec {
+  keys: readonly string[];
+  /**
+   * GitLab: a job's own `allow_failure` overrides the `default:` block, so
+   * the nearest enclosing setting decides. GitHub/Buildkite have no such
+   * override (a job-level `continue-on-error: true` keeps the workflow
+   * green whatever a step says), so any enclosing `true` neutralises.
+   */
+  nearestWins?: boolean;
+  /** Top-level block whose setting every job inherits (GitLab `default:`). */
+  defaultBlockKey?: string;
+}
+
+const NEUTRALISERS = {
+  workflow: { keys: ['continue-on-error'] },
+  gitlab: { keys: ['allow_failure'], nearestWins: true, defaultBlockKey: 'default' },
+  buildkite: { keys: ['soft_fail'] },
+} as const satisfies Record<string, NeutraliserSpec>;
+
+interface YamlBlock {
+  id: number;
+  key?: string;
+}
+
+/**
+ * For each line, the chain of enclosing YAML blocks (mapping keys and list
+ * items), outermost first. A list item is its own block so sibling steps do
+ * not share one: `- run: x` and the `continue-on-error:` under it belong to
+ * the item, the next `- run: y` belongs to a different item.
+ */
+function yamlAncestors(lines: readonly string[]): YamlBlock[][] {
+  const stack: (YamlBlock & { indent: number })[] = [];
+  let nextId = 0;
+  return lines.map((line) => {
+    if (line.trim() === '' || line.trimStart().startsWith('#')) return [...stack];
+    const indent = line.match(/^\s*/)?.[0].length ?? 0;
+    const dash = /^\s*-(?:\s|$)/.test(line);
+    if (dash) {
+      while (stack.length > 0 && stack[stack.length - 1]!.indent >= indent) stack.pop();
+      stack.push({ id: nextId++, indent });
+    }
+    // A key on a dash line (`- run: x`) sits one level inside the item.
+    const effective = dash ? indent + 2 : indent;
+    while (stack.length > 0 && stack[stack.length - 1]!.indent >= effective) stack.pop();
+    const ancestors = [...stack];
+    const key = /^\s*(?:-\s*)?([A-Za-z0-9_-]+)\s*:/.exec(line)?.[1];
+    stack.push({ id: nextId++, indent: effective, ...(key ? { key } : {}) });
+    return ancestors;
+  });
+}
+
+/** Line indexes whose command is neutralised by an enclosing setting. */
+function neutralisedLines(lines: readonly string[], spec: NeutraliserSpec): Set<number> {
+  const ancestors = yamlAncestors(lines);
+  const settingKey = new RegExp(
+    `^\\s*(?:-\\s*)?(?:${spec.keys.join('|')})\\s*:\\s*(true|false)\\s*(?:#.*)?$`,
+    'i',
+  );
+  const settings: { parent: YamlBlock | undefined; value: boolean }[] = [];
+  lines.forEach((line, index) => {
+    const match = settingKey.exec(line);
+    if (match) {
+      settings.push({ parent: ancestors[index]!.at(-1), value: match[1]!.toLowerCase() === 'true' });
+    }
+  });
+
+  const neutralised = new Set<number>();
+  lines.forEach((_, index) => {
+    const chain = ancestors[index]!;
+    // Depth of the setting's block in this line's chain; a `default:` block
+    // is inherited by every job, so it applies at the outermost depth.
+    const applicable = settings.flatMap((setting) => {
+      const depth = chain.findIndex((block) => block.id === setting.parent?.id);
+      if (depth >= 0) return [{ depth, value: setting.value }];
+      if (spec.defaultBlockKey && setting.parent?.key === spec.defaultBlockKey) {
+        return [{ depth: -1, value: setting.value }];
+      }
+      return [];
+    });
+    const isNeutralised = spec.nearestWins
+      ? applicable.sort((a, b) => b.depth - a.depth)[0]?.value === true
+      : applicable.some((setting) => setting.value);
+    if (isNeutralised) neutralised.add(index);
+  });
+  return neutralised;
+}
+
+function extractYamlCommands(
+  content: string,
+  keys: readonly string[],
+  emptyValueIsBlock = true,
+  neutralisers?: NeutraliserSpec,
+): string {
+  return memoized(
+    `yaml|${keys.join(',')}|${emptyValueIsBlock}|${JSON.stringify(neutralisers ?? null)}`,
+    content,
+    () => computeYamlCommands(content, keys, emptyValueIsBlock, neutralisers),
   );
 }
 
-function computeYamlCommands(content: string, keys: readonly string[], emptyValueIsBlock: boolean): string {
+function computeYamlCommands(
+  content: string,
+  keys: readonly string[],
+  emptyValueIsBlock: boolean,
+  neutralisers: NeutraliserSpec | undefined,
+): string {
   const commandKey = new RegExp(`^\\s*(?:-\\s*)?(?:${keys.join('|')})\\s*:\\s*(.*)$`, 'i');
+  const lines = content.split(/\r?\n/);
+  const neutralised = neutralisers ? neutralisedLines(lines, neutralisers) : new Set<number>();
   const commands: string[] = [];
   let blockIndent: number | null = null;
   // YAML lets a list sit at its key's own indent (`script:` then `- npm test`),
   // unless the key is itself a list item, where that dash is the next sibling.
   let listAtKeyIndent = false;
   let inBlockScalar = false;
+  let blockNeutralised = false;
 
-  for (const line of content.split(/\r?\n/)) {
+  for (const [index, line] of lines.entries()) {
     const indent = line.match(/^\s*/)?.[0].length ?? 0;
     if (blockIndent !== null) {
       if (line.trim() === '') {
-        commands.push('');
+        if (!blockNeutralised) commands.push('');
         continue;
       }
       if (indent > blockIndent || (listAtKeyIndent && indent === blockIndent && /^\s*-\s/.test(line))) {
-        commands.push(line.slice(blockIndent + 1));
+        if (!blockNeutralised) commands.push(line.slice(blockIndent + 1));
         continue;
       }
       // A YAML comment never ends a list, whatever its indent.
       if (!inBlockScalar && /^\s*#/.test(line)) continue;
       blockIndent = null;
+      blockNeutralised = false;
     }
 
     const match = commandKey.exec(line);
@@ -171,8 +280,9 @@ function computeYamlCommands(content: string, keys: readonly string[], emptyValu
         blockIndent = indent;
         inBlockScalar = value !== '';
         listAtKeyIndent = value === '' && !/^\s*-/.test(line);
+        blockNeutralised = neutralised.has(index);
       }
-    } else {
+    } else if (!neutralised.has(index)) {
       commands.push(value);
     }
   }
@@ -230,7 +340,19 @@ function ciCommandContent(ctx: ScanContext): string {
                               ? CI_COMMAND_KEYS.bitbucket
                               : CI_COMMAND_KEYS.workflow;
 
-      return keys === null ? extractCircleCiCommands(content) : extractYamlCommands(content, keys);
+      // Only providers whose neutralising syntax is understood get a filter; the rest are unchanged.
+      const neutralisers =
+        keys === CI_COMMAND_KEYS.buildkite
+          ? NEUTRALISERS.buildkite
+          : keys === CI_COMMAND_KEYS.gitlab
+            ? NEUTRALISERS.gitlab
+            : keys === CI_COMMAND_KEYS.workflow
+              ? NEUTRALISERS.workflow
+              : undefined;
+
+      return keys === null
+        ? extractCircleCiCommands(content)
+        : extractYamlCommands(content, keys, true, neutralisers);
     })
     .join('\n');
 }
