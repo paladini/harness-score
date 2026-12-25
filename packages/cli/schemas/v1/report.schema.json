@@ -183,6 +183,41 @@
           "items": {
             "type": "string"
           }
+        },
+        "exclude": {
+          "type": "object",
+          "description": "Present only when scan.exclude is set. Lists which check results the excluded paths changed.",
+          "properties": {
+            "paths": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "changedChecks": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "without": {
+                    "type": "string",
+                    "enum": ["pass", "fail", "not-applicable"],
+                    "description": "Result with nothing excluded."
+                  },
+                  "with": {
+                    "type": "string",
+                    "enum": ["pass", "fail", "not-applicable"],
+                    "description": "Result as reported, with the exclusions."
+                  }
+                },
+                "required": ["id", "without", "with"]
+              }
+            }
+          },
+          "required": ["paths", "changedChecks"]
         }
       },
       "required": ["includePaths"]

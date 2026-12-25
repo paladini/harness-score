@@ -136,7 +136,8 @@ Optional JSON at the scan root (strict schema — unknown keys error):
 ```json
 {
   "scan": {
-    "includePaths": ["build/ci"]
+    "includePaths": ["build/ci"],
+    "exclude": ["test/fixtures"]
   },
   "scopes": {
     "user": false,
@@ -159,6 +160,7 @@ Optional JSON at the scan root (strict schema — unknown keys error):
 | `scopes.system` | boolean | `false` | Include system-level overlay |
 | `extraRoots` | `{ id, path }[]` | `[]` | Extra harness trees merged into effective |
 | `scan.includePaths` | `string[]` | `[]` | Exact repo-relative files/directories to scan inside normally skipped directories; no globs |
+| `scan.exclude` | `string[]` | `[]` | Exact repo-relative files/directories hidden from every check (for example test fixtures); no globs. Available from 1.21.0 |
 | `gate` | `"maturity"` \| `"effective"` | `"maturity"` | Which score `--min-level` uses |
 | `extends` | `string[]` | `[]` | Named presets to apply (see below) |
 | `rules` | `Record<checkId, severity>` | `{}` | Per-check severity override, applied after every preset in `extends` |
@@ -167,6 +169,8 @@ Optional JSON at the scan root (strict schema — unknown keys error):
 Precedence: **CLI flags → Action inputs → config file → defaults**. `scan.includePaths`, `extends`, and `rules` are configured in the config file; use `--config <path>` to point at a `.harness-score.json` that sets them. The GitHub Action reads the same config file.
 
 `scan.includePaths` accepts exact paths relative to the repository root, using `/` separators. A path can name a file or directory; selected directories include descendants recursively. Paths cannot be absolute, contain `..`, or use globs. Missing paths are ignored. The default exclusions still apply everywhere outside the selected paths, and the effective list is shown in reports and compared with baselines.
+
+`scan.exclude` hides exact paths (a file or a whole directory) from every check, using the same path rules as `scan.includePaths`; a path cannot be in both lists. Use it for fixtures and vendored samples that contain harness files which are not yours. _Available from 1.21.0._ Excluding is visible, never silent: when it is set, every report lists the excluded paths and the checks whose result they changed (`scan.exclude.changedChecks` in JSON, for example `CTX-07 (pass → fail)`), or says that no result changed. Excluded paths also count as a scan setting that differs from a baseline. The credential checks (`HYG-03`, `HYG-04`, `HYG-06`) always look at every path, so an exclusion can never hide a leaked secret.
 
 ### Team customization: `extends` and `rules` {#team-customization}
 

@@ -220,6 +220,22 @@ describe('JSON contract: real output validates against the strict schemas', () =
     }
   });
 
+  test('scan.exclude section', () => {
+    const dir = fs.mkdtempSync(path.join(work, 'exc-'));
+    fs.cpSync(path.join(FIXTURES, 'level-2'), dir, { recursive: true });
+    fs.writeFileSync(
+      path.join(dir, '.harness-score.json'),
+      JSON.stringify({ scan: { exclude: ['README.md'] } }),
+    );
+    const doc = runJson([dir]);
+    expectValid('report.schema.json', doc);
+    const exclude = (doc.scan as { exclude: { paths: string[]; changedChecks: Array<{ id: string }> } })
+      .exclude;
+    expect(exclude.paths).toEqual(['README.md']);
+    expect(exclude.changedChecks.map((c) => c.id)).toEqual(['CTX-07']);
+    expect((runJson([repo]).scan as { exclude?: unknown }).exclude).toBeUndefined();
+  });
+
   test.each(['level-0', 'level-2', 'level-4'])('fixture %s', (fixture) => {
     expectValid('report.schema.json', runJson([path.join(FIXTURES, fixture)]));
   });

@@ -1,6 +1,6 @@
 import { ALL_CHECKS } from './checks/index.js';
 import type { ResolvedScanConfig, ResolvedSeverity } from './config.js';
-import { resolveSeverities } from './config.js';
+import { PROTECTED_CHECKS, resolveSeverities } from './config.js';
 import { buildConflictReport } from './conflicts/detect.js';
 import { fixFor } from './explain/guide.js';
 import { buildOverlays } from './harness/global-paths.js';
@@ -40,8 +40,10 @@ export function checkIsScored(check: { severity: string; applicable?: boolean })
 export function runChecks(ctx: ScanContext, severities: Map<string, ResolvedSeverity>): CheckResult[] {
   return ALL_CHECKS.map((check) => {
     let outcome: CheckOutcome;
+    // Credential checks always look at everything: no exclusion can hide a leak.
+    const target = ctx.unexcluded && PROTECTED_CHECKS.has(check.id) ? ctx.unexcluded() : ctx;
     try {
-      outcome = check.run(ctx);
+      outcome = check.run(target);
     } catch (error) {
       outcome = { passed: false, evidence: `Check failed to execute: ${String(error)}` };
     }
@@ -170,6 +172,33 @@ function buildSnapshot(ctx: ScanContext, severities: Map<string, ResolvedSeverit
   };
 }
 
+function resultOf(check: { passed: boolean; applicable?: boolean }): 'pass' | 'fail' | 'not-applicable' {
+  if (check.applicable === false) return 'not-applicable';
+  return check.passed ? 'pass' : 'fail';
+}
+
+/** Which check results `scan.exclude` changed, found by scanning once more with nothing excluded. */
+function excludeChanges(
+  ctx: ScanContext,
+  snapshot: ScoreSnapshot,
+  severities: Map<string, ResolvedSeverity>,
+): Array<{
+  id: string;
+  without: 'pass' | 'fail' | 'not-applicable';
+  with: 'pass' | 'fail' | 'not-applicable';
+}> {
+  if (!ctx.unexcluded) return [];
+  const full = new Map(runChecks(ctx.unexcluded(), severities).map((c) => [c.id, c]));
+  const changes = [];
+  for (const check of snapshot.checks) {
+    const before = full.get(check.id);
+    if (before && resultOf(before) !== resultOf(check)) {
+      changes.push({ id: check.id, without: resultOf(before), with: resultOf(check) });
+    }
+  }
+  return changes;
+}
+
 function snapshotsEqual(a: ScoreSnapshot, b: ScoreSnapshot): boolean {
   if (a.level.index !== b.level.index || a.score.percent !== b.score.percent) return false;
   if (a.checks.length !== b.checks.length) return false;
@@ -246,7 +275,16 @@ export function buildReportFromContext(
     checks: maturity.checks,
     effective,
     preset: { extends: config.extends, rules: config.rules, resolved: resolvedEntries },
-    scan: { includePaths: config.scan?.includePaths ?? [] },
+    scan: {
+      includePaths: config.scan?.includePaths ?? [],
+      ...(config.scan?.exclude &&
+        config.scan.exclude.length > 0 && {
+          exclude: {
+            paths: config.scan.exclude,
+            changedChecks: excludeChanges(maturityCtx, maturity, severities),
+          },
+        }),
+    },
   };
   if (config.policy || (config.waivers && config.waivers.length > 0)) {
     report.policy = evaluatePolicy(report, {
@@ -280,7 +318,8 @@ export function buildReport(
   };
 
   const includePaths = resolved.scan?.includePaths ?? [];
-  const maturityCtx = createScanContext(root, { includePaths });
+  const exclude = resolved.scan?.exclude ?? [];
+  const maturityCtx = createScanContext(root, { includePaths, exclude });
   const hasExtraScopes = resolved.scopes.user || resolved.scopes.system || resolved.extraRoots.length > 0;
 
   if (!hasExtraScopes) {
@@ -288,7 +327,7 @@ export function buildReport(
   }
 
   const { overlays, resolvedRoots } = buildOverlays(root, resolved.scopes, resolved.extraRoots);
-  const effectiveCtx = createScanContext(root, { overlays, includePaths });
+  const effectiveCtx = createScanContext(root, { overlays, includePaths, exclude });
   return buildReportFromContext(maturityCtx, effectiveCtx, resolved, resolvedRoots, options);
 }
 

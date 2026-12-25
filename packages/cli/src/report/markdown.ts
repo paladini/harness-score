@@ -35,7 +35,7 @@ function renderDiffSection(diff: ReportDiff): string[] {
   }
   if (diff.scanIncludePathsChanged) {
     lines.push(
-      '> ⚠ Baseline used different scan.includePaths; score deltas may reflect visibility of additional repository paths.',
+      '> ⚠ Baseline used different scan.includePaths or scan.exclude; score deltas may reflect visibility of additional repository paths.',
     );
     lines.push('');
   }
@@ -211,6 +211,16 @@ export function renderMarkdown(report: Report, diff?: ReportDiff | null): string
   const includePaths = report.scan?.includePaths ?? [];
   if (includePaths.length > 0) {
     lines.push(`**Scan include paths:** ${includePaths.join(', ')}`);
+    lines.push('');
+  }
+  if (report.scan?.exclude) {
+    const { paths, changedChecks } = report.scan.exclude;
+    lines.push(`**Scan excluded paths:** ${paths.join(', ')}`);
+    lines.push(
+      changedChecks.length > 0
+        ? `**Excluded paths changed:** ${changedChecks.map((c) => `${c.id} (${c.without} → ${c.with})`).join(', ')}`
+        : '**Excluded paths changed no check result.**',
+    );
     lines.push('');
   }
   lines.push('');

@@ -135,7 +135,8 @@
     "system": false
   },
   "scan": {
-    "includePaths": ["build/ci"]
+    "includePaths": ["build/ci"],
+    "exclude": ["test/fixtures"]
   },
   "extraRoots": [
     { "id": "team-shared", "path": "../shared-harness" }
@@ -153,6 +154,7 @@
 | `scopes.user` | boolean | `false` | 包含用户级 harness overlay |
 | `scopes.system` | boolean | `false` | 包含系统级 overlay |
 | `scan.includePaths` | `string[]` | `[]` | 在通常跳过的目录中额外扫描的精确仓库相对路径；不支持 glob |
+| `scan.exclude` | `string[]` | `[]` | 对所有 check 隐藏的、相对仓库根目录的精确文件/目录（例如测试 fixtures）；不支持 glob。自 1.21.0 起可用 |
 | `extraRoots` | `{ id, path }[]` | `[]` | 合并到 effective 的额外 harness 树 |
 | `gate` | `"maturity"` \| `"effective"` | `"maturity"` | `--min-level` 使用的分数 |
 | `extends` | `string[]` | `[]` | 要应用的具名 preset（见下文） |
@@ -162,6 +164,8 @@
 优先级：**CLI 标志 → Action 输入 → 配置文件 → 默认值**。`scan.includePaths`、`extends` 和 `rules` 在配置文件中设置；可用 `--config <path>` 指向定义这些选项的 `.harness-score.json`。GitHub Action 读取同一配置文件。
 
 `scan.includePaths` 接受相对于仓库根目录的精确路径，并使用 `/` 分隔符。路径可以指向文件或目录；选中的目录会递归包含其后代。不能使用绝对路径、`..` 或 glob。不存在的路径会被忽略。选中路径之外仍应用默认排除规则；报告会显示生效的路径列表，并与基线进行比较。
+
+`scan.exclude` 对所有 check 隐藏精确路径（一个文件或整个目录），路径规则与 `scan.includePaths` 相同；同一路径不能同时出现在两个列表中。用于 fixtures 和 vendored 示例中那些不属于你的 harness 文件。_自 1.21.0 起可用。_排除是可见的，绝不静默：设置后，每份报告都会列出被排除的路径以及结果因此改变的 check（JSON 中的 `scan.exclude.changedChecks`，例如 `CTX-07 (pass → fail)`），或声明没有结果改变。被排除的路径也会被视为与 baseline 不同的扫描设置。凭证类 check（`HYG-03`、`HYG-04`、`HYG-06`）始终检查所有路径，因此排除永远无法隐藏泄露的密钥。
 
 ### 团队定制：`extends` 与 `rules` {#team-customization}
 

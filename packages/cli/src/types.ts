@@ -50,6 +50,8 @@ export interface ScanContext {
    * check `.gitignore`.
    */
   isTracked?(relPath: string): boolean | undefined;
+  /** Present only when `scan.exclude` removed paths: the same scan with nothing excluded. Built on first use. */
+  unexcluded?(): ScanContext;
 }
 
 /** Non-fatal diagnostic attached to a check result. */
@@ -182,6 +184,21 @@ export interface PresetInfo {
   resolved: Array<{ id: string; severity: Severity; source: string }>;
 }
 
+/** A check whose result differs because `scan.exclude` hid some paths. */
+export interface ExcludedCheckChange {
+  id: string;
+  /** Result when nothing is excluded. */
+  without: 'pass' | 'fail' | 'not-applicable';
+  /** Result as reported, with the exclusions. */
+  with: 'pass' | 'fail' | 'not-applicable';
+}
+
+/** Paths hidden by `scan.exclude`, and the check results that hiding them changed. */
+export interface ScanExcludeInfo {
+  paths: string[];
+  changedChecks: ExcludedCheckChange[];
+}
+
 /** How a minimum level applies to a repository whose configuration declares `reportOnly: true`. */
 export interface EnforcementInfo {
   /** False when a level below the minimum must not fail the run. */
@@ -224,7 +241,7 @@ export interface Report {
   /** Company policy and waivers; present only when either is configured. Never changes the score. */
   policy?: PolicyReport;
   /** Extra repo-relative paths made visible inside normally skipped directories. */
-  scan?: { includePaths: string[] };
+  scan?: { includePaths: string[]; exclude?: ScanExcludeInfo };
   /**
    * Reference check of the operational documents. Present only when requested
    * (`--references`); informational, never part of the score, level or exit code.

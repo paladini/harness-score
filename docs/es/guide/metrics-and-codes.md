@@ -136,7 +136,8 @@ JSON opcional en la raíz del scan (schema estricto — claves desconocidas gene
 ```json
 {
   "scan": {
-    "includePaths": ["build/ci"]
+    "includePaths": ["build/ci"],
+    "exclude": ["test/fixtures"]
   },
   "scopes": {
     "user": false,
@@ -159,6 +160,7 @@ JSON opcional en la raíz del scan (schema estricto — claves desconocidas gene
 | `scopes.system` | boolean | `false` | Incluir overlay a nivel sistema |
 | `extraRoots` | `{ id, path }[]` | `[]` | Árboles extra de harness fusionados en effective |
 | `scan.includePaths` | `string[]` | `[]` | Archivos/directorios exactos, relativos a la raíz, que se incluyen dentro de directorios normalmente omitidos; sin globs |
+| `scan.exclude` | `string[]` | `[]` | Archivos/directorios exactos, relativos a la raíz, ocultos a todos los checks (por ejemplo fixtures de prueba); sin globs. Disponible desde la 1.21.0 |
 | `gate` | `"maturity"` \| `"effective"` | `"maturity"` | Qué puntaje usa `--min-level` |
 | `extends` | `string[]` | `[]` | Presets con nombre a aplicar (ver abajo) |
 | `rules` | `Record<checkId, severity>` | `{}` | Override de severidad por check, aplicado después de cada preset en `extends` |
@@ -167,6 +169,8 @@ JSON opcional en la raíz del scan (schema estricto — claves desconocidas gene
 Precedencia: **flags de CLI → inputs de Action → archivo de configuración → valores predeterminados**. `scan.includePaths`, `extends` y `rules` se configuran en el archivo; usa `--config <path>` para indicar un `.harness-score.json` que los defina. GitHub Action lee el mismo archivo.
 
 `scan.includePaths` acepta rutas exactas relativas a la raíz del repositorio, con separadores `/`. Una ruta puede señalar un archivo o directorio; los directorios seleccionados incluyen sus descendientes recursivamente. No se permiten rutas absolutas, `..` ni patrones glob. Las rutas inexistentes se ignoran. Las exclusiones predeterminadas siguen vigentes fuera de las rutas seleccionadas, y la lista efectiva aparece en los informes y se compara con las baselines.
+
+`scan.exclude` oculta rutas exactas (un archivo o un directorio completo) a todos los checks, con las mismas reglas de ruta que `scan.includePaths`; una ruta no puede estar en ambas listas. Úsalo para fixtures y muestras vendorizadas que contienen archivos de harness que no son tuyos. _Disponible desde la 1.21.0._ Excluir es visible, nunca silencioso: cuando se define, todo informe lista las rutas excluidas y los checks cuyo resultado cambiaron (`scan.exclude.changedChecks` en JSON, por ejemplo `CTX-07 (pass → fail)`), o dice que ningún resultado cambió. Las rutas excluidas también cuentan como una configuración de scan distinta de un baseline. Los checks de credenciales (`HYG-03`, `HYG-04`, `HYG-06`) siempre miran todas las rutas, así que una exclusión nunca oculta un secreto filtrado.
 
 ### Personalización por equipo: `extends` y `rules` {#team-customization}
 

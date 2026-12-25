@@ -131,6 +131,7 @@ export function computeDiff(baseline: Report, current: Report): ReportDiff {
     presetChanged:
       JSON.stringify(baseline.preset ?? EMPTY_PRESET) !== JSON.stringify(current.preset ?? EMPTY_PRESET),
     scanIncludePathsChanged:
-      JSON.stringify(baseline.scan?.includePaths ?? []) !== JSON.stringify(current.scan?.includePaths ?? []),
+      JSON.stringify([baseline.scan?.includePaths ?? [], baseline.scan?.exclude?.paths ?? []]) !==
+      JSON.stringify([current.scan?.includePaths ?? [], current.scan?.exclude?.paths ?? []]),
   };
 }

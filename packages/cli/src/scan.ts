@@ -60,6 +60,8 @@ export interface CreateScanOptions {
   overlays?: ScanOverlay[];
   /** Exact repo-relative paths to scan inside directories otherwise skipped. */
   includePaths?: string[];
+  /** Exact repo-relative files or directories to leave out of the scan entirely. */
+  exclude?: string[];
 }
 
 function safeRealpath(p: string): string | null {
@@ -74,6 +76,7 @@ interface WalkOptions {
   maxDepth?: number;
   maxFiles?: number;
   includePaths?: string[];
+  exclude?: string[];
   readDirectory?: (directory: string) => fs.Dirent[];
   statPath?: (path: string) => fs.Stats;
 }
@@ -120,6 +123,7 @@ export function walkDirectory(root: string, options: WalkOptions = {}): WalkResu
   const incompleteReasons: ScanIncompleteReason[] = [];
   const includePaths = [...new Set(options.includePaths ?? [])];
   const includedPathSet = new Set(includePaths);
+  const excludedPathSet = new Set(options.exclude ?? []);
   const isIncludedPathAncestor = (rel: string): boolean =>
     includePaths.some((includePath) => includePath.startsWith(`${rel}/`));
   const rootReal = safeRealpath(root) ?? path.resolve(root);
@@ -149,6 +153,7 @@ export function walkDirectory(root: string, options: WalkOptions = {}): WalkResu
     const childSymlinkDirs: PendingDirectory[] = [];
     for (const entry of entries) {
       const rel = dir.rel === '' ? entry.name : `${dir.rel}/${entry.name}`;
+      if (excludedPathSet.has(rel)) continue;
       const isIncludedPath = includedPathSet.has(rel);
       const isIncludedAncestor = isIncludedPathAncestor(rel);
       if (dir.includeOnly && !isIncludedPath && !isIncludedAncestor) continue;
@@ -344,7 +349,7 @@ export function createScanContext(rootInput: string, options: CreateScanOptions 
     files: repoFiles,
     truncated: repoTruncated,
     incompleteReasons: repoReasons,
-  } = walkDirectory(root, { includePaths: options.includePaths });
+  } = walkDirectory(root, { includePaths: options.includePaths, exclude: options.exclude });
   const overlays = options.overlays ?? [];
 
   const overlayAbsByRel = new Map<string, string>();
@@ -366,9 +371,15 @@ export function createScanContext(rootInput: string, options: CreateScanOptions 
     }
   }
 
-  if (overlays.length === 0) {
-    return buildContext(root, repoFiles, effectiveReasons, overlayAbsByRel, overlayLabelByRel);
+  const context = buildContext(root, repoFiles, effectiveReasons, overlayAbsByRel, overlayLabelByRel);
+  if ((options.exclude ?? []).length > 0) {
+    // The same scan without the exclusions, built only if something asks: used to say which results the
+    // exclusions changed, and to keep the credential checks looking at everything.
+    let full: ScanContext | undefined;
+    context.unexcluded = () => {
+      full ??= createScanContext(rootInput, { ...options, exclude: [] });
+      return full;
+    };
   }
-
-  return buildContext(root, repoFiles, effectiveReasons, overlayAbsByRel, overlayLabelByRel);
+  return context;
 }
