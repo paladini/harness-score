@@ -64,7 +64,7 @@ Disponível a partir da 1.20.0, desligado por padrão. Um scan normal só confer
 
 ## O que não mudou
 
-- As pontuações. Cada check, ponto e limite de nível da 1.17 é igual na 2.0.0. As poucas mudanças de pontuação da 1.18 à 1.22 estão listadas por versão, cada uma marcada com **Scores:**.
+- As pontuações. A 2.0.0 em si não muda nenhuma pontuação. As poucas mudanças desde a 1.17 (1.21.0: credenciais literais em configs de MCP; 1.22.0: checks de CI que deixam de contar comandos que não podem falhar) estão marcadas com **Scores:** nas notas de cada versão.
 - Flags, códigos de saída e campos JSON. Nada foi removido ou renomeado; os campos novos são opcionais.
 - A regra de que um scan normal não executa código do repositório, não usa rede e não chama LLM.
 

@@ -64,7 +64,7 @@ Available from 1.20.0, off by default. A normal scan only checks that files exis
 
 ## What did not change
 
-- Scores. Every check, point and level threshold of 1.17 is the same in 2.0.0. The few score changes in 1.18 to 1.22 are listed per release, each marked **Scores:**.
+- Scores. 2.0.0 itself changes no score. The few score changes since 1.17 (1.21.0: literal credentials in MCP configs; 1.22.0: CI checks that no longer count commands that cannot fail) are marked **Scores:** in each release's notes.
 - Flags, exit codes and JSON fields. Nothing was removed or renamed; new fields are optional.
 - The rule that a normal scan runs no code from the repository, uses no network and calls no LLM.
 

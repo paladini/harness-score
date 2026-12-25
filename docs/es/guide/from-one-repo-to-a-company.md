@@ -64,7 +64,7 @@ Disponible desde la 1.20.0, desactivado por defecto. Un escaneo normal solo comp
 
 ## Qué no ha cambiado
 
-- Las puntuaciones. Cada check, punto y umbral de nivel de la 1.17 es igual en la 2.0.0. Los pocos cambios de puntuación de la 1.18 a la 1.22 están listados por versión, cada uno marcado con **Scores:**.
+- Las puntuaciones. La 2.0.0 en sí no cambia ninguna puntuación. Los pocos cambios desde la 1.17 (1.21.0: credenciales literales en configs de MCP; 1.22.0: checks de CI que dejan de contar comandos que no pueden fallar) están marcados con **Scores:** en las notas de cada versión.
 - Flags, códigos de salida y campos JSON. No se quitó ni renombró nada; los campos nuevos son opcionales.
 - La regla de que un escaneo normal no ejecuta código del repositorio, no usa red y no llama a ningún LLM.
 
