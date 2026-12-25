@@ -275,4 +275,22 @@ describe('closed pipe', () => {
     expect(stderr).not.toContain('EPIPE');
     expect(code).toBe(0);
   });
+
+  test('says when a team-only flag is ignored for one repository, and --packages in team mode', () => {
+    const one = path.join(FIXTURES, 'level-1');
+    const single = run([
+      one,
+      '--history',
+      path.join(os.tmpdir(), 'hs-unused-history'),
+      '--teams',
+      'nope.json',
+    ]);
+    expect(single.status).toBe(0);
+    expect(single.stderr).toContain('--history has no effect for a single repository');
+    expect(single.stderr).toContain('--teams has no effect for a single repository');
+    const team = run([one, path.join(FIXTURES, 'level-2'), '--packages']);
+    expect(team.status).toBe(0);
+    expect(team.stderr).toContain('--packages has no effect in team mode');
+    expect(run([one]).stderr).toBe('');
+  });
 });

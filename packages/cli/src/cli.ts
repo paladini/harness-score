@@ -480,6 +480,19 @@ function parseArgs(argv: string[]): Args {
   ) {
     fail('--include-archived, --include-forks, --org-cache and --org-group-by need --org');
   }
+  const teamMode = args.org !== null || args.repoDirs.length > 0 || args.roots.length > 1;
+  const ignored = teamMode
+    ? [['--packages', args.packages, 'it scores one repository']]
+    : [
+        ['--history', args.history !== null, 'it saves team snapshots'],
+        ['--teams', args.teams !== null, 'it groups a team report'],
+      ];
+  for (const [flag, used, why] of ignored) {
+    if (used) {
+      const where = teamMode ? 'in team mode' : 'for a single repository';
+      process.stderr.write(`harness-score: ${String(flag)} has no effect ${where}: ${String(why)}.\n`);
+    }
+  }
   return args;
 }
 
