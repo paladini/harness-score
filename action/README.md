@@ -139,7 +139,7 @@ concurrency:
 | `report` | _(empty)_ | Markdown report output path |
 | `sarif` | _(empty)_ | SARIF 2.1.0 output path for GitHub Code Scanning (upload it with `github/codeql-action/upload-sarif`). Available from harness-score 1.18.0 |
 | `working-directory` | `.` | Directory to scan |
-| `version` | `1.22.0` | harness-score npm version or package spec |
+| `version` | `1.22.1` | harness-score npm version or package spec |
 | `verify` | `false` | Run `harness-score --verify`: executes the repository's test, lint and type commands and hooks and reports whether they work. Skipped (with a warning) on fork pull requests and untrusted events. Needs `version` 1.20.0 or later. See [Verify hooks and tests](#verify-hooks-and-tests-opt-in) |
 | `verify-strict` | `false` | With `verify`: fail the step when verification finds an error. Needs harness-score 1.21.0 or later |
 | `verify-timeout` | `120` | With `verify`: seconds each command or hook may run before it is stopped |
