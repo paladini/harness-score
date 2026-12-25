@@ -39,7 +39,13 @@ import { renderTeamHtml } from './report/team-html.js';
 import { renderTerminal } from './report/terminal.js';
 import { newerSchemaMessage, newerSchemaVersion } from './schema-version.js';
 import { buildReport, TOOL_VERSION } from './score.js';
-import { buildTeamReport, discoverRepositories, type TeamCoverage, type TeamReport } from './team.js';
+import {
+  buildTeamReport,
+  discoverRepositories,
+  snapshotDecision,
+  type TeamCoverage,
+  type TeamReport,
+} from './team.js';
 import { computeTeamDiff, looksLikeTeamReport, type TeamDiff } from './team-diff.js';
 import { groupTeamReport, readTeamsFile } from './team-groups.js';
 import { earlierSnapshots, loadSnapshots, saveSnapshot } from './team-history.js';
@@ -192,6 +198,7 @@ interface Args {
   verifyStrict: boolean;
   yes: boolean;
   verifyTimeout: number | null;
+  orgGroupBy: 'topics' | null;
 }
 
 /** `owner/repo` from .git/config origin, read locally; null when absent or not GitHub. */
@@ -244,6 +251,7 @@ function parseArgs(argv: string[]): Args {
     verifyStrict: false,
     yes: false,
     verifyTimeout: null,
+    orgGroupBy: null,
   };
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i]!;
@@ -345,6 +353,12 @@ function parseArgs(argv: string[]): Args {
         const value = argv[++i];
         if (!value) return fail('--org-cache requires a directory');
         args.orgCache = value;
+        break;
+      }
+      case '--org-group-by': {
+        const value = argv[++i];
+        if (value !== 'topics') return fail('--org-group-by must be "topics"');
+        args.orgGroupBy = value;
         break;
       }
       case '--org-concurrency': {
@@ -456,8 +470,15 @@ function parseArgs(argv: string[]): Args {
           `${flag} is not supported with --org (it reads local files or needs a checkout to anchor findings)`,
         );
     }
-  } else if (args.includeArchived || args.includeForks || args.orgCache !== null) {
-    fail('--include-archived, --include-forks and --org-cache need --org');
+    if (args.orgGroupBy !== null && args.teams !== null)
+      fail('--org-group-by and --teams both define groups; use one');
+  } else if (
+    args.includeArchived ||
+    args.includeForks ||
+    args.orgCache !== null ||
+    args.orgGroupBy !== null
+  ) {
+    fail('--include-archived, --include-forks, --org-cache and --org-group-by need --org');
   }
   return args;
 }
@@ -516,6 +537,7 @@ function runTeam(
   args: Args,
   remote: Array<{ path: string; report: Report }> = [],
   coverage: TeamCoverage | null = null,
+  topics: Map<string, string[]> | null = null,
 ): number {
   if (args.verify || args.verifyStrict) {
     fail('--verify runs one repository you trust; it cannot be combined with team mode');
@@ -567,6 +589,7 @@ function runTeam(
   } catch (error) {
     fail(String(error).replace(/^Error: /, ''));
   }
+  if (topics !== null && args.orgGroupBy === 'topics') team.groups = groupTeamReport(team, topics);
   if (args.teams !== null) {
     try {
       team.groups = groupTeamReport(team, readTeamsFile(args.teams));
@@ -616,8 +639,13 @@ function runTeam(
     }
   }
   if (args.history !== null) {
-    const saved = saveSnapshot(args.history, team, todayUtc());
-    if (!args.quiet) process.stderr.write(`snapshot saved to ${saved}\n`);
+    const decision = snapshotDecision(coverage);
+    if (!decision.save) {
+      process.stderr.write(`harness-score: ${decision.message}\n`);
+    } else {
+      const saved = saveSnapshot(args.history, team, todayUtc());
+      if (!args.quiet) process.stderr.write(`snapshot saved to ${saved}\n`);
+    }
   }
   if (args.html === '-')
     fail('--html - (stdout) is only available for a single repository; give the team report a file name');
@@ -640,7 +668,7 @@ function runTeam(
   }
   if (args.json) {
     const payload = teamDiff
-      ? teamDiffDocument(team, baseline, teamDiff)
+      ? teamDiffDocument(team, baseline, teamDiff, coverage)
       : coverage
         ? orgReportDocument(team, coverage)
         : team;
@@ -978,15 +1006,20 @@ if (rawArgv[0] === 'init') {
       process.stderr.write(`harness-score: ${failure.repo}: not scanned: ${failure.message}\n`);
     }
     if (scanned.entries.length === 0) fail(`--org: no repository of ${args.org} could be scored`);
-    const code = runTeam(args, scanned.entries, {
-      source: args.org,
-      selected: scanned.selected,
-      scanned: scanned.entries.length,
-      scanComplete: !scanned.incomplete,
-      notScanned: scanned.notScanned,
-      failed: scanned.failed,
-      skipped: scanned.skipped,
-    });
+    const code = runTeam(
+      args,
+      scanned.entries,
+      {
+        source: args.org,
+        selected: scanned.selected,
+        scanned: scanned.entries.length,
+        scanComplete: !scanned.incomplete,
+        notScanned: scanned.notScanned,
+        failed: scanned.failed,
+        skipped: scanned.skipped,
+      },
+      scanned.topics,
+    );
     process.exitCode = scanned.incomplete ? 2 : code;
   } else if (args.repoDirs.length > 0 || args.roots.length > 1) {
     process.exitCode = runTeam(args);

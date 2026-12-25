@@ -222,6 +222,7 @@ token só há acesso a repositórios públicos, com o limite de 60 requisições
   de duas a três requisições (60 por hora sem token). Apague a pasta (`rm -r <dir>`) quando não precisar mais dela.
 - **Configuração por repositório.** O `.harness-score.json` de cada repositório
   (inclusive `reportOnly`) é respeitado, como em um scan local.
+- **Relatórios ao longo do tempo.** `--html`, `--history` e `--diff` funcionam como no modo equipe. Uma execução que deixou repositórios de fora não salva snapshot (a próxima comparação os trataria como removidos), e o diff dela traz `scanComplete: false` e `coverage`. `--org-group-by topics` agrupa por tópicos do GitHub; use `--teams <arquivo>` para seu próprio agrupamento (não os dois).
 
 ### Acompanhar pontuação no tempo {#diff-mode}
 

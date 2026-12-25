@@ -28,6 +28,12 @@ export interface TeamDiffDocument {
   /** The baseline exactly as it was read, so it may follow an older shape than `current`. */
   baseline: unknown;
   diff: TeamDiff;
+  /** Present only for `--org`: the organization scanned. */
+  org?: string;
+  /** Present only for `--org`. When false, repositories in `coverage.notScanned` or `coverage.failed` are not removals. */
+  scanComplete?: boolean;
+  /** Present only for `--org`. */
+  coverage?: OrgReportDocument['coverage'];
 }
 
 /** Output of `--org --json`: the team report plus what the run covered. */
@@ -61,8 +67,18 @@ export function reportDiffDocument(current: Report, baseline: unknown, diff: Rep
   return { schemaVersion: SCHEMA_VERSION, kind: 'report-diff', current, baseline, diff };
 }
 
-export function teamDiffDocument(current: TeamReport, baseline: unknown, diff: TeamDiff): TeamDiffDocument {
-  return { schemaVersion: SCHEMA_VERSION, kind: 'team-diff', current, baseline, diff };
+export function teamDiffDocument(
+  current: TeamReport,
+  baseline: unknown,
+  diff: TeamDiff,
+  coverage: TeamCoverage | null = null,
+): TeamDiffDocument {
+  const doc: TeamDiffDocument = { schemaVersion: SCHEMA_VERSION, kind: 'team-diff', current, baseline, diff };
+  if (coverage) {
+    const { source, scanComplete, ...rest } = coverage;
+    return { ...doc, org: source, scanComplete, coverage: rest };
+  }
+  return doc;
 }
 
 export function initDocument(result: InitResult): InitDocument {

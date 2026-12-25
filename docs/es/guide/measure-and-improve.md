@@ -222,6 +222,7 @@ imprime ni se guarda. Sin token solo hay acceso a repositorios públicos, con el
   cuesta de dos a tres solicitudes (60 por hora sin token). Borra la carpeta (`rm -r <dir>`) cuando ya no la necesites.
 - **Configuración por repositorio.** Se respeta el `.harness-score.json` de cada
   repositorio (incluido `reportOnly`), como en un escaneo local.
+- **Informes a lo largo del tiempo.** `--html`, `--history` y `--diff` funcionan como en el modo equipo. Una ejecución que dejó repositorios fuera no guarda instantánea (la siguiente comparación los daría por eliminados), y su diff incluye `scanComplete: false` y `coverage`. `--org-group-by topics` agrupa por temas de GitHub; usa `--teams <archivo>` para tu propia agrupación (no ambos).
 
 ### Seguir puntuación en el tiempo {#diff-mode}
 

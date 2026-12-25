@@ -95,6 +95,17 @@ export function coverageWarning(c: TeamCoverage | null | undefined): string | nu
   return `INCOMPLETE: ${c.scanned} of ${c.selected} repositories in ${c.source} are in this report (${parts.join(', ')}); averages cover only those.`;
 }
 
+/**
+ * Whether a run may be saved as a history snapshot. A run that left repositories out must not be:
+ * the next comparison would report every missing repository as removed.
+ */
+export function snapshotDecision(coverage: TeamCoverage | null): { save: boolean; message?: string } {
+  if (coverage && !coverage.scanComplete) {
+    return { save: false, message: 'incomplete --org run: no history snapshot saved' };
+  }
+  return { save: true };
+}
+
 /** Aggregate report for many repositories. */
 export interface TeamReport {
   /** Version of the JSON contract this document follows; see docs/guide/json-contract.md. */

@@ -156,6 +156,8 @@ export interface OrgRepo {
   disabled: boolean;
   private: boolean;
   defaultBranch: string;
+  /** GitHub topics, sorted. */
+  topics: string[];
 }
 
 const OWNER = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/;
@@ -174,6 +176,7 @@ interface ApiRepo {
   disabled?: boolean;
   private?: boolean;
   default_branch?: string;
+  topics?: string[];
 }
 
 async function listPages(
@@ -246,6 +249,7 @@ export async function listOrgRepos(
       disabled: r.disabled === true,
       private: r.private === true,
       defaultBranch: r.default_branch ?? '',
+      topics: [...(r.topics ?? [])].sort(),
     }))
     .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
 }
