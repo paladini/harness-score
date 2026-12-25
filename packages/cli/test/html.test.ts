@@ -117,4 +117,32 @@ describe('single-repository HTML report', () => {
     ).toBe(0);
     expect(fs.readFileSync(out, 'utf8')).toContain('Compared to the baseline');
   });
+
+  test('--html - writes only the page to stdout and cannot share stdout with another document', () => {
+    const result = run([path.join(FIXTURES, 'level-3'), '--html', '-']);
+    expect(result.status).toBe(0);
+    expect(result.stdout.startsWith('<!doctype html>')).toBe(true);
+    expect(result.stdout).not.toContain('Maturity:');
+    const clash = run([path.join(FIXTURES, 'level-3'), '--html', '-', '--json']);
+    expect(clash.status).toBe(2);
+    expect(clash.stderr).toContain('--html -');
+    expect(run([path.join(FIXTURES, 'level-3'), '--html', '-', '--md', '-']).status).toBe(2);
+  });
+
+  test('--html - is refused in team mode', () => {
+    const result = run([path.join(FIXTURES, 'level-2'), path.join(FIXTURES, 'level-3'), '--html', '-']);
+    expect(result.status).toBe(2);
+    expect(result.stderr).toContain('single repository');
+  });
+
+  test.skipIf(process.platform === 'win32')(
+    'a hostile directory name does not reach the page unescaped',
+    () => {
+      const hostile = path.join(tmp, '<img src=x onerror=alert(1)>');
+      fs.cpSync(path.join(FIXTURES, 'level-2'), hostile, { recursive: true });
+      const result = run([hostile, '--html', '-']);
+      expect(result.status).toBe(0);
+      expect(result.stdout).not.toContain('<img src=x');
+    },
+  );
 });

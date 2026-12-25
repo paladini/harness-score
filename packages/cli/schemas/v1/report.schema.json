@@ -192,6 +192,9 @@
     },
     "conflicts": {
       "$ref": "#/$defs/conflictReport"
+    },
+    "packages": {
+      "$ref": "#/$defs/packageReport"
     }
   },
   "required": [
@@ -806,6 +809,142 @@
         }
       },
       "required": ["summary", "documents", "findings"]
+    },
+    "packageReport": {
+      "type": "object",
+      "description": "Present only with --packages. Scores of the workspace packages, in addition to the repository score; never part of level, score or exit code.",
+      "properties": {
+        "tools": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Open set: workspace tools whose definition was found at the root."
+        },
+        "packages": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/packageResult"
+          },
+          "description": "In path order."
+        },
+        "complete": {
+          "type": "boolean"
+        },
+        "averagePercent": {
+          "type": ["integer", "null"],
+          "minimum": 0,
+          "maximum": 100,
+          "description": "Null when there are no packages."
+        },
+        "levels": {
+          "type": "array",
+          "items": {
+            "type": "integer"
+          },
+          "minItems": 5,
+          "maxItems": 5,
+          "description": "Count of packages at L0..L4."
+        },
+        "inheritance": {
+          "type": "string",
+          "description": "Human text; not stable. What a package inherits from the repository root."
+        },
+        "withoutOwnCode": {
+          "type": "integer",
+          "description": "Packages with no source file of their own; left out of averagePercent and levels."
+        }
+      },
+      "required": [
+        "tools",
+        "packages",
+        "complete",
+        "averagePercent",
+        "levels",
+        "inheritance",
+        "withoutOwnCode"
+      ]
+    },
+    "packageResult": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "source": {
+          "type": "string",
+          "description": "Open set: the workspace definition that declared the package, such as npm, pnpm, cargo, gradle."
+        },
+        "files": {
+          "type": "integer",
+          "description": "Files owned by the package, not counting inherited root files."
+        },
+        "level": {
+          "$ref": "#/$defs/level"
+        },
+        "score": {
+          "$ref": "#/$defs/snapshot/properties/score"
+        },
+        "dimensions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/dimension"
+          }
+        },
+        "checks": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/checkResult"
+          }
+        },
+        "origins": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string",
+            "enum": ["package", "inherited"]
+          },
+          "description": "For each passing check id, whether its evidence is in the package or inherited from the root. Closed enum."
+        },
+        "failedChecks": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "ownLevel": {
+          "$ref": "#/$defs/level"
+        },
+        "ownScore": {
+          "$ref": "#/$defs/snapshot/properties/score"
+        },
+        "inheritedPoints": {
+          "type": "integer",
+          "description": "Points of passing checks whose evidence comes from the repository root."
+        },
+        "noOwnCode": {
+          "type": "boolean",
+          "description": "True when the package has no source file of its own."
+        }
+      },
+      "required": [
+        "path",
+        "name",
+        "source",
+        "files",
+        "level",
+        "score",
+        "dimensions",
+        "checks",
+        "origins",
+        "failedChecks",
+        "ownLevel",
+        "ownScore",
+        "inheritedPoints",
+        "noOwnCode"
+      ]
     }
   }
 }

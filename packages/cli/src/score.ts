@@ -5,6 +5,7 @@ import { buildConflictReport } from './conflicts/detect.js';
 import { fixFor } from './explain/guide.js';
 import { buildOverlays } from './harness/global-paths.js';
 import { detectHarnesses } from './harness/index.js';
+import { buildPackageReport } from './package-scores.js';
 import { buildReferenceReport } from './references/report.js';
 import { createScanContext } from './scan.js';
 import { SCHEMA_VERSION } from './schema-version.js';
@@ -25,7 +26,7 @@ import { DIMENSIONS } from './types.js';
 /** Base URL for check documentation links in reports. */
 export const DOCS_BASE_URL = 'https://paladini.github.io/harness-score/guide/measure-and-improve';
 /** Version embedded in generated reports. */
-export const TOOL_VERSION = '1.17.0';
+export const TOOL_VERSION = '1.18.0';
 
 /** Maturity level names indexed from L0 through L4. */
 export const LEVEL_NAMES = ['Unharnessed', 'Documented', 'Guided', 'Sensing', 'Self-correcting'] as const;
@@ -35,7 +36,7 @@ export function checkIsScored(check: { severity: string; applicable?: boolean })
   return check.severity !== 'off' && check.applicable !== false;
 }
 
-function runChecks(ctx: ScanContext, severities: Map<string, ResolvedSeverity>): CheckResult[] {
+export function runChecks(ctx: ScanContext, severities: Map<string, ResolvedSeverity>): CheckResult[] {
   return ALL_CHECKS.map((check) => {
     let outcome: CheckOutcome;
     try {
@@ -65,7 +66,7 @@ function runChecks(ctx: ScanContext, severities: Map<string, ResolvedSeverity>):
 }
 
 /** Checks with severity 'off' or applicable false are excluded from both the numerator and denominator — structurally removed, never scored as failing. */
-function scoreDimensions(checks: CheckResult[]): DimensionScore[] {
+export function scoreDimensions(checks: CheckResult[]): DimensionScore[] {
   return DIMENSIONS.map((dim) => {
     const own = checks.filter((c) => c.dimension === dim.id);
     const scored = own.filter((c) => checkIsScored(c));
@@ -122,7 +123,7 @@ export const LEVEL_REQUIREMENTS: Requirement[][] = [
   ],
 ];
 
-function computeLevel(dimensions: DimensionScore[], totalPercent: number): LevelInfo {
+export function computeLevel(dimensions: DimensionScore[], totalPercent: number): LevelInfo {
   const dims = new Map<DimensionId, DimensionScore>(dimensions.map((d) => [d.id, d]));
   let index = 0;
   let gaps: string[] = [];
@@ -194,6 +195,8 @@ export interface ReportOptions {
   references?: boolean;
   /** Also compare the always-on instruction files for contradictions (informational, not scored). */
   conflicts?: boolean;
+  /** Also score each workspace package (additional to the repository score, never part of it). */
+  packages?: boolean;
 }
 
 /** Build a report from prepared repository and effective scan contexts. */
@@ -247,6 +250,7 @@ export function buildReportFromContext(
   // Informational and opt-in: it is the last key and never feeds the score above.
   if (options.references) report.references = buildReferenceReport(maturityCtx);
   if (options.conflicts) report.conflicts = buildConflictReport(maturityCtx);
+  if (options.packages) report.packages = buildPackageReport(maturityCtx, severities);
   return report;
 }
 

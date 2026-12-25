@@ -21,7 +21,9 @@ import { applyInit, planInit, renderInit } from './init/run.js';
 import { initDocument, reportDiffDocument, teamDiffDocument } from './json-documents.js';
 import { renderBadge, renderBadgeSnippet } from './report/badge.js';
 import { renderCard } from './report/card.js';
+import { renderCodeQuality } from './report/codequality.js';
 import { renderHtml } from './report/html.js';
+import { renderJunit } from './report/junit.js';
 import { renderMarkdown } from './report/markdown.js';
 import { renderSarif } from './report/sarif.js';
 import { renderTeamMarkdown, renderTeamTerminal } from './report/team.js';
@@ -70,6 +72,8 @@ Options:
   --json               Print the full report as JSON instead of the terminal view. Every document carries
                        "schemaVersion"; the schemas are in the package under schemas/
   --md <file|->        Write a markdown report to <file> (or stdout with "-")
+  --junit <file|->     Write a JUnit XML report (CI test tabs) to <file> (or stdout with "-")
+  --codequality <file|->  Write a GitLab Code Quality report (JSON) to <file> (or stdout with "-")
   --sarif <file|->     Write a SARIF 2.1.0 report (GitHub Code Scanning) to <file> (or stdout with "-")
   --badge <file>       Write an SVG maturity badge to <file>
   --card <file>        Write a 1200x630 SVG share card (light and dark mode) for social posts
@@ -81,8 +85,9 @@ Options:
                        the baseline is a previous team --json output: shows which repositories
                        improved or regressed and which fixes now reach fewer repositories
   --teams <file>       Team mode: group repositories by team from {"teams": {"Name": ["repo", ...]}}
-  --html <file>        Write one self-contained HTML report (works offline, easy to share). In team
-                       mode it also shows teams and, with --history, the trend over saved snapshots
+  --html <file|->      Write one self-contained HTML report (works offline, easy to share). "-" writes it
+                       to stdout (one repository only). In team mode it also shows teams and, with
+                       --history, the trend over saved snapshots
   --history <dir>      Team mode: save this run as <dir>/<YYYY-MM-DD>.json (plain files you own) and,
                        without --diff, compare with the latest earlier snapshot in <dir>
   --config <file>      Load scan configuration from a JSON file
@@ -98,6 +103,8 @@ Options:
   --conflicts          Also compare AGENTS.md, CLAUDE.md, Copilot instructions and always-on rules and
                        report contradictions (package manager, indentation, runtime version,
                        test/lint/build commands). Informational: never changes the score or exit code
+  --packages           Also score each workspace package (npm/pnpm/yarn, Nx, Turborepo, Cargo, Go, Gradle,
+                       Maven, Bazel, uv, ...). Additional to the repository score, which never changes
   --quiet              Suppress the terminal report
   --version            Print version
   --help               Show this help
@@ -119,6 +126,8 @@ interface Args {
   repoDirs: string[];
   json: boolean;
   md: string | null;
+  junit: string | null;
+  codequality: string | null;
   sarif: string | null;
   badge: string | null;
   card: string | null;
@@ -132,6 +141,7 @@ interface Args {
   gate: GateMode | null;
   references: boolean;
   conflicts: boolean;
+  packages: boolean;
   history: string | null;
   teams: string | null;
   html: string | null;
@@ -157,6 +167,8 @@ function parseArgs(argv: string[]): Args {
     repoDirs: [],
     json: false,
     md: null,
+    junit: null,
+    codequality: null,
     sarif: null,
     badge: null,
     card: null,
@@ -170,6 +182,7 @@ function parseArgs(argv: string[]): Args {
     gate: null,
     references: false,
     conflicts: false,
+    packages: false,
     history: null,
     teams: null,
     html: null,
@@ -196,6 +209,9 @@ function parseArgs(argv: string[]): Args {
       case '--conflicts':
         args.conflicts = true;
         break;
+      case '--packages':
+        args.packages = true;
+        break;
       case '--references':
         args.references = true;
         break;
@@ -206,6 +222,18 @@ function parseArgs(argv: string[]): Args {
       case '--md':
         args.md = argv[++i] ?? '-';
         break;
+      case '--junit': {
+        const value = argv[++i];
+        if (!value) return fail('--junit requires a file path or "-"');
+        args.junit = value;
+        break;
+      }
+      case '--codequality': {
+        const value = argv[++i];
+        if (!value) return fail('--codequality requires a file path or "-"');
+        args.codequality = value;
+        break;
+      }
       case '--sarif': {
         const value = argv[++i];
         if (!value) return fail('--sarif requires a file path or "-"');
@@ -381,7 +409,11 @@ function runTeam(args: Args): number {
     }
     entries.push({
       path: repoPath,
-      report: buildReport(abs, config, { references: args.references, conflicts: args.conflicts }),
+      report: buildReport(abs, config, {
+        references: args.references,
+        conflicts: args.conflicts,
+        packages: args.packages,
+      }),
     });
   }
   let team: TeamReport;
@@ -444,6 +476,8 @@ function runTeam(args: Args): number {
     const saved = saveSnapshot(args.history, team, todayUtc());
     if (!args.quiet) process.stderr.write(`snapshot saved to ${saved}\n`);
   }
+  if (args.html === '-')
+    fail('--html - (stdout) is only available for a single repository; give the team report a file name');
   if (args.html !== null) {
     const trend = args.history !== null ? loadSnapshots(args.history) : [];
     fs.writeFileSync(args.html, renderTeamHtml(team, teamDiff, trend), 'utf8');
@@ -455,6 +489,9 @@ function runTeam(args: Args): number {
   } else if (!args.quiet) {
     process.stdout.write(`${renderTeamTerminal(team, teamDiff)}\n`);
   }
+  if (args.junit !== null) return fail('--junit is not supported in team mode; run it per repository');
+  if (args.codequality !== null)
+    return fail('--codequality is not supported in team mode; run it per repository');
   if (args.sarif !== null) return fail('--sarif is not supported in team mode; run it per repository');
   if (args.md !== null) {
     const markdown = renderTeamMarkdown(team, teamDiff);
@@ -539,13 +576,24 @@ function runSingle(args: Args): void {
     fail(String(error).replace(/^Error: /, ''));
   }
 
-  const stdoutDocuments = [args.json, args.md === '-', args.sarif === '-'].filter(Boolean).length;
+  const stdoutDocuments = [
+    args.json,
+    args.md === '-',
+    args.sarif === '-',
+    args.junit === '-',
+    args.codequality === '-',
+    args.html === '-',
+  ].filter(Boolean).length;
   if (stdoutDocuments > 1) {
     fail(
-      '--json, --md - and --sarif - each write a document to stdout; choose one or write the others to a file.',
+      '--json, --md -, --sarif -, --junit -, --codequality - and --html - each write a document to stdout; choose one or write the others to a file.',
     );
   }
-  const report = buildReport(rootAbs, scanConfig, { references: args.references, conflicts: args.conflicts });
+  const report = buildReport(rootAbs, scanConfig, {
+    references: args.references,
+    conflicts: args.conflicts,
+    packages: args.packages,
+  });
 
   let baseline: Report | null = null;
   let diff: ReturnType<typeof computeDiff> | null = null;
@@ -577,7 +625,13 @@ function runSingle(args: Args): void {
   if (args.json) {
     const payload = diff ? reportDiffDocument(report, baseline, diff) : report;
     process.stdout.write(`${JSON.stringify(payload, null, 2)}\n`);
-  } else if (!args.quiet && args.sarif !== '-') {
+  } else if (
+    !args.quiet &&
+    args.sarif !== '-' &&
+    args.junit !== '-' &&
+    args.codequality !== '-' &&
+    args.html !== '-'
+  ) {
     process.stdout.write(`${renderTerminal(report, diff)}\n`);
   }
 
@@ -588,6 +642,26 @@ function runSingle(args: Args): void {
     } else {
       fs.writeFileSync(args.md, markdown, 'utf8');
       if (!args.quiet) process.stderr.write(`markdown report written to ${args.md}\n`);
+    }
+  }
+
+  if (args.junit !== null) {
+    const junit = renderJunit(report);
+    if (args.junit === '-') {
+      process.stdout.write(junit);
+    } else {
+      fs.writeFileSync(args.junit, junit, 'utf8');
+      if (!args.quiet) process.stderr.write(`JUnit report written to ${args.junit}\n`);
+    }
+  }
+
+  if (args.codequality !== null) {
+    const codequality = renderCodeQuality(report, sarifAnchor(rootAbs));
+    if (args.codequality === '-') {
+      process.stdout.write(codequality);
+    } else {
+      fs.writeFileSync(args.codequality, codequality, 'utf8');
+      if (!args.quiet) process.stderr.write(`Code Quality report written to ${args.codequality}\n`);
     }
   }
 
@@ -602,8 +676,13 @@ function runSingle(args: Args): void {
   }
 
   if (args.html !== null) {
-    fs.writeFileSync(args.html, renderHtml(report, diff), 'utf8');
-    if (!args.quiet) process.stderr.write(`HTML report written to ${args.html}\n`);
+    const html = renderHtml(report, diff);
+    if (args.html === '-') {
+      process.stdout.write(html);
+    } else {
+      fs.writeFileSync(args.html, html, 'utf8');
+      if (!args.quiet) process.stderr.write(`HTML report written to ${args.html}\n`);
+    }
   }
 
   if (args.badge !== null) {

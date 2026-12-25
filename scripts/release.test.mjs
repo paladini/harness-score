@@ -226,3 +226,28 @@ test('pre-commit hooks pin the released CLI version', () => {
   assert.equal(pins.length, 2);
   for (const pin of pins) assert.equal(pin, version);
 });
+
+test('CI recipes pin one scanner version in every locale', () => {
+  const files = [
+    'docs/guide',
+    'docs/es/guide',
+    'docs/hi-IN/guide',
+    'docs/pt-BR/guide',
+    'docs/zh-CN/guide',
+  ].map((dir) => readFileSync(path.join(ROOT, dir, 'ci-recipes.md'), 'utf8'));
+  const pins = new Set(
+    files.flatMap((text) => [...text.matchAll(/harness-score@(\d+\.\d+\.\d+)/g)].map((m) => m[1])),
+  );
+  const revs = new Set(
+    files.flatMap((text) => [...text.matchAll(/rev: v(\d+\.\d+\.\d+)/g)].map((m) => m[1])),
+  );
+  assert.equal(pins.size, 1, `recipes pin different versions: ${[...pins].join(', ')}`);
+  assert.deepEqual([...revs], [...pins]);
+  // sync-version rewrites these at release time; the pin may run ahead of the
+  // package version (next minor) but never behind it.
+  const version = JSON.parse(
+    readFileSync(path.join(ROOT, 'packages', 'cli', 'package.json'), 'utf8'),
+  ).version;
+  const num = (v) => v.split('.').reduce((n, part) => n * 1000 + Number(part), 0);
+  assert.ok(num([...pins][0]) >= num(version), `recipes pin ${[...pins][0]} is behind ${version}`);
+});
