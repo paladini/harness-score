@@ -139,14 +139,17 @@ runs:
         [ "$HS_INCLUDE_SYSTEM_HARNESS" = "true" ] && ARGS+=(--scope system)
         [ -n "$HS_GATE" ] && ARGS+=(--gate "$HS_GATE")
         [ "$HS_ENFORCE_MIN_LEVEL" = "true" ] && ARGS+=(--enforce-min-level)
+        # Outside the workspace: the repository's own linters and tests must not see these files.
+        HS_REPORT_JSON="${RUNNER_TEMP:-${TMPDIR:-/tmp}}/harness-report.json"
+        export HS_REPORT_JSON
         set +e
-        npx -y "harness-score@$HS_VERSION" . "${ARGS[@]}" > harness-report.json
+        npx -y "harness-score@$HS_VERSION" . "${ARGS[@]}" > "$HS_REPORT_JSON"
         SCAN_STATUS=$?
         set -e
 
         if ! SCAN_STATE=$(node <<'NODE'
         const fs = require('fs');
-        const r = JSON.parse(fs.readFileSync('harness-report.json', 'utf8'));
+        const r = JSON.parse(fs.readFileSync(process.env.HS_REPORT_JSON, 'utf8'));
         if (!r.level || !r.score || !r.effective || !Array.isArray(r.dimensions)) {
           throw new Error('harness-report.json is not a Harness Score report');
         }
@@ -267,7 +270,7 @@ runs:
           echo "::notice::Harness ${GATE} L${GATE_LEVEL} is below L${HS_MIN_LEVEL}, not enforced: the scan configuration sets reportOnly."
         elif [ "$GATE_LEVEL" -lt "$HS_MIN_LEVEL" ]; then
           echo "::error::Harness ${GATE} L${GATE_LEVEL} is below required L${HS_MIN_LEVEL}."
-          node -e "const r=require('./harness-report.json'); console.log((r.gate==='effective'?r.effective:r).level.nextLevelGaps.join('; '))"
+          node -e "const r=require(process.env.HS_REPORT_JSON); console.log((r.gate==='effective'?r.effective:r).level.nextLevelGaps.join('; '))"
           exit 1
         fi
 
@@ -447,15 +450,18 @@ runs:
         ARGS=(--verify --yes --verify-timeout "$HS_VERIFY_TIMEOUT" --quiet --json)
         [ "$HS_VERIFY_STRICT" = "true" ] && ARGS+=(--verify-strict)
         [ -n "$HS_CONFIG" ] && ARGS+=(--config "$HS_CONFIG")
+        # Outside the workspace: --verify runs the repository's own lint and tests, which would read this file half-written.
+        HS_VERIFY_JSON="${RUNNER_TEMP:-${TMPDIR:-/tmp}}/harness-verify.json"
+        export HS_VERIFY_JSON
         set +e
-        npx -y "harness-score@$HS_VERSION" . "${ARGS[@]}" > harness-verify.json
+        npx -y "harness-score@$HS_VERSION" . "${ARGS[@]}" > "$HS_VERIFY_JSON"
         VERIFY_STATUS=$?
         set -e
         if ! node <<'NODE'
         const fs = require('fs');
         let verify;
         try {
-          verify = JSON.parse(fs.readFileSync('harness-verify.json', 'utf8')).verify;
+          verify = JSON.parse(fs.readFileSync(process.env.HS_VERIFY_JSON, 'utf8')).verify;
         } catch {
           verify = undefined;
         }
