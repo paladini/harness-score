@@ -242,8 +242,12 @@ runs:
           exit 1
         fi
 
+    # The comment steps run even when the scan step failed (a failing gate is when a PR needs the
+    # comment most) and never fail the job themselves: a baseline that cannot be scanned or compared
+    # (for example a base branch without a harness) only means no comment.
     - id: baseline
-      if: ${{ inputs.comment == 'true' && github.event_name == 'pull_request' }}
+      if: ${{ !cancelled() && inputs.comment == 'true' && github.event_name == 'pull_request' }}
+      continue-on-error: true
       shell: bash
       working-directory: ${{ inputs.working-directory }}
       env:
@@ -263,7 +267,8 @@ runs:
         git worktree remove /tmp/harness-score-base --force
 
     - id: diff
-      if: ${{ inputs.comment == 'true' && github.event_name == 'pull_request' }}
+      if: ${{ !cancelled() && inputs.comment == 'true' && github.event_name == 'pull_request' && steps.baseline.outcome == 'success' }}
+      continue-on-error: true
       shell: bash
       working-directory: ${{ inputs.working-directory }}
       env:
@@ -276,15 +281,24 @@ runs:
         npx -y "harness-score@$HS_VERSION" . "${DIFF_ARGS[@]}" \
           --diff /tmp/harness-score-base.json > /tmp/harness-score-diff.json
 
+    - id: no-comparison
+      if: ${{ !cancelled() && inputs.comment == 'true' && github.event_name == 'pull_request' && (steps.baseline.outcome == 'failure' || steps.diff.outcome == 'failure') }}
+      shell: bash
+      run: |
+        echo "::warning::harness-score: no comparison with the base branch, comment skipped"
+        echo "> harness-score: the base branch could not be scanned or compared, so the pull-request comment was skipped." >> "$GITHUB_STEP_SUMMARY"
+
     - id: comment
-      if: ${{ inputs.comment == 'true' && github.event_name == 'pull_request' }}
+      if: ${{ !cancelled() && inputs.comment == 'true' && github.event_name == 'pull_request' && steps.diff.outcome == 'success' }}
       uses: actions/github-script@v9
+      continue-on-error: true
       env:
         HS_ENFORCED: ${{ steps.scan.outputs.enforced }}
+        HS_SCAN_OUTCOME: ${{ steps.scan.outcome }}
       with:
         script: |
           const fs = require('fs');
-          const { diff } = JSON.parse(fs.readFileSync('/tmp/harness-score-diff.json', 'utf8'));
+          const { current, diff } = JSON.parse(fs.readFileSync('/tmp/harness-score-diff.json', 'utf8'));
           const marker = '<!-- harness-score-report -->';
           const arrow = diff.level.delta > 0 ? '⬆️' : diff.level.delta < 0 ? '⬇️' : '➡️';
           const sign = (n) => (n > 0 ? `+${n}` : `${n}`);
@@ -308,6 +322,14 @@ runs:
 
           const gained = diff.checksChanged.filter((c) => c.change === 'newly-passing').map((c) => c.id);
           const lost = diff.checksChanged.filter((c) => c.change === 'newly-failing').map((c) => c.id);
+          // Collapse whitespace and defuse markup and @mentions: remediation text may one day carry repository text.
+          const oneLine = (text) => String(text).replace(/\s+/g, ' ').trim().replace(/</g, '&lt;').replace(/@/g, '@\u200b');
+          const lostDetail = diff.checksChanged
+            .filter((c) => c.change === 'newly-failing')
+            .map((c) => {
+              const check = (current.checks || []).find((x) => x.id === c.id);
+              return `- **${c.id}** ${oneLine(c.title)} (${c.points} pts)` + (check ? `: ${oneLine(check.remediation)}` : '');
+            });
 
           const body = [
             marker,
@@ -320,6 +342,10 @@ runs:
             '',
             gained.length ? `**Newly passing:** ${gained.join(', ')}` : '',
             lost.length ? `**Newly failing:** ${lost.join(', ')}` : '',
+            lostDetail.length ? `<details><summary>How to fix the newly failing checks</summary>\n\n${lostDetail.join('\n')}\n\n</details>` : '',
+            process.env.HS_SCAN_OUTCOME === 'failure'
+              ? '\n> ❌ The harness-score step failed; see the job log.'
+              : '',
             process.env.HS_ENFORCED === 'false'
               ? '\n**Report-only:** the scan configuration sets `reportOnly`, so the minimum level is not enforced.'
               : '',
@@ -344,3 +370,10 @@ runs:
           } else {
             await github.rest.issues.createComment({ owner, repo, issue_number, body });
           }
+
+    - id: comment-failed
+      if: ${{ !cancelled() && steps.comment.outcome == 'failure' }}
+      shell: bash
+      run: |
+        echo "::warning::harness-score: the pull-request comment could not be posted (a pull request from a fork has a read-only token; otherwise grant pull-requests: write)"
+        echo "> harness-score: the pull-request comment could not be posted. Pull requests from forks have a read-only token; otherwise grant \`pull-requests: write\`." >> "$GITHUB_STEP_SUMMARY"
