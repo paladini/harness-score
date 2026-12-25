@@ -66,7 +66,7 @@ async function runComment(opts: {
     },
   };
   fs.writeFileSync(file, JSON.stringify(payload));
-  const script = commentScript().replace('/tmp/harness-score-diff.json', file);
+  const script = commentScript().replace("'/tmp/harness-score-diff.json'", JSON.stringify(file)); // JSON quoting keeps Windows backslashes intact;
   const calls: Array<{ kind: string; body: string }> = [];
   const github = {
     paginate: async () => (opts.existing ? [{ id: 9, body: '<!-- harness-score-report --> old' }] : []),
