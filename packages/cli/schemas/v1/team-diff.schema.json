@@ -1,0 +1,189 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://paladini.github.io/harness-score/schemas/v1/team-diff.schema.json",
+  "title": "harness-score team report with diff",
+  "description": "Output of team mode with `--diff <baseline>`, or with `--history` when an earlier snapshot was found.",
+  "type": "object",
+  "properties": {
+    "schemaVersion": {
+      "const": 1,
+      "description": "Version of the JSON contract. Changes only on a breaking change."
+    },
+    "kind": {
+      "const": "team-diff"
+    },
+    "current": {
+      "$ref": "team-report.schema.json"
+    },
+    "baseline": {
+      "type": "object",
+      "description": "The baseline exactly as read. It may follow an older shape than current."
+    },
+    "diff": {
+      "$ref": "#/$defs/teamDiff"
+    }
+  },
+  "required": ["schemaVersion", "kind", "current", "baseline", "diff"],
+  "$defs": {
+    "teamDiff": {
+      "type": "object",
+      "properties": {
+        "baselineTool": {
+          "type": "string"
+        },
+        "currentTool": {
+          "type": "string"
+        },
+        "maturityModelChanged": {
+          "type": "boolean"
+        },
+        "repos": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "change": {
+                "type": "string",
+                "enum": ["improved", "regressed", "unchanged", "new", "removed", "incomplete"]
+              },
+              "before": {
+                "type": ["object", "null"],
+                "properties": {
+                  "level": {
+                    "type": "integer"
+                  },
+                  "percent": {
+                    "type": "integer"
+                  }
+                },
+                "required": ["level", "percent"]
+              },
+              "after": {
+                "type": ["object", "null"],
+                "properties": {
+                  "level": {
+                    "type": "integer"
+                  },
+                  "percent": {
+                    "type": "integer"
+                  }
+                },
+                "required": ["level", "percent"]
+              },
+              "deltaPercent": {
+                "type": "integer"
+              },
+              "deltaLevel": {
+                "type": "integer"
+              },
+              "fixed": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "broke": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": ["name", "change", "before", "after", "deltaPercent", "deltaLevel", "fixed", "broke"]
+          }
+        },
+        "summary": {
+          "type": "object",
+          "properties": {
+            "improved": {
+              "type": "integer"
+            },
+            "regressed": {
+              "type": "integer"
+            },
+            "unchanged": {
+              "type": "integer"
+            },
+            "added": {
+              "type": "integer"
+            },
+            "removed": {
+              "type": "integer"
+            },
+            "incomplete": {
+              "type": "integer"
+            },
+            "levelsBefore": {
+              "type": "array",
+              "items": {
+                "type": "integer"
+              },
+              "minItems": 5,
+              "maxItems": 5,
+              "description": "Count of repositories at L0 to L4."
+            },
+            "levelsAfter": {
+              "type": "array",
+              "items": {
+                "type": "integer"
+              },
+              "minItems": 5,
+              "maxItems": 5,
+              "description": "Count of repositories at L0 to L4."
+            },
+            "averageBefore": {
+              "type": ["integer", "null"]
+            },
+            "averageAfter": {
+              "type": ["integer", "null"]
+            },
+            "averageDelta": {
+              "type": ["integer", "null"]
+            }
+          },
+          "required": [
+            "improved",
+            "regressed",
+            "unchanged",
+            "added",
+            "removed",
+            "incomplete",
+            "levelsBefore",
+            "levelsAfter",
+            "averageBefore",
+            "averageAfter",
+            "averageDelta"
+          ]
+        },
+        "checkReach": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              },
+              "before": {
+                "type": "integer"
+              },
+              "after": {
+                "type": "integer"
+              },
+              "delta": {
+                "type": "integer"
+              }
+            },
+            "required": ["id", "title", "before", "after", "delta"]
+          }
+        }
+      },
+      "required": ["baselineTool", "currentTool", "maturityModelChanged", "repos", "summary", "checkReach"]
+    }
+  }
+}

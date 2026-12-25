@@ -27,11 +27,24 @@ const LEFTHOOK_CONFIGS = ['yml', 'yaml', 'toml', 'json', 'jsonc'].flatMap((ext) 
   `.lefthook.${ext}`,
   `.config/lefthook.${ext}`,
 ]);
+/** GitLab's docs show local includes under `/.gitlab-ci/` (https://docs.gitlab.com/ci/yaml/includes/). */
+const GITLAB_RES = [/(^|\/)\.gitlab-ci\.yml$/, /(^|\/)\.gitlab-ci\/.+\.(yml|yaml)$/];
+const AZURE_RES = [/(^|\/)azure-pipelines\.yml$/];
+const CIRCLECI_RE = /(^|\/)\.circleci\/config\.yml$/;
+const JENKINS_RE = /(^|\/)Jenkinsfile$/;
+const SEMAPHORE_RE = /(^|\/)\.semaphore\/[^/]+\.(yml|yaml)$/;
+const APPVEYOR_RE = /(^|\/)\.?appveyor\.(yml|yaml)$/;
+const CIRRUS_RE = /(^|\/)\.cirrus\.yml$/;
+const CODEFRESH_RE = /(^|\/)codefresh\.(yml|yaml)$/;
 const OTHER_CI_RES = [
-  /(^|\/)\.gitlab-ci\.yml$/,
-  /(^|\/)azure-pipelines\.yml$/,
-  /(^|\/)\.circleci\/config\.yml$/,
-  /(^|\/)Jenkinsfile$/,
+  ...GITLAB_RES,
+  ...AZURE_RES,
+  CIRCLECI_RE,
+  JENKINS_RE,
+  SEMAPHORE_RE,
+  APPVEYOR_RE,
+  CIRRUS_RE,
+  CODEFRESH_RE,
   /(^|\/)bitbucket-pipelines\.yml$/,
   /(^|\/)cloudbuild\/.+\.(yml|yaml)$/,
   CLOUDBUILD_ROOT_RE,
@@ -90,6 +103,11 @@ const CI_COMMAND_KEYS = {
   // after_* phases too: their exit code does not change the build result.
   travis: ['before_script', 'script'],
   woodpeckerDrone: ['commands'],
+  semaphore: ['commands'],
+  // AppVeyor runs only the phases below; `install` and `deploy_script` name tools without gating.
+  appveyor: ['before_test', 'test_script', 'build_script', 'before_build'],
+  cirrus: ['script', 'test_script', 'lint_script', 'build_script'],
+  codefresh: ['commands'],
 } as const;
 
 function extractYamlCommands(content: string, keys: readonly string[], emptyValueIsBlock = true): string {
@@ -153,7 +171,7 @@ function ciCommandContent(ctx: ScanContext): string {
   return ciFiles(ctx)
     .map((file) => {
       const content = ctx.read(file) ?? '';
-      if (/(^|\/)Jenkinsfile$/.test(file)) return extractJenkinsCommands(content);
+      if (JENKINS_RE.test(file)) return extractJenkinsCommands(content);
 
       const keys = BUILDKITE_RES.some((re) => re.test(file))
         ? CI_COMMAND_KEYS.buildkite
@@ -163,15 +181,23 @@ function ciCommandContent(ctx: ScanContext): string {
             ? CI_COMMAND_KEYS.travis
             : WOODPECKER_DRONE_RES.some((re) => re.test(file))
               ? CI_COMMAND_KEYS.woodpeckerDrone
-              : file.endsWith('.gitlab-ci.yml')
-                ? CI_COMMAND_KEYS.gitlab
-                : file.endsWith('azure-pipelines.yml')
-                  ? CI_COMMAND_KEYS.azure
-                  : file.endsWith('.circleci/config.yml')
-                    ? null
-                    : file.endsWith('bitbucket-pipelines.yml')
-                      ? CI_COMMAND_KEYS.bitbucket
-                      : CI_COMMAND_KEYS.workflow;
+              : SEMAPHORE_RE.test(file)
+                ? CI_COMMAND_KEYS.semaphore
+                : APPVEYOR_RE.test(file)
+                  ? CI_COMMAND_KEYS.appveyor
+                  : CIRRUS_RE.test(file)
+                    ? CI_COMMAND_KEYS.cirrus
+                    : CODEFRESH_RE.test(file)
+                      ? CI_COMMAND_KEYS.codefresh
+                      : GITLAB_RES.some((re) => re.test(file))
+                        ? CI_COMMAND_KEYS.gitlab
+                        : AZURE_RES.some((re) => re.test(file))
+                          ? CI_COMMAND_KEYS.azure
+                          : CIRCLECI_RE.test(file)
+                            ? null
+                            : file.endsWith('bitbucket-pipelines.yml')
+                              ? CI_COMMAND_KEYS.bitbucket
+                              : CI_COMMAND_KEYS.workflow;
 
       return keys === null ? extractCircleCiCommands(content) : extractYamlCommands(content, keys);
     })
