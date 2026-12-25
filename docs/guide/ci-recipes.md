@@ -12,7 +12,7 @@ harness-score runs the same everywhere: `npx -y harness-score@1.18.0` needs only
 | [Bitbucket Pipelines](#bitbucket-pipelines) | exit code | markdown + JUnit artifacts |
 | [pre-commit](#pre-commit) | hook exit code | terminal |
 
-Output flags: `--sarif <file|->`, `--junit <file|->`, `--codequality <file|->`, `--md <file|->`, `--json`. They never change the score or the exit code (`0` pass, `1` below `--min-level`, `2` usage error or incomplete scan), they work together in one run, and they are single-repository: team mode (`--repos`) refuses `--sarif`, `--junit` and `--codequality`. A failed check becomes a finding anchored on `AGENTS.md` line 1, because harness findings describe the repository, not a source line.
+Output flags: `--sarif <file|->`, `--junit <file|->`, `--codequality <file|->`, `--md <file|->`, `--json`. They never change the score or the exit code (`0` pass, `1` below `--min-level`, `2` usage error or incomplete scan), they work together in one run, and they are single-repository: team mode (`--repos`) refuses `--sarif`, `--junit` and `--codequality`. A failed check becomes a finding anchored on the first existing of `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `.github/copilot-instructions.md`, `README.md` or `package.json` (line 1), because harness findings describe the repository, not a source line.
 
 Your own pipeline file also earns credit: a repository on any of these systems scores the same CI points as one on GitHub Actions (see CI-01 to CI-03 in [Measure & Improve](./measure-and-improve#ci-01)).
 
@@ -76,7 +76,7 @@ steps:
 
 ```groovy
 pipeline {
-  agent { docker { image 'node:22' } }
+  agent { docker { image 'node:22'; args '-e HOME=/tmp' } }
   stages {
     stage('harness-score') {
       steps { sh 'npx -y harness-score@1.18.0 --min-level 2 --junit junit.xml' }

@@ -12,7 +12,7 @@ O harness-score roda igual em qualquer lugar: `npx -y harness-score@1.18.0` exig
 | [Bitbucket Pipelines](#bitbucket-pipelines) | exit code | markdown + JUnit artifacts |
 | [pre-commit](#pre-commit) | hook exit code | terminal |
 
-Flags de saída: `--sarif <arquivo|->`, `--junit <arquivo|->`, `--codequality <arquivo|->`, `--md <arquivo|->`, `--json`. Elas nunca mudam a nota nem o exit code (`0` passa, `1` abaixo de `--min-level`, `2` erro de uso ou scan incompleto), funcionam juntas na mesma execução e valem para um repositório: o modo time (`--repos`) recusa `--sarif`, `--junit` e `--codequality`. Um check reprovado vira um achado ancorado na linha 1 do `AGENTS.md`, porque achados de harness descrevem o repositório, não uma linha de código.
+Flags de saída: `--sarif <arquivo|->`, `--junit <arquivo|->`, `--codequality <arquivo|->`, `--md <arquivo|->`, `--json`. Elas nunca mudam a nota nem o exit code (`0` passa, `1` abaixo de `--min-level`, `2` erro de uso ou scan incompleto), funcionam juntas na mesma execução e valem para um repositório: o modo time (`--repos`) recusa `--sarif`, `--junit` e `--codequality`. Um check reprovado vira um achado ancorado na linha 1 do `AGENTS.md` (ou, se não existir, o primeiro arquivo existente entre `CLAUDE.md`, `GEMINI.md`, `README.md` e `package.json`), porque achados de harness descrevem o repositório, não uma linha de código.
 
 O próprio arquivo de pipeline também vale pontos: um repositório em qualquer um desses sistemas recebe os mesmos pontos de CI que um no GitHub Actions (veja CI-01 a CI-03 em [Medir e melhorar](./measure-and-improve#ci-01)).
 
@@ -76,7 +76,7 @@ steps:
 
 ```groovy
 pipeline {
-  agent { docker { image 'node:22' } }
+  agent { docker { image 'node:22'; args '-e HOME=/tmp' } }
   stages {
     stage('harness-score') {
       steps { sh 'npx -y harness-score@1.18.0 --min-level 2 --junit junit.xml' }

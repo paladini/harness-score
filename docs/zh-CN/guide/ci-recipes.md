@@ -12,7 +12,7 @@ harness-score 在任何地方运行方式都相同：`npx -y harness-score@1.18.
 | [Bitbucket Pipelines](#bitbucket-pipelines) | exit code | markdown + JUnit artifacts |
 | [pre-commit](#pre-commit) | hook exit code | terminal |
 
-输出选项：`--sarif <文件|->`、`--junit <文件|->`、`--codequality <文件|->`、`--md <文件|->`、`--json`。它们不会改变分数或退出码（`0` 通过，`1` 低于 `--min-level`，`2` 用法错误或扫描不完整），可在一次运行中同时使用，且只针对单个仓库：团队模式（`--repos`）会拒绝 `--sarif`、`--junit` 和 `--codequality`。失败的检查会变成锚定在 `AGENTS.md` 第 1 行的发现，因为 harness 的发现描述的是仓库，而不是某一行源码。
+输出选项：`--sarif <文件|->`、`--junit <文件|->`、`--codequality <文件|->`、`--md <文件|->`、`--json`。它们不会改变分数或退出码（`0` 通过，`1` 低于 `--min-level`，`2` 用法错误或扫描不完整），可在一次运行中同时使用，且只针对单个仓库：团队模式（`--repos`）会拒绝 `--sarif`、`--junit` 和 `--codequality`。失败的检查会变成锚定在 `AGENTS.md`（若不存在，则取 `CLAUDE.md`、`GEMINI.md`、`README.md`、`package.json` 中第一个存在的文件） 第 1 行的发现，因为 harness 的发现描述的是仓库，而不是某一行源码。
 
 你自己的流水线文件同样得分：使用上述任一系统的仓库，与使用 GitHub Actions 的仓库获得相同的 CI 分数（见[衡量与改进](./measure-and-improve#ci-01)中的 CI-01 至 CI-03）。
 
@@ -76,7 +76,7 @@ steps:
 
 ```groovy
 pipeline {
-  agent { docker { image 'node:22' } }
+  agent { docker { image 'node:22'; args '-e HOME=/tmp' } }
   stages {
     stage('harness-score') {
       steps { sh 'npx -y harness-score@1.18.0 --min-level 2 --junit junit.xml' }

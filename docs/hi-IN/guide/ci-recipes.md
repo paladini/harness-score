@@ -12,7 +12,7 @@ harness-score हर जगह एक जैसा चलता है: `npx -y 
 | [Bitbucket Pipelines](#bitbucket-pipelines) | exit code | markdown + JUnit artifacts |
 | [pre-commit](#pre-commit) | hook exit code | terminal |
 
-आउटपुट फ़्लैग: `--sarif <फ़ाइल|->`, `--junit <फ़ाइल|->`, `--codequality <फ़ाइल|->`, `--md <फ़ाइल|->`, `--json`। ये स्कोर या exit code कभी नहीं बदलते (`0` पास, `1` `--min-level` से नीचे, `2` गलत उपयोग या अधूरा स्कैन), एक ही रन में साथ चलते हैं, और एक रिपॉज़िटरी के लिए हैं: टीम मोड (`--repos`) `--sarif`, `--junit` और `--codequality` को अस्वीकार करता है। फ़ेल हुआ check `AGENTS.md` की पंक्ति 1 पर टिका finding बनता है, क्योंकि harness findings रिपॉज़िटरी का वर्णन करती हैं, कोड की किसी पंक्ति का नहीं।
+आउटपुट फ़्लैग: `--sarif <फ़ाइल|->`, `--junit <फ़ाइल|->`, `--codequality <फ़ाइल|->`, `--md <फ़ाइल|->`, `--json`। ये स्कोर या exit code कभी नहीं बदलते (`0` पास, `1` `--min-level` से नीचे, `2` गलत उपयोग या अधूरा स्कैन), एक ही रन में साथ चलते हैं, और एक रिपॉज़िटरी के लिए हैं: टीम मोड (`--repos`) `--sarif`, `--junit` और `--codequality` को अस्वीकार करता है। फ़ेल हुआ check `AGENTS.md` (या, यदि वह न हो, `CLAUDE.md`, `GEMINI.md`, `README.md`, `package.json` में से पहली मौजूद फ़ाइल) की पंक्ति 1 पर टिका finding बनता है, क्योंकि harness findings रिपॉज़िटरी का वर्णन करती हैं, कोड की किसी पंक्ति का नहीं।
 
 आपकी अपनी pipeline फ़ाइल भी अंक दिलाती है: इनमें से किसी भी सिस्टम पर चलने वाली रिपॉज़िटरी को GitHub Actions जितने ही CI अंक मिलते हैं (देखें [मापें और सुधारें](./measure-and-improve#ci-01) में CI-01 से CI-03)।
 
@@ -76,7 +76,7 @@ steps:
 
 ```groovy
 pipeline {
-  agent { docker { image 'node:22' } }
+  agent { docker { image 'node:22'; args '-e HOME=/tmp' } }
   stages {
     stage('harness-score') {
       steps { sh 'npx -y harness-score@1.18.0 --min-level 2 --junit junit.xml' }
