@@ -1,5 +1,5 @@
 import type { ScanContext } from '../types.js';
-import { safeJsonParse } from '../util.js';
+import { gatingCommandSegments, safeJsonParse } from '../util.js';
 
 const COMPOSER_JSON_RE = /(^|\/)composer\.json$/;
 
@@ -84,13 +84,19 @@ export function expandCiWithComposerScripts(ciRaw: string, ctx: ScanContext): st
 
   const names = new Set<string>();
   const runScriptRe = /composer(?:\s+run-script|\s+run)\s+([a-zA-Z0-9_-]+)/gi;
-  for (const match of ciRaw.matchAll(runScriptRe)) {
-    names.add(match[1]!);
-  }
   const directRe = /\bcomposer\s+([a-zA-Z][a-zA-Z0-9_-]*)\b/gi;
-  for (const match of ciRaw.matchAll(directRe)) {
-    const cmd = match[1]!.toLowerCase();
-    if (!COMPOSER_BUILTIN_COMMANDS.has(cmd)) names.add(match[1]!);
+  // A script invoked as `composer teste || true` cannot fail CI, so its body
+  // must not be expanded into evidence that CI gates on it.
+  for (const line of ciRaw.split(/\r?\n/)) {
+    for (const segment of gatingCommandSegments(line)) {
+      for (const match of segment.matchAll(runScriptRe)) {
+        names.add(match[1]!);
+      }
+      for (const match of segment.matchAll(directRe)) {
+        const cmd = match[1]!.toLowerCase();
+        if (!COMPOSER_BUILTIN_COMMANDS.has(cmd)) names.add(match[1]!);
+      }
+    }
   }
 
   let expanded = ciRaw;
