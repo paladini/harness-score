@@ -188,7 +188,7 @@ test('publishes only after a release event and moves the stable tag after regist
 
   assert.match(workflow, /types: \[published\]/);
   // The only manual entry point is a backfill of an already published release.
-  assert.match(workflow, /workflow_dispatch:\n {4}inputs:\n {6}tag:/);
+  assert.match(workflow, /workflow_dispatch:\r?\n {4}inputs:\r?\n {6}tag:/);
   assert.match(workflow, /needs: \[validate, npm, github-packages, jsr\]/);
   assert.match(workflow, /Verify Marketplace publication/);
   assert.match(workflow, /git push origin "refs\/tags\/\$MAJOR_TAG" --force/);
