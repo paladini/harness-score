@@ -414,3 +414,34 @@ describe('what the person confirms is what runs', () => {
     expect(fs.readFileSync(path.join(root, 'a b.txt'), 'utf8')).toBe('x y');
   });
 });
+
+describe('--verify-strict', () => {
+  const failing = () =>
+    makeRepo({ 'package.json': JSON.stringify({ scripts: { test: 'node -e "process.exit(3)"' } }) });
+
+  test('exits 1 when verification finds an error, and says why', () => {
+    const res = cli([failing(), '--verify', '--yes', '--verify-strict', '--quiet']);
+    expect(res.status).toBe(1);
+    expect(res.stderr).toContain('verify: verify-command-failed');
+  });
+
+  test('does not change the exit code without it', () => {
+    expect(cli([failing(), '--verify', '--yes', '--quiet']).status).toBe(0);
+  });
+
+  test('passes when everything works, and ignores warnings such as a missing tool', () => {
+    const ok = makeRepo({ 'package.json': JSON.stringify({ scripts: { test: 'node -e "0"' } }) });
+    expect(cli([ok, '--verify', '--yes', '--verify-strict', '--quiet']).status).toBe(0);
+    const missing = makeRepo({
+      'package.json': JSON.stringify({ scripts: { test: 'harness-score-no-such-tool' } }),
+    });
+    expect(cli([missing, '--verify', '--yes', '--verify-strict', '--quiet']).status).toBe(0);
+  });
+
+  test('needs --verify and cannot join team mode', () => {
+    const res = cli([failing(), '--verify-strict']);
+    expect(res.status).toBe(2);
+    expect(res.stderr).toContain('needs --verify');
+    expect(cli([failing(), failing(), '--verify-strict']).status).toBe(2);
+  });
+});

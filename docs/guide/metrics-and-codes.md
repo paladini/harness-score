@@ -215,6 +215,7 @@ root reports `outside-root-symlink` and is not traversed or read.
 | `--verify` | Opt-in: actually RUN the detected test, lint and type commands and send sample events to the repository's hooks, then report whether they work. It executes code from the repository, so use it only on repositories you trust. Lists every command first and needs a confirmation (`--yes` outside an interactive terminal). Single repository only; never part of team mode, `/try/` or a normal scan. Informational: never changes the score, the level or the exit code. Available from 1.20.0. |
 | `--yes` | Confirm `--verify` without asking. Available from 1.20.0. |
 | `--verify-timeout <s>` | Seconds each `--verify` process may run before it is stopped (default 120). Available from 1.20.0. |
+| `--verify-strict` | With `--verify`: exit 1 when verification finds a failing or timed-out command or hook, or a gate hook that blocks everything or lets a risky call through (findings with severity `error`). Missing tools only warn. Without it, verification never changes the exit code. Available from 1.21.0. |
 | `--packages` | Also score each workspace package declared by the repository (npm/yarn/pnpm workspaces, Lerna, Rush, Nx, Cargo, Go, Gradle, Maven, Bazel, uv, .NET solutions, Dart, Elixir umbrellas). Additional to the repository score, which never changes. See [Per-package scores](#per-package-scores) |
 
 ### Verifying hooks and tests (`--verify`) {#verify}
@@ -223,7 +224,7 @@ A normal scan only checks that test commands and hooks are *configured*. `--veri
 
 It **executes code from the repository**: use it only on repositories you trust. It is never part of a normal scan, team mode or `/try/`, it lists everything first and asks for confirmation, and each process is stopped (with its children) after `--verify-timeout` seconds. Environment variables that hold tokens or credentials are withheld, but there is no sandbox: files in your home directory stay readable by that code.
 
-Results depend on the machine. They appear in the `verify` section as findings with stable ids (`verify-command-failed`, `verify-gate-misses-risky-call`…), a `severity` and a paste-ready `fix`, and never change the score, the level or the exit code.
+Results depend on the machine. They appear in the `verify` section as findings with stable ids (`verify-command-failed`, `verify-gate-misses-risky-call`…), a `severity` and a paste-ready `fix`, and never change the score, the level or the exit code. Add `--verify-strict` to make a verification error fail the command (exit 1), for example in CI. Missing tools only warn.
 
 ## GitHub Action inputs
 

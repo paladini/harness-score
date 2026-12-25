@@ -151,6 +151,7 @@ them and tells you whether they work:
 ```bash
 harness-score --verify          # lists what will run, then asks y/N
 harness-score --verify --yes    # no prompt (required in CI and other non-interactive shells)
+harness-score --verify --yes --verify-strict   # also exit 1 when verification finds an error
 ```
 
 **This executes code from the repository.** Use it only on repositories you
@@ -168,7 +169,10 @@ created or changed.
 
 Results depend on the machine (installed tools, network, time), so they are
 reported in their own section and the JSON `verify` field. The score, the level
-and the exit code are unchanged. Hook formats other than the three above are
+and the exit code are unchanged, unless you add `--verify-strict` (available from 1.21.0), which exits 1
+when verification finds an error (a failing or timed-out command or hook, or a gate
+hook that blocks everything or lets a risky call through). A missing tool only
+warns. Hook formats other than the three above are
 listed as not verified.
 
 ### Reference check (`--references`)

@@ -217,6 +217,7 @@ são seguidos e deduplicados, enquanto um alvo fora da raiz reporta
 | `--verify` | Opt-in: EXECUTA de verdade os comandos de teste, lint e tipos detectados e envia eventos de exemplo aos hooks do repositório, e informa se funcionam. Roda código do repositório, então use só em repositórios em que você confia. Lista todos os comandos antes e pede confirmação (`--yes` fora de um terminal interativo). Só um repositório; nunca faz parte do modo equipe, do `/try/` nem de uma varredura normal. Informativo: nunca altera a pontuação, o nível nem o código de saída. Disponível a partir da 1.20.0. |
 | `--yes` | Confirma o `--verify` sem perguntar. Disponível a partir da 1.20.0. |
 | `--verify-timeout <s>` | Segundos que cada processo do `--verify` pode rodar antes de ser interrompido (padrão 120). Disponível a partir da 1.20.0. |
+| `--verify-strict` | Com `--verify`: sai com código 1 quando a verificação encontra um comando ou hook que falha ou estoura o tempo, ou um hook de bloqueio que bloqueia tudo ou deixa passar uma chamada de risco (achados com severidade `error`). Ferramentas ausentes só geram aviso. Sem ele, a verificação nunca altera o código de saída. Disponível a partir da 1.21.0. |
 | `--packages` | Também pontua cada pacote de workspace declarado pelo repositório (workspaces npm/yarn/pnpm, Lerna, Rush, Nx, Cargo, Go, Gradle, Maven, Bazel, uv, soluções .NET, Dart, umbrellas Elixir). Adicional à pontuação do repositório, que nunca muda. Veja [Pontuação por pacote](#pontuacao-por-pacote) |
 
 ### Verificar hooks e testes (`--verify`) {#verify}
@@ -225,7 +226,7 @@ Uma varredura normal só confere que comandos de teste e hooks estão *configura
 
 Ele **executa código do repositório**: use só em repositórios em que você confia. Nunca faz parte de uma varredura normal, do modo equipe nem do `/try/`, lista tudo antes e pede confirmação, e cada processo é interrompido (com seus filhos) após `--verify-timeout` segundos. Variáveis de ambiente com tokens ou credenciais não são repassadas, mas não há sandbox: arquivos do seu diretório pessoal continuam legíveis por esse código.
 
-Os resultados dependem da máquina. Aparecem na seção `verify` como achados com ids estáveis (`verify-command-failed`, `verify-gate-misses-risky-call`…), uma `severity` e um `fix` pronto para colar, e nunca alteram a pontuação, o nível nem o código de saída.
+Os resultados dependem da máquina. Aparecem na seção `verify` como achados com ids estáveis (`verify-command-failed`, `verify-gate-misses-risky-call`…), uma `severity` e um `fix` pronto para colar, e nunca alteram a pontuação, o nível nem o código de saída. Adicione `--verify-strict` para que um erro de verificação faça o comando falhar (código 1), por exemplo na CI. Ferramentas ausentes só geram aviso.
 
 ## Inputs da GitHub Action
 

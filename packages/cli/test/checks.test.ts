@@ -708,6 +708,36 @@ describe('hook checks', () => {
       expect(result.evidence).toMatch(/^Declarative guardrail in \.claude\/settings\.json/);
     });
 
+    test('recognizes guardrails when the tool-native directory is the scan root (#46)', async () => {
+      const runAt = async (files: Record<string, string>, root: string) =>
+        (await check('HKS-03')).run(fakeContext(files, root));
+
+      const claude = await runAt(
+        { 'settings.json': '{"permissions":{"deny":["Bash(rm *)"]}}' },
+        '/repo/.claude',
+      );
+      expect(claude.passed).toBe(true);
+      expect(claude.evidence).toContain('settings.json: 1 permissions.deny rule(s)');
+
+      const codex = await runAt(
+        { 'rules/default.rules': 'prefix_rule(pattern = ["git"], decision = "forbidden")\n' },
+        '/repo/.codex',
+      );
+      expect(codex.passed).toBe(true);
+      expect(codex.evidence).toContain('rules/default.rules');
+
+      const kiro = await runAt({ 'settings/sandbox.json': '{"enabled":true}' }, '/repo/.kiro');
+      expect(kiro.passed).toBe(true);
+      expect(kiro.evidence).toContain('settings/sandbox.json');
+    });
+
+    test('does not treat a generic settings.json as a guardrail under an arbitrary root', async () => {
+      const result = (await check('HKS-03')).run(
+        fakeContext({ 'settings.json': '{"permissions":{"deny":["Bash(rm *)"]}}' }, '/repo/arbitrary'),
+      );
+      expect(result.passed).toBe(false);
+    });
+
     test('malformed files never pass', async () => {
       expect((await run({ '.claude/settings.json': '{"permissions":{"deny":["x"]' })).passed).toBe(false);
       expect((await run({ 'opencode.json': 'not json' })).passed).toBe(false);
@@ -1547,6 +1577,20 @@ describe('hygiene checks', () => {
     const ctx = fakeContext({
       '.cursor/mcp.json': JSON.stringify({
         mcpServers: { svc: { env: { API_TOKEN: 'literal-value-not-interpolated' } } },
+      }),
+    });
+    expect((await check('HYG-08')).run(ctx).passed).toBe(false);
+  });
+
+  test.each([
+    ['Authorization', 'Bearer literal-token-value'],
+    ['Cookie', 'session=literal-session-value'],
+  ])('HYG-08 fails on a literal %s header value', async (header, value) => {
+    const ctx = fakeContext({
+      '.mcp.json': JSON.stringify({
+        mcpServers: {
+          svc: { type: 'http', url: 'https://api.example.com/mcp', headers: { [header]: value } },
+        },
       }),
     });
     expect((await check('HYG-08')).run(ctx).passed).toBe(false);

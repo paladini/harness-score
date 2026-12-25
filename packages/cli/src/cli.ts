@@ -121,6 +121,9 @@ Options:
                        from the repository, so use it only on repositories you trust. Lists everything
                        first and asks for confirmation. Single repository only. Results depend on the
                        machine and never change the score, level or exit code
+  --verify-strict      With --verify: exit 1 when verification finds a failing or timed-out command or hook,
+                       or a gate hook that blocks everything or lets a risky call through. Without it
+                       verification never changes the exit code
   --yes                Confirm --verify without asking (required when not in an interactive terminal)
   --verify-timeout <s> Seconds each --verify process may run before it is stopped (default 120)
   --packages           Also score each workspace package (npm/pnpm/yarn, Nx, Turborepo, Cargo, Go, Gradle,
@@ -168,6 +171,7 @@ interface Args {
   teams: string | null;
   html: string | null;
   verify: boolean;
+  verifyStrict: boolean;
   yes: boolean;
   verifyTimeout: number | null;
 }
@@ -214,6 +218,7 @@ function parseArgs(argv: string[]): Args {
     teams: null,
     html: null,
     verify: false,
+    verifyStrict: false,
     yes: false,
     verifyTimeout: null,
   };
@@ -247,6 +252,9 @@ function parseArgs(argv: string[]): Args {
         break;
       case '--verify':
         args.verify = true;
+        break;
+      case '--verify-strict':
+        args.verifyStrict = true;
         break;
       case '--yes':
         args.yes = true;
@@ -434,7 +442,9 @@ function todayUtc(): string {
 
 /** Run team mode and return its exit code; the caller sets process.exitCode so piped output is flushed. */
 function runTeam(args: Args): number {
-  if (args.verify) fail('--verify runs one repository you trust; it cannot be combined with team mode');
+  if (args.verify || args.verifyStrict) {
+    fail('--verify runs one repository you trust; it cannot be combined with team mode');
+  }
   if (args.badge !== null) fail('--badge describes one repository; it cannot be combined with team mode');
   if (args.card !== null) fail('--card describes one repository; it cannot be combined with team mode');
   const paths: string[] = [...args.roots];
@@ -664,6 +674,7 @@ function runSingle(args: Args): void {
     packages: args.packages,
   });
 
+  if (args.verifyStrict && !args.verify) fail('--verify-strict needs --verify');
   if (args.verify) {
     const verified = verifyFlow({ root: rootAbs, yes: args.yes, timeoutSeconds: args.verifyTimeout });
     if (!verified.ok) fail(verified.message);
@@ -781,6 +792,12 @@ function runSingle(args: Args): void {
       `harness-score: ${scope} scan is incomplete; no authoritative ${scope} verdict is available` +
         `${reasons ? `: ${reasons}` : '.'}\n`,
     );
+  }
+
+  const verifyErrors = report.verify?.findings.filter((f) => f.severity === 'error') ?? [];
+  if (args.verifyStrict && verifyErrors.length > 0) {
+    for (const f of verifyErrors) process.stderr.write(`harness-score: verify: ${f.id}: ${f.message}\n`);
+    process.exitCode = 1;
   }
 
   const exitCode = gateExitCode(report, args.minLevel);

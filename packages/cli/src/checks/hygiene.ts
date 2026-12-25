@@ -6,7 +6,21 @@ import { detectEcosystems } from './sensors.js';
 
 const ENV_FILE_RE = /(^|\/)\.env(\.[^/]+)?$/;
 const ENV_TEMPLATE_RE = /\.(example|sample|template|dist)$/;
-const CREDENTIAL_WORDS = new Set(['token', 'key', 'secret', 'password', 'passwd', 'auth', 'apikey']);
+const CREDENTIAL_WORDS = new Set([
+  'token',
+  'key',
+  'secret',
+  'password',
+  'passwd',
+  'auth',
+  'apikey',
+  // Header names whose whole value is a credential: a literal
+  // `Authorization: Bearer …` or `Cookie: session=…` in MCP config is a
+  // committed credential even when it matches no known token signature.
+  'authorization',
+  'cookie',
+  'credential',
+]);
 /**
  * Secret references in each MCP client's documented syntax: `${VAR}` and
  * `${VAR:-}` (Claude Code), `${env:VAR}` (Cursor, VS Code),

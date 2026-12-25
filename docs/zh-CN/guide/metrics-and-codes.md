@@ -210,6 +210,7 @@ untracked 和 ignored 文件。仓库扫描中的 `file-count-limit` 表示 1,00
 | `--verify` | 可选：真正运行检测到的测试、lint 和类型检查命令，并向仓库的 hook 发送示例事件，报告它们是否有效。它会执行仓库中的代码，请只在你信任的仓库上使用。运行前会列出所有命令并要求确认（在非交互终端中使用 `--yes`）。仅限单个仓库；绝不属于团队模式、`/try/` 或常规扫描。仅供参考：不会改变分数、等级或退出码 自 1.20.0 起可用。 |
 | `--yes` | 不再询问，直接确认 `--verify` 自 1.20.0 起可用。 |
 | `--verify-timeout <s>` | `--verify` 的每个进程在被停止前最多运行的秒数（默认 120） 自 1.20.0 起可用。 |
+| `--verify-strict` | 与 `--verify` 一起使用：当验证发现失败或超时的命令或 hook，或拦截一切或放过高风险调用的拦截型 hook（严重级别为 `error` 的发现）时，以退出码 1 退出。缺少工具只会警告。不使用它时，验证绝不改变退出码。自 1.21.0 起可用。 |
 | `--packages` | 同时为仓库声明的每个工作区包打分（npm/yarn/pnpm workspaces、Lerna、Rush、Nx、Cargo、Go、Gradle、Maven、Bazel、uv、.NET 解决方案、Dart、Elixir umbrella）。是对仓库分数的补充，仓库分数不会改变。见[按包评分](#按包评分) |
 
 ### 验证 hook 和测试（`--verify`） {#verify}
@@ -218,7 +219,7 @@ untracked 和 ignored 文件。仓库扫描中的 `file-count-limit` 表示 1,00
 
 它会**执行仓库中的代码**：只在你信任的仓库上使用。它绝不属于普通扫描、团队模式或 `/try/`，运行前会列出全部内容并要求确认，每个进程（连同其子进程）在 `--verify-timeout` 秒后被停止。持有令牌或凭据的环境变量不会传入，但没有沙箱：你主目录中的文件仍可被该代码读取。
 
-结果取决于机器。它们出现在 `verify` 部分，以带稳定 id（`verify-command-failed`、`verify-gate-misses-risky-call`……）、`severity` 和可直接粘贴的 `fix` 的发现呈现，绝不改变分数、等级或退出码。
+结果取决于机器。它们出现在 `verify` 部分，以带稳定 id（`verify-command-failed`、`verify-gate-misses-risky-call`……）、`severity` 和可直接粘贴的 `fix` 的发现呈现，绝不改变分数、等级或退出码。 加上 `--verify-strict` 可让验证错误使命令失败（退出码 1），例如在 CI 中。缺少工具只会警告。
 
 ## GitHub Action 输入
 
