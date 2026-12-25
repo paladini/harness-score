@@ -22,6 +22,7 @@ import { initDocument, reportDiffDocument, teamDiffDocument } from './json-docum
 import { renderBadge, renderBadgeSnippet } from './report/badge.js';
 import { renderCard } from './report/card.js';
 import { renderCodeQuality } from './report/codequality.js';
+import { renderHtml } from './report/html.js';
 import { renderJunit } from './report/junit.js';
 import { renderMarkdown } from './report/markdown.js';
 import { renderSarif } from './report/sarif.js';
@@ -84,8 +85,9 @@ Options:
                        the baseline is a previous team --json output: shows which repositories
                        improved or regressed and which fixes now reach fewer repositories
   --teams <file>       Team mode: group repositories by team from {"teams": {"Name": ["repo", ...]}}
-  --html <file>        Team mode: write one self-contained HTML report (works offline, easy to share);
-                       with --history it also draws the average score over the saved snapshots
+  --html <file|->      Write one self-contained HTML report (works offline, easy to share). "-" writes it
+                       to stdout (one repository only). In team mode it also shows teams and, with
+                       --history, the trend over saved snapshots
   --history <dir>      Team mode: save this run as <dir>/<YYYY-MM-DD>.json (plain files you own) and,
                        without --diff, compare with the latest earlier snapshot in <dir>
   --config <file>      Load scan configuration from a JSON file
@@ -474,6 +476,8 @@ function runTeam(args: Args): number {
     const saved = saveSnapshot(args.history, team, todayUtc());
     if (!args.quiet) process.stderr.write(`snapshot saved to ${saved}\n`);
   }
+  if (args.html === '-')
+    fail('--html - (stdout) is only available for a single repository; give the team report a file name');
   if (args.html !== null) {
     const trend = args.history !== null ? loadSnapshots(args.history) : [];
     fs.writeFileSync(args.html, renderTeamHtml(team, teamDiff, trend), 'utf8');
@@ -578,10 +582,11 @@ function runSingle(args: Args): void {
     args.sarif === '-',
     args.junit === '-',
     args.codequality === '-',
+    args.html === '-',
   ].filter(Boolean).length;
   if (stdoutDocuments > 1) {
     fail(
-      '--json, --md -, --sarif -, --junit - and --codequality - each write a document to stdout; choose one or write the others to a file.',
+      '--json, --md -, --sarif -, --junit -, --codequality - and --html - each write a document to stdout; choose one or write the others to a file.',
     );
   }
   const report = buildReport(rootAbs, scanConfig, {
@@ -620,7 +625,13 @@ function runSingle(args: Args): void {
   if (args.json) {
     const payload = diff ? reportDiffDocument(report, baseline, diff) : report;
     process.stdout.write(`${JSON.stringify(payload, null, 2)}\n`);
-  } else if (!args.quiet && args.sarif !== '-' && args.junit !== '-' && args.codequality !== '-') {
+  } else if (
+    !args.quiet &&
+    args.sarif !== '-' &&
+    args.junit !== '-' &&
+    args.codequality !== '-' &&
+    args.html !== '-'
+  ) {
     process.stdout.write(`${renderTerminal(report, diff)}\n`);
   }
 
@@ -661,6 +672,16 @@ function runSingle(args: Args): void {
     } else {
       fs.writeFileSync(args.sarif, sarif, 'utf8');
       if (!args.quiet) process.stderr.write(`SARIF report written to ${args.sarif}\n`);
+    }
+  }
+
+  if (args.html !== null) {
+    const html = renderHtml(report, diff);
+    if (args.html === '-') {
+      process.stdout.write(html);
+    } else {
+      fs.writeFileSync(args.html, html, 'utf8');
+      if (!args.quiet) process.stderr.write(`HTML report written to ${args.html}\n`);
     }
   }
 

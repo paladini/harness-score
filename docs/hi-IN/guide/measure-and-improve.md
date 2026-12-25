@@ -92,6 +92,7 @@ harness-score [path]              # human report (default: current directory)
 harness-score --json              # full report as JSON
 harness-score --md report.md      # markdown report (use "-" for stdout)
 harness-score --sarif harness.sarif   # SARIF 2.1.0 for Code Scanning; findings sit on AGENTS.md (or CLAUDE.md, README.md…) line 1
+harness-score --html report.html  # एक आत्मनिर्भर HTML पेज: ऑफ़लाइन खुलता है, कोई स्क्रिप्ट नहीं, साझा करना आसान. एक रिपॉज़िटरी के लिए 1.19.0 से उपलब्ध (टीम मोड: 1.17.0)
 harness-score --junit junit.xml       # JUnit XML for the CI test-report tab (available from 1.18.0)
 harness-score --codequality gl-code-quality-report.json   # GitLab Code Quality widget (available from 1.18.0)
 harness-score --badge badge.svg   # SVG pill: harness + detected level (L0–L4)
