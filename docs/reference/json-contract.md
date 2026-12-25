@@ -1,5 +1,9 @@
 # JSON contract
 
+::: warning Available from 1.18.0
+`schemaVersion`, `kind`, the JSON Schemas, the per-check `fix`, `harness-score explain` and `--list-checks` first ship in 1.18.0. Version 1.17.0 and earlier print none of them, and the compatibility promise below starts at 1.18.0.
+:::
+
 Everything harness-score prints with `--json` follows a published contract that you can build on: a version number, a JSON Schema for each document, and a written promise about what will and will not change.
 
 The contract is for tools that read the output: CI steps, dashboards, SARIF or JUnit converters, an MCP server, your own scripts. It is not a promise about scores. A new release can add a check or retune a weight, and then the same repository scores differently. The report tells you when that happened (`maturityModelChanged` in a diff).
