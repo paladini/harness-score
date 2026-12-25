@@ -8,6 +8,7 @@
     "strict": true,
     "declaration": true,
     "skipLibCheck": true,
+    "resolveJsonModule": true,
     "forceConsistentCasingInFileNames": true,
     "noUncheckedIndexedAccess": true,
     "types": ["node"]

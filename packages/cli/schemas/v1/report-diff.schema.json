@@ -1,0 +1,157 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://paladini.github.io/harness-score/schemas/v1/report-diff.schema.json",
+  "title": "harness-score report with diff",
+  "description": "Output of `harness-score <path> --json --diff <baseline>`.",
+  "type": "object",
+  "properties": {
+    "schemaVersion": {
+      "const": 1,
+      "description": "Version of the JSON contract. Changes only on a breaking change."
+    },
+    "kind": {
+      "const": "report-diff"
+    },
+    "current": {
+      "$ref": "report.schema.json"
+    },
+    "baseline": {
+      "type": "object",
+      "description": "The baseline exactly as read. It may follow an older shape than current."
+    },
+    "diff": {
+      "$ref": "#/$defs/reportDiff"
+    }
+  },
+  "required": ["schemaVersion", "kind", "current", "baseline", "diff"],
+  "$defs": {
+    "reportDiff": {
+      "type": "object",
+      "properties": {
+        "level": {
+          "type": "object",
+          "properties": {
+            "before": {
+              "type": "integer"
+            },
+            "beforeName": {
+              "type": "string"
+            },
+            "after": {
+              "type": "integer"
+            },
+            "afterName": {
+              "type": "string"
+            },
+            "delta": {
+              "type": "integer"
+            }
+          },
+          "required": ["before", "beforeName", "after", "afterName", "delta"]
+        },
+        "score": {
+          "type": "object",
+          "properties": {
+            "before": {
+              "type": "object",
+              "properties": {
+                "earned": {
+                  "type": "integer"
+                },
+                "max": {
+                  "type": "integer"
+                },
+                "percent": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 100
+                }
+              },
+              "required": ["earned", "max", "percent"]
+            },
+            "after": {
+              "type": "object",
+              "properties": {
+                "earned": {
+                  "type": "integer"
+                },
+                "max": {
+                  "type": "integer"
+                },
+                "percent": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 100
+                }
+              },
+              "required": ["earned", "max", "percent"]
+            },
+            "deltaEarned": {
+              "type": "integer"
+            },
+            "deltaPercent": {
+              "type": "integer"
+            }
+          },
+          "required": ["before", "after", "deltaEarned", "deltaPercent"]
+        },
+        "dimensions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              },
+              "before": {
+                "type": "integer"
+              },
+              "after": {
+                "type": "integer"
+              },
+              "delta": {
+                "type": "integer"
+              }
+            },
+            "required": ["id", "title", "before", "after", "delta"]
+          }
+        },
+        "checksChanged": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              },
+              "points": {
+                "type": "integer"
+              },
+              "change": {
+                "type": "string",
+                "enum": ["newly-passing", "newly-failing", "became-applicable", "became-not-applicable"]
+              }
+            },
+            "required": ["id", "title", "points", "change"]
+          }
+        },
+        "maturityModelChanged": {
+          "type": "boolean"
+        },
+        "presetChanged": {
+          "type": "boolean"
+        },
+        "scanIncludePathsChanged": {
+          "type": "boolean"
+        }
+      },
+      "required": ["level", "score", "dimensions", "checksChanged", "maturityModelChanged", "presetChanged"]
+    }
+  }
+}

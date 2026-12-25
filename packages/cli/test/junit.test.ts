@@ -32,6 +32,15 @@ describe('--junit', () => {
     );
   });
 
+  test('rejects two stdout documents and keeps stdout a single XML document', () => {
+    const dir = path.join(FIXTURES, 'level-1');
+    expect(run([dir, '--junit', '-', '--json']).status).toBe(2);
+    expect(run([dir, '--junit', '-', '--sarif', '-']).status).toBe(2);
+    const out = run([dir, '--junit', '-']);
+    expect(out.status).toBe(0);
+    expect(out.stdout.startsWith('<?xml')).toBe(true);
+  });
+
   test('requires a value and is refused in team mode', () => {
     expect(run(['--junit']).status).toBe(2);
     expect(
