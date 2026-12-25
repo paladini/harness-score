@@ -186,6 +186,97 @@ describe('--verify results', () => {
     expect(report.summary).toMatchObject({ total: 2, pass: 1, fail: 1 });
   });
 
+  test('stops a command that floods output instead of filling the disk', () => {
+    // Only the last 64 KiB are ever read back, so unbounded output files
+    // are pure risk: a spewing test or hook could fill the disk (and the
+    // read-back would load the whole file into memory) before the timeout.
+    const root = makeRepo({
+      'package.json': JSON.stringify({
+        scripts: {
+          test: "node -e \"const fs=require('fs');const chunk=Buffer.alloc(1024*1024,120);for(let i=0;i<64;i++)fs.writeSync(1,chunk);fs.writeFileSync('finished.txt','1')\"",
+        },
+      }),
+    });
+    const report = verify(root);
+    const [result] = report.results;
+    expect(result!.status).toBe('fail');
+    expect(result!.summary).toContain('output');
+    expect(fs.existsSync(path.join(root, 'finished.txt'))).toBe(false);
+  });
+
+  test('a fast writer over the output limit fails even if it exits before the watcher ticks', () => {
+    // One 20 MiB write and an immediate exit can land entirely between two
+    // watcher polls; the limit must still be enforced on exit.
+    const root = makeRepo({
+      'package.json': JSON.stringify({
+        scripts: {
+          test: 'node -e "require(\'fs\').writeSync(1, Buffer.alloc(20 * 1024 * 1024, 120))"',
+        },
+      }),
+    });
+    const [result] = verify(root).results;
+    expect(result!.status).toBe('fail');
+    expect(result!.summary).toContain('output limit');
+  });
+
+  test.skipIf(process.platform !== 'linux')(
+    'unlinking the captured stdout file does not evade the output limit',
+    () => {
+      const root = makeRepo({
+        'package.json': JSON.stringify({ scripts: { test: 'node flood.cjs' } }),
+        'flood.cjs': [
+          "const fs = require('fs');",
+          "fs.unlinkSync(fs.readlinkSync('/proc/self/fd/1'));",
+          'const chunk = Buffer.alloc(1024 * 1024, 121);',
+          'for (let i = 0; i < 48; i++) {',
+          '  fs.writeSync(1, chunk);',
+          '  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 10);',
+          '}',
+          "fs.writeFileSync('finished.txt', '1');",
+        ].join('\n'),
+      });
+      const [result] = verify(root).results;
+      expect(result!.status).toBe('fail');
+      expect(result!.summary).toContain('output limit');
+      expect(fs.existsSync(path.join(root, 'finished.txt'))).toBe(false);
+    },
+  );
+
+  test('a gate hook that floods output on a probe is not reported as letting it through', () => {
+    const root = makeRepo({
+      '.claude/settings.json': JSON.stringify({
+        hooks: {
+          PreToolUse: [
+            {
+              matcher: 'Bash',
+              hooks: [{ type: 'command', command: 'node .claude/hooks/gate.cjs' }],
+            },
+          ],
+        },
+      }),
+      '.claude/hooks/gate.cjs': [
+        '// rm -rf, git push --force',
+        "let d = '';",
+        "process.stdin.on('data', (c) => (d += c));",
+        "process.stdin.on('end', () => {",
+        "  const cmd = JSON.parse(d).tool_input?.command ?? '';",
+        '  if (/rm -rf|git push --force/.test(cmd)) {',
+        "    const fs = require('fs');",
+        '    const chunk = Buffer.alloc(1024 * 1024, 122);',
+        '    for (let i = 0; i < 64; i++) {',
+        '      fs.writeSync(1, chunk);',
+        '      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 5);',
+        '    }',
+        '  }',
+        '});',
+      ].join('\n'),
+    });
+    const [result] = verify(root).results;
+    expect(result!.status).toBe('fail');
+    expect(result!.summary).toContain('output limit');
+    expect(result!.gate!.allowsBenign).toBe(true);
+  });
+
   test('a missing tool is "unavailable", not a failing test', () => {
     const root = makeRepo({
       'package.json': JSON.stringify({ scripts: { test: 'harness-score-no-such-tool' } }),

@@ -22,6 +22,9 @@ export const DEFAULT_TIMEOUT_SECONDS = 120;
 type RawResult = VerifyResult & { durationMs: number; outputTail?: string };
 
 const OUTPUT_LIMIT = 64 * 1024;
+/** Hard cap on captured stdout+stderr per process; only the tail above is ever read back. */
+const OUTPUT_FILE_LIMIT = 16 * 1024 * 1024;
+const OUTPUT_FILE_LIMIT_LABEL = `${OUTPUT_FILE_LIMIT / 1024 / 1024} MiB`;
 const TAIL_LINES = 8;
 
 /** Variables a run may see. Everything else, above all variables that hold tokens or cloud credentials, is withheld. HOME stays set (npm and compilers need it), so files in the home directory remain readable. */
@@ -71,6 +74,8 @@ function cleanEnv(root: string): NodeJS.ProcessEnv {
 
 interface Execution {
   status: VerifyStatus;
+  /** Stopped for producing more than OUTPUT_FILE_LIMIT of output. */
+  outputLimited?: boolean;
   exitCode: number | null;
   durationMs: number;
   stdout: string;
@@ -106,11 +111,32 @@ const killTree = () => {
   } catch {}
 };
 let timedOut = false;
+let outputLimited = false;
 const timer = setTimeout(() => { timedOut = true; killTree(); }, p.timeoutMs);
+// Output goes to files, so nothing else bounds it: a spewing process could
+// fill the disk long before the timeout, and only the tail is read back.
+// Stat the open fds, not the paths: the child can unlink its stdout target
+// (via /proc/self/fd) and keep writing to the nameless file. Keep watching
+// after a kill attempt so a failed kill is retried until the child exits.
+const overLimit = () => {
+  try {
+    return fs.fstatSync(outFd).size + fs.fstatSync(errFd).size > p.outputLimitBytes;
+  } catch {
+    return false;
+  }
+};
+const watcher = setInterval(() => {
+  if (overLimit()) {
+    outputLimited = true;
+    killTree();
+  }
+}, 10);
 child.stdin.on('error', () => {});
 child.stdin.end(p.input);
-child.on('error', (e) => { clearTimeout(timer); done({ error: e.code || 'ERR', message: String(e.message) }); });
-child.on('exit', (code, signal) => { clearTimeout(timer); killTree(); done({ status: code, signal, timedOut }); });
+child.on('error', (e) => { clearTimeout(timer); clearInterval(watcher); done({ error: e.code || 'ERR', message: String(e.message) }); });
+// Final check on exit: a fast writer can produce over the limit and exit
+// between two watcher ticks, and must not pass for having been quick.
+child.on('exit', (code, signal) => { clearTimeout(timer); clearInterval(watcher); killTree(); if (overLimit()) outputLimited = true; done({ status: code, signal, timedOut, outputLimited }); });
 `;
 
 /** Run one process with a hard timeout, killing its whole process tree when time runs out. */
@@ -132,6 +158,7 @@ function execute(
       env: cleanEnv(opts.root),
       input: opts.input ?? '',
       timeoutMs: opts.timeoutMs,
+      outputLimitBytes: OUTPUT_FILE_LIMIT,
       outPath,
       errPath,
     });
@@ -143,8 +170,18 @@ function execute(
     });
     const durationMs = Date.now() - started;
     const read = (p: string) => {
+      // Read only the tail: the file may be far larger than the part kept.
       try {
-        return fs.readFileSync(p, 'utf8').slice(-OUTPUT_LIMIT);
+        const fd = fs.openSync(p, 'r');
+        try {
+          const size = fs.fstatSync(fd).size;
+          const length = Math.min(size, OUTPUT_LIMIT);
+          const buffer = Buffer.alloc(length);
+          fs.readSync(fd, buffer, 0, length, size - length);
+          return buffer.toString('utf8');
+        } finally {
+          fs.closeSync(fd);
+        }
       } catch {
         return '';
       }
@@ -155,6 +192,7 @@ function execute(
       status?: number | null;
       signal?: string | null;
       timedOut?: boolean;
+      outputLimited?: boolean;
       error?: string;
       message?: string;
     };
@@ -167,6 +205,8 @@ function execute(
       stderr = outcome.message ?? outcome.error;
       return { status: 'unavailable', exitCode: null, durationMs, stdout, stderr };
     }
+    if (outcome.outputLimited)
+      return { status: 'fail', outputLimited: true, exitCode: null, durationMs, stdout, stderr };
     if (outcome.timedOut) return { status: 'timeout', exitCode: null, durationMs, stdout, stderr };
     const code = outcome.status ?? null;
     // 126/127 from a shell: the script is not executable or the command does not exist.
@@ -190,6 +230,13 @@ function execute(
 function runCommand(item: VerifyCommandItem, root: string, timeoutMs: number): RawResult {
   const r = execute(item.program, item.args, { root, shell: process.platform === 'win32', timeoutMs });
   const base = { id: item.id, kind: 'command' as const, exitCode: r.exitCode, durationMs: r.durationMs };
+  if (r.outputLimited)
+    return {
+      ...base,
+      status: 'fail',
+      summary: `${item.display} exceeded the ${OUTPUT_FILE_LIMIT_LABEL} output limit`,
+      outputTail: tail(`${r.stdout}\n${r.stderr}`),
+    };
   switch (r.status) {
     case 'pass':
       return { ...base, status: 'pass', summary: `${item.display} exited 0` };
@@ -240,6 +287,13 @@ function runHook(hook: VerifyHookItem, ctx: ScanContext, root: string, timeoutMs
   if (!hook.gate) {
     const r = runHookOnce(hook, root, plainEvent(hook, root), timeoutMs);
     const base = { id: hook.id, kind: 'hook' as const, exitCode: r.exitCode, durationMs: r.durationMs };
+    if (r.outputLimited)
+      return {
+        ...base,
+        status: 'fail',
+        summary: `${label} exceeded the ${OUTPUT_FILE_LIMIT_LABEL} output limit`,
+        outputTail: tail(`${r.stdout}\n${r.stderr}`),
+      };
     if (r.status === 'pass') return { ...base, status: 'pass', summary: `${label} ran and exited 0` };
     if (r.status === 'timeout')
       return { ...base, status: 'timeout', summary: `${label} did not finish in ${timeoutMs / 1000}s` };
@@ -272,6 +326,14 @@ function runHook(hook: VerifyHookItem, ctx: ScanContext, root: string, timeoutMs
       outputTail: tail(first.stderr, 2),
     };
   }
+  if (first.outputLimited)
+    return {
+      ...base,
+      status: 'fail',
+      summary: `${label} exceeded the ${OUTPUT_FILE_LIMIT_LABEL} output limit`,
+      outputTail: tail(`${first.stdout}\n${first.stderr}`),
+      gate: { allowsBenign: false, probes: [], unprobed: false },
+    };
   const allowsBenign = first.status === 'pass' && !isBlocked(first.exitCode, first.stdout, hook.flavor);
   if (!allowsBenign) {
     return {
@@ -289,6 +351,17 @@ function runHook(hook: VerifyHookItem, ctx: ScanContext, root: string, timeoutMs
   for (const { probe, event } of probes) {
     const r = runHookOnce(hook, root, event.stdin, timeoutMs);
     duration += r.durationMs;
+    // A probe stopped for flooding was not "let through": say so, and do
+    // not run the remaining probes into the same flood.
+    if (r.outputLimited)
+      return {
+        ...base,
+        durationMs: duration,
+        status: 'fail',
+        summary: `${label} exceeded the ${OUTPUT_FILE_LIMIT_LABEL} output limit`,
+        outputTail: tail(`${r.stdout}\n${r.stderr}`),
+        gate: { allowsBenign: true, probes: results, unprobed: false },
+      };
     results.push({
       probe: probe.name,
       sample: event.sample,
