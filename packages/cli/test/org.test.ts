@@ -13,7 +13,7 @@ import { resolveGithubToken } from '../src/org/token.js';
 import { renderTeamMarkdown, renderTeamTerminal } from '../src/report/team.js';
 import { renderTeamHtml } from '../src/report/team-html.js';
 import { buildReport } from '../src/score.js';
-import { buildTeamReport, coverageWarning, type TeamCoverage } from '../src/team.js';
+import { buildTeamReport, coverageWarning, snapshotDecision, type TeamCoverage } from '../src/team.js';
 
 const cliDir = path.resolve(__dirname, '..');
 const repoRoot = path.resolve(cliDir, '../..');
@@ -440,6 +440,26 @@ describe('scanOrganization', () => {
         engines: [],
       }),
     ).rejects.toMatchObject({ code: 'not-found' });
+  });
+});
+
+describe('history snapshots of partial runs', () => {
+  const base: TeamCoverage = {
+    source: 'acme',
+    selected: 2,
+    scanned: 2,
+    scanComplete: true,
+    notScanned: [],
+    failed: [],
+    skipped: [],
+  };
+  test('only a complete run, or a run that is not --org, may be saved', () => {
+    expect(snapshotDecision(null)).toEqual({ save: true });
+    expect(snapshotDecision(base)).toEqual({ save: true });
+    expect(snapshotDecision({ ...base, scanned: 1, scanComplete: false, notScanned: ['acme/b'] })).toEqual({
+      save: false,
+      message: 'incomplete --org run: no history snapshot saved',
+    });
   });
 });
 

@@ -39,7 +39,13 @@ import { renderTeamHtml } from './report/team-html.js';
 import { renderTerminal } from './report/terminal.js';
 import { newerSchemaMessage, newerSchemaVersion } from './schema-version.js';
 import { buildReport, TOOL_VERSION } from './score.js';
-import { buildTeamReport, discoverRepositories, type TeamCoverage, type TeamReport } from './team.js';
+import {
+  buildTeamReport,
+  discoverRepositories,
+  snapshotDecision,
+  type TeamCoverage,
+  type TeamReport,
+} from './team.js';
 import { computeTeamDiff, looksLikeTeamReport, type TeamDiff } from './team-diff.js';
 import { groupTeamReport, readTeamsFile } from './team-groups.js';
 import { earlierSnapshots, loadSnapshots, saveSnapshot } from './team-history.js';
@@ -632,12 +638,14 @@ function runTeam(
       }
     }
   }
-  if (args.history !== null && coverage !== null && !coverage.scanComplete) {
-    // A partial run would make the next comparison report every missing repository as removed.
-    process.stderr.write('harness-score: incomplete --org run: no history snapshot saved\n');
-  } else if (args.history !== null) {
-    const saved = saveSnapshot(args.history, team, todayUtc());
-    if (!args.quiet) process.stderr.write(`snapshot saved to ${saved}\n`);
+  if (args.history !== null) {
+    const decision = snapshotDecision(coverage);
+    if (!decision.save) {
+      process.stderr.write(`harness-score: ${decision.message}\n`);
+    } else {
+      const saved = saveSnapshot(args.history, team, todayUtc());
+      if (!args.quiet) process.stderr.write(`snapshot saved to ${saved}\n`);
+    }
   }
   if (args.html === '-')
     fail('--html - (stdout) is only available for a single repository; give the team report a file name');
