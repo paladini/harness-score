@@ -1,14 +1,24 @@
 name: Publish release
-run-name: Publish ${{ github.event.release.tag_name }}
+run-name: Publish ${{ github.event.release.tag_name || inputs.tag }}
 
 on:
   release:
     types: [published]
+  # Backfill only: run the same pipeline for a release that is already published
+  # (for example one whose run failed while several releases were published at
+  # once). The guards below keep an older version from taking npm `latest`, the
+  # stable Action tag or the Marketplace entry from a newer one.
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Already published stable release tag to (re)publish (vX.Y.Z)
+        required: true
+        type: string
 
 permissions: {}
 
 concurrency:
-  group: publish-${{ github.event.release.tag_name }}
+  group: publish-${{ github.event.release.tag_name || inputs.tag }}
   cancel-in-progress: false
 
 jobs:
@@ -24,7 +34,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-          ref: ${{ github.event.release.tag_name }}
+          ref: ${{ github.event.release.tag_name || inputs.tag }}
       - uses: actions/setup-node@v7
         with:
           cache: npm
@@ -33,13 +43,14 @@ jobs:
       - name: Resolve stable release metadata
         id: metadata
         env:
-          RELEASE_PRERELEASE: ${{ github.event.release.prerelease }}
-          RELEASE_TAG: ${{ github.event.release.tag_name }}
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.event.release.tag_name || inputs.tag }}
         shell: bash
         run: |
           set -euo pipefail
-          if [ "$RELEASE_PRERELEASE" = "true" ]; then
-            echo "::error::This workflow publishes stable releases only."
+          # Works for the release event and for a manual backfill alike.
+          if ! gh api "repos/$GITHUB_REPOSITORY/releases/tags/$RELEASE_TAG" --jq 'select(.draft == false and .prerelease == false)' | grep -q .; then
+            echo "::error::This workflow publishes stable, published releases only."
             exit 1
           fi
           VERSION="${RELEASE_TAG#v}"
@@ -52,7 +63,7 @@ jobs:
       - name: Read the public release notes
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE_TAG: ${{ github.event.release.tag_name }}
+          RELEASE_TAG: ${{ github.event.release.tag_name || inputs.tag }}
         run: gh api "repos/$GITHUB_REPOSITORY/releases/tags/$RELEASE_TAG" --jq .body > "$RUNNER_TEMP/release-body.md"
       - name: Validate versions, notes, and contributor credits
         env:
@@ -60,8 +71,17 @@ jobs:
         run: node scripts/validate-release.mjs --version "$RELEASE_VERSION" --release-body "$RUNNER_TEMP/release-body.md"
       - name: Verify Marketplace publication
         env:
-          RELEASE_TAG: ${{ github.event.release.tag_name }}
+          RELEASE_TAG: ${{ github.event.release.tag_name || inputs.tag }}
         run: |
+          # The Marketplace advertises one release: the newest one published with
+          # the checkbox. A release that is not the highest stable tag cannot be
+          # the advertised one (several releases may be published back to back,
+          # or one may be backfilled), so only the highest tag is held to it.
+          HIGHEST="$(git ls-remote --tags origin 'refs/tags/v*' | sed 's#.*refs/tags/##' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -1)"
+          if [ "$HIGHEST" != "$RELEASE_TAG" ]; then
+            echo "::notice::$RELEASE_TAG is not the highest stable release ($HIGHEST); skipping the Marketplace check."
+            exit 0
+          fi
           node --input-type=module <<'NODE'
           const marker = `"latestRelease":{"tagName":"${process.env.RELEASE_TAG}"`;
           for (let attempt = 1; attempt <= 12; attempt += 1) {
@@ -90,7 +110,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: ${{ github.event.release.tag_name }}
+          ref: ${{ github.event.release.tag_name || inputs.tag }}
       - uses: actions/setup-node@v7
         with:
           node-version: 22
@@ -99,7 +119,15 @@ jobs:
       - run: npm ci
       - run: npm run build -w harness-score
       - name: Publish to npmjs.org (Trusted Publishing / OIDC)
-        run: npm publish -w harness-score --provenance --access public
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name || inputs.tag }}
+        run: |
+          # Only the highest stable release may take the `latest` dist-tag, so a
+          # release published late or backfilled never moves it backwards.
+          HIGHEST="$(git ls-remote --tags origin 'refs/tags/v*' | sed 's#.*refs/tags/##' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -1)"
+          if [ "$HIGHEST" = "$RELEASE_TAG" ]; then DIST_TAG=latest; else DIST_TAG=older; fi
+          echo "Publishing $RELEASE_TAG with dist-tag $DIST_TAG (highest stable tag: $HIGHEST)"
+          npm publish -w harness-score --provenance --access public --tag "$DIST_TAG"
 
   github-packages:
     name: Publish GitHub Packages
@@ -111,7 +139,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: ${{ github.event.release.tag_name }}
+          ref: ${{ github.event.release.tag_name || inputs.tag }}
       - uses: actions/setup-node@v7
         with:
           node-version: 22
@@ -122,9 +150,12 @@ jobs:
       - name: Publish to GitHub Packages as @paladini/harness-score
         run: |
           npm pkg set name=@paladini/harness-score -w packages/cli
-          npm publish -w packages/cli
+          HIGHEST="$(git ls-remote --tags origin 'refs/tags/v*' | sed 's#.*refs/tags/##' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -1)"
+          if [ "$HIGHEST" = "$RELEASE_TAG" ]; then DIST_TAG=latest; else DIST_TAG=older; fi
+          npm publish -w packages/cli --tag "$DIST_TAG"
         env:
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ github.event.release.tag_name || inputs.tag }}
 
   jsr:
     name: Publish JSR
@@ -136,7 +167,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: ${{ github.event.release.tag_name }}
+          ref: ${{ github.event.release.tag_name || inputs.tag }}
       - uses: actions/setup-node@v7
         with:
           node-version: 22
@@ -154,14 +185,21 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-          ref: ${{ github.event.release.tag_name }}
+          ref: ${{ github.event.release.tag_name || inputs.tag }}
       - name: Move the stable major tag after every registry succeeds
         env:
           MAJOR_TAG: ${{ needs.validate.outputs.major-tag }}
-          RELEASE_TAG: ${{ github.event.release.tag_name }}
+          RELEASE_TAG: ${{ github.event.release.tag_name || inputs.tag }}
         shell: bash
         run: |
           set -euo pipefail
+          # Never move the stable tag backwards: only the highest stable tag of
+          # this major may own it.
+          HIGHEST="$(git ls-remote --tags origin "refs/tags/${MAJOR_TAG}.*" | sed 's#.*refs/tags/##' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -1)"
+          if [ "$HIGHEST" != "$RELEASE_TAG" ]; then
+            echo "::notice::$RELEASE_TAG is not the highest $MAJOR_TAG release ($HIGHEST); leaving $MAJOR_TAG where it is."
+            exit 0
+          fi
           git tag --force "$MAJOR_TAG" "$RELEASE_TAG"
           git push origin "refs/tags/$MAJOR_TAG" --force
 
@@ -177,13 +215,13 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       MAJOR_TAG: ${{ needs.validate.outputs.major-tag }}
       NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      RELEASE_TAG: ${{ github.event.release.tag_name }}
+      RELEASE_TAG: ${{ github.event.release.tag_name || inputs.tag }}
       RELEASE_VERSION: ${{ needs.validate.outputs.version }}
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-          ref: ${{ github.event.release.tag_name }}
+          ref: ${{ github.event.release.tag_name || inputs.tag }}
       - uses: actions/setup-node@v7
         with:
           node-version: 22
@@ -196,7 +234,7 @@ jobs:
 
           retry() {
             local attempt
-            for attempt in {1..12}; do
+            for attempt in $(seq 1 "${RETRIES:-12}"); do
               if "$@"; then return 0; fi
               echo "Attempt $attempt did not observe the artifact yet; retrying in 10 seconds."
               sleep 10
@@ -213,9 +251,15 @@ jobs:
           check_jsr() {
             node -e "fetch('https://jsr.io/@paladini/harness-score/meta.json').then(r=>{if(!r.ok)throw Error(r.status);return r.json()}).then(j=>{if(!j.versions?.[process.env.RELEASE_VERSION])process.exit(1)})"
           }
+          highest_stable() {
+            git ls-remote --tags origin 'refs/tags/v*' | sed 's#.*refs/tags/##' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -1
+          }
+          check_npm_latest() {
+            [ "$(npm view harness-score dist-tags.latest --registry=https://registry.npmjs.org)" = "$(highest_stable | sed 's/^v//')" ]
+          }
           check_action() {
             local expected remote
-            expected="$(git rev-parse "${RELEASE_TAG}^{commit}")"
+            expected="$(git rev-parse "$(git ls-remote --tags origin "refs/tags/${MAJOR_TAG}.*" | sed 's#.*refs/tags/##' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -1)^{commit}")"
             remote="$(git ls-remote --tags origin "refs/tags/$MAJOR_TAG" | cut -f1)"
             [ "$remote" = "$expected" ]
           }
@@ -223,6 +267,7 @@ jobs:
             gh release view "$RELEASE_TAG" --json isDraft,isPrerelease --jq 'select(.isDraft == false and .isPrerelease == false)' >/dev/null
           }
           check_marketplace() {
+            [ "$(highest_stable)" = "$RELEASE_TAG" ] || return 0
             node -e 'fetch("https://github.com/marketplace/actions/harness-score").then(r=>{if(!r.ok)throw Error(r.status);return r.text()}).then(t=>{const marker=`"latestRelease":{"tagName":"${process.env.RELEASE_TAG}"`;if(!t.includes(marker))process.exit(1)})'
           }
           check_pages() {
@@ -232,7 +277,8 @@ jobs:
             [ "$runs" -ge 1 ] && node -e 'fetch("https://paladini.github.io/harness-score/").then(r=>{if(!r.ok)throw Error(r.status)})'
           }
 
-          retry check_npm
+          RETRIES=30 retry check_npm
+          RETRIES=30 retry check_npm_latest
           retry check_github_packages
           retry check_jsr
           retry check_action
