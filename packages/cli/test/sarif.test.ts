@@ -25,7 +25,8 @@ describe('--sarif', () => {
     );
     expect(runEntry.results.map((r: any) => r.ruleId).sort()).toEqual(failed.map((c: any) => c.id).sort());
     for (const r of runEntry.results) {
-      expect(r.locations[0].physicalLocation.artifactLocation.uri).toBe('AGENTS.md');
+      expect(r.locations[0].physicalLocation.artifactLocation.uri).toMatch(/AGENTS\.md$/);
+      expect(r.locations[0].physicalLocation.artifactLocation.uriBaseId).toBeUndefined();
       expect(['warning', 'error']).toContain(r.level);
     }
   });
@@ -59,5 +60,36 @@ describe('--sarif', () => {
       '--quiet',
     ]);
     expect(team.status).toBe(2);
+  });
+
+  test('rejects two documents on stdout, and a stdout SARIF suppresses the terminal view', () => {
+    const dir = path.join(FIXTURES, 'level-1');
+    expect(run([dir, '--sarif', '-', '--json']).status).toBe(2);
+    expect(run([dir, '--sarif', '-', '--md', '-']).status).toBe(2);
+    const out = run([dir, '--sarif', '-']);
+    expect(out.status).toBe(0);
+    expect(() => JSON.parse(out.stdout)).not.toThrow();
+  });
+
+  test('anchors on an existing file, relative to the git root, also for a nested scan root', () => {
+    const repo = fs.mkdtempSync(path.join(os.tmpdir(), 'hs-sarif-anchor-'));
+    fs.mkdirSync(path.join(repo, '.git'));
+    fs.mkdirSync(path.join(repo, 'packages', 'app'), { recursive: true });
+    const uris = (root: string) =>
+      JSON.parse(run([root, '--sarif', '-']).stdout).runs[0].results.map(
+        (r: any) => r.locations[0].physicalLocation.artifactLocation.uri,
+      );
+    try {
+      fs.writeFileSync(path.join(repo, 'README.md'), '# x\n');
+      expect(new Set(uris(repo))).toEqual(new Set(['README.md']));
+      fs.writeFileSync(path.join(repo, 'AGENTS.md'), '# a\n');
+      expect(new Set(uris(repo))).toEqual(new Set(['AGENTS.md']));
+      fs.writeFileSync(path.join(repo, 'packages', 'app', 'CLAUDE.md'), '# c\n');
+      expect(new Set(uris(path.join(repo, 'packages', 'app')))).toEqual(new Set(['packages/app/CLAUDE.md']));
+      const empty = fs.mkdtempSync(path.join(os.tmpdir(), 'hs-sarif-empty-'));
+      expect(new Set(uris(empty))).toEqual(new Set(['.']));
+    } finally {
+      fs.rmSync(repo, { recursive: true, force: true });
+    }
   });
 });

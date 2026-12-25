@@ -493,6 +493,33 @@ function runTeam(args: Args): number {
   return 0;
 }
 
+/**
+ * File a SARIF finding is anchored on: the first existing harness entry point,
+ * as a path relative to the Git root (GitHub resolves it against the
+ * repository root), so a scan of a sub-folder still points at a real file.
+ */
+function sarifAnchor(rootAbs: string): string {
+  let gitRoot = rootAbs;
+  for (let dir = rootAbs; ; dir = path.dirname(dir)) {
+    if (fs.existsSync(path.join(dir, '.git'))) {
+      gitRoot = dir;
+      break;
+    }
+    if (path.dirname(dir) === dir) break;
+  }
+  const candidates = [
+    'AGENTS.md',
+    'CLAUDE.md',
+    'GEMINI.md',
+    '.github/copilot-instructions.md',
+    'README.md',
+    'package.json',
+  ];
+  const found = candidates.find((file) => fs.existsSync(path.join(rootAbs, file))) ?? '.';
+  const relative = path.relative(gitRoot, path.join(rootAbs, found)).split(path.sep).join('/');
+  return relative === '' ? '.' : relative;
+}
+
 function runSingle(args: Args): void {
   const rootAbs = path.resolve(args.root);
   if (!fs.existsSync(rootAbs) || !fs.statSync(rootAbs).isDirectory()) {
@@ -511,6 +538,12 @@ function runSingle(args: Args): void {
     fail(String(error).replace(/^Error: /, ''));
   }
 
+  const stdoutDocuments = [args.json, args.md === '-', args.sarif === '-'].filter(Boolean).length;
+  if (stdoutDocuments > 1) {
+    fail(
+      '--json, --md - and --sarif - each write a document to stdout; choose one or write the others to a file.',
+    );
+  }
   const report = buildReport(rootAbs, scanConfig, { references: args.references, conflicts: args.conflicts });
 
   let baseline: Report | null = null;
@@ -543,7 +576,7 @@ function runSingle(args: Args): void {
   if (args.json) {
     const payload = diff ? reportDiffDocument(report, baseline, diff) : report;
     process.stdout.write(`${JSON.stringify(payload, null, 2)}\n`);
-  } else if (!args.quiet) {
+  } else if (!args.quiet && args.sarif !== '-') {
     process.stdout.write(`${renderTerminal(report, diff)}\n`);
   }
 
@@ -558,7 +591,7 @@ function runSingle(args: Args): void {
   }
 
   if (args.sarif !== null) {
-    const sarif = renderSarif(report);
+    const sarif = renderSarif(report, sarifAnchor(rootAbs));
     if (args.sarif === '-') {
       process.stdout.write(sarif);
     } else {
