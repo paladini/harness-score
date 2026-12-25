@@ -4,6 +4,9 @@
 
 ### Minor Changes
 
+- 0000001: **Publish pre-commit hooks.** `harness-score` (report) and `harness-score-gate` (blocks the push below L2), run at pre-push or manually and pinned to the release.
+  
+  - **Scores:** unchanged.
 - 91b6a48: **Add a `sarif` input to the GitHub Action.** `sarif: harness.sarif` writes the SARIF 2.1.0 report next to the badge, ready for `github/codeql-action/upload-sarif`.
   
   - **Scores:** unchanged.
@@ -28,9 +31,12 @@
   - Each failed, applicable check now carries `fix`: a paste-ready instruction for an agent or a person, the same on every run. Team reports repeat it on `summary.topFailingChecks`.
   - New `harness-score explain <check>` and `harness-score --list-checks` (both accept `--json`) say what a check looks for and which files count, why it matters to an agent, and how to pass it. The "what it looks for" text is generated from the check table in the English documentation, and a test fails when the two drift apart.
   - New [JSON contract](https://paladini.github.io/harness-score/reference/json-contract) page with the compatibility promise, the conventions for new fields, and the changes that must wait for 2.0.
+  
+  - **Scores:** unchanged.
 
 ### Patch Changes
 
+- 0000002: Docs: add a CI recipes page for GitHub Actions, GitLab, Azure Pipelines, Jenkins, CircleCI, Bitbucket and pre-commit, in all five languages.
 - 0000000: **What was and was not tested.** The SARIF, JUnit and Code Quality files validate against their published schemas, and the CI recipes ran as scripts in the vendors' own container images (GitLab through gitlab-ci-local). The recipes were **not** run in real GitLab, Azure DevOps, Jenkins, CircleCI or Bitbucket pipelines, and the SARIF upload to GitHub Code Scanning was not run either; tracked in [#294](https://github.com/paladini/harness-score/issues/294). Scores on 37 public repositories across many stacks are identical to 1.17.0.
 - 7015fd9: The GitHub Action's sticky pull-request comment now shows how to fix each newly failing check (title, points and the fix) in a collapsible list, and is posted even when the run fails the `min-level` gate, with a line saying so. Before, a failing gate skipped the comment, and a base branch that could not be scanned or compared failed the whole job. The comment steps now never fail the job: if there is nothing to compare against, the comment is skipped and the gate result stands.
 - cbb5c6f: Docs: remove the claim that a sample of the corpus was checked against a blind human review, from the README and the landing page in all five locales. No such review exists yet; the pages now say independent human validation is still open. Requested by Paladini.
