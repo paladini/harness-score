@@ -65,7 +65,7 @@ describe('verify plan', () => {
       }),
       'pnpm-lock.yaml': '',
       '.claude/settings.json': claudeHooks('Bash', 'x.mjs'),
-      '.github/hooks/g.json': JSON.stringify({ hooks: { preToolUse: [] } }),
+      '.devin/hooks.v1.json': JSON.stringify({ hooks: { PreToolUse: [] } }),
       'fixtures/demo/.claude/settings.json': claudeHooks('Bash', 'y.mjs'),
     });
     const plan = buildVerifyPlan(ctx);
@@ -78,7 +78,7 @@ describe('verify plan', () => {
     expect(hook).toMatchObject({ event: 'PreToolUse', matcher: 'Bash', gate: true, command: 'node x.mjs' });
     expect(plan.items.filter((i) => i.kind === 'hook')).toHaveLength(1);
     expect(plan.skipped.map((s) => s.source)).toEqual(
-      expect.arrayContaining(['.github/hooks/g.json', 'fixtures/demo/.claude/settings.json']),
+      expect.arrayContaining(['.devin/hooks.v1.json', 'fixtures/demo/.claude/settings.json']),
     );
   });
 

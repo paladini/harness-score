@@ -142,7 +142,7 @@ them and tells you whether they work:
 - the test, lint and type commands the scanner already detects (`package.json`
   scripts through your package manager, `go test`, `cargo test`, pytest, ruff);
 - every command hook in `.claude/settings.json`, `.codex/hooks.json` and
-  `.cursor/hooks.json` and `.gemini/settings.json` (the latter from 1.22.0), started with a harmless sample event on stdin;
+  `.cursor/hooks.json`, `.gemini/settings.json` and `.github/hooks/*.json` (the last two from 1.22.0), started with a harmless sample event on stdin;
 - for **gate hooks** (`PreToolUse`, `beforeShellExecution`…): a harmless call must
   go through, and every risky call the hook itself mentions (`rm -rf`,
   `git push --force`, `.env`…) must be blocked. The risky command is only text in
@@ -172,7 +172,7 @@ reported in their own section and the JSON `verify` field. The score, the level
 and the exit code are unchanged, unless you add `--verify-strict` (available from 1.21.0), which exits 1
 when verification finds an error (a failing or timed-out command or hook, or a gate
 hook that blocks everything or lets a risky call through). A missing tool only
-warns. Hook formats other than the four above are
+warns. Hook formats other than the five above are
 listed as not verified.
 
 ### Reference check (`--references`)
