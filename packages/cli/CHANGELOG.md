@@ -1,5 +1,27 @@
 # harness-score
 
+## 1.22.0
+
+### Minor Changes
+
+- e21dedb: **`--verify` tests GitHub Copilot hooks.** `--verify` now also reads `.github/hooks/*.json` (`version: 1`, camelCase events). `preToolUse` hooks are treated as gates and receive Copilot's documented payload (`toolName` plus `toolArgs` as a JSON string, with tools such as `bash`, `view`, `edit`, `create`); a gate counts as blocking when it prints `permissionDecision: "deny"` or exits non-zero. The risky calls are only text in the event, as before. The `bash` (or `powershell` on Windows) command is run, falling back to `command`; `type: "http"` and `prompt` hooks and PascalCase (VS Code format) events are listed as skipped. The remaining formats are tracked in issue 310. Available from 1.22.0.
+- abfb394: **`--verify` tests Gemini CLI hooks.** `--verify` now also reads the `hooks` in `.gemini/settings.json`. `BeforeTool` hooks are treated as gates and receive Gemini's tool names (`run_shell_command`, `read_file`, `write_file`, `replace`) in sample events; the risky calls are only text in the event, as before. Other hook events get a harmless sample event. The remaining formats are tracked in issue 310. Available from 1.22.0.
+
+### Patch Changes
+
+- 6202d19: CI-02 and CI-03 no longer credit commented-out commands: a `# npm test` line inside a workflow `run: |` block, or a trailing `# npm run lint` comment, used to pass the test/lint checks even though nothing executed. Shell comments are now stripped (quote-aware, so a quoted `#` or a URL fragment is untouched) before the CI command content is matched, including before composer script expansion.
+  
+  Thanks to [@zhaozhan110527-commits](https://github.com/zhaozhan110527-commits) for contributing this change in [#222](https://github.com/paladini/harness-score/pull/222).
+- 745b372: CI-02/CI-03 no longer pass when the only test or lint invocation swallows its own failure (`npm test || true`, `pytest || echo failed`, `npm run lint; exit 0`): a sensor that cannot turn CI red does not gate anything. Retries and handlers that exit non-zero still count, as does a real invocation next to a swallowed one.
+  
+  Thanks to [@zhaozhan110527-commits](https://github.com/zhaozhan110527-commits) for contributing this change in [#231](https://github.com/paladini/harness-score/pull/231).
+- 9773f7f: CI-02 and CI-03 no longer count test/lint commands whose failure cannot turn CI red: GitHub/Forgejo steps and jobs with `continue-on-error: true`, GitLab jobs with `allow_failure: true` (including via the `default:` block, unless a job opts back out), and Buildkite steps with `soft_fail: true`. Only a literal `true` neutralises; expression values still count.
+  
+  Thanks to [@zhaozhan110527-commits](https://github.com/zhaozhan110527-commits) for contributing this change in [#242](https://github.com/paladini/harness-score/pull/242).
+- 26a1e07: CI-02 and CI-03 now inspect Cloud Build configs nested below a sub-repository (for example `backend/cloudbuild/test/test.yml`), matching how CI-01 already detects them at any depth. Previously only a root-level `cloudbuild/` directory had its `args`/`entrypoint`/`script` commands read, so nested configs were reported as running no tests or lint.
+  
+  Thanks to [@zhaozhan110527-commits](https://github.com/zhaozhan110527-commits) for contributing this change in [#219](https://github.com/paladini/harness-score/pull/219).
+
 ## 1.21.0
 
 ### Minor Changes
