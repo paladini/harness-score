@@ -157,10 +157,10 @@ export function countRuleScopes(rules: HarnessArtifact[], read: (p: string) => s
     const content = read(rule.path);
     const fm = content ? parseFrontmatter(content) : null;
     if (!fm) {
-      if (ruleIsScoped(rule.path, rule.toolId, content, rules) || rule.toolId === 'continue') {
+      if (ruleIsScoped(rule.canonicalPath, rule.toolId, content, rules) || rule.toolId === 'continue') {
         scoped += 1;
       } else if (
-        claudeRuleIsAlwaysOn(rule.path, content) ||
+        claudeRuleIsAlwaysOn(rule.canonicalPath, content) ||
         rule.toolId === 'kiro' ||
         rule.toolId === 'grok-build' ||
         rule.toolId === 'junie' ||
@@ -170,7 +170,7 @@ export function countRuleScopes(rules: HarnessArtifact[], read: (p: string) => s
       }
       continue;
     }
-    if (ruleIsScoped(rule.path, rule.toolId, content, rules)) {
+    if (ruleIsScoped(rule.canonicalPath, rule.toolId, content, rules)) {
       scoped += 1;
     } else if (
       (rule.toolId === 'cursor' && (fm.alwaysApply ?? '').toLowerCase() === 'true') ||
@@ -179,7 +179,7 @@ export function countRuleScopes(rules: HarnessArtifact[], read: (p: string) => s
       rule.toolId === 'grok-build' ||
       rule.toolId === 'junie' ||
       rule.toolId === 'kilo' ||
-      claudeRuleIsAlwaysOn(rule.path, content)
+      claudeRuleIsAlwaysOn(rule.canonicalPath, content)
     ) {
       alwaysOn += 1;
     }
