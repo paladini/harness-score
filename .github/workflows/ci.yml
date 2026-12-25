@@ -249,8 +249,8 @@ jobs:
           test -z "$HS_EFFECTIVE_PERCENT"
           test ! -e "$ROOT/incomplete-badge.svg"
           test ! -e "$ROOT/incomplete-report.md"
-          test "$(node -p "require('$ROOT/harness-report.json').verdicts.maturity.status")" = "incomplete"
-          test "$(node -p "require('$ROOT/harness-report.json').verdicts.maturity.reasons[0].code")" = "unreadable-directory"
+          test "$(node -p "require('$RUNNER_TEMP/harness-report.json').verdicts.maturity.status")" = "incomplete"
+          test "$(node -p "require('$RUNNER_TEMP/harness-report.json').verdicts.maturity.reasons[0].code")" = "unreadable-directory"
       - name: Prepare report-only smoke fixture
         shell: bash
         run: |
