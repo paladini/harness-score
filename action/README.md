@@ -128,7 +128,7 @@ concurrency:
 | `enforce-min-level` | `false` | Set to `true` to apply `min-level` even when the scan configuration sets `reportOnly`. Needs harness-score 1.17.0 or later |
 | `badge` | `harness-badge.svg` | SVG pill (`harness` + level); empty to skip |
 | `report` | _(empty)_ | Markdown report output path |
-| `sarif` | _(empty)_ | SARIF 2.1.0 output path for GitHub Code Scanning (upload it with `github/codeql-action/upload-sarif`). Needs harness-score 1.18.0 or later |
+| `sarif` | _(empty)_ | SARIF 2.1.0 output path for GitHub Code Scanning (upload it with `github/codeql-action/upload-sarif`). Available from harness-score 1.18.0 |
 | `working-directory` | `.` | Directory to scan |
 | `version` | `1.17.0` | harness-score npm version or package spec |
 | `comment` | `false` | Post/update a sticky PR comment with the score delta (`pull_request` events only; requires `pull-requests: write`) |
