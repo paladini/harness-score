@@ -21,6 +21,8 @@ Every document starts with `schemaVersion` and `kind`. `kind` tells you which do
 | a file written by `--history <dir>` | `team` plus `recordedAt` | [team-snapshot](https://paladini.github.io/harness-score/schemas/v1/team-snapshot.schema.json) |
 | `harness-score init --json` | `init` | [init-result](https://paladini.github.io/harness-score/schemas/v1/init-result.schema.json) |
 | `harness-score explain <check> --json` | `check-explanation` | [check-explanation](https://paladini.github.io/harness-score/schemas/v1/check-explanation.schema.json) |
+| the MCP tool `harness_score` (`harness-score mcp`) | `agent-score` | [agent-score](https://paladini.github.io/harness-score/schemas/v1/agent-score.schema.json) |
+| the MCP tool `harness_recheck` | `agent-recheck` | [agent-recheck](https://paladini.github.io/harness-score/schemas/v1/agent-recheck.schema.json) |
 | `harness-score --list-checks --json` | `check-list` | [check-list](https://paladini.github.io/harness-score/schemas/v1/check-list.schema.json) |
 
 The schemas are JSON Schema draft 2020-12. They also ship in the npm package, so you can validate offline:

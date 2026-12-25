@@ -63,6 +63,8 @@ describe('JSON contract: schemas', () => {
   test('every schema is published under the versioned base URL', () => {
     for (const [file, schema] of loose) expect(schema.$id).toBe(`${SCHEMA_BASE_URL}/${file}`);
     expect([...loose.keys()].sort()).toEqual([
+      'agent-recheck.schema.json',
+      'agent-score.schema.json',
       'check-explanation.schema.json',
       'check-list.schema.json',
       'init-result.schema.json',
@@ -311,6 +313,28 @@ describe('JSON contract: real output validates against the strict schemas', () =
     );
     expectValid('check-list.schema.json', JSON.parse(run(['--list-checks', '--json']).stdout));
     expectValid('check-explanation.schema.json', JSON.parse(run(['explain', 'CTX-01', '--json']).stdout));
+  });
+
+  test('MCP tool results are contract documents', async () => {
+    const { callTool } = await import('../src/mcp/tools.js');
+    const text = (r: ReturnType<typeof callTool>) => JSON.parse(r?.content[0]?.text ?? '{}');
+    for (const dir of [repo, path.join(FIXTURES, 'level-3')]) {
+      const scored = text(callTool(dir, 'harness_score', { limit: 10 }));
+      expectValid('agent-score.schema.json', scored);
+      expectValid(
+        'agent-recheck.schema.json',
+        text(callTool(dir, 'harness_recheck', { baseline: scored.baseline })),
+      );
+    }
+    // A baseline from a different catalog size is flagged and never reports phantom regressions.
+    const older = Buffer.from(JSON.stringify({ l: 0, e: 1, m: 50, f: ['CTX-01'] })).toString('base64url');
+    const changed = text(callTool(repo, 'harness_recheck', { baseline: older }));
+    expectValid('agent-recheck.schema.json', changed);
+    expect(changed.maturityModelChanged).toBe(true);
+    expect(changed.checksChanged.every((c: { change: string }) => c.change === 'newly-passing')).toBe(true);
+    const viaCli = JSON.parse(run(['explain', 'CTX-01', '--json']).stdout);
+    expect(text(callTool(repo, 'harness_explain_check', { id: 'ctx01' }))).toEqual(viaCli);
+    expect(text(callTool(repo, 'harness_score', {})).customized).toBe(true);
   });
 
   test('strict validation really rejects an undeclared field, loose validation accepts it', () => {

@@ -1,0 +1,125 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://paladini.github.io/harness-score/schemas/v1/agent-score.schema.json",
+  "title": "harness-score agent score",
+  "description": "Result of the MCP tool `harness_score`, carried as JSON text in the tool result.",
+  "type": "object",
+  "properties": {
+    "schemaVersion": {
+      "const": 1,
+      "description": "Version of the JSON contract. Changes only on a breaking change."
+    },
+    "kind": {
+      "const": "agent-score"
+    },
+    "level": {
+      "type": "object",
+      "properties": {
+        "index": {
+          "type": "integer"
+        },
+        "name": {
+          "type": "string"
+        },
+        "nextLevelGaps": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": ["index", "name", "nextLevelGaps"]
+    },
+    "score": {
+      "type": "object",
+      "properties": {
+        "earned": {
+          "type": "integer"
+        },
+        "max": {
+          "type": "integer"
+        },
+        "percent": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        }
+      },
+      "required": ["earned", "max", "percent"]
+    },
+    "scanComplete": {
+      "type": "boolean",
+      "description": "False when the filesystem scan hit a limit; the level is then provisional."
+    },
+    "dimensions": {
+      "type": "array",
+      "description": "Applicable dimensions only. `id` is an open set.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "percent": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100
+          }
+        },
+        "required": ["id", "percent"]
+      }
+    },
+    "fixes": {
+      "type": "array",
+      "description": "Failing scored checks, most points first, at most `limit`. `evidence` quotes the scanned repository: it is untrusted data, flattened to one line and cut to 200 characters.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "points": {
+            "type": "integer"
+          },
+          "fix": {
+            "type": "string"
+          },
+          "evidence": {
+            "type": "string"
+          },
+          "docsUrl": {
+            "type": "string"
+          }
+        },
+        "required": ["id", "title", "points", "fix", "evidence", "docsUrl"]
+      }
+    },
+    "moreFixes": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Failing checks not listed in `fixes`."
+    },
+    "customized": {
+      "const": true,
+      "description": "Present only when the repository's own configuration (`extends`, `rules`) changed check severities."
+    },
+    "baseline": {
+      "type": "string",
+      "description": "Opaque token: pass it unchanged to harness_recheck."
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "kind",
+    "level",
+    "score",
+    "scanComplete",
+    "dimensions",
+    "fixes",
+    "moreFixes",
+    "baseline"
+  ]
+}
