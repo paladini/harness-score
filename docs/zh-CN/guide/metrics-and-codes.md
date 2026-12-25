@@ -167,7 +167,7 @@
 
 这套词汇直接借用自 ESLint，因为大多数团队已经熟悉它：
 
-- **`rules`** 按 check ID 覆盖单个 check 的 severity：`"HYG-05": "off"`。本版本 severity 只接受 `"off"` 或 `"error"` — `"error"` 是每个 check 的隐式默认值，`"off"` 会把该 check 同时从其 dimension 分数的**分子和分母**中移除（结构性排除，永不计为 fail）。`"warn"` 是一个被识别但目前故意拒绝的值，会给出清晰的「尚未支持」错误 — 预留给未来的 advisory、non-blocking 模式。
+- **`rules`** 按 check ID 覆盖单个 check 的 severity：`"HYG-05": "off"`。severity 可以是 `"off"`、`"warn"` 或 `"error"`。`"error"` 是每个 check 的隐式默认值。`"off"` 会把该 check 同时从其 dimension 分数的**分子和分母**中移除（结构性排除，永不计为 fail）。`"warn"` 的计分方式与 `"error"` 完全相同，因此仓库之间的分数和等级仍然可比，它只把该 check 标为建议性：报告、SARIF 和 Code Quality 会把它标为警告。策略要求的 check 即使设为 `warn` 仍然有效。_`"warn"` 自 1.21.0 起可用；旧版本会拒绝它。_
 - **`extends`** 应用一个由 maintainer 精心维护的具名 preset — 是经过版本管理、PR review 的一组 `rules` overrides，而不是自由裁量的 per-repo 例外。这保持了与保护 checks 目录相同的治理方式：提出新 preset 需要走 review（见 [CONTRIBUTING.md](https://github.com/paladini/harness-score/blob/main/CONTRIBUTING.md#proposing-a-preset)），而不是静默的本地 opt-out。`extends` 中的 preset 按数组顺序应用，`rules` 中任何显式条目始终优先于 preset。
 
 任何被 `extends`/`rules` 排除的 check 都始终会被披露 — 在终端输出中（`Preset: ...` 行）、Markdown 报告中（`**Preset:**` 行以及 checks 表格中的 `➖` 状态）、以及 `--json` 的 `preset` 字段中 — 绝不会被静默隐藏在某个 flag 后面。

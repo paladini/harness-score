@@ -9,10 +9,10 @@ export type GateMode = 'maturity' | 'effective';
 export type ScopeFlag = 'user' | 'system';
 
 /**
- * A check's scoring severity, borrowing ESLint's own vocabulary. Only 'off'
- * and 'error' are accepted in v1.5 — 'warn' is a recognized value that's
- * deliberately rejected for now (reserved for a future "advisory, non-blocking"
- * mode), not an unrecognized one.
+ * A check's scoring severity, borrowing ESLint's own vocabulary. 'error' is
+ * the default. 'off' removes the check from the score. 'warn' scores the check
+ * exactly like 'error' (so score and level stay comparable between
+ * repositories) and only labels it advisory in reports, SARIF and Code Quality.
  */
 export type Severity = 'off' | 'warn' | 'error';
 
@@ -114,7 +114,7 @@ const ALLOWED_TOP_KEYS = new Set([
 ]);
 const ALLOWED_SCOPE_KEYS = new Set(['user', 'system']);
 const ALLOWED_SCAN_KEYS = new Set(['includePaths']);
-const VALID_SEVERITIES = new Set(['off', 'error']);
+const VALID_SEVERITIES = new Set(['off', 'warn', 'error']);
 const CHECK_IDS = new Set(ALL_CHECKS.map((c) => c.id));
 
 /**
@@ -259,13 +259,8 @@ function parseExtends(value: unknown, source: string): string[] {
 }
 
 function parseSeverityValue(value: unknown, source: string, checkId: string): Severity {
-  if (value === 'warn') {
-    configError(
-      `${source}.rules["${checkId}"]: severity "warn" is not supported yet (only "off" and "error")`,
-    );
-  }
   if (typeof value !== 'string' || !VALID_SEVERITIES.has(value)) {
-    configError(`${source}.rules["${checkId}"]: severity must be "off" or "error"`);
+    configError(`${source}.rules["${checkId}"]: severity must be "off", "warn" or "error"`);
   }
   return value as Severity;
 }

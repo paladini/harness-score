@@ -197,7 +197,9 @@ export function renderMarkdown(report: Report, diff?: ReportDiff | null): string
     const extendsLabel = report.preset.extends.length > 0 ? report.preset.extends.join(', ') : 'local rules';
     const offIds = report.preset.resolved.filter((r) => r.severity === 'off').map((r) => r.id);
     const offText = offIds.length > 0 ? ` — ${offIds.join(', ')} → off` : '';
-    lines.push(`**Preset:** ${extendsLabel}${offText}`);
+    const warnIds = report.preset.resolved.filter((r) => r.severity === 'warn').map((r) => r.id);
+    const warnText = warnIds.length > 0 ? ` — ${warnIds.join(', ')} → warn (scored, advisory)` : '';
+    lines.push(`**Preset:** ${extendsLabel}${offText}${warnText}`);
   }
   if (report.policy) {
     const { heading, lines: details } = describePolicy(report.policy);
@@ -296,7 +298,8 @@ export function renderMarkdown(report: Report, diff?: ReportDiff | null): string
     lines.push('## Recommended improvements');
     lines.push('');
     for (const check of failed) {
-      lines.push(`- **${check.id}** — ${check.remediation} ([guide](${check.docsUrl}))`);
+      const advisory = check.severity === 'warn' ? ' _(warn: advisory, still scored)_' : '';
+      lines.push(`- **${check.id}** — ${check.remediation} ([guide](${check.docsUrl}))${advisory}`);
     }
   }
   if (maturityComplete && report.level.nextLevelGaps.length > 0) {

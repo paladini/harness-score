@@ -276,7 +276,10 @@ export function renderTerminal(report: Report, diff?: ReportDiff | null): string
     const extendsLabel = report.preset.extends.length > 0 ? report.preset.extends.join(', ') : 'local rules';
     const offIds = report.preset.resolved.filter((r) => r.severity === 'off').map((r) => r.id);
     const offText = offIds.length > 0 ? ` ${MIDDOT} ${offIds.join(', ')} ${ARROW} off` : '';
-    lines.push(dim(`  Preset: ${extendsLabel}${offText}`));
+    const warnIds = report.preset.resolved.filter((r) => r.severity === 'warn').map((r) => r.id);
+    const warnText =
+      warnIds.length > 0 ? ` ${MIDDOT} ${warnIds.join(', ')} ${ARROW} warn (scored, advisory)` : '';
+    lines.push(dim(`  Preset: ${extendsLabel}${offText}${warnText}`));
   }
   if (report.policy) {
     const { heading, lines: details } = describePolicy(report.policy);
@@ -313,7 +316,10 @@ export function renderTerminal(report: Report, diff?: ReportDiff | null): string
   } else {
     lines.push(bold(`  ${maturityComplete ? '' : 'Provisional '}Improvements (${failed.length}):`));
     for (const check of failed) {
-      lines.push(`   ${red(CROSS)} ${bold(check.id)} ${check.title} ${dim(`(+${check.points} pts)`)}`);
+      const advisory = check.severity === 'warn' ? ` ${yellow('warn')}` : '';
+      lines.push(
+        `   ${red(CROSS)} ${bold(check.id)} ${check.title} ${dim(`(+${check.points} pts)`)}${advisory}`,
+      );
       lines.push(`     ${check.remediation}`);
       lines.push(`     ${dim(check.evidence)}`);
       lines.push(`     ${cyan(check.docsUrl)}`);
