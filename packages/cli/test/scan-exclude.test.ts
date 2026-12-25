@@ -88,3 +88,81 @@ describe('scan.exclude behavior', () => {
     expect(JSON.parse(r.stdout).scan.exclude.paths).toEqual(['README.md']);
   });
 });
+
+const HUGE = `---\ndescription: big\nalwaysApply: false\n---\n${'line\n'.repeat(600)}`;
+
+describe('scan.exclude and the rest of the product', () => {
+  const mcp = JSON.stringify({
+    mcpServers: { x: { command: 'x', env: { API_KEY: 'plainvalue1234567890' } } },
+  });
+  test('HYG-08 (credentials in MCP config) also looks at excluded paths', () => {
+    const open = report({}, { '.mcp.json': mcp });
+    const hidden = report({ scan: { exclude: ['.mcp.json'] } }, { '.mcp.json': mcp });
+    const hyg08 = (r: typeof open) => r.checks.find((c) => c.id === 'HYG-08');
+    expect(hyg08(open)?.passed).toBe(false);
+    expect(hyg08(hidden)?.passed).toBe(false);
+    expect(hyg08(hidden)?.applicable).toBe(true);
+    expect(hidden.scan?.exclude?.changedChecks.find((c) => c.id === 'HYG-08')).toBeUndefined();
+  });
+  test('a policy flags a required check that passes only because of scan.exclude', () => {
+    // A 600-line rule fails CTX-06; excluding that file makes the check pass.
+    const dir = repo({ scan: { exclude: ['.cursor/rules/huge.mdc'] } }, { '.cursor/rules/huge.mdc': HUGE });
+    const policy = path.join(ws, 'pol-ex.json');
+    fs.writeFileSync(policy, JSON.stringify({ require: ['CTX-06'] }));
+    const r = spawnSync(process.execPath, [CLI, dir, '--json', '--quiet', '--policy', policy], {
+      encoding: 'utf8',
+    });
+    expect(r.status).toBe(1);
+    const doc = JSON.parse(r.stdout) as { policy: { violations: Array<{ id: string }> } };
+    expect(doc.policy.violations.map((v) => v.id)).toEqual(['required-excluded:CTX-06']);
+    const same = repo({}, { '.cursor/rules/huge.mdc': HUGE });
+    const plain = spawnSync(process.execPath, [CLI, same, '--json', '--quiet', '--policy', policy], {
+      encoding: 'utf8',
+    });
+    expect(JSON.parse(plain.stdout).policy.violations.map((v: { id: string }) => v.id)).toEqual([
+      'required-failing:CTX-06',
+    ]);
+  });
+  test('noExclude forbids scan.exclude', () => {
+    const dir = repo({ scan: { exclude: ['fixtures/none'] } });
+    const policy = path.join(ws, 'pol-ne.json');
+    fs.writeFileSync(policy, JSON.stringify({ noExclude: true }));
+    const r = spawnSync(process.execPath, [CLI, dir, '--quiet', '--policy', policy], { encoding: 'utf8' });
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain('the policy forbids scan.exclude');
+    expect(spawnSync(process.execPath, [CLI, repo({}), '--quiet', '--policy', policy]).status).toBe(0);
+  });
+  test('team report names the repositories that hide paths', () => {
+    const root = path.join(ws, 'team');
+    fs.mkdirSync(root, { recursive: true });
+    fs.cpSync(repo({ scan: { exclude: ['README.md', 'nope'] } }), path.join(root, 'a'), { recursive: true });
+    fs.cpSync(repo({}), path.join(root, 'b'), { recursive: true });
+    const r = spawnSync(process.execPath, [CLI, '--repos', root, '--json', '--quiet'], { encoding: 'utf8' });
+    const team = JSON.parse(r.stdout) as { repos: Array<{ name: string; scanExclude?: unknown }> };
+    expect(team.repos.find((x) => x.name === 'a')?.scanExclude).toEqual({
+      count: 2,
+      changedChecks: ['CTX-07'],
+    });
+    expect(team.repos.find((x) => x.name === 'b')?.scanExclude).toBeUndefined();
+    const text = spawnSync(process.execPath, [CLI, '--repos', root], { encoding: 'utf8' }).stdout;
+    expect(text).toContain('excludes 2 paths, changes CTX-07');
+    expect(text).toContain('Scan exclusions: 1');
+  });
+  test('--packages with an excluded directory leaves that package out', () => {
+    const dir = repo(
+      { scan: { exclude: ['packages/b'] } },
+      {
+        'package.json': JSON.stringify({ workspaces: ['packages/*'] }),
+        'packages/a/package.json': JSON.stringify({ name: 'a' }),
+        'packages/a/src/index.ts': 'export {};\n',
+        'packages/b/package.json': JSON.stringify({ name: 'b' }),
+        'packages/b/src/index.ts': 'export {};\n',
+      },
+    );
+    const r = spawnSync(process.execPath, [CLI, dir, '--packages', '--json', '--quiet'], {
+      encoding: 'utf8',
+    });
+    const doc = JSON.parse(r.stdout) as { packages: { packages: Array<{ path: string }> } };
+    expect(doc.packages.packages.map((p) => p.path)).toEqual(['packages/a']);
+  });
+});

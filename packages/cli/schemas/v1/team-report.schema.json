@@ -144,6 +144,23 @@
               }
             },
             "required": ["count", "averagePercent", "levels", "lowest"]
+          },
+          "scanExclude": {
+            "type": "object",
+            "description": "Present only when the repository sets scan.exclude: how many paths it hides and the ids of the checks whose result that changed.",
+            "properties": {
+              "count": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "changedChecks": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": ["count", "changedChecks"]
           }
         },
         "required": ["name", "path", "complete", "level", "score", "detectedHarnesses", "failedChecks"]

@@ -36,6 +36,8 @@ export interface Policy {
   noWaiver: string[];
   /** When false, waivers in a repository's own config do not count; only `approvedWaivers` do. Default true. */
   allowRepoWaivers: boolean;
+  /** When true, a repository that sets `scan.exclude` violates the policy. */
+  noExclude: boolean;
   /** Waivers granted by the policy itself, for every repository that uses it. */
   approvedWaivers: Waiver[];
 }
@@ -50,7 +52,13 @@ export interface WaiverEntry extends Waiver {
   note: string;
 }
 
-export type PolicyViolationKind = 'required-failing' | 'required-off' | 'below-min-level' | 'waiver-rejected';
+export type PolicyViolationKind =
+  | 'required-failing'
+  | 'required-off'
+  | 'required-excluded'
+  | 'exclude-forbidden'
+  | 'below-min-level'
+  | 'waiver-rejected';
 
 export interface PolicyViolation {
   /** Stable, e.g. `required-failing:HKS-01`; `below-min-level` has no check. */
@@ -108,6 +116,7 @@ const POLICY_KEYS = new Set([
   'noWaiver',
   'allowRepoWaivers',
   'approvedWaivers',
+  'noExclude',
 ]);
 const WAIVER_KEYS = new Set(['check', 'reason', 'owner', 'expires']);
 const MAX_TEXT = 500;
@@ -199,8 +208,13 @@ export function parsePolicyObject(
     require: parseCheckList(obj.require, source, 'require'),
     noWaiver: parseCheckList(obj.noWaiver, source, 'noWaiver'),
     allowRepoWaivers: true,
+    noExclude: false,
     approvedWaivers: parseWaivers(obj.approvedWaivers, `${source}.approvedWaivers`, protectedChecks),
   };
+  if (obj.noExclude !== undefined) {
+    if (typeof obj.noExclude !== 'boolean') policyError(`${source}: noExclude must be a boolean`);
+    policy.noExclude = obj.noExclude;
+  }
   if (obj.allowRepoWaivers !== undefined) {
     if (typeof obj.allowRepoWaivers !== 'boolean')
       policyError(`${source}: allowRepoWaivers must be a boolean`);
@@ -270,7 +284,7 @@ function gatedChecks(report: Pick<Report, 'gate' | 'checks' | 'effective'>): Che
  * Pure: reads nothing but its arguments, so it is easy to test for any date.
  */
 export function evaluatePolicy(
-  report: Pick<Report, 'gate' | 'checks' | 'effective' | 'level'>,
+  report: Pick<Report, 'gate' | 'checks' | 'effective' | 'level' | 'scan'>,
   input: { policy?: LoadedPolicy; waivers: Waiver[]; asOf: string },
 ): PolicyReport {
   const { policy, waivers, asOf } = input;
@@ -361,6 +375,29 @@ export function evaluatePolicy(
           'required-failing',
           `${id} is required and fails${why}`,
           `${result.remediation} Or add a waiver for ${id} with a reason, an owner and an expiry date if the policy allows it.`,
+          id,
+        ),
+      );
+    }
+  }
+  const exclude = report.scan?.exclude;
+  if (policy?.noExclude && exclude) {
+    violations.push(
+      violation(
+        'exclude-forbidden',
+        `the policy forbids scan.exclude, but this repository excludes ${exclude.paths.join(', ')}`,
+        'Remove scan.exclude from .harness-score.json.',
+      ),
+    );
+  }
+  for (const id of required) {
+    const change = exclude?.changedChecks.find((c) => c.id === id);
+    if (change && change.without === 'fail' && change.with !== 'fail') {
+      violations.push(
+        violation(
+          'required-excluded',
+          `${id} is required and passes only because scan.exclude hides ${exclude?.paths.join(', ')}`,
+          `Remove the paths that hide ${id}'s failure from scan.exclude in .harness-score.json, or fix ${id} for real.`,
           id,
         ),
       );

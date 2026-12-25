@@ -236,6 +236,19 @@ describe('JSON contract: real output validates against the strict schemas', () =
     expect((runJson([repo]).scan as { exclude?: unknown }).exclude).toBeUndefined();
   });
 
+  test('team report with scanExclude', () => {
+    const root = path.join(work, 'team-exc');
+    fs.cpSync(path.join(FIXTURES, 'level-2'), path.join(root, 'a'), { recursive: true });
+    fs.mkdirSync(path.join(root, 'a', '.git'));
+    fs.writeFileSync(
+      path.join(root, 'a', '.harness-score.json'),
+      JSON.stringify({ scan: { exclude: ['README.md'] } }),
+    );
+    const team = runJson(['--repos', root]);
+    expectValid('team-report.schema.json', team);
+    expect((team.repos as Array<{ scanExclude?: { count: number } }>)[0]?.scanExclude?.count).toBe(1);
+  });
+
   test.each(['level-0', 'level-2', 'level-4'])('fixture %s', (fixture) => {
     expectValid('report.schema.json', runJson([path.join(FIXTURES, fixture)]));
   });

@@ -37,11 +37,14 @@ export function checkIsScored(check: { severity: string; applicable?: boolean })
   return check.severity !== 'off' && check.applicable !== false;
 }
 
+/** Checks that look for leaked credentials. They scan the unexcluded tree even when `scan.exclude` is set. */
+const FULL_TREE_CHECKS: ReadonlySet<string> = new Set([...PROTECTED_CHECKS, 'HYG-08']);
+
 export function runChecks(ctx: ScanContext, severities: Map<string, ResolvedSeverity>): CheckResult[] {
   return ALL_CHECKS.map((check) => {
     let outcome: CheckOutcome;
     // Credential checks always look at everything: no exclusion can hide a leak.
-    const target = ctx.unexcluded && PROTECTED_CHECKS.has(check.id) ? ctx.unexcluded() : ctx;
+    const target = ctx.unexcluded && FULL_TREE_CHECKS.has(check.id) ? ctx.unexcluded() : ctx;
     try {
       outcome = check.run(target);
     } catch (error) {

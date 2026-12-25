@@ -357,6 +357,7 @@ What each one does:
   `approvedWaivers` (same fields as a waiver, applied to every repository that uses
   the policy) count. Use it when waivers must be approved by the company, not by
   the team being checked.
+- `noExclude: true` makes any repository that sets `scan.exclude` violate the policy. Without it, a required check that fails and only passes because `scan.exclude` hides the evidence is a `required-excluded` violation (available from 1.21.0).
 
 **The score never moves.** A waiver changes only the policy verdict. Points,
 percent, level, dimensions and every check result stay exactly as measured, so

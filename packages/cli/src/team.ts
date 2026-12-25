@@ -31,6 +31,8 @@ export interface TeamRepoSummary {
   failedChecks: string[];
   /** Present only when the repository's configuration declares `reportOnly: true`; absent means enforced. */
   enforcement?: EnforcementInfo;
+  /** Present only when the repository sets `scan.exclude`: how many paths it hides and which checks that changed. */
+  scanExclude?: { count: number; changedChecks: string[] };
   /** Present only when packages were scored (`--packages`) and the repository declares at least one. */
   packages?: TeamPackageSummary;
 }
@@ -165,6 +167,12 @@ export function buildTeamReport(entries: Array<{ path: string; report: Report }>
       detectedHarnesses: [...snap.detectedHarnesses],
       failedChecks: scored.filter((c) => !c.passed).map((c) => c.id),
       ...(report.enforcement && { enforcement: report.enforcement }),
+      ...(report.scan?.exclude && {
+        scanExclude: {
+          count: report.scan.exclude.paths.length,
+          changedChecks: report.scan.exclude.changedChecks.map((c) => c.id),
+        },
+      }),
       ...(report.packages && summarizePackages(report) && { packages: summarizePackages(report) }),
     });
     if (!complete) continue;

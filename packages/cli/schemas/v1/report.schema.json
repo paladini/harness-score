@@ -305,7 +305,14 @@
               },
               "kind": {
                 "type": "string",
-                "enum": ["required-failing", "required-off", "below-min-level", "waiver-rejected"],
+                "enum": [
+                  "required-failing",
+                  "required-off",
+                  "required-excluded",
+                  "exclude-forbidden",
+                  "below-min-level",
+                  "waiver-rejected"
+                ],
                 "description": "Open set: new kinds may appear."
               },
               "severity": {

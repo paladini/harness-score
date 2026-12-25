@@ -344,6 +344,7 @@ Qué hace cada parte:
 - Apagar (`off`) un check requerido en `rules` es una violación, no una exención.
 - `minLevel` es el nivel que el repositorio debe alcanzar de verdad.
 - `allowRepoWaivers: false` hace que la política ignore las excepciones escritas en la configuración del propio repositorio (aparecen como `rejected`). Solo cuentan las `approvedWaivers` de la política (mismos campos que una excepción, aplicadas a todo repositorio que use la política). Úsalo cuando las excepciones deban aprobarlas la empresa y no el equipo comprobado.
+- `noExclude: true` hace que cualquier repositorio que defina `scan.exclude` viole la política. Sin ello, un check exigido que falla y solo pasa porque `scan.exclude` oculta la evidencia es una violación `required-excluded` (disponible desde la 1.21.0).
 
 **La puntuación nunca cambia.** Una excepción solo cambia el veredicto de la política. Puntos, porcentaje, nivel, dimensiones y cada resultado de check quedan exactamente como se midieron, así que dos repositorios siguen siendo comparables. Todo informe (terminal, Markdown y JSON) lista cada excepción con responsable, vencimiento, motivo y estado (`active`, `expired`, `unused` o `rejected`) en el bloque `policy`. Las excepciones que ya no perdonan nada aparecen como `unused` para que se eliminen.
 
