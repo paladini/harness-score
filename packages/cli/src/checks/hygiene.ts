@@ -170,6 +170,43 @@ const ENV_HTTP_HEADERS_TABLE_RE =
   /^\s*\[\s*mcp_servers\s*\.\s*(?:[\w-]+|"[^"]*"|'[^']*')\s*\.\s*["']?env_http_headers["']?\s*\]\s*(?:#.*)?$/;
 const ENV_VAR_NAME_RE = /^[A-Za-z_][A-Za-z0-9_]*$/;
 
+/**
+ * Credentials embedded in a URL string: a userinfo password
+ * (`https://user:password@host/mcp`) or a credential-shaped query/fragment
+ * parameter (`?api_key=…`, `#access_token=…`). The surrounding field is
+ * usually just `url`, so the credential-shaped-key scan never sees these;
+ * the extracted credential itself is returned so the same interpolation
+ * test applies (`https://user:${PASSWORD}@host` still passes).
+ */
+function urlCredentialValues(value: string): string[] {
+  const values: string[] = [];
+  for (const match of value.matchAll(/[a-z][a-z0-9+.-]*:\/\/([^/\s"'?#@]+)@/gi)) {
+    const userinfo = match[1]!;
+    const colon = userinfo.indexOf(':');
+    if (colon >= 0 && colon < userinfo.length - 1) values.push(userinfo.slice(colon + 1));
+  }
+  for (const match of value.matchAll(/[?&#]([^=&#\s"']+)=([^&#\s"']*)/g)) {
+    let name = match[1]!;
+    try {
+      name = decodeURIComponent(name);
+    } catch {
+      // Keep the raw parameter name.
+    }
+    if (match[2] && isCredentialShapedKey(name)) values.push(match[2]);
+  }
+  return values;
+}
+
+/** Every string value in a parsed config, for the URL-credential scan. */
+function allStringValues(node: unknown): string[] {
+  if (typeof node === 'string') return [node];
+  if (Array.isArray(node)) return node.flatMap(allStringValues);
+  if (node && typeof node === 'object') {
+    return Object.values(node as Record<string, unknown>).flatMap(allStringValues);
+  }
+  return [];
+}
+
 /** Credential-valued YAML/TOML entries used by Continue and Codex MCP configs. */
 function credentialValuesFromKeyValueConfig(content: string): string[] {
   const values: string[] = [];
@@ -456,11 +493,21 @@ export const hygieneChecks: Check[] = [
         const parsed = safeJsonParse(content);
         let credentialValues: string[];
         if (parsed !== undefined) {
-          credentialValues = credentialShapedValues(withoutVsCodeInputs(file, parsed));
+          const config = withoutVsCodeInputs(file, parsed);
+          credentialValues = [
+            ...credentialShapedValues(config),
+            ...allStringValues(config).flatMap(urlCredentialValues),
+          ];
         } else if (/\.(?:ya?ml|toml)$/i.test(file)) {
-          credentialValues = credentialValuesFromKeyValueConfig(content);
+          credentialValues = [
+            ...credentialValuesFromKeyValueConfig(content),
+            ...urlCredentialValues(content),
+          ];
         } else if (/\.jsonc$/i.test(file)) {
-          credentialValues = credentialValuesFromKeyValueConfig(content);
+          credentialValues = [
+            ...credentialValuesFromKeyValueConfig(content),
+            ...urlCredentialValues(content),
+          ];
         } else {
           return { passed: false, evidence: `${file} is not valid JSON.` };
         }
