@@ -340,7 +340,7 @@ describe('what the person confirms is what runs', () => {
       }),
     });
     const res = cli([root, '--verify']);
-    expect(res.stderr).not.toMatch(/[\u001b\r\u202e]/);
+    for (const bad of ['\u001b', '\r', '\u202e']) expect(res.stderr.includes(bad)).toBe(false);
     const lines = res.stderr.split('\n');
     expect(lines.some((l) => l.startsWith('  (nothing to run'))).toBe(false);
     expect(res.stderr).toContain('node ok.mjs\\n');

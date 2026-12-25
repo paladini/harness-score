@@ -201,8 +201,13 @@ function runCommand(item: VerifyCommandItem, root: string, timeoutMs: number): V
         summary: `could not start ${item.program}${r.stderr ? `: ${tail(r.stderr, 1)}` : ' (not installed?)'}`,
       };
     default:
-      // 127 is "command not found" from the shell inside the script: the tool is not installed here.
-      if (r.exitCode === 127) {
+      // 127 (POSIX) or cmd.exe's "is not recognized" (Windows): a tool the script needs is not installed here.
+      if (
+        r.exitCode === 127 ||
+        /is not recognized as an internal or external command|command not found/i.test(
+          `${r.stdout}\n${r.stderr}`,
+        )
+      ) {
         return {
           ...base,
           status: 'unavailable',
