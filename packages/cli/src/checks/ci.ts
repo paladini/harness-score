@@ -110,7 +110,34 @@ const CI_COMMAND_KEYS = {
   codefresh: ['commands'],
 } as const;
 
+/**
+ * Extraction is a pure function of the file text and the keys, and per-package scoring re-reads the same shared
+ * workflow files for every package, so results are remembered by exact content.
+ */
+const extractionCache = new Map<string, Map<string, string>>();
+const EXTRACTION_CACHE_LIMIT = 2048;
+
+function memoized(kind: string, content: string, compute: () => string): string {
+  let byContent = extractionCache.get(kind);
+  if (!byContent) {
+    byContent = new Map();
+    extractionCache.set(kind, byContent);
+  }
+  const cached = byContent.get(content);
+  if (cached !== undefined) return cached;
+  const value = compute();
+  if (byContent.size >= EXTRACTION_CACHE_LIMIT) byContent.clear();
+  byContent.set(content, value);
+  return value;
+}
+
 function extractYamlCommands(content: string, keys: readonly string[], emptyValueIsBlock = true): string {
+  return memoized(`yaml|${keys.join(',')}|${emptyValueIsBlock}`, content, () =>
+    computeYamlCommands(content, keys, emptyValueIsBlock),
+  );
+}
+
+function computeYamlCommands(content: string, keys: readonly string[], emptyValueIsBlock: boolean): string {
   const commandKey = new RegExp(`^\\s*(?:-\\s*)?(?:${keys.join('|')})\\s*:\\s*(.*)$`, 'i');
   const commands: string[] = [];
   let blockIndent: number | null = null;
@@ -154,6 +181,10 @@ function extractYamlCommands(content: string, keys: readonly string[], emptyValu
 }
 
 function extractJenkinsCommands(content: string): string {
+  return memoized('jenkins', content, () => computeJenkinsCommands(content));
+}
+
+function computeJenkinsCommands(content: string): string {
   const commands: string[] = [];
   const shellStep =
     /\b(?:sh|bat|powershell|pwsh)\s*(?:\(\s*(?:[^)]*?\bscript\s*:\s*)?)?(?:'''([\s\S]*?)'''|"""([\s\S]*?)"""|'([^']*)'|"([^"]*)")/g;
@@ -204,8 +235,16 @@ function ciCommandContent(ctx: ScanContext): string {
     .join('\n');
 }
 
+/** CI-02 and CI-03 read the same content; one context is scanned once. */
+const inspectable = new WeakMap<ScanContext, string>();
+
 function ciInspectableContent(ctx: ScanContext): string {
-  return expandCiWithComposerScripts(ciCommandContent(ctx), ctx);
+  let value = inspectable.get(ctx);
+  if (value === undefined) {
+    value = expandCiWithComposerScripts(ciCommandContent(ctx), ctx);
+    inspectable.set(ctx, value);
+  }
+  return value;
 }
 
 const TEST_CMD_RE =
