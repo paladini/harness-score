@@ -17,6 +17,8 @@ const WOODPECKER_DRONE_RES = [
 ];
 /** Default file name; matched at the root only, since `cloudbuild.yaml` elsewhere may be any YAML. */
 const CLOUDBUILD_ROOT_RE = /^cloudbuild\.(yml|yaml)$/;
+/** Configs under a `cloudbuild/` directory, at any depth (a sub-repository's own pipeline). */
+const CLOUDBUILD_DIR_RE = /(^|\/)cloudbuild\/.+\.(yml|yaml)$/;
 /**
  * Main config names lefthook loads (https://lefthook.dev/configuration/):
  * `lefthook.<ext>` and `.lefthook.<ext>` at the root, and only the undotted
@@ -46,7 +48,7 @@ const OTHER_CI_RES = [
   CIRRUS_RE,
   CODEFRESH_RE,
   /(^|\/)bitbucket-pipelines\.yml$/,
-  /(^|\/)cloudbuild\/.+\.(yml|yaml)$/,
+  CLOUDBUILD_DIR_RE,
   CLOUDBUILD_ROOT_RE,
   TRAVIS_RE,
   ...WOODPECKER_DRONE_RES,
@@ -204,10 +206,14 @@ function ciCommandContent(ctx: ScanContext): string {
       const content = ctx.read(file) ?? '';
       if (JENKINS_RE.test(file)) return extractJenkinsCommands(content);
 
+      // Provider-specific paths first: CLOUDBUILD_DIR_RE is broad enough to also
+      // match another provider's config inside a project named "cloudbuild"
+      // (e.g. services/cloudbuild/.github/workflows/ci.yml), whose commands
+      // live under run/command/bash rather than args/entrypoint/script.
       const keys = BUILDKITE_RES.some((re) => re.test(file))
         ? CI_COMMAND_KEYS.buildkite
-        : file.startsWith('cloudbuild/') || CLOUDBUILD_ROOT_RE.test(file)
-          ? CI_COMMAND_KEYS.cloudbuild
+        : WORKFLOW_RE.test(file)
+          ? CI_COMMAND_KEYS.workflow
           : TRAVIS_RE.test(file)
             ? CI_COMMAND_KEYS.travis
             : WOODPECKER_DRONE_RES.some((re) => re.test(file))
@@ -228,7 +234,9 @@ function ciCommandContent(ctx: ScanContext): string {
                             ? null
                             : file.endsWith('bitbucket-pipelines.yml')
                               ? CI_COMMAND_KEYS.bitbucket
-                              : CI_COMMAND_KEYS.workflow;
+                              : CLOUDBUILD_DIR_RE.test(file) || CLOUDBUILD_ROOT_RE.test(file)
+                                ? CI_COMMAND_KEYS.cloudbuild
+                                : CI_COMMAND_KEYS.workflow;
 
       return keys === null ? extractCircleCiCommands(content) : extractYamlCommands(content, keys);
     })
