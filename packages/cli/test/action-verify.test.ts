@@ -32,6 +32,7 @@ interface Run {
   npxArgs: string | null;
   summary: string;
   outputs: string;
+  workFiles: string[];
 }
 
 function runStep(
@@ -59,6 +60,8 @@ function runStep(
       mode: 0o755,
     },
   );
+  const tmpRoot = path.join(dir, 'runner-temp');
+  fs.mkdirSync(tmpRoot);
   const summaryFile = path.join(dir, 'summary.md');
   const outputFile = path.join(dir, 'output.txt');
   fs.writeFileSync(summaryFile, '');
@@ -74,6 +77,7 @@ function runStep(
       HOME: dir,
       GITHUB_STEP_SUMMARY: summaryFile,
       GITHUB_OUTPUT: outputFile,
+      RUNNER_TEMP: tmpRoot,
       HS_CONFIG: '',
       HS_EVENT: 'push',
       HS_FORK: 'false',
@@ -90,6 +94,7 @@ function runStep(
     npxArgs: fs.existsSync(argsFile) ? fs.readFileSync(argsFile, 'utf8').trim() : null,
     summary: fs.readFileSync(summaryFile, 'utf8'),
     outputs: fs.readFileSync(outputFile, 'utf8'),
+    workFiles: fs.readdirSync(work).filter((f) => f !== '.git'),
   };
 }
 
@@ -129,6 +134,13 @@ describe('Action verify step', () => {
     expect(r.npxArgs).toBeNull();
     expect(r.stdout).toContain('::warning::harness-score verify skipped');
     expect(r.summary).toContain('verify skipped');
+  });
+
+  test('keeps its working files out of the workspace the repository tests run in', () => {
+    const r = runStep({}, { verifyJson: report([]) });
+    expect(r.status).toBe(0);
+    expect(r.workFiles).toEqual([]);
+    expect(action).not.toMatch(/>\s*harness-(verify|report)\.json/);
   });
 
   test('allows a pull request from the same repository', () => {
