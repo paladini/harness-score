@@ -16,13 +16,16 @@ import {
   type ScopeFlag,
 } from './config.js';
 import { computeDiff } from './diff.js';
+import { runExplain } from './explain/index.js';
 import { applyInit, planInit, renderInit } from './init/run.js';
+import { initDocument, reportDiffDocument, teamDiffDocument } from './json-documents.js';
 import { renderBadge, renderBadgeSnippet } from './report/badge.js';
 import { renderCard } from './report/card.js';
 import { renderMarkdown } from './report/markdown.js';
 import { renderTeamMarkdown, renderTeamTerminal } from './report/team.js';
 import { renderTeamHtml } from './report/team-html.js';
 import { renderTerminal } from './report/terminal.js';
+import { newerSchemaMessage, newerSchemaVersion } from './schema-version.js';
 import { buildReport, TOOL_VERSION } from './score.js';
 import { buildTeamReport, discoverRepositories, type TeamReport } from './team.js';
 import { computeTeamDiff, looksLikeTeamReport, type TeamDiff } from './team-diff.js';
@@ -57,8 +60,13 @@ Init (generate missing harness files from facts read in the repo):
                        Preview by default. --write creates files that do not exist yet,
                        --force also overwrites existing ones. Run "harness-score ./init" to scan a directory named init.
 
+Explain (what a check looks for, why it matters to an agent, how to pass it):
+  harness-score explain <check> [--json]   For example: harness-score explain CTX-01
+  harness-score --list-checks [--json]     Every check with its points. Run "harness-score ./explain" to scan a directory named explain.
+
 Options:
-  --json               Print the full report as JSON instead of the terminal view
+  --json               Print the full report as JSON instead of the terminal view. Every document carries
+                       "schemaVersion"; the schemas are in the package under schemas/
   --md <file|->        Write a markdown report to <file> (or stdout with "-")
   --badge <file>       Write an SVG maturity badge to <file>
   --card <file>        Write a 1200x630 SVG share card (light and dark mode) for social posts
@@ -387,6 +395,8 @@ function runTeam(args: Args): number {
     } catch (error) {
       throw new Error(`could not read/parse baseline at ${file}: ${String(error)}`);
     }
+    const newer = newerSchemaVersion(parsed);
+    if (newer !== null) throw new Error(newerSchemaMessage(file, newer));
     if (!looksLikeTeamReport(parsed)) {
       throw new Error(
         `${file} is not a team report (expected the JSON output of a previous team-mode run, ` +
@@ -429,7 +439,7 @@ function runTeam(args: Args): number {
     if (!args.quiet) process.stderr.write(`HTML report written to ${args.html}\n`);
   }
   if (args.json) {
-    const payload = teamDiff ? { current: team, baseline, diff: teamDiff } : team;
+    const payload = teamDiff ? teamDiffDocument(team, baseline, teamDiff) : team;
     process.stdout.write(`${JSON.stringify(payload, null, 2)}\n`);
   } else if (!args.quiet) {
     process.stdout.write(`${renderTeamTerminal(team, teamDiff)}\n`);
@@ -501,6 +511,8 @@ function runSingle(args: Args): void {
     } catch (error) {
       fail(`--diff: could not read/parse baseline report at ${args.diff}: ${String(error)}`);
     }
+    const newer = newerSchemaVersion(parsed);
+    if (newer !== null) fail(`--diff: ${newerSchemaMessage(args.diff, newer)}`);
     if (!looksLikeReport(parsed)) {
       fail(
         `--diff: ${args.diff} does not look like a harness-score report ` +
@@ -518,7 +530,7 @@ function runSingle(args: Args): void {
   }
 
   if (args.json) {
-    const payload = diff ? { current: report, baseline, diff } : report;
+    const payload = diff ? reportDiffDocument(report, baseline, diff) : report;
     process.stdout.write(`${JSON.stringify(payload, null, 2)}\n`);
   } else if (!args.quiet) {
     process.stdout.write(`${renderTerminal(report, diff)}\n`);
@@ -598,12 +610,17 @@ function runInit(argv: string[]): void {
   if (!fs.existsSync(root) || !fs.statSync(root).isDirectory()) fail(`not a directory: ${root}`);
   let result = planInit({ root, write, force });
   if (write) result = applyInit(result);
-  process.stdout.write(json ? `${JSON.stringify(result, null, 2)}\n` : renderInit(result));
+  process.stdout.write(json ? `${JSON.stringify(initDocument(result), null, 2)}\n` : renderInit(result));
 }
 
 const rawArgv = process.argv.slice(2);
+const stdio = { out: (t: string) => process.stdout.write(t), err: (t: string) => process.stderr.write(t) };
 if (rawArgv[0] === 'init') {
   runInit(rawArgv.slice(1));
+} else if (rawArgv[0] === 'explain') {
+  process.exitCode = runExplain(rawArgv.slice(1), stdio);
+} else if (rawArgv.includes('--list-checks')) {
+  process.exitCode = runExplain(rawArgv, stdio, true);
 } else {
   const args = parseArgs(rawArgv);
   if (args.repoDirs.length > 0 || args.roots.length > 1) {

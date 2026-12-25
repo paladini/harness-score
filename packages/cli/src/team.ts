@@ -9,6 +9,8 @@
  */
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { fixFor } from './explain/guide.js';
+import { SCHEMA_VERSION } from './schema-version.js';
 import { checkIsScored } from './score.js';
 import type { TeamGroupSummary } from './team-groups.js';
 import type { EnforcementInfo, Report } from './types.js';
@@ -41,11 +43,15 @@ export interface TeamCheckSummary {
   /** Complete repositories where the check is scored. */
   scoredIn: number;
   remediation: string;
+  /** Paste-ready instruction that fixes the check; see `CheckResult.fix`. */
+  fix?: string;
   docsUrl: string;
 }
 
 /** Aggregate report for many repositories. */
 export interface TeamReport {
+  /** Version of the JSON contract this document follows; see docs/guide/json-contract.md. */
+  schemaVersion: typeof SCHEMA_VERSION;
   tool: { name: string; version: string };
   kind: 'team';
   gate: Report['gate'];
@@ -151,6 +157,7 @@ export function buildTeamReport(entries: Array<{ path: string; report: Report }>
         failedIn: 0,
         scoredIn: 0,
         remediation: check.remediation,
+        ...(fixFor(check.id) ? { fix: fixFor(check.id) } : {}),
         docsUrl: check.docsUrl,
       };
       stat.scoredIn += 1;
@@ -165,6 +172,7 @@ export function buildTeamReport(entries: Array<{ path: string; report: Report }>
     .slice(0, limit);
 
   return {
+    schemaVersion: SCHEMA_VERSION,
     tool: first.tool,
     kind: 'team',
     gate: first.gate,

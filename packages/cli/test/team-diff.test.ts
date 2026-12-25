@@ -98,7 +98,7 @@ describe('team mode --diff', () => {
     expect(first.status).toBe(0);
     expect(first.stdout).toBe(second.stdout);
     const payload = JSON.parse(first.stdout);
-    expect(Object.keys(payload)).toEqual(['current', 'baseline', 'diff']);
+    expect(Object.keys(payload)).toEqual(['schemaVersion', 'kind', 'current', 'baseline', 'diff']);
     expect(payload.diff.summary.regressed).toBe(1);
     const text = run(['--repos', workspace, '--diff', baselineFile]);
     expect(text.stdout).toContain('Since the baseline');
