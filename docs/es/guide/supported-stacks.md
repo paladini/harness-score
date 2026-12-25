@@ -1,6 +1,6 @@
 # Stacks compatibles
 
-harness-score lee los archivos del repositorio y nunca ejecuta tus herramientas, así que un stack es "compatible" cuando se reconoce su propia configuración de tests, lint, tipos y formato. Esta página lista lo que da crédito en las cuatro comprobaciones de sensores ([SNS-01 a SNS-04](/es/guide/metrics-and-codes)). SNS-05 cuenta archivos de test por nombre en cualquier carpeta.
+harness-score lee los archivos del repositorio y no ejecuta tus herramientas salvo que pases la opción `--verify` (disponible desde la 1.20.0), así que un stack es "compatible" cuando se reconoce su propia configuración de tests, lint, tipos y formato. Esta página lista lo que da crédito en las cuatro comprobaciones de sensores ([SNS-01 a SNS-04](/es/guide/metrics-and-codes)). SNS-05 cuenta archivos de test por nombre en cualquier carpeta.
 
 | Stack | Tests (SNS-01) | Linter (SNS-02) | Tipos (SNS-03) | Formateador (SNS-04) |
 |---|---|---|---|---|

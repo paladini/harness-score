@@ -272,7 +272,7 @@ _自 1.20.0 起可用。_旧版本会把 `policy`、`waivers` 和 `--policy` 当
 }
 ```
 
-用 `--policy ../policies/acme.json` 应用。仓库也可以在自己的 `.harness-score.json` 中写 `"policy": "policies/acme.json"`，但该路径必须位于仓库内部（指向仓库外的符号链接会被拒绝），因为该文件由能编辑仓库的人控制。该文件只从磁盘读取：harness-score 从不下载它，从不运行被扫描仓库中的代码，也从不在错误中打印策略文件的内容。
+用 `--policy ../policies/acme.json` 应用。仓库也可以在自己的 `.harness-score.json` 中写 `"policy": "policies/acme.json"`，但该路径必须位于仓库内部（指向仓库外的符号链接会被拒绝），因为该文件由能编辑仓库的人控制。该文件只从磁盘读取：harness-score 从不下载它，除非传入 `--verify`，从不运行被扫描仓库中的代码，也从不在错误中打印策略文件的内容。
 
 **豁免（`waivers`）**写在仓库的 `.harness-score.json` 中。每条必须包含 check、原因、负责人和到期日期：
 

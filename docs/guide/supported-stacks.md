@@ -1,6 +1,6 @@
 # Supported stacks
 
-harness-score reads the files of your repository and never runs your tools, so a stack is "supported" when its own test, lint, type and format setup is recognised. This page lists what earns credit in the four sensor checks ([SNS-01 to SNS-04](/guide/metrics-and-codes)). SNS-05 counts test files by name in any folder.
+harness-score reads the files of your repository and runs none of your tools unless you pass the opt-in `--verify` (available from 1.20.0), so a stack is "supported" when its own test, lint, type and format setup is recognised. This page lists what earns credit in the four sensor checks ([SNS-01 to SNS-04](/guide/metrics-and-codes)). SNS-05 counts test files by name in any folder.
 
 | Stack | Tests (SNS-01) | Linter (SNS-02) | Types (SNS-03) | Formatter (SNS-04) |
 |---|---|---|---|---|
