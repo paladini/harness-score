@@ -17,10 +17,10 @@ Harness Score makes this explicit: you measure once, any tool benefits. You don'
 The scanner uses **OR semantics** for tool-specific artifacts. Each check asks "does *any* recognized tool provide this?" — not "does Cursor provide this?". For example:
 
 - `.cursor/rules/*.mdc`, `.junie/rules/*.md`, `.kilo/rules/*.md`, `.kiro/steering/*.md`, `.grok/rules/*.md`, `.cline/rules/*.md`, `.devin/rules/*.md`, `.github/instructions/*.instructions.md`, or a nested `AGENTS.md` / `CLAUDE.md` → counts toward **rules**
-- `.cursor/hooks.json`, `.gemini/settings.json` (`hooks`), `.kiro/hooks/*.json`, `.github/hooks/*.json`, `.codex/hooks.json`, `.agents/hooks.json` (Antigravity), `.claude/settings.json`, Cline `hooks/` scripts, or Devin hook files → counts toward **hooks**
-- `.cursor/skills/<name>/SKILL.md`, `.gemini/skills/<name>/SKILL.md`, `.junie/skills/<name>/SKILL.md`, `.kilo/skills/<name>/SKILL.md`, `.kiro/skills/<name>/SKILL.md`, `.cline/skills/<name>/SKILL.md`, `.github/skills/<name>/SKILL.md`, or shared `.agents/skills/<name>/SKILL.md` → counts toward **skills**
-- `.cursor/agents/*.md`, `.claude/agents/*.md`, `.gemini/agents/*.md`, `.junie/agents/*.md`, `.kilo/agents/*.md`, `.kiro/agents/*.md`, `.opencode/agents/*.md`, `.devin/agents/*.md`, or `.codex/agents/*.toml` → counts toward **subagents**
-- A root `AGENTS.md`, `AGENT.md`, `AGENTS.local.md`, `CLAUDE.md`, or `GEMINI.md`, or `.claude/CLAUDE.md` / `.claude/AGENTS.md`, or Junie's legacy `.junie/guidelines.md` → counts toward **context guides**
+- `.cursor/hooks.json`, `.gemini/settings.json` (`hooks`), `.kiro/hooks/*.json`, `.github/hooks/*.json`, `.codex/hooks.json`, `.agents/hooks.json` (Antigravity), `.claude/settings.json`, `.commandcode/settings.json`, Cline `hooks/` scripts, or Devin hook files → counts toward **hooks**
+- `.cursor/skills/<name>/SKILL.md`, `.gemini/skills/<name>/SKILL.md`, `.junie/skills/<name>/SKILL.md`, `.kilo/skills/<name>/SKILL.md`, `.kiro/skills/<name>/SKILL.md`, `.commandcode/skills/**/SKILL.md`, `.cline/skills/<name>/SKILL.md`, `.github/skills/<name>/SKILL.md`, or shared `.agents/skills/<name>/SKILL.md` → counts toward **skills**
+- `.cursor/agents/*.md`, `.claude/agents/*.md`, `.commandcode/agents/*.md`, `.gemini/agents/*.md`, `.junie/agents/*.md`, `.kilo/agents/*.md`, `.kiro/agents/*.md`, `.opencode/agents/*.md`, `.devin/agents/*.md`, or `.codex/agents/*.toml` → counts toward **subagents**
+- A root `AGENTS.md`, `AGENT.md`, `AGENTS.local.md`, `CLAUDE.md`, or `GEMINI.md`, or `.claude/CLAUDE.md` / `.claude/AGENTS.md` / `.commandcode/AGENTS.md`, or Junie's legacy `.junie/guidelines.md` → counts toward **context guides**
 
 You don't need to configure all of them — one is enough. And since v0.5.0, adding a second tool can never *lower* your score: when several hooks configs exist, the closest one that covers both a gate and a feedback hook wins (a gate alone beats feedback alone), then the one whose hook scripts all exist, then the one with the most registered events.
 
@@ -48,9 +48,12 @@ harness registry — [`registry.ts`](https://github.com/paladini/harness-score/b
 | **Grok Build (.grok/)** | `.grok/rules/*.md` | `.grok/skills/*/SKILL.md` | — | — | `.grok/hooks/*` (detected, not scored) | `.grok/config.toml` (`[mcp_servers]`) | [1](https://docs.grok.com/build/features/project-rules) [2](https://docs.grok.com/build/features/skills-plugins-marketplaces) [3](https://docs.grok.com/build/settings/reference) · 2026-12-16 |
 | **JetBrains Junie** | `.junie/rules/*.md`, `.junie/guidelines/**/*.md` (legacy), `.junie/AGENTS.md`, `.junie/guidelines.md` (legacy), `AGENTS.md` (shared) | `.junie/skills/*/SKILL.md`, `.agents/skills/**/SKILL.md` (shared) | `.junie/commands/*.md` | `.junie/agents/*.md` | — | `.junie/mcp/mcp.json` | [1](https://junie.jetbrains.com/docs/guidelines-and-memory.html) [2](https://junie.jetbrains.com/docs/agent-skills.html) [3](https://junie.jetbrains.com/docs/custom-slash-commands.html) [4](https://junie.jetbrains.com/docs/junie-cli-subagents.html) [5](https://junie.jetbrains.com/docs/junie-cli-mcp-configuration.html) · 2026-12-16 |
 | **Kilo Code** | `.kilo/rules/*.md`, `.kilocode/rules/*.md` (legacy), `AGENTS.md` (shared) | `.kilo/skills/*/SKILL.md`, `.agents/skills/**/SKILL.md` (shared) | `.kilo/commands/*.md`, `.kilocode/workflows/*.md` (legacy) | `.kilo/agents/*.md` | `.kilo/plugin/*.{ts,js}` (detected, not scored) | `kilo.json[c]`, `.kilo/kilo.json[c]` (`mcp`) | [1](https://kilo.ai/docs/customize/custom-rules) [2](https://kilo.ai/docs/customize/skills) [3](https://kilo.ai/docs/customize/workflows) [4](https://kilo.ai/docs/customize/custom-subagents) [5](https://kilo.ai/docs/automate/mcp/using-in-kilo-code) · 2026-12-16 |
+| **Command Code** | `.commandcode/AGENTS.md` (nested) | `.commandcode/skills/**/SKILL.md` | `.commandcode/commands/**/*.md` | `.commandcode/agents/*.md` | `.commandcode/settings.json` (`hooks`) | — | [1](https://commandcode.ai/docs) · 2026-12-16 |
 <!-- tool-matrix:end -->
 
 Kiro paths follow the [configuration reference](https://kiro.dev/docs/configuration/) and [hooks guide](https://kiro.dev/docs/hooks/); `.kiro/specs/` and `.kiro/settings/sandbox.json` identify Kiro but are not scored. Grok Build paths follow its [settings reference](https://docs.grok.com/build/settings/reference.md) and [project rules](https://docs.grok.com/build/features/project-rules.md); `.grok/hooks/`, `.grok/plugins/` and `.grok/sandbox.toml` identify Grok Build but are not scored, because the hooks format is not documented yet.
+
+Command Code also reads the project-level `.mcp.json`, which it shares with Claude Code and which does not identify Command Code on its own, so the scanner leaves it under the existing MCP handling.
 
 In this table, **—** means the scanner reads nothing of that kind for the tool.
 **Not scanned yet** marks paths the vendor documents but the scanner does not read
@@ -69,6 +72,10 @@ See the official references for [Copilot customizations and hooks](https://docs.
 [Antigravity rules](https://antigravity.google/docs/rules) and [hooks](https://antigravity.google/docs/hooks),
 [Zed instructions and skills](https://zed.dev/docs/ai/instructions), and
 [Devin Local customizations](https://docs.devin.ai/desktop/devin-local/customizations).
+Command Code project paths and hook semantics follow its official
+[memory](https://commandcode.ai/docs/memory), [skills](https://commandcode.ai/docs/skills),
+[commands](https://commandcode.ai/docs/reference/slash-commands),
+[agents](https://commandcode.ai/docs/agents), and [hooks](https://commandcode.ai/docs/hooks) guides.
 Codex hook files and inline TOML are described in the official
 [hooks guide](https://learn.chatgpt.com/docs/hooks) and
 [configuration reference](https://learn.chatgpt.com/docs/config-file/config-advanced).
