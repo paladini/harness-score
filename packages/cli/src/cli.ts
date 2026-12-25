@@ -22,6 +22,7 @@ import { initDocument, reportDiffDocument, teamDiffDocument } from './json-docum
 import { renderBadge, renderBadgeSnippet } from './report/badge.js';
 import { renderCard } from './report/card.js';
 import { renderCodeQuality } from './report/codequality.js';
+import { renderJunit } from './report/junit.js';
 import { renderMarkdown } from './report/markdown.js';
 import { renderSarif } from './report/sarif.js';
 import { renderTeamMarkdown, renderTeamTerminal } from './report/team.js';
@@ -70,6 +71,7 @@ Options:
   --json               Print the full report as JSON instead of the terminal view. Every document carries
                        "schemaVersion"; the schemas are in the package under schemas/
   --md <file|->        Write a markdown report to <file> (or stdout with "-")
+  --junit <file|->     Write a JUnit XML report (CI test tabs) to <file> (or stdout with "-")
   --codequality <file|->  Write a GitLab Code Quality report (JSON) to <file> (or stdout with "-")
   --sarif <file|->     Write a SARIF 2.1.0 report (GitHub Code Scanning) to <file> (or stdout with "-")
   --badge <file>       Write an SVG maturity badge to <file>
@@ -120,6 +122,7 @@ interface Args {
   repoDirs: string[];
   json: boolean;
   md: string | null;
+  junit: string | null;
   codequality: string | null;
   sarif: string | null;
   badge: string | null;
@@ -159,6 +162,7 @@ function parseArgs(argv: string[]): Args {
     repoDirs: [],
     json: false,
     md: null,
+    junit: null,
     codequality: null,
     sarif: null,
     badge: null,
@@ -209,6 +213,12 @@ function parseArgs(argv: string[]): Args {
       case '--md':
         args.md = argv[++i] ?? '-';
         break;
+      case '--junit': {
+        const value = argv[++i];
+        if (!value) return fail('--junit requires a file path or "-"');
+        args.junit = value;
+        break;
+      }
       case '--codequality': {
         const value = argv[++i];
         if (!value) return fail('--codequality requires a file path or "-"');
@@ -464,6 +474,7 @@ function runTeam(args: Args): number {
   } else if (!args.quiet) {
     process.stdout.write(`${renderTeamTerminal(team, teamDiff)}\n`);
   }
+  if (args.junit !== null) return fail('--junit is not supported in team mode; run it per repository');
   if (args.codequality !== null)
     return fail('--codequality is not supported in team mode; run it per repository');
   if (args.sarif !== null) return fail('--sarif is not supported in team mode; run it per repository');
@@ -550,12 +561,16 @@ function runSingle(args: Args): void {
     fail(String(error).replace(/^Error: /, ''));
   }
 
-  const stdoutDocuments = [args.json, args.md === '-', args.sarif === '-', args.codequality === '-'].filter(
-    Boolean,
-  ).length;
+  const stdoutDocuments = [
+    args.json,
+    args.md === '-',
+    args.sarif === '-',
+    args.junit === '-',
+    args.codequality === '-',
+  ].filter(Boolean).length;
   if (stdoutDocuments > 1) {
     fail(
-      '--json, --md -, --sarif - and --codequality - each write a document to stdout; choose one or write the others to a file.',
+      '--json, --md -, --sarif -, --junit - and --codequality - each write a document to stdout; choose one or write the others to a file.',
     );
   }
   const report = buildReport(rootAbs, scanConfig, { references: args.references, conflicts: args.conflicts });
@@ -590,7 +605,7 @@ function runSingle(args: Args): void {
   if (args.json) {
     const payload = diff ? reportDiffDocument(report, baseline, diff) : report;
     process.stdout.write(`${JSON.stringify(payload, null, 2)}\n`);
-  } else if (!args.quiet && args.sarif !== '-' && args.codequality !== '-') {
+  } else if (!args.quiet && args.sarif !== '-' && args.junit !== '-' && args.codequality !== '-') {
     process.stdout.write(`${renderTerminal(report, diff)}\n`);
   }
 
@@ -601,6 +616,16 @@ function runSingle(args: Args): void {
     } else {
       fs.writeFileSync(args.md, markdown, 'utf8');
       if (!args.quiet) process.stderr.write(`markdown report written to ${args.md}\n`);
+    }
+  }
+
+  if (args.junit !== null) {
+    const junit = renderJunit(report);
+    if (args.junit === '-') {
+      process.stdout.write(junit);
+    } else {
+      fs.writeFileSync(args.junit, junit, 'utf8');
+      if (!args.quiet) process.stderr.write(`JUnit report written to ${args.junit}\n`);
     }
   }
 

@@ -102,6 +102,7 @@ harness-score [path]              # human report (default: current directory)
 harness-score --json              # full report as JSON
 harness-score --md report.md      # markdown report (use "-" for stdout)
 harness-score --sarif harness.sarif   # SARIF 2.1.0 for Code Scanning; findings sit on AGENTS.md (or CLAUDE.md, README.md…) line 1
+harness-score --junit junit.xml       # JUnit XML for the CI test-report tab (available from 1.18.0)
 harness-score --codequality gl-code-quality-report.json   # GitLab Code Quality widget (available from 1.18.0)
 harness-score --badge badge.svg   # SVG pill: harness + detected level (L0–L4)
 harness-score --min-level 3       # exit 1 if below L3 — the CI gate (uses gate mode)
@@ -779,6 +780,8 @@ At least one actual test file in the tree.
 
 #### CI-01 · CI pipeline configured — 4 pts {#ci-01}
 Pipelines YAML do Buildkite também são detectados em qualquer profundidade: `buildkite.yml`, `.buildkite/pipeline.yml` ou `buildkite/pipeline.yml` (incluindo variantes `.yaml`).
+
+Também são detectados em qualquer profundidade: GitLab CI (`.gitlab-ci.yml` e arquivos `include:` em `.gitlab-ci/`), Azure Pipelines (`azure-pipelines.yml`), CircleCI (`.circleci/config.yml`), Jenkins (`Jenkinsfile`), Bitbucket Pipelines, Semaphore (`.semaphore/*.yml`), AppVeyor, Cirrus CI (`.cirrus.yml`), Codefresh, Travis, Woodpecker/Drone e Cloud Build. CI-02 e CI-03 leem apenas as chaves de comando de cada provedor, então um repositório em qualquer um deles ganha os mesmos pontos de CI que um no GitHub Actions.
 Workflow do GitHub Actions (ou equivalente do GitLab/CircleCI/Jenkins), incluindo
 uma configuração do Google Cloud Build em `cloudbuild/` ou um `cloudbuild.yaml` na raiz.
 Também contam arquivos do Gitea Actions (`.gitea/workflows/`), Travis CI, Woodpecker
