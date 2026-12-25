@@ -129,11 +129,12 @@ function shellEvent(hook: VerifyHookItem, root: string, command: string): Sample
 function fileEvent(hook: VerifyHookItem, root: string, file: string): SampleEvent {
   const tools = toolsFor(hook);
   const base = { cwd: cwdOf(root), hook_event_name: hook.event, session_id: 'harness-score-verify' };
+  const tool = fileTool(hook) ?? tools.read;
   const body =
     hook.event === 'beforeReadFile'
       ? { ...base, file_path: file, content: '' }
-      : { ...base, tool_name: tools.read, tool_input: { file_path: file } };
-  return { sample: `${tools.read}: ${file}`, stdin: JSON.stringify(body) };
+      : { ...base, tool_name: tool, tool_input: { file_path: file } };
+  return { sample: `${tool}: ${file}`, stdin: JSON.stringify(body) };
 }
 
 /** Can this hook receive a shell-command event / a file event, given its event name and matcher? */
@@ -143,10 +144,15 @@ function takesShell(hook: VerifyHookItem): boolean {
   return accepts(hook.matcher, toolsFor(hook).shell);
 }
 
+/** File tool a hook's matcher accepts (Read, then Edit, then Write), or null when it sees no file tool. */
+function fileTool(hook: VerifyHookItem): string | null {
+  if (hook.event === 'beforeShellExecution') return null;
+  if (hook.event === 'beforeReadFile') return toolsFor(hook).read;
+  return ['Read', 'Edit', 'Write'].find((tool) => accepts(hook.matcher, tool)) ?? null;
+}
+
 function takesFile(hook: VerifyHookItem): boolean {
-  if (hook.event === 'beforeShellExecution') return false;
-  if (hook.event === 'beforeReadFile') return true;
-  return accepts(hook.matcher, toolsFor(hook).read);
+  return fileTool(hook) !== null;
 }
 
 /** The harmless event: a shell `echo` when the hook sees shell calls, otherwise a read of a path that does not exist. */
