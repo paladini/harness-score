@@ -1,5 +1,28 @@
 # harness-score
 
+## 1.19.0
+
+### Minor Changes
+
+- b560281: Add `--packages`: score each workspace package of a monorepo in addition to the repository score. Packages come from real workspace definitions (npm/Yarn/pnpm workspaces, Lerna, Rush, Nx, Turborepo, Cargo, Go, Gradle, Maven, Bazel, uv, .NET solutions, Dart, Elixir umbrellas). A package inherits root files and hidden root folders such as `.github`, and each passing check says whether its evidence is `package` or `inherited`. Results appear in the terminal, `--json`, `--md` and team reports. The repository score, level and exit code do not change.
+  
+  - **Scores:** unchanged for every repository, with or without workspaces. Package scores appear only with `--packages`. A package with no source of its own is marked "inherits everything" and left out of the package average.
+- 2a20bbd: `--html report.html` now works for a single repository too, not only in team mode (available from 1.19.0 for one repository). It writes one self-contained page with the level and score, the dimensions, what to fix first (each failing check with its fix, biggest first), every check with its evidence and, with `--diff`, the comparison with a baseline. The page has no scripts and loads nothing from the internet, so it can be emailed, attached to a ticket or opened offline; every value from the report is escaped. `renderHtml` is exported.
+  
+  - **Scores:** unchanged.
+- e917d2d: Team mode (`--repos` or several paths) now accepts `--sarif`, `--junit` and `--codequality`, available from 1.19.0. One file covers every repository: one SARIF run for the whole team (`automationDetails.id` is `harness-score/team`; GitHub accepts at most 20 runs per file), with every result anchored on its own repository and labelled in its message, one JUnit suite per repository and dimension, and Code Quality entries prefixed with the repository path and fingerprinted per repository. Like the single-repository outputs they never change the score or the exit code, and only one of `--json`, `--md -`, `--sarif -`, `--junit -` or `--codequality -` may write to stdout.
+  
+  - **Scores:** unchanged.
+
+### Patch Changes
+
+- afd5173: Scoring packages with `--packages` is faster on large monorepos: parsed CI workflow commands are remembered by file content and CI-02 and CI-03 share one parse. Output is unchanged.
+  
+  - **Scores:** unchanged.
+- 5471741: The team HTML report (`--repos --packages --html`) now shows each repository's package count, average and lowest scoring packages under its row.
+  
+  - **Scores:** unchanged.
+
 ## 1.18.0
 
 ### Minor Changes
