@@ -1,7 +1,7 @@
 import type { ResolvedSeverity } from './config.js';
 import { filterGlob } from './references/glob.js';
 import { checkIsScored, computeLevel, runChecks, scoreDimensions } from './score.js';
-import type { PackageCheckResult, PackageReport, PackageResult, ScanContext } from './types.js';
+import type { PackageCheckOrigin, PackageReport, PackageResult, ScanContext } from './types.js';
 import { compareLexically } from './util.js';
 import { discoverWorkspaces } from './workspaces.js';
 
@@ -127,10 +127,11 @@ export function buildPackageReport(
     const own = byDir.get(pkg.path)!;
     const ownOnly = runChecks(packageContext(root, pkg.path, own, null), severities);
     const merged = runChecks(packageContext(root, pkg.path, own, shared), severities);
-    const checks: PackageCheckResult[] = merged.map((check, i) => ({
-      ...check,
-      ...(check.passed ? { origin: ownOnly[i]!.passed ? ('package' as const) : ('inherited' as const) } : {}),
-    }));
+    const checks = merged;
+    const origins: Record<string, PackageCheckOrigin> = {};
+    merged.forEach((check, i) => {
+      if (check.passed) origins[check.id] = ownOnly[i]!.passed ? 'package' : 'inherited';
+    });
     const dimensions = scoreDimensions(checks);
     const scored = checks.filter(checkIsScored);
     const earned = scored.reduce((sum, c) => sum + c.earned, 0);
@@ -145,6 +146,7 @@ export function buildPackageReport(
       score: { earned, max, percent },
       dimensions,
       checks,
+      origins,
       failedChecks: scored.filter((c) => !c.passed).map((c) => c.id),
     };
   });

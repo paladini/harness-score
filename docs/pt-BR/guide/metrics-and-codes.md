@@ -260,6 +260,10 @@ A Action publica outputs, badge e relatório de maturity somente quando maturity
 
 ## Pontuação por pacote
 
+::: warning Disponível a partir da 1.19.0
+`--packages` e a seção JSON `packages` chegam na 1.19.0.
+:::
+
 Em um monorepo, a pontuação do repositório esconde qual app não tem testes, contexto ou guardrails. `--packages` acrescenta uma pontuação por pacote ao lado dela, no terminal, em `--json`, `--md` e nos relatórios de equipe (`--repos` mostra os pacotes mais fracos de cada repositório).
 
 **Quais pacotes.** Apenas os declarados por uma definição real de workspace na raiz: workspaces do `package.json` (npm, Yarn, Turborepo), `pnpm-workspace.yaml`, `lerna.json`, `rush.json`, arquivos `project.json` do Nx, membros de `[workspace]` no `Cargo.toml`, `go.work`, `settings.gradle(.kts)`, `<modules>` do Maven, arquivos `BUILD` do Bazel nos dois primeiros níveis, `[tool.uv.workspace]`, projetos de `.sln`, workspaces de `melos.yaml` ou `pubspec.yaml` e apps de umbrellas Elixir. Nome de pasta sozinho não basta. Cada arquivo pertence ao pacote mais profundo que o contém.

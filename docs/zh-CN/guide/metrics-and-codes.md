@@ -253,6 +253,10 @@ Action 仅在 maturity 完整时发布 maturity outputs、badge 和报告，仅�
 
 ## 按包评分
 
+::: warning 自 1.19.0 起可用
+`--packages` 和 JSON 的 `packages` 部分从 1.19.0 开始提供。
+:::
+
 在 monorepo 中，仓库分数会掩盖哪个应用缺少测试、上下文或护栏。`--packages` 在仓库分数旁为每个包增加一份分数，出现在终端、`--json`、`--md` 和团队报告中（`--repos` 会显示每个仓库中得分最低的包）。
 
 **哪些包。** 仅限根目录中真实的工作区定义所声明的包：`package.json` workspaces（npm、Yarn、Turborepo）、`pnpm-workspace.yaml`、`lerna.json`、`rush.json`、Nx 的 `project.json`、`Cargo.toml` 的 `[workspace]` 成员、`go.work`、`settings.gradle(.kts)`、Maven 的 `<modules>`、前两级目录中的 Bazel `BUILD` 文件、`[tool.uv.workspace]`、`.sln` 项目、`melos.yaml` 或 `pubspec.yaml` 工作区以及 Elixir umbrella 应用。仅凭文件夹名称不算。每个文件归属于包含它的最深一层的包。

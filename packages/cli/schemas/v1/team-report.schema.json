@@ -1,0 +1,283 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://paladini.github.io/harness-score/schemas/v1/team-report.schema.json",
+  "title": "harness-score team report",
+  "description": "Output of team mode (`harness-score --repos <dir> --json` or several paths) without a baseline.",
+  "type": "object",
+  "properties": {
+    "schemaVersion": {
+      "const": 1,
+      "description": "Version of the JSON contract. Changes only on a breaking change."
+    },
+    "tool": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        }
+      },
+      "required": ["name", "version"]
+    },
+    "kind": {
+      "const": "team"
+    },
+    "gate": {
+      "type": "string",
+      "enum": ["maturity", "effective"]
+    },
+    "repos": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          },
+          "complete": {
+            "type": "boolean"
+          },
+          "level": {
+            "type": "object",
+            "properties": {
+              "index": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 4
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": ["index", "name"]
+          },
+          "score": {
+            "type": "object",
+            "properties": {
+              "earned": {
+                "type": "integer"
+              },
+              "max": {
+                "type": "integer"
+              },
+              "percent": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100
+              }
+            },
+            "required": ["earned", "max", "percent"]
+          },
+          "detectedHarnesses": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "failedChecks": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "enforcement": {
+            "type": "object",
+            "properties": {
+              "enforced": {
+                "type": "boolean"
+              },
+              "reason": {
+                "type": "string",
+                "enum": ["report-only", "report-only-overridden"]
+              }
+            },
+            "required": ["enforced", "reason"]
+          },
+          "packages": {
+            "type": "object",
+            "description": "Present only when packages were scored (--packages) and the repository declares at least one.",
+            "properties": {
+              "count": {
+                "type": "integer"
+              },
+              "averagePercent": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100
+              },
+              "levels": {
+                "type": "array",
+                "items": {
+                  "type": "integer"
+                },
+                "minItems": 5,
+                "maxItems": 5
+              },
+              "lowest": {
+                "type": "array",
+                "maxItems": 5,
+                "description": "Lowest scoring packages, lowest first.",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "path": {
+                      "type": "string"
+                    },
+                    "level": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 4
+                    },
+                    "percent": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 100
+                    }
+                  },
+                  "required": ["path", "level", "percent"]
+                }
+              }
+            },
+            "required": ["count", "averagePercent", "levels", "lowest"]
+          }
+        },
+        "required": ["name", "path", "complete", "level", "score", "detectedHarnesses", "failedChecks"]
+      }
+    },
+    "groups": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "repos": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "completeCount": {
+            "type": "integer"
+          },
+          "levels": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            },
+            "minItems": 5,
+            "maxItems": 5,
+            "description": "Count of repositories at L0 to L4."
+          },
+          "averagePercent": {
+            "type": ["integer", "null"],
+            "minimum": 0,
+            "maximum": 100
+          },
+          "lowestLevel": {
+            "type": ["integer", "null"]
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": ["name", "repos", "completeCount", "levels", "averagePercent", "lowestLevel", "missing"]
+      }
+    },
+    "summary": {
+      "type": "object",
+      "properties": {
+        "repoCount": {
+          "type": "integer"
+        },
+        "completeCount": {
+          "type": "integer"
+        },
+        "levels": {
+          "type": "array",
+          "items": {
+            "type": "integer"
+          },
+          "minItems": 5,
+          "maxItems": 5,
+          "description": "Count of repositories at L0 to L4."
+        },
+        "averagePercent": {
+          "type": ["integer", "null"],
+          "minimum": 0,
+          "maximum": 100
+        },
+        "lowestLevel": {
+          "type": ["integer", "null"]
+        },
+        "harnesses": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "repos": {
+                "type": "integer"
+              }
+            },
+            "required": ["id", "repos"]
+          }
+        },
+        "topFailingChecks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              },
+              "points": {
+                "type": "integer"
+              },
+              "failedIn": {
+                "type": "integer"
+              },
+              "scoredIn": {
+                "type": "integer"
+              },
+              "remediation": {
+                "type": "string"
+              },
+              "fix": {
+                "type": "string"
+              },
+              "docsUrl": {
+                "type": "string"
+              }
+            },
+            "required": ["id", "title", "points", "failedIn", "scoredIn", "remediation", "docsUrl"]
+          }
+        }
+      },
+      "required": [
+        "repoCount",
+        "completeCount",
+        "levels",
+        "averagePercent",
+        "lowestLevel",
+        "harnesses",
+        "topFailingChecks"
+      ]
+    }
+  },
+  "required": ["schemaVersion", "tool", "kind", "gate", "repos", "summary"]
+}

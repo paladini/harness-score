@@ -1,4 +1,5 @@
 import type { ReferenceState, ResolvedReference, SourceArtifactKind } from './references/types.js';
+import type { SCHEMA_VERSION } from './schema-version.js';
 
 /** Stable identifiers for the six dimensions of the maturity model. */
 export type DimensionId = 'context' | 'skills' | 'hooks' | 'sensors' | 'ci' | 'hygiene';
@@ -126,6 +127,11 @@ export interface CheckResult {
   applicable: boolean;
   /** Non-fatal diagnostics emitted while evaluating this check. */
   warnings?: ScanDiagnostic[];
+  /**
+   * Paste-ready instruction that fixes the check: imperative, self-contained, the same on every run (a template,
+   * never model output). Present only on checks that failed, apply and are not switched off.
+   */
+  fix?: string;
 }
 
 /** Points and applicability for a single maturity dimension. */
@@ -184,6 +190,10 @@ export interface EnforcementInfo {
 
 /** Complete scan report, including repository and effective snapshots. */
 export interface Report {
+  /** Version of the JSON contract this document follows; see docs/guide/json-contract.md. */
+  schemaVersion: typeof SCHEMA_VERSION;
+  /** Document type; lets a consumer tell a report from a team report or a diff without guessing. */
+  kind: 'report';
   tool: { name: string; version: string };
   root: string;
   /** Compatibility alias: true whenever the maturity or effective snapshot is incomplete. */
@@ -231,12 +241,6 @@ export interface Report {
 /** Where the evidence for a passing package check lives. */
 export type PackageCheckOrigin = 'package' | 'inherited';
 
-/** One check evaluated for one workspace package. */
-export interface PackageCheckResult extends CheckResult {
-  /** Set when the check passed: found inside the package, or inherited from the repository root. */
-  origin?: PackageCheckOrigin;
-}
-
 /** The score of one workspace package. */
 export interface PackageResult {
   /** Package directory relative to the repository root. */
@@ -249,7 +253,9 @@ export interface PackageResult {
   level: LevelInfo;
   score: { earned: number; max: number; percent: number };
   dimensions: DimensionScore[];
-  checks: PackageCheckResult[];
+  checks: CheckResult[];
+  /** For each passing check id: whether its evidence is in the package or inherited from the root. */
+  origins: Record<string, PackageCheckOrigin>;
   /** Ids of scored checks that failed. */
   failedChecks: string[];
 }

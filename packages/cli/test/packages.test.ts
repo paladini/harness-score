@@ -166,11 +166,10 @@ describe('package scores', () => {
   test('a package with its own guide, tests and linter scores higher and says where evidence came from', () => {
     const [a, b] = score(dir, { packages: true }).packages!.packages;
     expect(a!.score.percent).toBeGreaterThan(b!.score.percent);
-    const own = (id: string) => a!.checks.find((c) => c.id === id)!;
-    expect(own('CTX-01').origin).toBe('package');
-    expect(own('CI-01').origin).toBe('inherited');
+    expect(a!.origins['CTX-01']).toBe('package');
+    expect(a!.origins['CI-01']).toBe('inherited');
     const bChecks = b!.checks;
-    expect(bChecks.find((c) => c.id === 'CTX-01')!.origin).toBe('inherited');
+    expect(b!.origins['CTX-01']).toBe('inherited');
     expect(bChecks.find((c) => c.id === 'SNS-05')!.passed).toBe(false);
     expect(b!.failedChecks).toContain('SNS-05');
   });

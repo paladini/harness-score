@@ -104,6 +104,12 @@ describe('plugins/shared path config sync', () => {
       '| `version` | `1.5.3` | harness-score npm version or package spec |\n',
     );
 
+    writeFixture(
+      root,
+      '.pre-commit-hooks.yaml',
+      '# rev: v1.5.3\n- id: a\n  entry: npx --yes harness-score@1.5.3\n- id: b\n  entry: npx --yes harness-score@1.5.3 --quiet\n',
+    );
+
     writeFixture(root, 'node_modules/@biomejs/biome/bin/biome', 'process.exit(0);\n');
 
     try {
@@ -115,6 +121,9 @@ describe('plugins/shared path config sync', () => {
       expect(fs.readFileSync(path.join(root, 'action/README.md'), 'utf8')).toContain(
         '| `version` | `9.9.9` | harness-score npm version or package spec |',
       );
+      const hooks = fs.readFileSync(path.join(root, '.pre-commit-hooks.yaml'), 'utf8');
+      expect(hooks).toContain('rev: v9.9.9');
+      expect(hooks.match(/harness-score@9\.9\.9/g)).toHaveLength(2);
     } finally {
       fs.rmSync(root, { recursive: true, force: true });
     }

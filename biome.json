@@ -8,6 +8,7 @@
       "!**/coverage",
       "!docs/.vitepress/cache",
       "!docs/public/try/harness-score-web.js",
+      "!docs/public/schemas",
       "!package-lock.json",
       "!.claude",
       "!.harness-eval"

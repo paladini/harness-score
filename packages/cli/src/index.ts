@@ -73,8 +73,12 @@ export function score(root: string, options: ScoreOptions = {}): Report {
     packages: options.packages,
   });
 }
+export type { CheckExplanation } from './explain/index.js';
+export { explainAll, findCheck } from './explain/index.js';
+export type { InitDocument, ReportDiffDocument, TeamDiffDocument } from './json-documents.js';
 export type { TrendPoint } from './report/team-html.js';
 export { renderTeamHtml } from './report/team-html.js';
+export { SCHEMA_BASE_URL, SCHEMA_VERSION } from './schema-version.js';
 export type { TeamCheckReachDelta, TeamDiff, TeamRepoChange, TeamRepoDelta } from './team-diff.js';
 export { computeTeamDiff, looksLikeTeamReport } from './team-diff.js';
 export type { TeamGroupSummary } from './team-groups.js';

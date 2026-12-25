@@ -259,6 +259,10 @@ Action maturity complete होने पर ही maturity outputs, badge, औ
 
 ## पैकेज के अनुसार स्कोर
 
+::: warning 1.19.0 से उपलब्ध
+`--packages` और JSON का `packages` सेक्शन 1.19.0 से उपलब्ध हैं।
+:::
+
 Monorepo में रिपॉज़िटरी स्कोर यह छिपा देता है कि किस ऐप में टेस्ट, संदर्भ या guardrails की कमी है। `--packages` उसके साथ हर पैकेज का स्कोर जोड़ता है: टर्मिनल, `--json`, `--md` और टीम रिपोर्ट में (`--repos` हर रिपॉज़िटरी के सबसे कमज़ोर पैकेज दिखाता है)।
 
 **कौन से पैकेज।** सिर्फ़ वे जो रूट में असली workspace परिभाषा से घोषित हैं: `package.json` workspaces (npm, Yarn, Turborepo), `pnpm-workspace.yaml`, `lerna.json`, `rush.json`, Nx की `project.json` फ़ाइलें, `Cargo.toml` के `[workspace]` members, `go.work`, `settings.gradle(.kts)`, Maven के `<modules>`, पहले दो स्तरों की Bazel `BUILD` फ़ाइलें, `[tool.uv.workspace]`, `.sln` प्रोजेक्ट, `melos.yaml` या `pubspec.yaml` workspaces और Elixir umbrella ऐप्स। सिर्फ़ फ़ोल्डर का नाम काफ़ी नहीं है। हर फ़ाइल उस सबसे गहरे पैकेज की मानी जाती है जिसमें वह है।

@@ -258,6 +258,10 @@ The Action publishes maturity outputs, badges, and reports only when maturity is
 
 ## Per-package scores
 
+::: warning Available from 1.19.0
+`--packages` and the `packages` JSON section first ship in 1.19.0.
+:::
+
 In a monorepo the repository score hides which app lacks tests, context or guardrails. `--packages` adds a score for each package next to it, in the terminal, `--json`, `--md` and team reports (`--repos` shows the lowest packages of each repository).
 
 **Which packages.** Only those declared by a real workspace definition at the root: `package.json` workspaces (npm, Yarn, Turborepo), `pnpm-workspace.yaml`, `lerna.json`, `rush.json`, Nx `project.json` files, `Cargo.toml` `[workspace]` members, `go.work`, `settings.gradle(.kts)`, Maven `<modules>`, Bazel `BUILD` files in the first two levels, `[tool.uv.workspace]`, `.sln` projects, `melos.yaml` or `pubspec.yaml` workspaces and Elixir umbrella apps. Folder names alone are not enough. Each file belongs to the deepest package that contains it.
