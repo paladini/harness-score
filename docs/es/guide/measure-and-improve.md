@@ -319,7 +319,7 @@ Una empresa puede fijar su propio listón y registrar excepciones justificadas, 
 }
 ```
 
-Aplícala con `--policy ../policies/acme.json`. Un repositorio también puede nombrar una en su `.harness-score.json` con `"policy": "policies/acme.json"`, pero esa ruta debe quedar dentro del repositorio (se rechazan los enlaces simbólicos que salen de él), porque el archivo lo controla quien edita el repositorio. El archivo se lee solo del disco: harness-score nunca lo descarga, nunca ejecuta código de un repositorio escaneado y nunca imprime el contenido de un archivo de política en un error.
+Aplícala con `--policy ../policies/acme.json`. Un repositorio también puede nombrar una en su `.harness-score.json` con `"policy": "policies/acme.json"`, pero esa ruta debe quedar dentro del repositorio (se rechazan los enlaces simbólicos que salen de él), porque el archivo lo controla quien edita el repositorio. El archivo se lee solo del disco: harness-score nunca lo descarga, nunca ejecuta código de un repositorio escaneado (salvo que pases `--verify`) y nunca imprime el contenido de un archivo de política en un error.
 
 **Las excepciones (`waivers`)** viven en el `.harness-score.json` del repositorio. Cada una exige un check, un motivo, un responsable y una fecha de vencimiento:
 

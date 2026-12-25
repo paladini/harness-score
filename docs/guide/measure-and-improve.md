@@ -322,7 +322,7 @@ Apply it with `--policy ../policies/acme.json`. A repository can also name one i
 its `.harness-score.json` with `"policy": "policies/acme.json"`, but that path must stay
 inside the repository (symlinks that leave it are refused), because the file is
 controlled by whoever edits the repository. The file is read from disk only:
-harness-score never fetches it, never runs code from a scanned repository and
+harness-score never fetches it, never runs code from a scanned repository (unless you pass `--verify`) and
 never prints a policy file's content in an error.
 
 **Waivers** live in the repository's `.harness-score.json`. Each one needs a

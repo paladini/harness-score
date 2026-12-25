@@ -319,7 +319,7 @@ Uma empresa pode definir o próprio padrão e registrar exceções justificadas,
 }
 ```
 
-Aplique-a com `--policy ../policies/acme.json`. Um repositório também pode indicar uma no seu `.harness-score.json` com `"policy": "policies/acme.json"`, mas esse caminho deve ficar dentro do repositório (links simbólicos que saem dele são recusados), porque o arquivo é controlado por quem edita o repositório. O arquivo é lido só do disco: o harness-score nunca o baixa, nunca executa código de um repositório escaneado e nunca imprime o conteúdo de um arquivo de política em um erro.
+Aplique-a com `--policy ../policies/acme.json`. Um repositório também pode indicar uma no seu `.harness-score.json` com `"policy": "policies/acme.json"`, mas esse caminho deve ficar dentro do repositório (links simbólicos que saem dele são recusados), porque o arquivo é controlado por quem edita o repositório. O arquivo é lido só do disco: o harness-score nunca o baixa, nunca executa código de um repositório escaneado (a menos que você passe `--verify`) e nunca imprime o conteúdo de um arquivo de política em um erro.
 
 **Dispensas (`waivers`)** ficam no `.harness-score.json` do repositório. Cada uma exige um check, um motivo, um responsável e uma data de validade:
 

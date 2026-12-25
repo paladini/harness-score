@@ -1,6 +1,6 @@
 # Stacks suportadas
 
-O harness-score lê os arquivos do repositório e nunca executa suas ferramentas; por isso uma stack é "suportada" quando a configuração própria de testes, lint, tipos e formatação é reconhecida. Esta página lista o que dá crédito nas quatro checagens de sensores ([SNS-01 a SNS-04](/pt-BR/guide/metrics-and-codes)). A SNS-05 conta arquivos de teste pelo nome em qualquer pasta.
+O harness-score lê os arquivos do repositório e não executa suas ferramentas, a menos que você passe a opção `--verify` (disponível a partir da 1.20.0); por isso uma stack é "suportada" quando a configuração própria de testes, lint, tipos e formatação é reconhecida. Esta página lista o que dá crédito nas quatro checagens de sensores ([SNS-01 a SNS-04](/pt-BR/guide/metrics-and-codes)). A SNS-05 conta arquivos de teste pelo nome em qualquer pasta.
 
 | Stack | Testes (SNS-01) | Linter (SNS-02) | Tipos (SNS-03) | Formatador (SNS-04) |
 |---|---|---|---|---|
