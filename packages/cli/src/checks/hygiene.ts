@@ -36,6 +36,23 @@ function isSecretReference(value: string): boolean {
 }
 
 /**
+ * An obvious documentation placeholder is not a committed credential:
+ * `Bearer <YOUR_TOKEN>`, `Bearer your-token-here`, `Bearer changeme`,
+ * `Bearer xxxxxxxx` in a demo/example MCP config. Scoped to the token
+ * after a Bearer/Basic scheme (plus a bare `<…>` value anywhere), so a
+ * real-looking literal still fails HYG-08.
+ */
+const PLACEHOLDER_TOKEN_RE =
+  /^(?:<[^>\s]+>|x{3,}(?:[-_x]+)?|\*{3,}|your[-_].+|my[-_].+|(?:example|sample|dummy|fake|placeholder|redacted|changeme|change[-_]me|replace[-_]me|insert[-_].+|enter[-_].+|todo)(?:[-_].*)?|.+[-_](?:example|placeholder|redacted|changeme))$/i;
+
+function isPlaceholderCredential(value: string): boolean {
+  const trimmed = value.trim();
+  const scheme = trimmed.match(/^(?:bearer|basic)\s+(\S+)$/i);
+  if (scheme) return PLACEHOLDER_TOKEN_RE.test(scheme[1]!);
+  return /^<[^>\s]+>$/.test(trimmed);
+}
+
+/**
  * Root license file names in common use: LICENSE, LICENCE, COPYING, UNLICENSE and
  * per-license files such as LICENSE-MIT or LICENSE-APACHE-2.0, plain or as a text
  * document. The suffix must name a known license, so `LICENSE-THIRD-PARTY.txt`,
@@ -511,7 +528,9 @@ export const hygieneChecks: Check[] = [
         } else {
           return { passed: false, evidence: `${file} is not valid JSON.` };
         }
-        const uninterpolated = credentialValues.filter((v) => !isSecretReference(v));
+        const uninterpolated = credentialValues.filter(
+          (v) => !isSecretReference(v) && !isPlaceholderCredential(v),
+        );
         if (uninterpolated.length > 0) {
           return {
             passed: false,
