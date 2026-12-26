@@ -1,7 +1,7 @@
 {
   "name": "harness-score",
   "displayName": "Harness Score",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Deterministic harness-maturity audit for your repository: measures AGENTS.md, rules, skills, hooks, sensors, CI, and hygiene against a 5-level maturity model — without any LLM calls — and teaches the agent how to fix every gap.",
   "author": {
     "name": "Fernando Paladini",

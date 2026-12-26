@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "harness-score": {
+      "command": "npx",
+      "args": ["-y", "harness-score@2", "mcp"]
+    }
+  }
+}
