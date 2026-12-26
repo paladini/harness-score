@@ -1414,6 +1414,36 @@ describe('ci checks', () => {
     }
   });
 
+  test('CI-02 recognizes RSpec, tox, nox, unittest, CTest and nextest runs', async () => {
+    for (const [run, evidence] of [
+      ['run: bundle exec rspec', 'rspec'],
+      ['run: bin/rspec --format progress', 'rspec'],
+      ['run: bundle exec rake spec', 'rake spec'],
+      ['run: tox -e py312', 'tox'],
+      ['run: uv run --group dev tox run', 'tox'],
+      ['run: nox -s tests', 'nox'],
+      ['run: python -m unittest discover -s tests', '-m unittest'],
+      ['run: coverage run -m unittest', '-m unittest'],
+      ['run: ctest -C Release --output-on-failure', 'ctest'],
+      ['run: cargo nextest run --workspace', 'cargo nextest run'],
+    ]) {
+      const ctx = fakeContext({ '.github/workflows/ci.yml': run! });
+      expect((await check('CI-02')).run(ctx).evidence, run).toBe(`CI invokes tests ("${evidence}").`);
+    }
+  });
+
+  test('CI-02 does not count .rspec, .tox or tox.ini paths, or cargo nextest archive', async () => {
+    for (const run of [
+      'run: cp .rspec.example .rspec',
+      'run: rm -rf .tox .nox',
+      'run: cat tox.ini',
+      'run: cargo nextest archive --archive-file tests.tar.zst',
+    ]) {
+      const ctx = fakeContext({ '.github/workflows/ci.yml': run });
+      expect((await check('CI-02')).run(ctx).passed, run).toBe(false);
+    }
+  });
+
   test('CI-03 fails when CI does not run lint/typecheck', async () => {
     const ctx = fakeContext({ '.github/workflows/ci.yml': 'run: npm test' });
     expect((await check('CI-03')).run(ctx).passed).toBe(false);
