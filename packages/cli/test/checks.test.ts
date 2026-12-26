@@ -1861,6 +1861,26 @@ describe('hygiene checks', () => {
   });
 
   test.each([
+    'Bearer <YOUR_TOKEN>',
+    'Bearer <token>',
+    'Bearer your-token-here',
+    'Bearer example-token',
+    'Bearer changeme',
+    'Bearer xxxxxxxx',
+    'Basic <base64-credentials>',
+    'bearer YOUR_API_KEY',
+  ])('HYG-08 passes with an obvious placeholder Authorization value (%s)', async (value) => {
+    const ctx = fakeContext({
+      '.cursor/mcp.json': JSON.stringify({
+        mcpServers: {
+          svc: { url: 'http://svc:8931/mcp', headers: { Authorization: value } },
+        },
+      }),
+    });
+    expect((await check('HYG-08')).run(ctx).passed).toBe(true);
+  });
+
+  test.each([
     ['userinfo password', 'https://svc:literal-password@api.example.com/mcp'],
     ['credential query parameter', 'https://api.example.com/mcp?api_key=literal-value'],
     ['access-token query parameter', 'https://api.example.com/mcp?access_token=literal-value'],
