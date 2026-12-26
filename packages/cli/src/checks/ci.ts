@@ -428,8 +428,12 @@ function ciInspectableContent(ctx: ScanContext): string {
   return value;
 }
 
+/**
+ * `rspec`, `tox`, `nox` and `ctest` count only as a whole word, so the
+ * `.rspec` / `.tox` paths and names like `tox.ini` or `rspec-rails` do not.
+ */
 const TEST_CMD_RE =
-  /((npm|pnpm|yarn|bun)\s+(run\s+)?test)|vitest|\bjest\b|pytest|go\s+test|cargo\s+test|mvn\s+(test|verify)|gradle\w*\s+(test|check)|rake\s+test|phpunit|\bpest\b|paratest|codeception|behat|dotnet\s+test|\btest\b/i;
+  /((npm|pnpm|yarn|bun)\s+(run\s+)?test)|vitest|\bjest\b|pytest|go\s+test|cargo\s+(?:test|nextest\s+run\b)|mvn\s+(test|verify)|gradle\w*\s+(test|check)|rake\s+(?:test|spec\b)|(?<![\w.-])(?:rspec|tox|nox|ctest)(?![\w.-])|-m\s+unittest\b|phpunit|\bpest\b|paratest|codeception|behat|dotnet\s+test|\btest\b/i;
 /**
  * The POSIX `test` builtin at command position (`test -f dist/index.js`,
  * `if test -n "$CI"`) checks a condition and runs no suite. It is removed
