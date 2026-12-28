@@ -235,28 +235,292 @@ function credentialValuesFromKeyValueConfig(content: string): string[] {
 }
 
 interface IgnoreRule {
-  re: RegExp;
+  tokens: GlobToken[];
   negate: boolean;
   dirOnly: boolean;
   /** Patterns with a slash match from the root; others match a name at any depth. */
   anchored: boolean;
+  /** The pattern as written, minus any leading `!`, `/` or trailing `/`. */
+  pattern: string;
 }
 
-function globToRegExp(glob: string): RegExp {
-  let src = '';
-  for (let i = 0; i < glob.length; i++) {
-    const c = glob.charAt(i);
-    if (glob.startsWith('**/', i)) {
-      src += '(?:.*/)?';
-      i += 2;
-    } else if (glob.startsWith('**', i)) {
-      src += '.*';
-      i += 1;
-    } else if (c === '*') src += '[^/]*';
-    else if (c === '?') src += '[^/]';
-    else src += c.replace(/[.+^${}()|[\]\\]/g, '\\$&');
+/**
+ * Git's wildmatch works on bytes, not characters: `?` and a character
+ * class each match exactly one byte, so `.env.?` does not ignore
+ * `.env.é` (two UTF-8 bytes) while `.env.??` does, and an emoji needs
+ * four `?`. Patterns and paths are therefore matched as their UTF-8
+ * bytes throughout — the rule matcher below and the HYG-02 variant
+ * search share these tokens, so the two cannot disagree about what a
+ * pattern matches. A JavaScript regex over UTF-16 code units cannot
+ * express this: `[^/]` consumes a whole `é`, and no regex token can
+ * consume half of one for the first of two `?`.
+ */
+const UTF8 = new TextEncoder();
+const BYTE_SLASH = 0x2f; // /
+const BYTE_STAR = 0x2a; // *
+const BYTE_QUESTION = 0x3f; // ?
+const BYTE_BACKSLASH = 0x5c; // \
+const BYTE_LBRACKET = 0x5b; // [
+const BYTE_RBRACKET = 0x5d; // ]
+
+/**
+ * The POSIX classes git recognises, as byte predicates (C locale:
+ * `[:print:]` is ASCII printable only, so neither byte of `é` is in
+ * it). A Map, not an object literal: `[[:constructor:]]` and kin must
+ * not resolve through Object.prototype to an inherited member with no
+ * `test`, which crashed the coverage search. Git treats an unknown
+ * class name as a class that matches nothing — even negated, and even
+ * alongside other members (`[[:bogus:]a]`, `[![:bogus:]]`) — which
+ * parseCharacterClass reproduces.
+ */
+const POSIX_CLASSES = new Map<string, (byte: number) => boolean>([
+  ['alpha', (b) => (b >= 0x41 && b <= 0x5a) || (b >= 0x61 && b <= 0x7a)],
+  ['alnum', (b) => (b >= 0x41 && b <= 0x5a) || (b >= 0x61 && b <= 0x7a) || (b >= 0x30 && b <= 0x39)],
+  ['digit', (b) => b >= 0x30 && b <= 0x39],
+  ['upper', (b) => b >= 0x41 && b <= 0x5a],
+  ['lower', (b) => b >= 0x61 && b <= 0x7a],
+  ['space', (b) => b === 0x20 || (b >= 0x09 && b <= 0x0d)],
+  ['blank', (b) => b === 0x20 || b === 0x09],
+  [
+    'punct',
+    (b) =>
+      (b >= 0x21 && b <= 0x2f) ||
+      (b >= 0x3a && b <= 0x40) ||
+      (b >= 0x5b && b <= 0x60) ||
+      (b >= 0x7b && b <= 0x7e),
+  ],
+  ['xdigit', (b) => (b >= 0x30 && b <= 0x39) || (b >= 0x41 && b <= 0x46) || (b >= 0x61 && b <= 0x66)],
+  ['cntrl', (b) => b < 0x20 || b === 0x7f],
+  ['print', (b) => b >= 0x20 && b <= 0x7e],
+  ['graph', (b) => b > 0x20 && b <= 0x7e],
+]);
+
+interface CharacterClass {
+  /** Index just past the closing `]`. */
+  end: number;
+  test: (byte: number) => boolean;
+}
+
+/**
+ * A gitignore character class at `start` in the pattern's UTF-8 bytes
+ * (`[v]`, `[!a-z]`, `[[:alpha:]]`), or null when the `[` opens no class
+ * and is a literal. Members are bytes: `[é]` is the two bytes of `é`,
+ * so it matches one byte of a name and `[é][é]` matches `.env.é`.
+ * Like `*` and `?`, a class never matches `/`. An unknown POSIX name
+ * (`[[:constructor:]]`, `[[:bogus:]]`) or a missing closing `]` makes
+ * the class match nothing, as in git, rather than falling back to
+ * literal brackets.
+ */
+function parseCharacterClass(bytes: Uint8Array, start: number): CharacterClass | null {
+  let i = start + 1;
+  let negate = false;
+  if (bytes[i] === 0x21 || bytes[i] === 0x5e) {
+    // ! or ^
+    negate = true;
+    i++;
   }
-  return new RegExp(`^${src}$`);
+  const items: Array<(byte: number) => boolean> = [];
+  let invalid = false;
+  // A `]` immediately after `[` or `[!` is a literal member.
+  let first = true;
+  const readByte = (): number => {
+    if (bytes[i] === BYTE_BACKSLASH && i + 1 < bytes.length) i++;
+    return bytes[i++] ?? 0;
+  };
+  while (i < bytes.length && (first || bytes[i] !== BYTE_RBRACKET)) {
+    first = false;
+    if (bytes[i] === BYTE_LBRACKET && bytes[i + 1] === 0x3a) {
+      // [:name:] — only a POSIX class when the closing :] exists;
+      // `[[:alpha]` is a plain class containing `[`, `:` and letters.
+      let close = -1;
+      for (let j = i + 2; j + 1 < bytes.length; j++) {
+        if (bytes[j] === 0x3a && bytes[j + 1] === BYTE_RBRACKET) {
+          close = j;
+          break;
+        }
+      }
+      if (close !== -1) {
+        // Known names are at most six bytes (`xdigit`); anything longer
+        // is unknown without decoding a crafted name of any length.
+        const posix =
+          close - (i + 2) <= 6
+            ? POSIX_CLASSES.get(String.fromCharCode(...bytes.subarray(i + 2, close)))
+            : undefined;
+        if (posix) items.push(posix);
+        else invalid = true;
+        i = close + 2;
+        continue;
+      }
+    }
+    const lo = readByte();
+    if (bytes[i] === 0x2d && i + 1 < bytes.length && bytes[i + 1] !== BYTE_RBRACKET) {
+      // Range. A reversed range ([z-a]) matches only its low end in git.
+      i++;
+      const hi = readByte();
+      items.push((b) => b === lo || (b >= lo && b <= hi));
+    } else {
+      items.push((b) => b === lo);
+    }
+  }
+  if (i >= bytes.length) {
+    // No closing `]`: git matches nothing, not a literal `[`.
+    return { end: bytes.length, test: () => false };
+  }
+  if (items.length === 0 && !invalid) return null;
+  return {
+    end: i + 1,
+    test: invalid
+      ? () => false
+      : (byte) => byte !== BYTE_SLASH && items.some((item) => item(byte)) !== negate,
+  };
+}
+
+type GlobToken =
+  | { kind: 'literal'; byte: number }
+  | { kind: 'any' }
+  | { kind: 'star' }
+  | { kind: 'starAny' }
+  | { kind: 'doubleStarSlash' }
+  | { kind: 'doubleStarSlashBody' }
+  | { kind: 'class'; test: (byte: number) => boolean };
+
+/**
+ * A gitignore pattern as byte tokens, following git's wildmatch
+ * implementation rather than the gitignore documentation. The docs
+ * reserve `**` for whole path components (alone, a `**` + `/` prefix,
+ * a `/**` suffix, a `/**` + `/` middle component) and call any other
+ * star run an ordinary `*`, but the implementation treats every star
+ * run of two or more followed by `/` as zero or more directories,
+ * whatever precedes it and however long the run: `.env.**` +
+ * `/production` ignores `.env.production` and `.env.x/y/production`,
+ * `***` + `/.env.*` covers the root variants, `a/x**` + `/y` crosses
+ * directories, and `x***` + `/y` / `x****` + `/y` match `xy`. This is
+ * a security check, so it follows the implementation: judging by the
+ * docs would pass a .gitignore whose negation git honours
+ * (`!.env.**` + `/production` really does re-include the root
+ * variant) and fail one git honours the other way. A star run not
+ * followed by `/` (`x**`, `**x`, `x**y`, `***`) is still an ordinary
+ * `*` within the component, and a trailing whole-component `/**`
+ * still crosses `/` (without ignoring `.env` itself for `.env/**`).
+ * Escaped and character-class stars are not wildcards, so `**\*` +
+ * `/y` and `[*][*]` + `/y` contain no such run — while `[*]**` + `/y`
+ * does, the class being merely what precedes it — and a `/` inside a
+ * class or escaped (`**\/b`) does not follow the run. `?` and a class
+ * match one byte other than `/`, and `\x` is the literal byte `x`
+ * (so `\*` / `\?` / `\[` are literal wildcard characters, not
+ * wildcards). A star run followed by `/` expands to a pair of
+ * tokens: the first may be skipped entirely (zero directories), the
+ * body token is entered by consuming a byte and can only be left by
+ * consuming a `/` — without that split, `a/**` + `/b` would match
+ * `a/xb` as well as `a/b` and `a/x/b`.
+ */
+function parseGlob(pattern: string): GlobToken[] {
+  const bytes = UTF8.encode(pattern);
+  const tokens: GlobToken[] = [];
+  // Whether the next byte starts a path component: at the start of the
+  // pattern, or just after an unescaped `/` separator (including the
+  // slash a `**/` run consumes). Any other token — a literal, an
+  // escaped byte, a class, `?`, an ordinary star run — puts the
+  // parser inside a component. Only a trailing whole-component `/**`
+  // still cares; a run followed by `/` is special wherever it sits.
+  let atComponentStart = true;
+  for (let i = 0; i < bytes.length; ) {
+    const byte = bytes[i] ?? 0;
+    if (byte === BYTE_STAR) {
+      let runEnd = i;
+      while (bytes[runEnd] === BYTE_STAR) runEnd++;
+      const run = runEnd - i;
+      if (run >= 2 && bytes[runEnd] === BYTE_SLASH) {
+        // Zero or more directories, whatever precedes the run.
+        tokens.push({ kind: 'doubleStarSlash' }, { kind: 'doubleStarSlashBody' });
+        i = runEnd + 1;
+        atComponentStart = true;
+      } else if (run === 2 && atComponentStart && runEnd === bytes.length) {
+        // `**` alone or `/**` suffix: everything from here.
+        tokens.push({ kind: 'starAny' });
+        i = runEnd;
+        atComponentStart = false;
+      } else {
+        // An ordinary star run, however long, is a single `*`.
+        if (tokens[tokens.length - 1]?.kind !== 'star') tokens.push({ kind: 'star' });
+        i = runEnd;
+        atComponentStart = false;
+      }
+    } else if (byte === BYTE_QUESTION) {
+      tokens.push({ kind: 'any' });
+      i++;
+      atComponentStart = false;
+    } else if (byte === BYTE_BACKSLASH && i + 1 < bytes.length) {
+      tokens.push({ kind: 'literal', byte: bytes[i + 1] ?? 0 });
+      i += 2;
+      atComponentStart = false;
+    } else if (byte === BYTE_LBRACKET) {
+      const characterClass = parseCharacterClass(bytes, i);
+      if (characterClass) {
+        tokens.push({ kind: 'class', test: characterClass.test });
+        i = characterClass.end;
+      } else {
+        tokens.push({ kind: 'literal', byte });
+        i++;
+      }
+      atComponentStart = false;
+    } else {
+      tokens.push({ kind: 'literal', byte });
+      i++;
+      atComponentStart = byte === BYTE_SLASH;
+    }
+  }
+  return tokens;
+}
+
+/** Epsilon closure of an NFA position set: a star may match nothing. */
+function globClosure(tokens: GlobToken[], positions: Set<number>): Set<number> {
+  const closed = new Set(positions);
+  const stack = [...closed];
+  while (stack.length > 0) {
+    const position = stack.pop() ?? 0;
+    const kind = tokens[position]?.kind;
+    // doubleStarSlash may match zero directories, skipping its body.
+    const next = kind === 'doubleStarSlash' ? position + 2 : position + 1;
+    if ((kind === 'star' || kind === 'starAny' || kind === 'doubleStarSlash') && !closed.has(next)) {
+      closed.add(next);
+      stack.push(next);
+    }
+  }
+  return closed;
+}
+
+function globStep(tokens: GlobToken[], positions: Set<number>, byte: number): Set<number> {
+  const next = new Set<number>();
+  for (const position of positions) {
+    const token = tokens[position];
+    if (!token) continue;
+    if (token.kind === 'star') {
+      if (byte !== BYTE_SLASH) next.add(position);
+    } else if (token.kind === 'starAny') {
+      next.add(position);
+    } else if (token.kind === 'doubleStarSlash') {
+      next.add(position + 1);
+      if (byte === BYTE_SLASH) next.add(position + 2);
+    } else if (token.kind === 'doubleStarSlashBody') {
+      next.add(position);
+      if (byte === BYTE_SLASH) next.add(position + 1);
+    } else if (
+      (token.kind === 'any' && byte !== BYTE_SLASH) ||
+      (token.kind === 'literal' && token.byte === byte) ||
+      (token.kind === 'class' && token.test(byte))
+    ) {
+      next.add(position + 1);
+    }
+  }
+  return globClosure(tokens, next);
+}
+
+/** Whether a pattern's tokens match a whole path, byte for byte as git does. */
+function matchesGlob(tokens: GlobToken[], path: string): boolean {
+  let positions = globClosure(tokens, new Set([0]));
+  for (const byte of UTF8.encode(path)) positions = globStep(tokens, positions, byte);
+  return positions.has(tokens.length);
 }
 
 /** The root .gitignore as ordered rules (wildcards, `**`, `!` and trailing `/`). */
@@ -271,7 +535,7 @@ function gitignoreRules(ctx: ScanContext): IgnoreRule[] {
     if (dirOnly) line = line.slice(0, -1);
     const anchored = line.includes('/');
     if (line.startsWith('/')) line = line.slice(1);
-    if (line !== '') rules.push({ re: globToRegExp(line), negate, dirOnly, anchored });
+    if (line !== '') rules.push({ tokens: parseGlob(line), negate, dirOnly, anchored, pattern: line });
   }
   return rules;
 }
@@ -285,11 +549,261 @@ function isIgnored(rules: IgnoreRule[], path: string): boolean {
     let ignored = false;
     for (const rule of rules) {
       if (rule.dirOnly && !isDir) continue;
-      if (rule.re.test(rule.anchored ? subpath : (parts[i - 1] ?? ''))) ignored = !rule.negate;
+      if (matchesGlob(rule.tokens, rule.anchored ? subpath : (parts[i - 1] ?? ''))) ignored = !rule.negate;
     }
     if (ignored) return true;
   }
   return false;
+}
+
+/**
+ * Patterns that on their own ignore every `.env.<variant>` name, not just
+ * named ones: a wildcard spanning the whole suffix (`.env.*`, `.env*` and
+ * equivalents). Probing individual variant names cannot prove coverage —
+ * `.env` + `.env.local` leaves `.env.production` stageable, however many
+ * names are enumerated — so coverage itself is decided by the language
+ * search in envVariantCoverage below; this list only tells whether a
+ * negation had established coverage to undo, for the evidence wording.
+ * Star runs inside the component span the suffix just as a single `*`
+ * does (`.env**`, `.env.***`, `***` all cover every variant), and a
+ * leading run of two or more stars followed by `/` matches zero
+ * directories in git's implementation, so `***` + `/.env.*` is coverage
+ * too; `.env.**` + `/production` is not (it covers only that one
+ * variant) and neither is a `/**` suffix (`.env/**`).
+ */
+const ENV_VARIANT_WILDCARD_RE =
+  /^(?:\*{2,}\/)*(?:\*+|\.\*+|\.\*+\.\*+|\*+\.\*+|\.env\*+|\.env\.\*+|\.env\*+\.\*+|\.env\.\?\*+|\*+\.env\*+|\*+\.env\.\*+)$/;
+
+/**
+ * Template suffixes (`.env.example` and kin): names ending in one expose no
+ * real env file, the same names HYG-03 exempts.
+ */
+const ENV_TEMPLATE_SUFFIXES = ['.example', '.sample', '.template', '.dist'];
+
+interface VariantRule {
+  label: string;
+  negate: boolean;
+  tokens: GlobToken[];
+}
+
+/**
+ * A rule as it can match a root env-variant name (`.env.<suffix>`), or
+ * null for a directory-only rule. The tokens are the rule's own: the
+ * search alphabet contains no `/`, so a pattern anchored below the
+ * root simply never accepts a variant name, while a star run followed
+ * by `/` — leading (`***` + `/.env.*`) or after other characters
+ * (`.env.**` + `/production`) — matches at the root through its
+ * zero-directory epsilon, exactly as git's implementation judges the
+ * same name, and a trailing star run behaves like `*` within it.
+ */
+function variantRule(rule: IgnoreRule): VariantRule | null {
+  if (rule.dirOnly) return null;
+  return { label: `!${rule.pattern}`, negate: rule.negate, tokens: rule.tokens };
+}
+
+const subsetKeys = new WeakMap<Set<number>, string>();
+const subsetKey = (positions: Set<number>): string => {
+  let key = subsetKeys.get(positions);
+  if (key === undefined) {
+    key = [...positions].sort((a, b) => a - b).join(',');
+    subsetKeys.set(positions, key);
+  }
+  return key;
+};
+
+/**
+ * Longest prefix of a template suffix that is a suffix of the name so far.
+ * The name is a template exactly when this state is a whole suffix.
+ */
+function templateStep(state: string, byte: number): string {
+  // Template suffixes are ASCII, so a non-ASCII byte resets matching.
+  const candidate = state + String.fromCharCode(byte);
+  let best = '';
+  for (const suffix of ENV_TEMPLATE_SUFFIXES) {
+    for (let length = Math.min(suffix.length, candidate.length); length > best.length; length--) {
+      if (candidate.endsWith(suffix.slice(0, length))) best = suffix.slice(0, length);
+    }
+  }
+  return best;
+}
+
+/**
+ * Whether the rules ignore every real env variant, honouring rule order.
+ *
+ * This is a language question, not a prefix one: `!.env?` re-includes only
+ * single-byte suffixes such as `.envX`, never a `.env.<variant>` name,
+ * while `!.env.p*` exposes every `p…` variant until a later rule covering
+ * that whole range (`.env.p*`, `.env.*`) re-ignores it — naming one of them
+ * (`.env.production`) does not. So the check searches for a witness: a real
+ * variant name (`.env.` plus a non-empty, non-template suffix) whose last
+ * matching rule is a negation or which no rule matches at all. The search
+ * runs over bytes, as git matches: `!.env.??` re-includes `.env.é` (two
+ * UTF-8 bytes) and a following `.env.?` does not re-ignore it, while
+ * `!.env.é` followed by `.env.??` leaves nothing exposed.
+ *
+ * The search is a product automaton over the rules that can match such a
+ * name, run over a symbolic alphabet: one representative of each cell of
+ * the partition the rules' literal and character-class predicates (and
+ * the template suffixes) induce on bytes. A representative set built
+ * only from bytes the rules name can miss a whole category — no rule
+ * above names a digit, yet `!.env.[![:alpha:]]*` re-includes `.env.1`
+ * even after punctuation, space and control suffixes are re-ignored — so
+ * the candidate pool is every byte a file name can contain, and
+ * representatives are kept per predicate signature rather than per
+ * named byte. A witness over this alphabet then exists exactly when
+ * a real variant name is exposed.
+ */
+function envVariantCoverage(rules: IgnoreRule[]): {
+  covered: boolean;
+  exposedBy: string | null;
+  inconclusive: boolean;
+} {
+  const hasWildcard = rules.some(
+    (rule) => !rule.negate && !rule.dirOnly && ENV_VARIANT_WILDCARD_RE.test(rule.pattern),
+  );
+  // Only rules that can match some `.env.<suffix>` name can affect the
+  // outcome; the rest (node_modules, dist, …) drop out of the product.
+  const relevant: Array<{
+    rule: VariantRule;
+    initial: Set<number>;
+    transitions: Map<string, Set<number>>;
+  }> = [];
+  for (const rule of rules) {
+    const variant = variantRule(rule);
+    if (!variant) continue;
+    let positions = globClosure(variant.tokens, new Set([0]));
+    for (const byte of UTF8.encode('.env.')) positions = globStep(variant.tokens, positions, byte);
+    // A rule dead after the `.env.` prefix can never match a variant.
+    // One that accepts only the prefix itself (`!.env?`) may stay: it
+    // accepts no name with a suffix, so it exposes nothing.
+    if (positions.size > 0) relevant.push({ rule: variant, initial: positions, transitions: new Map() });
+  }
+
+  const templateBytes = [...new Set(UTF8.encode(ENV_TEMPLATE_SUFFIXES.join('')))];
+
+  // Symbolic alphabet: one representative per cell of the partition the
+  // relevant rules' predicates induce. A byte's effect on the search
+  // is exhausted by which literal it equals (if any), which character
+  // classes it belongs to, and whether it continues a template suffix —
+  // the last is fixed by the byte itself when it occurs in a suffix,
+  // and every other byte resets template matching alike. Bytes
+  // sharing that signature are interchangeable, so keeping one of each
+  // loses no witness. The pool must span every category a class can
+  // distinguish, not just bytes the rules name: with only named
+  // bytes, `!.env.[![:alpha:]]*` followed by punctuation / space /
+  // control re-ignores looked covered because no representative was a
+  // digit, while `.env.1` stayed stageable; likewise a pool without
+  // bytes at or above 0x80 would miss that neither byte of `é` is
+  // `[:print:]`. So the pool is every byte except NUL (never in a file
+  // name) and `/` (never in a variant name, and no class or wildcard
+  // matches one), with letter, digit, punctuation and control
+  // representatives always kept — e.g. `9` survives for `[!0-8]`, `1`
+  // for `[!09]`, and a high byte for the ASCII categories' complement.
+  const literalBytes = new Set<number>();
+  const classTokens: Array<{ test: (byte: number) => boolean }> = [];
+  for (const entry of relevant) {
+    for (const token of entry.rule.tokens) {
+      if (token.kind === 'literal') literalBytes.add(token.byte);
+      else if (token.kind === 'class') classTokens.push(token);
+    }
+  }
+  const distinguished = new Set([...literalBytes, ...templateBytes]);
+  const categoryRepresentatives = [0x01, 0x61, 0x30, 0x21]; // control, a, 0, !
+  const pool: number[] = [...categoryRepresentatives, ...templateBytes, ...literalBytes];
+  for (let byte = 0x01; byte <= 0xff; byte++) pool.push(byte);
+  const alphabet: number[] = [];
+  const signatures = new Set<string>();
+  for (const byte of pool) {
+    if (byte === BYTE_SLASH || alphabet.includes(byte)) continue;
+    const signature = `${distinguished.has(byte) ? byte : ''}#${classTokens
+      .map((token) => (token.test(byte) ? '1' : '0'))
+      .join('')}`;
+    if (signatures.has(signature) && !categoryRepresentatives.includes(byte)) continue;
+    signatures.add(signature);
+    alphabet.push(byte);
+  }
+
+  interface State {
+    subsets: Array<Set<number>>;
+    template: string;
+    hasSuffix: boolean;
+  }
+  let template = '';
+  for (const byte of UTF8.encode('.env.')) template = templateStep(template, byte);
+  const start: State = {
+    subsets: relevant.map((entry) => entry.initial),
+    template,
+    hasSuffix: false,
+  };
+  const stateKey = (state: State): string =>
+    `${state.subsets.map(subsetKey).join('|')}#${state.template}#${state.hasSuffix ? 1 : 0}`;
+  const seen = new Set([stateKey(start)]);
+  const queue = [start];
+  let head = 0;
+  let exposedIndex = Number.POSITIVE_INFINITY;
+  let witness = false;
+  // A crafted .gitignore could make the product explode; past this many
+  // states, stop rather than hang the scan. Exhaustion proves nothing
+  // either way, so it is reported as inconclusive — never as a witness:
+  // deducting for a search that merely ran out of budget would fail
+  // repositories whose variants are in fact covered. Real .gitignore
+  // files stay orders below the cap.
+  const MAX_STATES = 10_000;
+  let inconclusive = false;
+  while (head < queue.length) {
+    const state = queue[head++] ?? start;
+    if (state.hasSuffix && !ENV_TEMPLATE_SUFFIXES.includes(state.template)) {
+      let lastMatch = -1;
+      relevant.forEach((entry, index) => {
+        if (state.subsets[index]?.has(entry.rule.tokens.length)) lastMatch = index;
+      });
+      if (lastMatch === -1 || relevant[lastMatch]?.rule.negate) {
+        witness = true;
+        if (lastMatch !== -1 && lastMatch < exposedIndex) exposedIndex = lastMatch;
+        // Without a wildcard the finding is the missing coverage, not the
+        // negation, so one witness settles it; with one, keep searching
+        // for the earliest negation that exposes a variant.
+        if (!hasWildcard) break;
+      }
+    }
+    if (seen.size > MAX_STATES) {
+      inconclusive = !witness;
+      break;
+    }
+    for (const byte of alphabet) {
+      const next: State = {
+        subsets: relevant.map((entry, index) => {
+          const subset = state.subsets[index] ?? new Set<number>();
+          // The same rule subset recurs across product states; memoizing
+          // its transitions keeps a near-cap search fast.
+          const cacheKey = `${subsetKey(subset)}#${byte}`;
+          let stepped = entry.transitions.get(cacheKey);
+          if (!stepped) {
+            stepped = globStep(entry.rule.tokens, subset, byte);
+            entry.transitions.set(cacheKey, stepped);
+          }
+          return stepped;
+        }),
+        template: templateStep(state.template, byte),
+        hasSuffix: true,
+      };
+      const key = stateKey(next);
+      if (!seen.has(key)) {
+        seen.add(key);
+        queue.push(next);
+      }
+    }
+  }
+  // Name a negation only when a wildcard established coverage for it to
+  // undo; otherwise the missing ".env.*" is the finding.
+  return {
+    covered: !witness,
+    exposedBy:
+      hasWildcard && exposedIndex !== Number.POSITIVE_INFINITY
+        ? (relevant[exposedIndex]?.rule.label ?? null)
+        : null,
+    inconclusive,
+  };
 }
 
 const LOCKFILES: Array<{ file: string; ecosystems: string[] }> = [
@@ -335,9 +849,45 @@ export const hygieneChecks: Check[] = [
       if (!ctx.has('.gitignore')) {
         return { passed: false, evidence: 'No .gitignore to inspect.' };
       }
-      return isIgnored(gitignoreRules(ctx), '.env')
-        ? { passed: true, evidence: '.gitignore contains a .env pattern.' }
-        : { passed: false, evidence: '.gitignore has no .env pattern.' };
+      const rules = gitignoreRules(ctx);
+      // The remediation asks for ".env" and ".env.*": covering only .env —
+      // or .env plus named variants such as .env.local — leaves other
+      // variants (.env.production) stageable, which HYG-03 treats as real
+      // env files once they exist. Variant coverage therefore requires a
+      // wildcard spanning the whole suffix, and a negation after it that
+      // re-includes a real variant (unlike "!.env.example") fails the check.
+      const coversEnv = isIgnored(rules, '.env');
+      const variants = envVariantCoverage(rules);
+      if (coversEnv && variants.covered) {
+        return variants.inconclusive
+          ? {
+              passed: true,
+              evidence:
+                '.gitignore covers .env; its env-variant rules are too complex to verify fully, and no exposed variant was found.',
+            }
+          : { passed: true, evidence: '.gitignore covers .env and .env.* variants.' };
+      }
+      if (variants.exposedBy) {
+        return {
+          passed: false,
+          evidence: `.gitignore re-includes env variant(s) via "${variants.exposedBy}", leaving them stageable; remove the negation or re-ignore them after it.`,
+        };
+      }
+      if (coversEnv) {
+        return {
+          passed: false,
+          evidence: '.gitignore covers .env but does not cover all .env.* variants; add ".env.*".',
+        };
+      }
+      if (variants.covered) {
+        return {
+          passed: false,
+          evidence: variants.inconclusive
+            ? '.gitignore does not cover .env itself; add ".env" (its env-variant rules are too complex to verify fully).'
+            : '.gitignore covers .env.* variants but not .env itself; add ".env".',
+        };
+      }
+      return { passed: false, evidence: '.gitignore has no .env pattern.' };
     },
   },
   {
