@@ -121,15 +121,122 @@ describe('--conflicts', () => {
     expect(pmOnly.findings.map((f) => f.kind)).toEqual(['package-manager']);
   });
 
-  test('does not compare nested or path-scoped files', () => {
+  test('compares sub-directory files on package manager only, and not when they own a project', () => {
     const report = conflicts({
-      'AGENTS.md': 'Use pnpm.\n',
-      'packages/api/AGENTS.md': 'Use npm.\n',
+      'AGENTS.md': 'Use pnpm.\nRequires Node 20.\n',
+      'docs/AGENTS.md': 'Run `npm install` first.\nRequires Node 18.\n',
+      'web/AGENTS.md': 'Use yarn.\n',
+      'web/package.json': '{}\n',
+      'fixtures/app/AGENTS.md': 'Use bun.\n',
       '.cursor/rules/api.mdc': '---\nglobs: api/**\n---\nUse yarn.\n',
       '.cursor/rules/always.mdc': '---\nalwaysApply: true\n---\nUse pnpm.\n',
     });
+    expect(report.findings.map((f) => [f.kind, f.sides.map((s) => s.file)])).toEqual([
+      ['package-manager', ['.cursor/rules/always.mdc', 'docs/AGENTS.md']],
+      ['package-manager', ['AGENTS.md', 'docs/AGENTS.md']],
+    ]);
+    expect(report.documents).toEqual([
+      '.cursor/rules/always.mdc',
+      'AGENTS.md',
+      'docs/AGENTS.md',
+      'web/AGENTS.md',
+    ]);
+  });
+
+  test('reports a package manager that disagrees with the lockfile, unless packageManager decides', () => {
+    const report = conflicts({ 'AGENTS.md': 'Run `npm run build`.\n', 'pnpm-lock.yaml': '' });
+    expect(report.findings).toHaveLength(1);
+    expect(report.findings[0]!.sides[1]).toMatchObject({ file: 'pnpm-lock.yaml', value: 'pnpm' });
+    expect(conflicts({ 'AGENTS.md': 'Run `pnpm build`.\n', 'pnpm-lock.yaml': '' }).findings).toEqual([]);
+    expect(
+      conflicts({ 'AGENTS.md': 'Run `npm run build`.\n', 'pnpm-lock.yaml': '', 'yarn.lock': '' }).findings,
+    ).toEqual([]);
+    const manifest = conflicts({
+      'AGENTS.md': 'Run `npm run build`.\n',
+      'package.json': '{"packageManager": "pnpm@9.0.0"}\n',
+      'pnpm-lock.yaml': '',
+    });
+    expect(manifest.findings).toHaveLength(1);
+    expect(manifest.findings[0]!.sides[1]!.file).toBe('package.json');
+  });
+
+  test('installing a package manager or a dependency is not a package manager statement', () => {
+    const report = conflicts({
+      'AGENTS.md': 'Use pnpm.\nIf it is missing run `npm install -g pnpm`.\n',
+      'CLAUDE.md': 'Use pnpm.\n',
+      '.github/copilot-instructions.md': 'After `npm install @acme/sdk` import it.\nUse pnpm.\n',
+    });
     expect(report.findings).toEqual([]);
-    expect(report.documents).toEqual(['.cursor/rules/always.mdc', 'AGENTS.md']);
+    expect(
+      conflicts({
+        'AGENTS.md': 'Use pnpm.\nIf it is missing run `npm install -g pnpm`.\n',
+        'CLAUDE.md': 'Run `npm test`.\n',
+      }).findings,
+    ).toHaveLength(1);
+  });
+
+  test('compares runtime statements with version files, go.mod and engines', () => {
+    const files = (extra: Record<string, string>) => ({ 'AGENTS.md': 'Requires Node.js 22+.\n', ...extra });
+    expect(conflicts(files({ '.nvmrc': 'v20.11.0\n' })).findings.map((f) => f.sides[1]!.file)).toEqual([
+      '.nvmrc',
+    ]);
+    expect(conflicts(files({ '.nvmrc': '24\n' })).findings).toEqual([]);
+    expect(conflicts(files({ '.nvmrc': 'lts/*\n' })).findings).toEqual([]);
+    expect(conflicts(files({ 'package.json': '{"engines": {"node": ">=18"}}\n' })).findings).toEqual([]);
+    expect(
+      conflicts({ 'AGENTS.md': 'Requires Node 18.\n', '.tool-versions': 'nodejs 20.1.0\n' }).findings,
+    ).toHaveLength(1);
+    const go = conflicts({ 'AGENTS.md': 'Use Go 1.21.\n', 'go.mod': 'module x\n\ngo 1.22\n' });
+    expect(go.findings[0]!.sides[1]).toMatchObject({ file: 'go.mod', line: 3 });
+    expect(
+      conflicts({
+        'AGENTS.md': 'Needs Python 3.9 or newer.\n',
+        'pyproject.toml': '[project]\nrequires-python = ">=3.11"\n',
+      }).findings,
+    ).toEqual([]);
+    expect(
+      conflicts({ 'AGENTS.md': 'Needs Python 3.12 exactly.\n', '.python-version': '3.11\n' }).findings,
+    ).toHaveLength(1);
+  });
+
+  test('reads requirement lists but not version ranges', () => {
+    expect(
+      conflicts({ 'AGENTS.md': '- **Language**: Go 1.23+\n', 'CLAUDE.md': '- Go 1.21+\n' }).findings.map(
+        (f) => f.kind,
+      ),
+    ).toEqual(['runtime-version']);
+    expect(
+      conflicts({ 'AGENTS.md': 'The project supports Python 3.10-3.13.\n', '.python-version': '3.13\n' })
+        .findings,
+    ).toEqual([]);
+  });
+
+  test('compares indentation with the root .editorconfig', () => {
+    const editorconfig = '[*]\nindent_style = space\nindent_size = 2\n\n[*.py]\nindent_size = 4\n';
+    const report = conflicts({ 'AGENTS.md': 'Use tabs for indentation.\n', '.editorconfig': editorconfig });
+    expect(report.findings[0]!.sides[1]).toMatchObject({ file: '.editorconfig', line: 1, value: '2 spaces' });
+    // 4 spaces is what .editorconfig asks for Python, so the instruction is not contradicted.
+    expect(
+      conflicts({ 'AGENTS.md': 'Indent with four spaces.\n', '.editorconfig': editorconfig }).findings,
+    ).toEqual([]);
+    expect(
+      conflicts({ 'AGENTS.md': 'Indent with two spaces.\n', '.editorconfig': editorconfig }).findings,
+    ).toEqual([]);
+  });
+
+  test('reads number words and bare "N spaces" in style lines', () => {
+    expect(
+      conflicts({
+        'AGENTS.md': 'Code style: two spaces, single quotes.\n',
+        'CLAUDE.md': '- **Indentation**: 4 spaces\n',
+      }).findings,
+    ).toHaveLength(1);
+    expect(
+      conflicts({
+        'AGENTS.md': 'Leave 2 spaces between the columns.\n',
+        'CLAUDE.md': '- **Indentation**: 4 spaces\n',
+      }).findings,
+    ).toEqual([]);
   });
 
   test('is deterministic and ignores front matter and code fences for indentation', () => {
