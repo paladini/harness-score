@@ -73,7 +73,7 @@ export function findGlobalInstructionFiles(ctx: ScanContext): string[] {
 
 const NESTED_FILE_RE = /^(?:[^/]+\/)+(?:AGENTS|CLAUDE)\.md$/;
 const NESTED_SKIP_DIR_RE =
-  /(?:^|\/)(?:\.[^/]+|node_modules|vendor|third[-_]party|fixtures?|__fixtures__|testdata|examples?|samples?|templates?|configs?|archetypes?)\//i;
+  /(?:^|\/)(?:\.[^/]+|node_modules|vendor|third[-_]party|fixtures?|__fixtures__|testdata|examples?|samples?|templates?|configs?|archetypes?|docs?|documentation|website|wiki)\//i;
 const MAX_NESTED_FILES = 100;
 
 /** AGENTS.md and CLAUDE.md in sub-directories: they apply to part of the tree and must not contradict the root. */
