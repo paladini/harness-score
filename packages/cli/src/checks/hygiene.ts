@@ -321,6 +321,12 @@ function parseCharacterClass(bytes: Uint8Array, start: number): CharacterClass |
   }
   const items: Array<(byte: number) => boolean> = [];
   let invalid = false;
+  // First `:]` at or after the last `[:` seen, -1 when there is none, -2
+  // before the first look. A later `[:` before that terminator shares it
+  // (the scan found the earliest one), and one past it rescans from
+  // there, so a class full of `[:` with no `:]` is scanned once, not
+  // once per sequence.
+  let posixClose = -2;
   // A `]` immediately after `[` or `[!` is a literal member.
   let first = true;
   const readByte = (): number => {
@@ -332,13 +338,16 @@ function parseCharacterClass(bytes: Uint8Array, start: number): CharacterClass |
     if (bytes[i] === BYTE_LBRACKET && bytes[i + 1] === 0x3a) {
       // [:name:] — only a POSIX class when the closing :] exists;
       // `[[:alpha]` is a plain class containing `[`, `:` and letters.
-      let close = -1;
-      for (let j = i + 2; j + 1 < bytes.length; j++) {
-        if (bytes[j] === 0x3a && bytes[j + 1] === BYTE_RBRACKET) {
-          close = j;
-          break;
+      if (posixClose !== -1 && posixClose < i + 2) {
+        posixClose = -1;
+        for (let j = i + 2; j + 1 < bytes.length; j++) {
+          if (bytes[j] === 0x3a && bytes[j + 1] === BYTE_RBRACKET) {
+            posixClose = j;
+            break;
+          }
         }
       }
+      const close = posixClose;
       if (close !== -1) {
         // Known names are at most six bytes (`xdigit`); anything longer
         // is unknown without decoding a crafted name of any length.
@@ -386,74 +395,74 @@ type GlobToken =
 
 /**
  * A gitignore pattern as byte tokens, following git's wildmatch
- * implementation rather than the gitignore documentation. The docs
- * reserve `**` for whole path components (alone, a `**` + `/` prefix,
- * a `/**` suffix, a `/**` + `/` middle component) and call any other
- * star run an ordinary `*`, but the implementation treats every star
- * run of two or more followed by `/` as zero or more directories,
- * whatever precedes it and however long the run: `.env.**` +
- * `/production` ignores `.env.production` and `.env.x/y/production`,
- * `***` + `/.env.*` covers the root variants, `a/x**` + `/y` crosses
- * directories, and `x***` + `/y` / `x****` + `/y` match `xy`. This is
- * a security check, so it follows the implementation: judging by the
- * docs would pass a .gitignore whose negation git honours
- * (`!.env.**` + `/production` really does re-include the root
- * variant) and fail one git honours the other way. A star run not
- * followed by `/` (`x**`, `**x`, `x**y`, `***`) is still an ordinary
- * `*` within the component, and a trailing whole-component `/**`
- * still crosses `/` (without ignoring `.env` itself for `.env/**`).
- * Escaped and character-class stars are not wildcards, so `**\*` +
- * `/y` and `[*][*]` + `/y` contain no such run — while `[*]**` + `/y`
- * does, the class being merely what precedes it — and a `/` inside a
- * class or escaped (`**\/b`) does not follow the run. `?` and a class
- * match one byte other than `/`, and `\x` is the literal byte `x`
- * (so `\*` / `\?` / `\[` are literal wildcard characters, not
- * wildcards). A star run followed by `/` expands to a pair of
- * tokens: the first may be skipped entirely (zero directories), the
- * body token is entered by consuming a byte and can only be left by
- * consuming a `/` — without that split, `a/**` + `/b` would match
- * `a/xb` as well as `a/b` and `a/x/b`.
+ * implementation rather than the gitignore documentation (verified
+ * with `git check-ignore --no-index`). The docs reserve `**` for
+ * whole path components and call any other star run an ordinary `*`,
+ * but the implementation is more specific:
+ *
+ * - A star run of two or more followed by `/` matches zero or more
+ *   directories only when everything before it in the pattern is a
+ *   plain literal: `.env.**` + `/production` ignores
+ *   `.env.production` and `.env.x/y/production`, `***` + `/.env.*` covers
+ *   the root variants, `x**` + `/y` crosses directories. Any earlier
+ *   wildcard construct — `?`, a class, a star, an escape — makes the
+ *   run an ordinary `*`: `[a-z]**` + `/.env.production` ignores
+ *   `app/.env.production` but not `app/child/.env.production`, and
+ *   `?/a**` + `/y` does not cross either. Escaped and class stars are
+ *   not wildcards, so `**\*` + `/y` and `[*][*]` contain no such run,
+ *   and a `/` inside a class or escaped does not follow the run.
+ * - A trailing star run of two or more matches everything from
+ *   there, `/` included, wherever it sits: `x/***` and `x***` both
+ *   ignore `x/y/z`, and `.env/**` still does not ignore `.env`
+ *   itself (the slash must match). A run in the middle not followed
+ *   by `/` (`**x`, `x**y`) is an ordinary `*`.
+ *
+ * This is a security check, so it follows the implementation:
+ * judging by the docs would pass a .gitignore whose negation git
+ * honours (`!.env.**` + `/production` really does re-include the
+ * root variant) and fail one git honours the other way. `?` and a
+ * class match one byte other than `/`, and `\x` is the literal byte
+ * `x`. A directory-crossing run expands to a pair of tokens: the
+ * first may be skipped entirely (zero directories), the body token
+ * is entered by consuming a byte and can only be left by consuming
+ * a `/` — without that split, `a/**` + `/b` would match `a/xb` as
+ * well as `a/b` and `a/x/b`.
  */
 function parseGlob(pattern: string): GlobToken[] {
   const bytes = UTF8.encode(pattern);
   const tokens: GlobToken[] = [];
-  // Whether the next byte starts a path component: at the start of the
-  // pattern, or just after an unescaped `/` separator (including the
-  // slash a `**/` run consumes). Any other token — a literal, an
-  // escaped byte, a class, `?`, an ordinary star run — puts the
-  // parser inside a component. Only a trailing whole-component `/**`
-  // still cares; a run followed by `/` is special wherever it sits.
-  let atComponentStart = true;
+  // Whether everything before the current byte is a plain literal.
+  // Only then does a star run followed by `/` cross directories in
+  // git; any earlier `?`, class, star or escape makes it ordinary.
+  let literalPrefix = true;
   for (let i = 0; i < bytes.length; ) {
     const byte = bytes[i] ?? 0;
     if (byte === BYTE_STAR) {
       let runEnd = i;
       while (bytes[runEnd] === BYTE_STAR) runEnd++;
       const run = runEnd - i;
-      if (run >= 2 && bytes[runEnd] === BYTE_SLASH) {
-        // Zero or more directories, whatever precedes the run.
+      if (run >= 2 && bytes[runEnd] === BYTE_SLASH && literalPrefix) {
+        // Zero or more directories.
         tokens.push({ kind: 'doubleStarSlash' }, { kind: 'doubleStarSlashBody' });
         i = runEnd + 1;
-        atComponentStart = true;
-      } else if (run === 2 && atComponentStart && runEnd === bytes.length) {
-        // `**` alone or `/**` suffix: everything from here.
+      } else if (run >= 2 && runEnd === bytes.length) {
+        // A trailing run of two or more: everything from here.
         tokens.push({ kind: 'starAny' });
         i = runEnd;
-        atComponentStart = false;
       } else {
         // An ordinary star run, however long, is a single `*`.
         if (tokens[tokens.length - 1]?.kind !== 'star') tokens.push({ kind: 'star' });
         i = runEnd;
-        atComponentStart = false;
       }
+      literalPrefix = false;
     } else if (byte === BYTE_QUESTION) {
       tokens.push({ kind: 'any' });
       i++;
-      atComponentStart = false;
+      literalPrefix = false;
     } else if (byte === BYTE_BACKSLASH && i + 1 < bytes.length) {
       tokens.push({ kind: 'literal', byte: bytes[i + 1] ?? 0 });
       i += 2;
-      atComponentStart = false;
+      literalPrefix = false;
     } else if (byte === BYTE_LBRACKET) {
       const characterClass = parseCharacterClass(bytes, i);
       if (characterClass) {
@@ -463,11 +472,10 @@ function parseGlob(pattern: string): GlobToken[] {
         tokens.push({ kind: 'literal', byte });
         i++;
       }
-      atComponentStart = false;
+      literalPrefix = false;
     } else {
       tokens.push({ kind: 'literal', byte });
       i++;
-      atComponentStart = byte === BYTE_SLASH;
     }
   }
   return tokens;

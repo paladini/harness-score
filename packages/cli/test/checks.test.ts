@@ -1796,11 +1796,11 @@ describe('hygiene checks', () => {
     '.env\n.env.*\n!.env.é\n.env.??',
     '.env\n.env.*\n!.env.😀\n.env.????',
     // Git's wildmatch implementation (unlike the gitignore docs, which
-    // reserve `**` for whole path components) treats any star run of
-    // two or more followed by `/` as zero or more directories, whatever
-    // precedes it: `***/.env.*` covers the root variants. A security
-    // check follows the implementation, not the docs, so it cannot
-    // pass a .gitignore git itself would not honour.
+    // reserve `**` for whole path components) treats a star run of two
+    // or more followed by `/` as zero or more directories when only
+    // plain literals precede it: `***/.env.*` covers the root
+    // variants. A security check follows the implementation, not the
+    // docs, so it cannot pass a .gitignore git itself would not honour.
     '.env\n***/.env.*',
     // Component-internal star runs still span a variant suffix.
     '.env\n.env**',
@@ -1904,6 +1904,17 @@ describe('hygiene checks', () => {
     expect(result.evidence).toContain('!.env.[![:alpha:]]*');
   });
 
+  // A character class full of `[:` with no `:]` must be scanned once:
+  // rescanning for the terminator at every sequence is quadratic in
+  // the .gitignore size and stalls the synchronous scan. The class
+  // matches nothing, so coverage still passes.
+  test('HYG-02 handles a long unterminated POSIX-class lookalike', async () => {
+    const ctx = fakeContext({
+      '.gitignore': `.env\n.env.*\n![${'[:'.repeat(60000)}\n`,
+    });
+    expect((await check('HYG-02')).run(ctx).passed).toBe(true);
+  });
+
   // Escaped wildcards match literally in HYG-03 too: `.env.\*` ignores
   // the file named .env.* and nothing else, and `.env.\**` (literal
   // star, then a wildcard) does not ignore .env.production.
@@ -1941,17 +1952,17 @@ describe('hygiene checks', () => {
     },
   );
 
-  // Git's wildmatch implementation treats any star run of two or more
-  // followed by `/` as zero or more directories, whatever precedes it
-  // and however long the run — `.env.**/production` ignores
-  // `.env.production`, `x**/y` crosses directories, `x***/y` and
-  // `x****/y` match `xy` — even though the gitignore docs reserve
-  // `**` for whole path components. This check follows the
-  // implementation so it never passes a file git would stage. A star
-  // run not followed by `/` (`**x/y`, `***`, an escaped or class star)
-  // is still an ordinary `*` within the component, and a trailing
-  // whole-component `/**` still crosses `/` without ignoring `.env`
-  // itself.
+  // Git's wildmatch implementation, verified with
+  // `git check-ignore --no-index`: a star run of two or more followed
+  // by `/` matches zero or more directories only when everything
+  // before it is a plain literal (`.env.**/production` ignores
+  // `.env.production`, `x**/y` crosses directories); an earlier `?`,
+  // class, star or escape makes it an ordinary `*`
+  // (`[a-z]**/.env.production` does not reach `app/child/`). A
+  // trailing run of two or more crosses `/` wherever it sits
+  // (`x/***`, `x***`), without `.env/**` ignoring `.env` itself.
+  // This check follows the implementation so it never passes a file
+  // git would stage.
   test.each([
     ['.env.production', '.env.**/production\n', true],
     ['.env.production', '.env.***/production\n', true],
@@ -1978,7 +1989,15 @@ describe('hygiene checks', () => {
     ['x*/.env.production', '**\\*/.env.production\n', true],
     ['x/y*/.env.production', '**\\*/.env.production\n', false],
     ['*x/.env.production', '[*]**/.env.production\n', true],
-    ['*/y/.env.production', '[*]**/.env.production\n', true],
+    // A class before the run makes it an ordinary star: it cannot
+    // cross the directory, so the nested file stays stageable.
+    ['*/y/.env.production', '[*]**/.env.production\n', false],
+    ['app/.env.production', '[a-z]**/.env.production\n', true],
+    ['app/child/.env.production', '[a-z]**/.env.production\n', false],
+    // A trailing run of three or more stars is recursive too, so
+    // this negation re-includes the nested env file.
+    ['x/y/.env.production', 'x/***\n', true],
+    ['x/y/.env.production', 'x/**\n!x/*/\n!x/***\n', false],
     ['**/.env.production', '[*][*]/.env.production\n', true],
     ['x/.env.production', '[*][*]/.env.production\n', false],
   ] as const)('HYG-03 for %s with **-component .gitignore %j passes=%s', async (file, gitignore, passed) => {
