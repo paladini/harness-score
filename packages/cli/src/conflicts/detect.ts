@@ -12,6 +12,7 @@
 import { CONTEXT_ROOT_FILES } from '../harness/registry.js';
 import type { ConflictFinding, ConflictKind, ConflictReport, ConflictSide, ScanContext } from '../types.js';
 import { compareLexically, parseFrontmatter } from '../util.js';
+import { divergedCopyFindings, missingReferenceFindings } from './drift.js';
 import {
   editorconfigIndent,
   LOCKFILE_NAMES,
@@ -554,6 +555,8 @@ export function buildConflictReport(ctx: ScanContext): ConflictReport {
       }
     }
   }
+
+  findings.push(...divergedCopyFindings(ctx, readable), ...missingReferenceFindings(ctx));
 
   findings.sort(
     (x, y) =>

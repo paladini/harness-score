@@ -155,7 +155,7 @@ describe('--conflicts', () => {
     ).toEqual([]);
     const manifest = conflicts({
       'AGENTS.md': 'Run `npm run build`.\n',
-      'package.json': '{"packageManager": "pnpm@9.0.0"}\n',
+      'package.json': '{"packageManager": "pnpm@9.0.0", "scripts": {"build": "x"}}\n',
       'pnpm-lock.yaml': '',
     });
     expect(manifest.findings).toHaveLength(1);
@@ -237,6 +237,45 @@ describe('--conflicts', () => {
       conflicts({
         'AGENTS.md': 'Leave 2 spaces between the columns.\n',
         'CLAUDE.md': '- **Indentation**: 4 spaces\n',
+      }).findings,
+    ).toEqual([]);
+  });
+
+  test('reports paths and npm scripts cited by instruction files that do not exist', () => {
+    const report = conflicts({
+      'package.json': '{"scripts": {"build": "tsc"}}\n',
+      'AGENTS.md': 'Run `npm run build` and `npm run e2e`. See [guide](docs/guide.md) and `src/`.\n',
+      'src/index.ts': '',
+      'docs/i18n/pt/AGENTS.md': 'See [guide](docs/gone.md).\n',
+      '.claude/skills/x/SKILL.md': '---\nname: x\ndescription: x\n---\nSee [t](templates/gone.md).\n',
+    });
+    const byKind = (kind: string) => report.findings.filter((f) => f.kind === kind);
+    expect(byKind('missing-script').map((f) => f.sides[0]!.value)).toEqual(['e2e']);
+    expect(byKind('missing-reference').map((f) => [f.sides[0]!.file, f.sides[0]!.value])).toEqual([
+      ['AGENTS.md', 'docs/guide.md'],
+    ]);
+  });
+
+  test('reports near copies that differ in content, not in title, tool name or front matter', () => {
+    const body = Array.from({ length: 12 }, (_, i) => `Rule number ${i} says to keep functions small.`).join(
+      '\n',
+    );
+    const same = conflicts({
+      'AGENTS.md': `# AGENTS.md\n\n${body}\nFor Codex only.\n`,
+      'CLAUDE.md': `# CLAUDE.md\n\n${body}\nFor Claude Code only.\n`,
+      '.cursor/rules/a.mdc': `---\nalwaysApply: true\ndescription: copy\n---\n# Copy\n${body}\n`,
+    });
+    expect(same.findings.filter((f) => f.kind === 'diverged-copy')).toEqual([]);
+    const drifted = conflicts({
+      'AGENTS.md': `# Guide\n\n${body}\nAlways run the linter before committing.\n`,
+      'CLAUDE.md': `# Guide\n\n${body}\n`,
+    });
+    const [finding] = drifted.findings.filter((f) => f.kind === 'diverged-copy');
+    expect(finding!.sides.map((s) => s.file)).toEqual(['AGENTS.md']);
+    expect(
+      conflicts({
+        'AGENTS.md': `<!-- Generated from CLAUDE.md. Do not edit. -->\n${body}\nExtra line here.\n`,
+        'CLAUDE.md': `${body}\n`,
       }).findings,
     ).toEqual([]);
   });
