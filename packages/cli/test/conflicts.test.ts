@@ -125,6 +125,8 @@ describe('--conflicts', () => {
     const report = conflicts({
       'AGENTS.md': 'Use pnpm.\nRequires Node 20.\n',
       'docs/AGENTS.md': 'Run `npm install` first.\nRequires Node 18.\n',
+      'docs/guide/CLAUDE.md': 'Run `npm install` first.\n',
+      'ops/AGENTS.md': 'Run `npm install` first.\nRequires Node 18.\n',
       'web/AGENTS.md': 'Use yarn.\n',
       'web/package.json': '{}\n',
       'fixtures/app/AGENTS.md': 'Use bun.\n',
@@ -132,13 +134,13 @@ describe('--conflicts', () => {
       '.cursor/rules/always.mdc': '---\nalwaysApply: true\n---\nUse pnpm.\n',
     });
     expect(report.findings.map((f) => [f.kind, f.sides.map((s) => s.file)])).toEqual([
-      ['package-manager', ['.cursor/rules/always.mdc', 'docs/AGENTS.md']],
-      ['package-manager', ['AGENTS.md', 'docs/AGENTS.md']],
+      ['package-manager', ['.cursor/rules/always.mdc', 'ops/AGENTS.md']],
+      ['package-manager', ['AGENTS.md', 'ops/AGENTS.md']],
     ]);
     expect(report.documents).toEqual([
       '.cursor/rules/always.mdc',
       'AGENTS.md',
-      'docs/AGENTS.md',
+      'ops/AGENTS.md',
       'web/AGENTS.md',
     ]);
   });
