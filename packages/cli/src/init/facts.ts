@@ -323,13 +323,26 @@ function layoutFacts(ctx: ScanContext, facts: RepoFacts): void {
   }
 }
 
+/** Template text that says nothing about this project. */
+const BOILERPLATE_DESCRIPTION =
+  /^(a new (flutter|react|vue|angular|expo|next\.?js) (project|app|application)\b|this (project|app) was bootstrapped with|this is a \[?(next\.?js|expo|vite|nuxt|svelte)|welcome to your )/i;
+
+/**
+ * The first prose sentence of the README, when it is plainly a sentence. A badge row, a heading, a list item
+ * (vite's "feature" bullets), a line that starts with an emoji or markup, a shouted tagline or a line that
+ * still carries markdown emphasis is not a description, so it is skipped rather than quoted.
+ */
 function readmeDescription(ctx: ScanContext): string | null {
   const readme = ctx.read('README.md');
   if (!readme) return null;
   for (const raw of readme.split(/\r?\n/)) {
     const line = raw.trim();
-    if (!line || /^(#|!\[|\[!\[|<|\||```|---|>)/.test(line)) continue;
-    return line.length > 240 ? null : oneLine(line);
+    if (!line || /^(#|!\[|\[!\[|<|\||```|---|>|[-*+]\s|\d+[.)]\s|=+$)/.test(line)) continue;
+    if (line.length > 240) return null;
+    if (!/^[\p{L}\p{N}]/u.test(line) || /[*_]{2}|\]\(|[<>]/.test(line)) return null;
+    if (line === line.toUpperCase() && /[A-Z]/.test(line)) return null;
+    if (BOILERPLATE_DESCRIPTION.test(line)) return null;
+    return oneLine(line);
   }
   return null;
 }

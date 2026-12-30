@@ -52,6 +52,27 @@ describe('init facts', () => {
   });
 });
 
+describe('init description', () => {
+  const descriptionOf = (readme: string): string | null =>
+    detectFacts(fakeContext({ 'README.md': readme }), 'x').description;
+
+  test('quotes the first prose sentence', () => {
+    expect(descriptionOf('# Demo\n\nA small service that renders invoices as PDF files.\n')).toBe(
+      'A small service that renders invoices as PDF files.',
+    );
+  });
+
+  test('does not quote a feature bullet, an emoji line, markdown emphasis or template text', () => {
+    expect(descriptionOf('# Vite\n\n- 💡 Instant Server Start and fast refresh\n- Other\n')).toBeNull();
+    expect(descriptionOf('# X\n\n💡 Instant Server Start with hot reload\n')).toBeNull();
+    expect(
+      descriptionOf('# X\n\nThe is the official repository for **GEOS-Chem High Performance**.\n'),
+    ).toBeNull();
+    expect(descriptionOf('# X\n\nA new Flutter project that starts from the template.\n')).toBeNull();
+    expect(descriptionOf('# X\n\nDESIGNED AND DEVELOPED BY THE TEAM\n')).toBeNull();
+  });
+});
+
 describe('init generation', () => {
   test('generates nothing for a repository with no detectable facts', () => {
     const plan = planGeneration(detectFacts(fakeContext({ 'notes.txt': 'hi' }), 'x'), false);
