@@ -34,3 +34,16 @@ test('scripts, examples and copied packages with test-like names do not count', 
   expect(await passes({ 'venv/lib/site-packages/x/test_a.py': PYTEST })).toBe(false);
   expect(await passes({ ...declared })).toBe(false);
 });
+
+test('outside a test folder, a test function counts only when it asserts something', async () => {
+  const declared = { 'requirements.txt': 'pytest\n' };
+  const script =
+    'import requests\n\ndef test_api():\n    print(requests.get("http://127.0.0.1:5000").status_code)\n';
+  expect(await passes({ ...declared, 'app/test_demo.py': script })).toBe(false);
+  expect(await passes({ ...declared, 'client_test.py': script })).toBe(false);
+  expect(await passes({ ...declared, 'pkg/lib/data_test.py': PLAIN })).toBe(true);
+  // A smoke test in a test folder fails by raising, without an assertion.
+  expect(await passes({ ...declared, 'tests/test_import.py': 'def test_import():\n    import pkg\n' })).toBe(
+    true,
+  );
+});
