@@ -12,6 +12,7 @@
 import { CONTEXT_ROOT_FILES } from '../harness/registry.js';
 import type { ConflictFinding, ConflictKind, ConflictReport, ConflictSide, ScanContext } from '../types.js';
 import { compareLexically, parseFrontmatter } from '../util.js';
+import { ciCommandsByJob } from './ci.js';
 import { forbiddenPackageManagers, importedLines, isConditionalClaim } from './claims.js';
 import { divergedCopyFindings, missingReferenceFindings } from './drift.js';
 import {
@@ -587,6 +588,34 @@ export function buildConflictReport(ctx: ScanContext): ConflictReport {
           [side(a), side(b)],
         );
       }
+    }
+  }
+
+  // The manager an instruction file gives for a job against the one the repository's CI runs for it.
+  const ciJobs = ciCommandsByJob(ctx);
+  for (const category of new Set(commands.map((c) => c.category))) {
+    const ci = ciJobs.get(category);
+    if (!ci) continue;
+    const ciManagers = new Set(ci.map((c) => c.manager));
+    for (const cmd of singleValuePerFile(commands.filter((c) => c.category === category))) {
+      const first = cmd.label.trim().split(/\s+/)[0] ?? '';
+      if (!/^(?:npm|pnpm|yarn|bun)$/.test(first) || ciManagers.has(first)) continue;
+      const theirs = ci[0]!;
+      add(
+        'instruction-vs-ci',
+        `${category} command`,
+        `${cmd.file} runs \`${cmd.label}\` for ${category}, CI (${theirs.file}) runs it with ${[...ciManagers].join(', ')}.`,
+        [
+          side(cmd),
+          {
+            file: theirs.file,
+            line: theirs.line,
+            column: 1,
+            text: theirs.text.slice(0, 160),
+            value: theirs.manager,
+          },
+        ],
+      );
     }
   }
 

@@ -320,7 +320,8 @@ export type ConflictKind =
   | 'command'
   | 'diverged-copy'
   | 'missing-reference'
-  | 'missing-script';
+  | 'missing-script'
+  | 'instruction-vs-ci';
 
 /** One statement taking part in a conflict. */
 export interface ConflictSide {
