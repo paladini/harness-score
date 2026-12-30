@@ -90,6 +90,27 @@ function runScript(manager: NodeManager, script: string): string {
   return manager === 'yarn' ? `yarn ${script}` : `${manager} run ${script}`;
 }
 
+/** ESLint without a cache is run after every edit only on a project this small (500 files is a guess, see the changeset) (source files). */
+const ESLINT_MAX_SOURCE_FILES = 500;
+const SOURCE_FILE_RE = /\.(m?[jt]sx?|vue|svelte)$/;
+
+/**
+ * A lint script is safe to run after every edit only when it is one linter over the project: Biome, oxlint,
+ * ruff, Deno, ESLint with `--cache` or ESLint on a small project. A chain (`&&`, `;`, `|`), a task runner
+ * (nx, turbo, lerna, `yarn workspaces`) or a script that fixes files in place is left to the done-gate: it can
+ * take minutes or rewrite the edit the agent just made.
+ */
+export function isFastLintScript(body: string, sourceFiles = 0): boolean {
+  const script = body.trim();
+  if (/&&|\|\||[;|`$()]/.test(script)) return false;
+  if (/(^|\s)(--fix|--write|-w|--fix-type\S*|--unsafe)(\s|=|$)/.test(script)) return false;
+  const command = script.replace(/^(npx|pnpm exec|pnpm dlx|yarn|bunx|bun x)\s+/, '');
+  if (/^(biome|oxlint|ruff|rome)(\s|$)/.test(command)) return true;
+  if (/^deno lint(\s|$)/.test(command)) return true;
+  if (!/^eslint(\s|$)/.test(command)) return false;
+  return /(^|\s)--cache(\s|=|$)/.test(command) || sourceFiles <= ESLINT_MAX_SOURCE_FILES;
+}
+
 const NODE_SCRIPTS: Array<[DetectedCommand['label'], string[]]> = [
   ['Build', ['build']],
   ['Test', ['test']],
@@ -110,6 +131,7 @@ function nodeFacts(ctx: ScanContext, facts: RepoFacts): void {
     source: 'package.json',
   });
   const scripts = asRecord(pkg.scripts) ?? {};
+  const sourceFiles = ctx.matching(SOURCE_FILE_RE).length;
   for (const [label, names] of NODE_SCRIPTS) {
     const script = names.find(
       (n) => typeof scripts[n] === 'string' && !String(scripts[n]).includes('no test specified'),
@@ -119,7 +141,7 @@ function nodeFacts(ctx: ScanContext, facts: RepoFacts): void {
         label,
         command: runScript(manager, script),
         source: `package.json scripts.${script}`,
-        fast: label === 'Lint',
+        fast: label === 'Lint' && isFastLintScript(String(scripts[script]), sourceFiles),
       });
     }
   }
@@ -259,7 +281,6 @@ function rubyFacts(ctx: ScanContext, facts: RepoFacts): void {
       label: 'Lint',
       command: 'bundle exec rubocop',
       source: '.rubocop.yml',
-      fast: true,
     });
 }
 
@@ -277,7 +298,6 @@ function phpFacts(ctx: ScanContext, facts: RepoFacts): void {
         label,
         command: `composer ${name}`,
         source: `composer.json scripts.${name}`,
-        fast: label === 'Lint',
       });
   }
   if (!('test' in scripts) && (ctx.has('phpunit.xml') || ctx.has('phpunit.xml.dist'))) {
