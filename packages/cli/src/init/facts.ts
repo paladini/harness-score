@@ -1,5 +1,5 @@
 import type { ScanContext } from '../types.js';
-import { safeJsonParse } from '../util.js';
+import { compareLexically, safeJsonParse } from '../util.js';
 
 /** A command a developer or agent can run, with where it was found. */
 export interface DetectedCommand {
@@ -57,6 +57,21 @@ function asRecord(value: unknown): Json | null {
 function readJson(ctx: ScanContext, file: string): Json | null {
   const content = ctx.read(file);
   return content ? asRecord(safeJsonParse(content)) : null;
+}
+
+/**
+ * True when the project's own automation (CI workflows, Makefile, justfile, Taskfile) runs a command that
+ * matches `re`. A tool the repository calls itself is evidence that it is set up; a tool that only exists
+ * in the language's default toolchain is not.
+ */
+function projectRuns(ctx: ScanContext, re: RegExp): boolean {
+  const files = [
+    ...ctx.matching(/^\.github\/workflows\/[\w.-]+\.ya?ml$/),
+    ...['Makefile', 'makefile', 'justfile', 'Justfile', 'Taskfile.yml', 'Taskfile.yaml'].filter((f) =>
+      ctx.has(f),
+    ),
+  ];
+  return files.some((f) => re.test(ctx.read(f) ?? ''));
 }
 
 type NodeManager = 'npm' | 'pnpm' | 'yarn' | 'bun';
@@ -134,9 +149,9 @@ function nodeFacts(ctx: ScanContext, facts: RepoFacts): void {
     facts.notes.push(
       'This is a workspaces monorepo; run commands from the repository root unless a package says otherwise.',
     );
-  const ts = ctx
-    .matching(/(^|\/)tsconfig\.json$/)
-    .filter((f) => f.split('/').every((x) => SAFE_SEGMENT.test(x)))
+  // Root configs only: a tsconfig under fixtures/, examples/ or a test directory says nothing about the project.
+  const ts = [...ctx.matching(/^tsconfig(\.[\w-]+)?\.json$/)]
+    .sort(compareLexically)
     .find((f) => /"strict"\s*:\s*true/.test(ctx.read(f) ?? ''));
   if (ts)
     facts.notes.push(`TypeScript runs in strict mode (\`${ts}\`); do not loosen it to silence an error.`);
@@ -164,7 +179,12 @@ function pythonFacts(ctx: ScanContext, facts: RepoFacts): void {
       source: 'requirements.txt',
     });
   }
-  if (ctx.has('pytest.ini') || pyproject.includes('[tool.pytest') || ctx.has('tox.ini')) {
+  if (
+    ctx.has('pytest.ini') ||
+    pyproject.includes('[tool.pytest') ||
+    /\[tool:pytest\]/.test(ctx.read('setup.cfg') ?? '') ||
+    /pytest/.test(ctx.read('tox.ini') ?? '')
+  ) {
     facts.commands.push({ label: 'Test', command: `${runner}pytest`, source: 'pytest configuration' });
   }
   if (ctx.has('ruff.toml') || ctx.has('.ruff.toml') || pyproject.includes('[tool.ruff')) {
@@ -176,8 +196,20 @@ function pythonFacts(ctx: ScanContext, facts: RepoFacts): void {
     });
     facts.commands.push({ label: 'Format', command: `${runner}ruff format .`, source: 'ruff configuration' });
   }
-  if (ctx.has('mypy.ini') || pyproject.includes('[tool.mypy')) {
-    facts.commands.push({ label: 'Typecheck', command: `${runner}mypy .`, source: 'mypy configuration' });
+  const mypyConfig = ctx.has('mypy.ini')
+    ? (ctx.read('mypy.ini') ?? '')
+    : pyproject.includes('[tool.mypy')
+      ? pyproject
+      : null;
+  if (mypyConfig !== null) {
+    // A config that names its targets (files, packages, modules) is the authority: `mypy .` would override it
+    // and check tests, docs and scripts the project deliberately leaves out.
+    const targeted = /^\s*(files|packages|modules)\s*=/m.test(mypyConfig);
+    facts.commands.push({
+      label: 'Typecheck',
+      command: `${runner}mypy${targeted ? '' : ' .'}`,
+      source: 'mypy configuration',
+    });
   }
 }
 
@@ -188,7 +220,14 @@ function goFacts(ctx: ScanContext, facts: RepoFacts): void {
   if (ctx.matching(/_test\.go$/).length > 0) {
     facts.commands.push({ label: 'Test', command: 'go test ./...', source: '*_test.go files' });
   }
-  facts.commands.push({ label: 'Typecheck', command: 'go vet ./...', source: 'go.mod' });
+  // `go build` already type-checks; `go vet` is a separate policy, so it is listed only when the project runs it.
+  if (projectRuns(ctx, /\bgo vet\b/)) {
+    facts.commands.push({
+      label: 'Typecheck',
+      command: 'go vet ./...',
+      source: 'CI or Makefile runs go vet',
+    });
+  }
   if (ctx.matching(/(^|\/)\.golangci\.(yml|yaml|toml)$/).length > 0) {
     facts.commands.push({ label: 'Lint', command: 'golangci-lint run', source: '.golangci config' });
   }
@@ -202,11 +241,20 @@ function rustFacts(ctx: ScanContext, facts: RepoFacts): void {
   if (description) facts.description = oneLine(description);
   facts.commands.push({ label: 'Build', command: 'cargo build', source: 'Cargo.toml' });
   facts.commands.push({ label: 'Test', command: 'cargo test', source: 'Cargo.toml' });
-  facts.commands.push({
-    label: 'Lint',
-    command: 'cargo clippy --all-targets -- -D warnings',
-    source: 'Cargo.toml',
-  });
+  // Clippy is optional policy: list it only when the project configures or runs it. `-D warnings` is left out
+  // because a repository that does not deny warnings in CI would fail a gate its own CI passes.
+  const clippyConfig =
+    ctx.has('clippy.toml') ||
+    ctx.has('.clippy.toml') ||
+    /^\[(workspace\.)?lints\.clippy\]/m.test(cargo) ||
+    projectRuns(ctx, /\bcargo clippy\b/);
+  if (clippyConfig) {
+    facts.commands.push({
+      label: 'Lint',
+      command: 'cargo clippy --all-targets',
+      source: 'clippy configuration or CI',
+    });
+  }
   facts.commands.push({ label: 'Format', command: 'cargo fmt', source: 'Cargo.toml' });
 }
 
@@ -343,13 +391,26 @@ function layoutFacts(ctx: ScanContext, facts: RepoFacts): void {
   }
 }
 
+/** Template text that says nothing about this project. */
+const BOILERPLATE_DESCRIPTION =
+  /^(a new (flutter|react|vue|angular|expo|next\.?js) (project|app|application)\b|this (project|app) was bootstrapped with|this is a \[?(next\.?js|expo|vite|nuxt|svelte)|welcome to your )/i;
+
+/**
+ * The first prose sentence of the README, when it is plainly a sentence. A badge row, a heading, a list item
+ * (vite's "feature" bullets), a line that starts with an emoji or markup, a shouted tagline or a line that
+ * still carries markdown emphasis is not a description, so it is skipped rather than quoted.
+ */
 function readmeDescription(ctx: ScanContext): string | null {
   const readme = ctx.read('README.md');
   if (!readme) return null;
   for (const raw of readme.split(/\r?\n/)) {
     const line = raw.trim();
-    if (!line || /^(#|!\[|\[!\[|<|\||```|---|>)/.test(line)) continue;
-    return line.length > 240 ? null : oneLine(line);
+    if (!line || /^(#|!\[|\[!\[|<|\||```|---|>|[-*+]\s|\d+[.)]\s|=+$)/.test(line)) continue;
+    if (line.length > 240) return null;
+    if (!/^[\p{L}\p{N}]/u.test(line) || /[*_]{2}|\]\(|[<>]/.test(line)) return null;
+    if (line === line.toUpperCase() && /[A-Z]/.test(line)) return null;
+    if (BOILERPLATE_DESCRIPTION.test(line)) return null;
+    return oneLine(line);
   }
   return null;
 }
