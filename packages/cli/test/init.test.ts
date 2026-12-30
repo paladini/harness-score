@@ -52,6 +52,16 @@ describe('init facts', () => {
   });
 });
 
+describe('init done-gate wording', () => {
+  test('asks for the failures the change causes, not for every pre-existing failure', () => {
+    const plan = planGeneration(detectFacts(fakeContext({ 'package.json': NODE_PKG }), 'x'), false);
+    const agents = plan.files.find((f) => f.path === 'AGENTS.md')!.content;
+    expect(agents).toContain('fix every failure your change causes');
+    expect(agents).toContain('already failed before your change');
+    expect(agents).not.toContain('Do not report work as done while they fail');
+  });
+});
+
 describe('init generation', () => {
   test('generates nothing for a repository with no detectable facts', () => {
     const plan = planGeneration(detectFacts(fakeContext({ 'notes.txt': 'hi' }), 'x'), false);

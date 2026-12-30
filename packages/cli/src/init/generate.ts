@@ -34,7 +34,7 @@ function agentsMd(facts: RepoFacts): GeneratedFile | null {
       lines.push(
         '## Before you finish',
         '',
-        `Run ${gates.map((c) => `\`${c.command}\``).join(', ')} and fix what fails. Do not report work as done while they fail.`,
+        `Run ${gates.map((c) => `\`${c.command}\``).join(', ')} and fix every failure your change causes. If one already failed before your change, say so instead of reporting it as passing, and do not rewrite unrelated code to silence it.`,
         '',
       );
     }
