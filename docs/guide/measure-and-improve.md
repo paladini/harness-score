@@ -260,6 +260,8 @@ npx harness-score init --force    # also overwrite existing files (explicit, nev
 
 `init` goes from the score to the fix. It reads facts from the repository (`package.json` scripts and lockfile, `pyproject.toml`, `go.mod`, `Cargo.toml`, `Makefile` targets, linter configs, top-level directories, CI workflow names) and writes an `AGENTS.md` with the real commands, and a `.claude/settings.json` with a deny rule for force pushes (when `.git` exists), a deny rule for `.env` reads (when such files exist) and a feedback hook that runs the detected formatter or linter after each edit.
 
+If the repository already has a `CLAUDE.md`, `.claude/CLAUDE.md` or `GEMINI.md`, `init` does not write a second set of instructions: it writes an `AGENTS.md` that only points to that file, so tools that read `AGENTS.md` find the same text and the instructions have one source. The score judges a pointer by the file it points to.
+
 For the tools a repository already uses, `init` writes that tool's file instead: `.cursor/hooks.json` with a lint feedback hook when `.cursor/` or `.cursorrules` exists, and `.codex/rules/default.rules` with a `forbidden` force-push rule when `.codex/` exists. Claude Code is the default when no tool is visible. Cursor gates need a script, so none is invented.
 
 Gemini CLI (`GEMINI.md` or `.gemini/`) gets `.gemini/settings.json` with an `AfterTool` lint hook, and GitHub Copilot (`.github/copilot-instructions.md` or `.github/hooks/`) gets `.github/hooks/lint-after-edit.json` with a `postToolUse` lint hook. Only a fast linter (eslint, ruff, rubocop, composer lint) is wired to run after every edit; compile-bound ones such as clippy or golangci-lint stay in the `AGENTS.md` checklist. Kiro is not written yet because its hook format is not confirmed.
