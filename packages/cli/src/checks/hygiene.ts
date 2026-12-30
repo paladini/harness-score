@@ -36,6 +36,164 @@ function isSecretReference(value: string): boolean {
 }
 
 /**
+ * An obvious documentation placeholder is not a committed credential:
+ * `Bearer <YOUR_TOKEN>`, `Bearer your-token-here`, `Bearer example-token`,
+ * `Bearer changeme` in a demo/example MCP config. Scoped to the token
+ * after a Bearer/Basic scheme (plus a bare `<…>` value anywhere).
+ *
+ * The exemption is deliberately narrow: apart from `<…>`, `xxx…` and
+ * `***…`, every word of the identifier must be a placeholder cue or filler
+ * word and at least one word must be a cue, so a real token that merely
+ * starts with `my-`/`your-`/`example-` (or ends with `-example`) still
+ * fails HYG-08. Generic credential names are filler only — `access-token`,
+ * `api-key` and `password-123` still fail — as does a bare pronoun or verb
+ * (`my`, `insert`): those words only signal a placeholder inside a phrase.
+ * At most one 1–3 digit segment may ride along (`example-token-1`, not
+ * `your-token-123-456`). A `${VAR:-literal}` default is a committed literal
+ * and is never a placeholder.
+ */
+const PLACEHOLDER_CUES = new Set([
+  'add',
+  'change',
+  'changeme',
+  'dummy',
+  'enter',
+  'example',
+  'fake',
+  'here',
+  'insert',
+  'my',
+  'no',
+  'none',
+  'not',
+  'null',
+  'paste',
+  'placeholder',
+  'put',
+  'redacted',
+  'replace',
+  'sample',
+  'set',
+  'todo',
+  'undefined',
+  'your',
+]);
+
+/** Filler may accompany a cue but never exempts a token on its own. */
+const PLACEHOLDER_FILLER = new Set([
+  'a',
+  'access',
+  'account',
+  'actual',
+  'an',
+  'api',
+  'app',
+  'application',
+  'auth',
+  'authorization',
+  'basic',
+  'bearer',
+  'config',
+  'configuration',
+  'credential',
+  'credentials',
+  'custom',
+  'env',
+  'environment',
+  'goes',
+  'host',
+  'id',
+  'is',
+  'key',
+  'me',
+  'name',
+  'new',
+  'own',
+  'password',
+  'passwd',
+  'personal',
+  'please',
+  'private',
+  'project',
+  'public',
+  'real',
+  'secret',
+  'server',
+  'service',
+  'string',
+  'text',
+  'the',
+  'this',
+  'token',
+  'url',
+  'use',
+  'user',
+  'username',
+  'using',
+  'valid',
+  'value',
+  'variable',
+  'with',
+]);
+
+/**
+ * Pronoun/verb cues (plus `here`/`no`/`not`) only signal a placeholder
+ * inside a phrase such as `replace-me` or `token-goes-here`; standing
+ * alone they are not a placeholder. Filler pronouns/verbs (`me`, `use`)
+ * already fail alone for lack of a cue.
+ */
+const PLACEHOLDER_CUES_NEEDING_CONTEXT = new Set([
+  'add',
+  'change',
+  'enter',
+  'here',
+  'insert',
+  'my',
+  'no',
+  'not',
+  'paste',
+  'put',
+  'replace',
+  'set',
+  'your',
+]);
+
+function isPlaceholderToken(token: string): boolean {
+  if (/^<[^>\s]+>$/.test(token)) return true;
+  if (/^(?:x{3,}(?:[-_x]+)?|\*{3,})$/i.test(token)) return true;
+  // Split on separators and camelCase humps: your-token-here,
+  // YOUR_API_KEY and yourTokenHere are the same placeholder identifier.
+  const words = token
+    .replace(/([a-z0-9])([A-Z])/g, '$1-$2')
+    .replace(/([A-Z]+)([A-Z][a-z])/g, '$1-$2')
+    .toLowerCase()
+    .split(/[-_.]+/)
+    .filter(Boolean);
+  if (words.length === 1 && PLACEHOLDER_CUES_NEEDING_CONTEXT.has(words[0]!)) return false;
+  const numericSegments = words.filter((word) => /^\d+$/.test(word));
+  return (
+    words.length > 0 &&
+    words.some((word) => PLACEHOLDER_CUES.has(word)) &&
+    numericSegments.length <= 1 &&
+    words.every(
+      (word) =>
+        PLACEHOLDER_CUES.has(word) ||
+        PLACEHOLDER_FILLER.has(word) ||
+        /^x{2,}$/.test(word) ||
+        /^\d{1,3}$/.test(word),
+    )
+  );
+}
+
+function isPlaceholderCredential(value: string): boolean {
+  if (LITERAL_FALLBACK_RE.test(value)) return false;
+  const trimmed = value.trim();
+  const scheme = trimmed.match(/^(?:bearer|basic)\s+(\S+)$/i);
+  if (scheme) return isPlaceholderToken(scheme[1]!);
+  return /^<[^>\s]+>$/.test(trimmed);
+}
+
+/**
  * Root license file names in common use: LICENSE, LICENCE, COPYING, UNLICENSE and
  * per-license files such as LICENSE-MIT or LICENSE-APACHE-2.0, plain or as a text
  * document. The suffix must name a known license, so `LICENSE-THIRD-PARTY.txt`,
@@ -511,7 +669,9 @@ export const hygieneChecks: Check[] = [
         } else {
           return { passed: false, evidence: `${file} is not valid JSON.` };
         }
-        const uninterpolated = credentialValues.filter((v) => !isSecretReference(v));
+        const uninterpolated = credentialValues.filter(
+          (v) => !isSecretReference(v) && !isPlaceholderCredential(v),
+        );
         if (uninterpolated.length > 0) {
           return {
             passed: false,

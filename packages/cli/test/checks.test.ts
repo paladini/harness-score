@@ -1861,6 +1861,118 @@ describe('hygiene checks', () => {
   });
 
   test.each([
+    'Bearer <YOUR_TOKEN>',
+    'Bearer <token>',
+    'Bearer your-token-here',
+    'Bearer example-token',
+    'Bearer changeme',
+    'Bearer xxxxxxxx',
+    'Bearer ********',
+    'Basic <base64-credentials>',
+    'bearer YOUR_API_KEY',
+  ])('HYG-08 passes with an obvious placeholder Authorization value (%s)', async (value) => {
+    const ctx = fakeContext({
+      '.cursor/mcp.json': JSON.stringify({
+        mcpServers: {
+          svc: { url: 'http://svc:8931/mcp', headers: { Authorization: value } },
+        },
+      }),
+    });
+    expect((await check('HYG-08')).run(ctx).passed).toBe(true);
+  });
+
+  test.each([
+    'Bearer my-token',
+    'Bearer insert-your-token-here',
+    'Bearer placeholder-token',
+    'Bearer replace-me',
+    'Bearer your_token',
+  ])('HYG-08 passes with a recognizable placeholder identifier (%s)', async (value) => {
+    const ctx = fakeContext({
+      '.cursor/mcp.json': JSON.stringify({
+        mcpServers: {
+          svc: { url: 'http://svc:8931/mcp', headers: { Authorization: value } },
+        },
+      }),
+    });
+    expect((await check('HYG-08')).run(ctx).passed).toBe(true);
+  });
+
+  test.each([
+    'Bearer my-7dc5b1bf88e04bf08a62f0c9a427d617',
+    'Bearer your-7dc5b1bf88e04bf08a62f0c9a427d617',
+    'Bearer example-7dc5b1bf88e04bf08a62f0c9a427d617',
+    'Bearer 7dc5b1bf88e04bf08a62f0c9a427d617-example',
+    'Bearer insert-7dc5b1bf88e04bf08a62f0c9a427d617',
+    'Bearer my-${API_TOKEN:-literal-secret}',
+  ])('HYG-08 fails when a placeholder prefix hides a literal token (%s)', async (value) => {
+    const ctx = fakeContext({
+      '.cursor/mcp.json': JSON.stringify({
+        mcpServers: {
+          svc: { url: 'http://svc:8931/mcp', headers: { Authorization: value } },
+        },
+      }),
+    });
+    expect((await check('HYG-08')).run(ctx).passed).toBe(false);
+  });
+
+  test.each([
+    'Bearer yourTokenHere',
+    'Bearer example-token-1',
+    'Bearer your-token-xx',
+    'Bearer token-goes-here',
+    'Bearer this-is-not-a-real-token',
+    'Bearer placeholder',
+  ])('HYG-08 passes with a cued placeholder phrase (%s)', async (value) => {
+    const ctx = fakeContext({
+      '.cursor/mcp.json': JSON.stringify({
+        mcpServers: {
+          svc: { url: 'http://svc:8931/mcp', headers: { Authorization: value } },
+        },
+      }),
+    });
+    expect((await check('HYG-08')).run(ctx).passed).toBe(true);
+  });
+
+  test('HYG-08 passes with a bare <…> placeholder outside an Authorization header', async () => {
+    const ctx = fakeContext({
+      '.cursor/mcp.json': JSON.stringify({
+        mcpServers: { svc: { env: { API_TOKEN: '<YOUR_TOKEN>' } } },
+      }),
+    });
+    expect((await check('HYG-08')).run(ctx).passed).toBe(true);
+  });
+
+  test.each([
+    // Generic credential names are filler, not a placeholder cue.
+    'Bearer access-token',
+    'Bearer api-key',
+    'Bearer secret',
+    'Bearer password-123',
+    'Bearer private-key',
+    'Bearer valid-token',
+    'Bearer real-token',
+    // A bare pronoun or verb is not a placeholder phrase.
+    'Bearer my',
+    'Bearer your',
+    'Bearer insert',
+    'Bearer replace',
+    // At most one short numeric segment may ride along with a cue.
+    'Bearer your-token-123-456',
+    'Bearer example-123-456-789',
+    'Bearer your-token-1234',
+  ])('HYG-08 fails without a placeholder cue in context (%s)', async (value) => {
+    const ctx = fakeContext({
+      '.cursor/mcp.json': JSON.stringify({
+        mcpServers: {
+          svc: { url: 'http://svc:8931/mcp', headers: { Authorization: value } },
+        },
+      }),
+    });
+    expect((await check('HYG-08')).run(ctx).passed).toBe(false);
+  });
+
+  test.each([
     ['userinfo password', 'https://svc:literal-password@api.example.com/mcp'],
     ['credential query parameter', 'https://api.example.com/mcp?api_key=literal-value'],
     ['access-token query parameter', 'https://api.example.com/mcp?access_token=literal-value'],
