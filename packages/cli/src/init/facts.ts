@@ -1,5 +1,5 @@
 import type { ScanContext } from '../types.js';
-import { safeJsonParse } from '../util.js';
+import { compareLexically, safeJsonParse } from '../util.js';
 
 /** A command a developer or agent can run, with where it was found. */
 export interface DetectedCommand {
@@ -112,9 +112,9 @@ function nodeFacts(ctx: ScanContext, facts: RepoFacts): void {
     facts.notes.push(
       'This is a workspaces monorepo; run commands from the repository root unless a package says otherwise.',
     );
-  const ts = ctx
-    .matching(/(^|\/)tsconfig\.json$/)
-    .filter((f) => f.split('/').every((x) => SAFE_SEGMENT.test(x)))
+  // Root configs only: a tsconfig under fixtures/, examples/ or a test directory says nothing about the project.
+  const ts = [...ctx.matching(/^tsconfig(\.[\w-]+)?\.json$/)]
+    .sort(compareLexically)
     .find((f) => /"strict"\s*:\s*true/.test(ctx.read(f) ?? ''));
   if (ts)
     facts.notes.push(`TypeScript runs in strict mode (\`${ts}\`); do not loosen it to silence an error.`);
