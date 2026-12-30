@@ -52,6 +52,29 @@ describe('init facts', () => {
   });
 });
 
+describe('init conventions come from the project, not from fixtures', () => {
+  test('a strict tsconfig under a fixture or example directory is not cited', () => {
+    const strict = '{"compilerOptions":{"strict":true}}';
+    const facts = detectFacts(
+      fakeContext({
+        'package.json': NODE_PKG,
+        'examples/typescript/tsconfig.json': strict,
+        'packages/app/src/__tests__/fixtures/a/tsconfig.json': strict,
+      }),
+      'x',
+    );
+    expect(facts.notes.some((n) => n.includes('strict'))).toBe(false);
+  });
+
+  test('a strict root tsconfig is cited', () => {
+    const facts = detectFacts(
+      fakeContext({ 'package.json': NODE_PKG, 'tsconfig.json': '{"compilerOptions":{"strict":true}}' }),
+      'x',
+    );
+    expect(facts.notes.some((n) => n.includes('`tsconfig.json`'))).toBe(true);
+  });
+});
+
 describe('init generation', () => {
   test('generates nothing for a repository with no detectable facts', () => {
     const plan = planGeneration(detectFacts(fakeContext({ 'notes.txt': 'hi' }), 'x'), false);
