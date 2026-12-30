@@ -52,6 +52,30 @@ describe('init facts', () => {
   });
 });
 
+describe('init next to an existing instruction file', () => {
+  test('does not write AGENTS.md beside a CLAUDE.md that already holds the instructions', () => {
+    const facts = detectFacts(fakeContext({ 'package.json': NODE_PKG, 'CLAUDE.md': '# Rules\n' }), 'x');
+    const plan = planGeneration(facts, false);
+    expect(plan.files.some((f) => f.path === 'AGENTS.md')).toBe(false);
+    expect(plan.notGenerated.find((n) => n.path === 'AGENTS.md')?.reason).toContain('CLAUDE.md');
+  });
+
+  test('an existing AGENTS.md keeps the normal flow (skipped unless --force)', () => {
+    const facts = detectFacts(fakeContext({ 'package.json': NODE_PKG, 'AGENTS.md': '# Rules\n' }), 'x');
+    expect(planGeneration(facts, false).files.some((f) => f.path === 'AGENTS.md')).toBe(true);
+  });
+
+  test('the level does not drop after init in a repository with a long CLAUDE.md', () => {
+    const body = `# Project\n\n## Commands\n\n${Array.from({ length: 24 }, (_, i) => `- rule ${i}`).join('\n')}\n`;
+    put('package.json', NODE_PKG);
+    put('CLAUDE.md', body);
+    const result = planInit({ root: dir, write: false, force: false });
+    expect(result.files.some((f) => f.path === 'AGENTS.md')).toBe(false);
+    expect(result.after.percent).toBeGreaterThanOrEqual(result.before.percent);
+    expect(result.remaining.some((r) => r.id === 'CTX-02')).toBe(false);
+  });
+});
+
 describe('init generation', () => {
   test('generates nothing for a repository with no detectable facts', () => {
     const plan = planGeneration(detectFacts(fakeContext({ 'notes.txt': 'hi' }), 'x'), false);
@@ -392,7 +416,7 @@ describe('init for Gemini CLI and Copilot', () => {
       ),
       true,
     );
-    expect(noLint.files.map((f) => f.path)).toEqual(['AGENTS.md']);
+    expect(noLint.files.map((f) => f.path)).toEqual([]);
     expect(noLint.notGenerated.map((n) => n.path)).toEqual([
       '.gemini/settings.json',
       '.github/hooks/lint-after-edit.json',
