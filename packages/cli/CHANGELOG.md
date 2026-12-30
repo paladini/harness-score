@@ -1,5 +1,18 @@
 # harness-score
 
+## 1.23.1
+
+### Patch Changes
+
+**Scores:** unchanged. Every change below is in what `harness-score init` writes; scanning, scores, levels and the `--json` output are identical to 1.23.0.
+
+- 4d282d3: `init` now writes a command into `AGENTS.md` only when the repository backs it. `cargo clippy` is listed only with a `clippy.toml`, a `[lints.clippy]` table or a CI/Makefile run (it used to be added to every Rust project, ripgrep included, and without `-D warnings`, which a project's own CI may not deny); `go vet ./...` only when CI or a Makefile runs it; `mypy` without a `.` when the config names its own `files`, `packages` or `modules`; and `pytest` from `tox.ini` only when that file mentions pytest.
+- 7ece5a9: `init` wrote a hook that runs the project's `lint` script after every edit for any Node project with one, so `yarn lint` on strapi (a whole-monorepo chain) ran after each change, with a 60 second timeout in the Cursor and Copilot files. The hook is now written only when the script is one linter over the project: Biome, oxlint, ruff, Deno, ESLint with `--cache`, or plain ESLint on a project with at most 500 JavaScript/TypeScript files. The 500 is a guess backed by one timing: plain ESLint (typescript-eslint recommended) took 3.8 s syntactic and 8.8 s type-aware on 4 cores for 1,500 small TypeScript files, and real files are larger, so 1,500 would cost 10 to 30 seconds after every edit. A chain (`&&`, `;`, `|`), a task runner (nx, turbo, lerna), or a script that fixes files in place stays out of the hook and remains a command in the "Before you finish" gate. RuboCop and `composer lint` are no longer hooked either. The preview says that the hook runs over the whole project after every edit.
+- 97a089c: The "Before you finish" section that `init` writes no longer says "fix what fails. Do not report work as done while they fail." On a repository whose lint already fails on a clean checkout (`ruff check .` exited with findings on 13 of 25 sampled Python projects with a ruff config, using the current ruff release), that sentence sends the agent to rewrite unrelated code. It now asks the agent to fix the failures its own change causes, and to say so when a check was already failing.
+- 3f8b5f7: `init` no longer writes an `AGENTS.md` next to an existing `CLAUDE.md`, `GEMINI.md` or other instruction file. The generated file is a few lines thick; Claude Code reads only `CLAUDE.md` when both exist, and the scanner prefers `AGENTS.md`, so in 10 of 366 sampled repositories `init` replaced a real 30-line `CLAUDE.md` in the "agent context file is substantive" check (CTX-02) and lowered the maturity level (L1 to L0). The preview now says why the file was not generated.
+- 4c10b98: `init` no longer copies README lines that are not descriptions into the generated `AGENTS.md`: list items (vite's "💡 Instant Server Start"), lines that start with an emoji or markup, lines with leftover `**` emphasis, all-caps taglines and framework template text such as "A new Flutter project". When the first prose line is not a description, `init` writes none. Descriptions from `package.json`, `pyproject.toml`, `Cargo.toml` and `composer.json` are unchanged.
+- cd4e6b7: `init` cited the first strict `tsconfig.json` anywhere in the tree as the project's TypeScript convention, so a test fixture (`.../fixtures/scan-jsx-runtime/tsconfig.json` in vite) or an `examples/` project could end up in the generated `AGENTS.md`. It now reads only `tsconfig*.json` files in the repository root.
+
 ## 1.23.0
 
 ### Minor Changes
