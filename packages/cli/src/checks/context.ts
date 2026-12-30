@@ -1,5 +1,5 @@
 import { countRuleScopes, ruleHasValidFrontmatter } from '../harness/frontmatter.js';
-import { collectRules, contextRootFile, summarizeArtifacts } from '../harness/index.js';
+import { collectRules, contextGuideFile, contextRootFile, summarizeArtifacts } from '../harness/index.js';
 import type { Check } from '../types.js';
 import { countHeadings, nonEmptyLines, totalLines } from '../util.js';
 
@@ -33,7 +33,8 @@ export const contextChecks: Check[] = [
     remediation:
       'Flesh out your project context file (such as AGENTS.md or .commandcode/AGENTS.md): add sections for project overview, build & test commands, architecture, and conventions (aim for 20+ meaningful lines with headings).',
     run(ctx) {
-      const file = contextRootFile(ctx);
+      const entry = contextRootFile(ctx);
+      const file = contextGuideFile(ctx);
       const content = file ? ctx.read(file) : null;
       if (!file || content === null) {
         return { passed: false, evidence: 'No agent context file to evaluate.' };
@@ -43,7 +44,7 @@ export const contextChecks: Check[] = [
       const passed = lines >= 20 && headings >= 2;
       return {
         passed,
-        evidence: `${file}: ${lines} non-empty lines, ${headings} headings (needs ≥20 lines and ≥2 headings).`,
+        evidence: `${entry !== file ? `${entry} points to ${file}. ` : ''}${file}: ${lines} non-empty lines, ${headings} headings (needs ≥20 lines and ≥2 headings).`,
       };
     },
   },
