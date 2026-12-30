@@ -75,8 +75,8 @@ function runScript(manager: NodeManager, script: string): string {
   return manager === 'yarn' ? `yarn ${script}` : `${manager} run ${script}`;
 }
 
-/** ESLint without a cache is run after every edit only on a project this small (source files). */
-const ESLINT_MAX_SOURCE_FILES = 1500;
+/** ESLint without a cache is run after every edit only on a project this small (500 files is a guess, see the changeset) (source files). */
+const ESLINT_MAX_SOURCE_FILES = 500;
 const SOURCE_FILE_RE = /\.(m?[jt]sx?|vue|svelte)$/;
 
 /**

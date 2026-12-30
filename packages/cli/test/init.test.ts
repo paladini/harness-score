@@ -77,6 +77,8 @@ describe('init feedback hook only runs a lint that is fast', () => {
 
   test('plain eslint is hooked on a small project and only listed on a big one', () => {
     expect(isFastLintScript('eslint .', 10)).toBe(true);
+    expect(isFastLintScript('eslint .', 500)).toBe(true);
+    expect(isFastLintScript('eslint .', 501)).toBe(false);
     expect(isFastLintScript('eslint .', 5000)).toBe(false);
     expect(isFastLintScript('eslint --cache .', 5000)).toBe(true);
   });
