@@ -256,6 +256,20 @@ describe('--conflicts', () => {
     ]);
   });
 
+  test('ignores stale paths in nested files, gitignored paths, imports, scanner-skipped dirs and root-resolvable links', () => {
+    const report = conflicts({
+      '.gitignore': 'TODO.md\n.local/\n',
+      'AGENTS.md':
+        'See [a](gone.md), [b](./TODO.md), [c](.local/x.md), [d](.scratch/n.md), @docs/imp.md, [e](dist/x.md), [f](docs/real.md).\n',
+      'docs/real.md': '',
+      'docs/AGENTS.md': 'See [g](other-gone.md).\n',
+      'sub/AGENTS.md': 'See [h](docs/real.md).\n',
+    });
+    expect(
+      report.findings.filter((f) => f.kind === 'missing-reference').map((f) => f.sides[0]!.value),
+    ).toEqual(['gone.md']);
+  });
+
   test('reports near copies that differ in content, not in title, tool name or front matter', () => {
     const body = Array.from({ length: 12 }, (_, i) => `Rule number ${i} says to keep functions small.`).join(
       '\n',
@@ -267,7 +281,7 @@ describe('--conflicts', () => {
     });
     expect(same.findings.filter((f) => f.kind === 'diverged-copy')).toEqual([]);
     const drifted = conflicts({
-      'AGENTS.md': `# Guide\n\n${body}\nAlways run the linter before committing.\n`,
+      'AGENTS.md': `# Guide\n\n${body}\nAlways run the linter before committing.\nNever skip the type check.\n`,
       'CLAUDE.md': `# Guide\n\n${body}\n`,
     });
     const [finding] = drifted.findings.filter((f) => f.kind === 'diverged-copy');

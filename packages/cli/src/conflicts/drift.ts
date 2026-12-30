@@ -14,10 +14,39 @@ const FOREIGN_DIR_RE =
   /(?:^|\/)(?:i18n|locales?|translations?|archived?|templates?|vendor|third[-_]party|node_modules|fixtures?|examples?|samples?|\.?skills|\.agents\/skills)\//i;
 
 const MAX_PER_FILE = 5;
+/** Path segments the scanner skips (or that are generated or separate repositories), so absence proves nothing. */
+const UNLISTED_SEGMENT_RE =
+  /(?:^|\/)(?:node_modules|dist|build|out|coverage|target|vendor|__pycache__|\.venv|venv|\.next|\.nuxt|\.cache|\.git|[^/]+\.wiki)(?:\/|$)/i;
 const GENERATED_RE = /\b(?:auto-?generated|generated (?:by|from|file)|do not edit|synced? from)\b/i;
 /** A line that only names the tool or file it is for, so two copies may legitimately differ there. */
 const NAMING_RE =
   /\b(?:AGENTS|CLAUDE|GEMINI)(?:\.md)?\b|\b(?:copilot|codex|claude|gemini|cursor|windsurf)\b/i;
+
+/** Root .gitignore entries as regexes (no negation support: a repo that negates is treated as not ignoring). */
+function ignoreMatchers(ctx: ScanContext): RegExp[] {
+  const out: RegExp[] = [];
+  const lines = [...(ctx.read('.gitignore')?.split(/\r?\n/) ?? [])];
+  for (const raw of lines) {
+    const line = raw.trim();
+    if (!line || line.startsWith('#') || line.startsWith('!')) continue;
+    const anchored = line.startsWith('/') || line.slice(0, -1).includes('/');
+    const body = line
+      .replace(/^\//, '')
+      .replace(/\/$/, '')
+      .replace(/[.+^${}()|[\]\\]/g, '\\$&')
+      .replace(/\*\*/g, '\uE000')
+      .replace(/\*/g, '[^/]*')
+      .replace(/\?/g, '[^/]')
+      .replace(/\uE000/g, '.*');
+    out.push(new RegExp(`^${anchored ? '' : '(?:.*/)?'}${body}(?:/|$)`));
+  }
+  const modules = ctx.read('.gitmodules') ?? '';
+  for (const m of modules.matchAll(/^\s*path\s*=\s*(.+?)\s*$/gm)) {
+    const sub = m[1] as string;
+    out.push(new RegExp(`^${sub.replace(/[.+^${}()|[\]\\]/g, '\\$&')}(?:/|$)`));
+  }
+  return out;
+}
 
 function side(file: string, line: number, column: number, text: string, value: string): ConflictSide {
   return { file, line, column, text: text.trim().slice(0, 160), value };
@@ -29,13 +58,36 @@ export function missingReferenceFindings(ctx: ScanContext): ConflictFinding[] {
   const findings: ConflictFinding[] = [];
   const seen = new Set<string>();
   const perFile = new Map<string, number>();
+  const ignored = ignoreMatchers(ctx);
   for (const ref of analyzeRepository(ctx).references) {
     if (ref.state !== 'inconsistent') continue;
     if (ref.form !== 'file-path' && ref.form !== 'directory-path') continue;
     if (ref.sourceArtifactKind !== 'context-instruction' && ref.sourceArtifactKind !== 'scoped-rule')
       continue;
+    // Only root-level files: links in nested files and scoped rules were wrong about half the time when read
+    // (relative to the wrong directory, copied files, other repositories), root files about a third.
+    if (ref.sourceArtifact.includes('/')) continue;
+    // Dot-directories other than the ones agent tools use are local scratch space (.memory-bank, .scratch, .repos).
+    if (
+      /^(?:\.\/)?\.(?!github\/|cursor\/|claude\/|agents\/|codex\/|roo\/|kiro\/|gemini\/|windsurf\/|skills\/|specify\/|vscode\/|devcontainer\/|husky\/|changeset\/)[^/]+\//.test(
+        ref.rawText,
+      )
+    )
+      continue;
     if (FOREIGN_DIR_RE.test(ref.sourceArtifact) || ref.rawText.startsWith('/') || ref.rawText.includes('://'))
       continue;
+    // `@path` is an import, `%20` a URL-encoded name, `*`/`{` a glob: none is a plain stale path.
+    // Targets inside directories the scanner never lists (build/, dist/, node_modules/, .wiki) look missing
+    // although they may exist, so they are not evidence.
+    if (/^@|%[0-9a-f]{2}|[*{}]/i.test(ref.rawText) || UNLISTED_SEGMENT_RE.test(ref.rawText)) continue;
+    // Agents resolve most paths from the repository root: a link written from a sub-directory that does exist
+    // at the root is imprecise for a Markdown renderer, but it is not a stale reference.
+    const fromRoot = ref.rawText.replace(/^\.\//, '').replace(/[?#].*$/, '');
+    if (!fromRoot.startsWith('../') && (ctx.has(fromRoot) || ctx.hasDirectory?.(fromRoot.replace(/\/$/, ''))))
+      continue;
+    // Gitignored paths and submodules exist only on a developer's machine or in another repository.
+    const target = (ref.normalizedTarget ?? fromRoot).replace(/^\.\//, '');
+    if (ignored.some((re) => re.test(target) || re.test(fromRoot))) continue;
     const key = `${ref.sourceArtifact}\0${ref.normalizedTarget ?? ref.rawText}`;
     if (seen.has(key)) continue;
     seen.add(key);
@@ -119,7 +171,8 @@ export function divergedCopyFindings(ctx: ScanContext, files: string[]): Conflic
       const content = (l: string) => !l.startsWith('#') && !NAMING_RE.test(l);
       const onlyA = [...a.lines.keys()].filter((l) => !b.lines.has(l) && content(l));
       const onlyB = [...b.lines.keys()].filter((l) => !a.lines.has(l) && content(l));
-      if (onlyA.length + onlyB.length === 0) continue;
+      // One differing line is usually a wording or naming tweak, not drift: measured on the corpus, 1 of 4 such pairs was real.
+      if (onlyA.length + onlyB.length < 2) continue;
       const sides: ConflictSide[] = [];
       if (onlyA[0]) sides.push(side(a.file, a.lines.get(onlyA[0])!, 1, onlyA[0], 'only here'));
       if (onlyB[0]) sides.push(side(b.file, b.lines.get(onlyB[0])!, 1, onlyB[0], 'only here'));
