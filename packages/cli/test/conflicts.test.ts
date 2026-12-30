@@ -303,6 +303,39 @@ describe('--conflicts', () => {
     ).toEqual([['package-manager', 'pnpm / yarn']]);
   });
 
+  test('compares the manager an instruction gives for a job with the one CI runs', () => {
+    const wf = (run: string) => `name: ci\njobs:\n  t:\n    steps:\n      - run: ${run}\n`;
+    const find = (files: Record<string, string>) =>
+      conflicts(files).findings.filter((f) => f.kind === 'instruction-vs-ci');
+    const hit = find({ 'AGENTS.md': 'Test: `yarn test`\n', '.github/workflows/ci.yml': wf('pnpm test') });
+    expect(hit.map((f) => f.sides.map((x) => x.value))).toEqual([['yarn test', 'pnpm']]);
+    expect(find({ 'AGENTS.md': 'Test: `pnpm test`\n', '.github/workflows/ci.yml': wf('pnpm test') })).toEqual(
+      [],
+    );
+    // A matrix, a different job and a run of both managers say nothing.
+    expect(
+      find({
+        'AGENTS.md': 'Test: `yarn test`\n',
+        '.github/workflows/ci.yml': `${wf('pnpm test')}    strategy:\n      matrix:\n        os: [a]\n`,
+      }),
+    ).toEqual([]);
+    expect(
+      find({ 'AGENTS.md': 'Test: `yarn test`\n', '.github/workflows/ci.yml': wf('cd web && pnpm test') }),
+    ).toEqual([]);
+    expect(
+      find({ 'AGENTS.md': 'Test: `yarn test`\n', '.github/workflows/release.yml': wf('pnpm test') }),
+    ).toEqual([]);
+    expect(find({ 'AGENTS.md': 'Lint: `yarn lint`\n', '.github/workflows/ci.yml': wf('pnpm test') })).toEqual(
+      [],
+    );
+    expect(
+      find({
+        'AGENTS.md': 'Test: `yarn test`\n',
+        '.github/workflows/ci.yml': `${wf('pnpm test')}      - run: yarn test\n`,
+      }),
+    ).toEqual([]);
+  });
+
   test('reports near copies that differ in content, not in title, tool name or front matter', () => {
     const body = Array.from({ length: 12 }, (_, i) => `Rule number ${i} says to keep functions small.`).join(
       '\n',
