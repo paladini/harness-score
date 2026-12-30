@@ -110,6 +110,50 @@ describe('context checks', () => {
     expect((await check('CTX-02')).run(ctx).passed).toBe(false);
   });
 
+  describe('CTX-02 follows a file that only points to another instruction file', () => {
+    const body = `# Guide\n\n## Commands\n${Array.from({ length: 20 }, (_, i) => `- step ${i}`).join('\n')}\n`;
+    const pointers: Array<[string, Record<string, string>]> = [
+      [
+        'AGENTS.md linking to CLAUDE.md',
+        { 'AGENTS.md': 'See [CLAUDE.md](./CLAUDE.md).\n', 'CLAUDE.md': body },
+      ],
+      [
+        'AGENTS.md with a bare name',
+        { 'AGENTS.md': '# Agents\n\nInstructions live in CLAUDE.md.\n', 'CLAUDE.md': body },
+      ],
+      ['AGENTS.md importing with @', { 'AGENTS.md': '@CLAUDE.md\n', 'CLAUDE.md': body }],
+      ['CLAUDE.md importing AGENTS.md', { 'AGENTS.md': body, 'CLAUDE.md': '@AGENTS.md\n' }],
+    ];
+    for (const [name, files] of pointers) {
+      test(name, async () => {
+        const ctx = fakeContext(files);
+        expect((await check('CTX-02')).run(ctx).passed).toBe(true);
+      });
+    }
+
+    test('a thin AGENTS.md that points nowhere still fails', async () => {
+      const ctx = fakeContext({ 'AGENTS.md': '# Hi\nuse good code\n', 'CLAUDE.md': body });
+      expect((await check('CTX-02')).run(ctx).passed).toBe(false);
+    });
+
+    test('a pointer to a missing file or to itself is not followed', async () => {
+      expect((await check('CTX-02')).run(fakeContext({ 'AGENTS.md': 'See CLAUDE.md\n' })).passed).toBe(false);
+      expect((await check('CTX-02')).run(fakeContext({ 'AGENTS.md': 'This is AGENTS.md\n' })).passed).toBe(
+        false,
+      );
+    });
+
+    test('pointer cycles end', async () => {
+      const ctx = fakeContext({ 'AGENTS.md': '@CLAUDE.md\n', 'CLAUDE.md': '@AGENTS.md\n' });
+      expect((await check('CTX-02')).run(ctx).passed).toBe(false);
+    });
+
+    test('evidence names the pointer and its target', async () => {
+      const ctx = fakeContext({ 'AGENTS.md': '@CLAUDE.md\n', 'CLAUDE.md': body });
+      expect((await check('CTX-02')).run(ctx).evidence).toContain('AGENTS.md points to CLAUDE.md');
+    });
+  });
+
   test('CTX-03 fails with no rules under .cursor/rules/', async () => {
     const ctx = fakeContext({});
     expect((await check('CTX-03')).run(ctx).passed).toBe(false);
