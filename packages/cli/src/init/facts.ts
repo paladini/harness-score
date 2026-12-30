@@ -1,3 +1,4 @@
+import { contextRootFile } from '../harness/index.js';
 import type { ScanContext } from '../types.js';
 import { safeJsonParse } from '../util.js';
 
@@ -22,6 +23,8 @@ export interface RepoFacts {
   /** Other facts worth stating once: strict TypeScript, workspaces, pre-commit tooling, CI files. */
   notes: string[];
   hasEnvFiles: boolean;
+  /** The project instruction file that already exists (AGENTS.md, CLAUDE.md, GEMINI.md, ...), or null. */
+  contextFile: string | null;
   /** Tools whose native files already exist in the repository. Empty when none is visible. */
   tools: Array<'claude' | 'cursor' | 'codex' | 'gemini' | 'copilot'>;
 }
@@ -367,6 +370,7 @@ export function detectFacts(ctx: ScanContext, fallbackName: string): RepoFacts {
     directories: [],
     notes: [],
     tools: detectTools(ctx),
+    contextFile: contextRootFile(ctx),
     hasEnvFiles: ctx
       .matching(/(^|\/)\.env(\.[\w.-]+)?$/)
       .some((f) => !/\.(example|sample|template)$/.test(f)),
