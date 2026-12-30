@@ -186,6 +186,25 @@ describe('init next to an existing instruction file', () => {
   });
 });
 
+describe('init writes only what the code does not say', () => {
+  test('no project overview, layout listing or CI summary in AGENTS.md', () => {
+    const facts = detectFacts(
+      fakeContext({
+        'package.json': NODE_PKG,
+        'README.md': '# T\n\nA short and useful description.\n',
+        'src/a.ts': '',
+        'tests/a.ts': '',
+        '.github/workflows/ci.yml': '',
+      }),
+      'x',
+    );
+    const agents = planGeneration(facts, false).files.find((f) => f.path === 'AGENTS.md')!;
+    expect(agents.content).toContain('## Commands');
+    expect(agents.content).toContain('## Before you finish');
+    expect(agents.content).not.toMatch(/## Layout|`src\/`|`tests\/`|ci\.yml|useful description/);
+  });
+});
+
 describe('init done-gate wording', () => {
   test('asks for the failures the change causes, not for every pre-existing failure', () => {
     const plan = planGeneration(detectFacts(fakeContext({ 'package.json': NODE_PKG }), 'x'), false);
@@ -368,7 +387,7 @@ describe('init facts per ecosystem', () => {
     expect(facts.notes.length).toBe(3);
     expect(commands({ 'package.json': '{}', 'bun.lock': '' })).toEqual(['bun install']);
   });
-  test('makefile targets, layout roles, CI notes and README description', () => {
+  test('makefile targets, layout roles and README description', () => {
     const facts = detectFacts(
       fakeContext({
         Makefile: 'test:\n\tgo test\nlint:\n\tx\nfmt:\n\tx\n',
@@ -382,7 +401,7 @@ describe('init facts per ecosystem', () => {
     expect(facts.commands.map((c) => c.command)).toEqual(['make test', 'make lint', 'make fmt']);
     expect(facts.description).toBe('A short and useful description.');
     expect(facts.directories.find((d) => d.name === 'tests')?.role).toBe('tests');
-    expect(facts.notes[0]).toContain('ci.yml');
+    expect(facts.notes).toEqual([]);
   });
 });
 

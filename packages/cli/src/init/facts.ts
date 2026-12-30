@@ -379,19 +379,6 @@ function layoutFacts(ctx: ScanContext, facts: RepoFacts): void {
     .sort()
     .slice(0, 12)
     .map((name) => ({ name, role: DIR_ROLES[name] ?? null }));
-  const workflows = ctx
-    .matching(/^\.github\/workflows\/[\w.-]+\.ya?ml$/)
-    .filter((w) =>
-      /(^|[-_./])(ci|tests?|build|lint|checks?|verify|validate)([-_.]|$)/i.test(w.split('/').pop()!),
-    );
-  if (workflows.length > 0) {
-    facts.notes.push(
-      `CI runs from ${workflows
-        .map((w) => `\`${w}\``)
-        .slice(0, 3)
-        .join(', ')}; keep local commands and CI in step.`,
-    );
-  }
 }
 
 /** Template text that says nothing about this project. */

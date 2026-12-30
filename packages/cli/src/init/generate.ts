@@ -21,9 +21,11 @@ const COMMAND_ORDER: DetectedCommand['label'][] = ['Install', 'Build', 'Test', '
 
 function agentsMd(facts: RepoFacts): GeneratedFile | null {
   const commands = COMMAND_ORDER.flatMap((label) => facts.commands.filter((c) => c.label === label));
+  // Only what an agent cannot learn by reading the code: how to run the checks, the done-gate, and rules that
+  // forbid a shortcut. A project overview and a directory listing are left out; they cost tokens on every
+  // session and agents find them faster in the tree and the README.
   const lines: string[] = [`# ${facts.name}`, ''];
-  if (facts.description) lines.push(facts.description, '');
-  if (commands.length === 0 && facts.directories.length === 0 && facts.notes.length === 0) return null;
+  if (commands.length === 0 && facts.notes.length === 0) return null;
 
   if (commands.length > 0) {
     lines.push('## Commands', '');
@@ -39,19 +41,12 @@ function agentsMd(facts: RepoFacts): GeneratedFile | null {
       );
     }
   }
-  if (facts.directories.length > 0) {
-    lines.push('## Layout', '');
-    for (const d of facts.directories)
-      lines.push(d.role ? `- \`${d.name}/\`: ${d.role}` : `- \`${d.name}/\``);
-    lines.push('');
-  }
   if (facts.notes.length > 0) {
-    lines.push('## Conventions', '');
+    lines.push('## Rules', '');
     for (const note of facts.notes) lines.push(`- ${note}`);
     lines.push('');
   }
   const basis = [...new Set(commands.map((c) => c.source))];
-  if (facts.directories.length > 0) basis.push('top-level directories');
   return { path: 'AGENTS.md', content: `${lines.join('\n').trimEnd()}\n`, basis };
 }
 
