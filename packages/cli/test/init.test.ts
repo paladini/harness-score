@@ -418,6 +418,7 @@ describe('init for Gemini CLI and Copilot', () => {
     );
     expect(noLint.files.map((f) => f.path)).toEqual([]);
     expect(noLint.notGenerated.map((n) => n.path)).toEqual([
+      'AGENTS.md',
       '.gemini/settings.json',
       '.github/hooks/lint-after-edit.json',
     ]);
