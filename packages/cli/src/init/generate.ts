@@ -76,14 +76,17 @@ function claudeSettings(facts: RepoFacts, gitRepo: boolean): GeneratedFile | nul
         { matcher: 'Edit|Write|MultiEdit', hooks: [{ type: 'command', command: feedback.command }] },
       ],
     };
-    basis.push(`${feedback.label.toLowerCase()} command \`${feedback.command}\` (${feedback.source})`);
+    basis.push(
+      `${feedback.label.toLowerCase()} command \`${feedback.command}\` (${feedback.source}); runs over the whole project after every edit`,
+    );
   }
   if (Object.keys(settings).length === 0) return null;
   return { path: '.claude/settings.json', content: `${JSON.stringify(settings, null, 2)}\n`, basis };
 }
 
 /** Only a lint that finishes in about a second runs after every edit; compile-bound ones stay in the done-gate. */
-const NO_FAST_LINT = 'no fast linter (eslint, ruff, rubocop) was detected to run after edits';
+const NO_FAST_LINT =
+  'no fast single-linter command (Biome, oxlint, ESLint with --cache, ruff) was detected to run after edits';
 
 function fastLint(facts: RepoFacts): DetectedCommand | undefined {
   return facts.commands.find((c) => c.label === 'Lint' && c.fast === true);
