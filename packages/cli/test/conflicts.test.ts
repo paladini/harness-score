@@ -270,6 +270,39 @@ describe('--conflicts', () => {
     ).toEqual(['gone.md']);
   });
 
+  test('reads negations, conditions and @imports as structure', () => {
+    const kinds = (files: Record<string, string>) =>
+      conflicts(files).findings.map((f) => [f.kind, f.sides.map((x) => x.value).join(' / ')]);
+    // A file that forbids what another file tells agents to use.
+    expect(
+      kinds({ 'AGENTS.md': 'Use pnpm for everything.\n', 'CLAUDE.md': 'Never use pnpm in this repo.\n' }),
+    ).toEqual([['package-manager', 'pnpm / not pnpm']]);
+    // Forbidding a different manager than the one in use is consistent.
+    expect(kinds({ 'AGENTS.md': 'Use pnpm.\n', 'CLAUDE.md': 'Do not use npm; pnpm only.\n' })).toEqual([]);
+    // Forbidding one command is not forbidding the tool.
+    expect(
+      kinds({ 'AGENTS.md': 'Use pnpm.\n', 'CLAUDE.md': 'Never run `pnpm install` in a sub-package.\n' }),
+    ).toEqual([]);
+    // Conditional or directory-scoped statements do not contradict unconditional ones.
+    expect(kinds({ 'AGENTS.md': 'Use pnpm.\n', 'CLAUDE.md': 'On Windows use yarn.\n' })).toEqual([]);
+    expect(kinds({ 'AGENTS.md': 'Use pnpm.\n', 'CLAUDE.md': 'In the web/ package use yarn.\n' })).toEqual([]);
+    expect(
+      kinds({
+        'AGENTS.md': 'Node.js 18 is required.\n',
+        'CLAUDE.md': 'If you use Docker, Node.js 22 is required.\n',
+      }),
+    ).toEqual([]);
+    // An import counts as part of the importing file, a copy of it adds nothing.
+    expect(kinds({ 'AGENTS.md': 'Use pnpm.\n', 'CLAUDE.md': '@AGENTS.md\n' })).toEqual([]);
+    expect(
+      kinds({
+        'AGENTS.md': 'Use pnpm.\n',
+        'CLAUDE.md': '# Rules\n@docs/rules.md\n',
+        'docs/rules.md': 'Use yarn.\n',
+      }),
+    ).toEqual([['package-manager', 'pnpm / yarn']]);
+  });
+
   test('reports near copies that differ in content, not in title, tool name or front matter', () => {
     const body = Array.from({ length: 12 }, (_, i) => `Rule number ${i} says to keep functions small.`).join(
       '\n',

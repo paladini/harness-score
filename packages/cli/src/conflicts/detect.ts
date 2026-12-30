@@ -12,6 +12,7 @@
 import { CONTEXT_ROOT_FILES } from '../harness/registry.js';
 import type { ConflictFinding, ConflictKind, ConflictReport, ConflictSide, ScanContext } from '../types.js';
 import { compareLexically, parseFrontmatter } from '../util.js';
+import { forbiddenPackageManagers, importedLines, isConditionalClaim } from './claims.js';
 import { divergedCopyFindings, missingReferenceFindings } from './drift.js';
 import {
   editorconfigIndent,
@@ -154,6 +155,7 @@ function packageManagerStatements(file: string, lines: Line[]): Statement[] {
     if (
       SKIP_LINE_RE.test(text) ||
       EXAMPLE_RE.test(text) ||
+      isConditionalClaim(text) ||
       /(?:\s-g\b|--global|\bnpm\s+(?:publish|login|pack|version)\b)/.test(text)
     )
       continue;
@@ -273,7 +275,13 @@ function runtimeStatements(file: string, lines: Line[]): RuntimeStatement[] {
   for (const { n, text, inFence } of lines) {
     if (inFence) continue;
     const stated = RUNTIME_CUE_RE.test(text) || MIN_MARKER_RE.test(text) || REQUIREMENT_LINE_RE.test(text);
-    if (SKIP_LINE_RE.test(text) || !stated || /\b(?:matrix|also|both|ci)\b/i.test(text)) continue;
+    if (
+      SKIP_LINE_RE.test(text) ||
+      isConditionalClaim(text) ||
+      !stated ||
+      /\b(?:matrix|also|both|ci)\b/i.test(text)
+    )
+      continue;
     for (const r of RUNTIMES) {
       r.re.lastIndex = 0;
       const matches = [...text.matchAll(r.re)];
@@ -383,7 +391,9 @@ export function buildConflictReport(ctx: ScanContext): ConflictReport {
   const parsed = new Map<string, Line[]>();
   for (const file of files) {
     const content = ctx.read(file);
-    if (content !== null) parsed.set(file, readLines(content));
+    if (content === null) continue;
+    const own = readLines(content);
+    parsed.set(file, [...own, ...importedLines(ctx, file, own, readLines)]);
   }
   const readable = [...parsed.keys()];
   const collect = <T extends Statement>(fn: (file: string, lines: Line[]) => T[]): T[] =>
@@ -426,6 +436,30 @@ export function buildConflictReport(ctx: ScanContext): ConflictReport {
         side(a),
         side(b),
       ]);
+    }
+  }
+  // A file that forbids a manager another file tells agents to use.
+  for (const file of readable) {
+    for (const f of forbiddenPackageManagers(parsed.get(file)!)) {
+      for (const other of pm) {
+        if (other.file === file || other.value !== f.value) continue;
+        add(
+          'package-manager',
+          'package manager',
+          `${other.file} uses ${other.value}, ${file} says not to use ${f.value}.`,
+          [
+            side(other),
+            side({
+              file,
+              line: f.line,
+              column: f.column,
+              text: f.text,
+              value: `not ${f.value}`,
+              label: `not ${f.value}`,
+            }),
+          ],
+        );
+      }
     }
   }
   const manifest = manifestPackageManager(ctx);
