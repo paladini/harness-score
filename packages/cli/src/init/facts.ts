@@ -59,6 +59,21 @@ function readJson(ctx: ScanContext, file: string): Json | null {
   return content ? asRecord(safeJsonParse(content)) : null;
 }
 
+/**
+ * True when the project's own automation (CI workflows, Makefile, justfile, Taskfile) runs a command that
+ * matches `re`. A tool the repository calls itself is evidence that it is set up; a tool that only exists
+ * in the language's default toolchain is not.
+ */
+function projectRuns(ctx: ScanContext, re: RegExp): boolean {
+  const files = [
+    ...ctx.matching(/^\.github\/workflows\/[\w.-]+\.ya?ml$/),
+    ...['Makefile', 'makefile', 'justfile', 'Justfile', 'Taskfile.yml', 'Taskfile.yaml'].filter((f) =>
+      ctx.has(f),
+    ),
+  ];
+  return files.some((f) => re.test(ctx.read(f) ?? ''));
+}
+
 type NodeManager = 'npm' | 'pnpm' | 'yarn' | 'bun';
 
 function nodeManager(ctx: ScanContext, pkg: Json): NodeManager {
@@ -142,7 +157,12 @@ function pythonFacts(ctx: ScanContext, facts: RepoFacts): void {
       source: 'requirements.txt',
     });
   }
-  if (ctx.has('pytest.ini') || pyproject.includes('[tool.pytest') || ctx.has('tox.ini')) {
+  if (
+    ctx.has('pytest.ini') ||
+    pyproject.includes('[tool.pytest') ||
+    /\[tool:pytest\]/.test(ctx.read('setup.cfg') ?? '') ||
+    /pytest/.test(ctx.read('tox.ini') ?? '')
+  ) {
     facts.commands.push({ label: 'Test', command: `${runner}pytest`, source: 'pytest configuration' });
   }
   if (ctx.has('ruff.toml') || ctx.has('.ruff.toml') || pyproject.includes('[tool.ruff')) {
@@ -154,8 +174,20 @@ function pythonFacts(ctx: ScanContext, facts: RepoFacts): void {
     });
     facts.commands.push({ label: 'Format', command: `${runner}ruff format .`, source: 'ruff configuration' });
   }
-  if (ctx.has('mypy.ini') || pyproject.includes('[tool.mypy')) {
-    facts.commands.push({ label: 'Typecheck', command: `${runner}mypy .`, source: 'mypy configuration' });
+  const mypyConfig = ctx.has('mypy.ini')
+    ? (ctx.read('mypy.ini') ?? '')
+    : pyproject.includes('[tool.mypy')
+      ? pyproject
+      : null;
+  if (mypyConfig !== null) {
+    // A config that names its targets (files, packages, modules) is the authority: `mypy .` would override it
+    // and check tests, docs and scripts the project deliberately leaves out.
+    const targeted = /^\s*(files|packages|modules)\s*=/m.test(mypyConfig);
+    facts.commands.push({
+      label: 'Typecheck',
+      command: `${runner}mypy${targeted ? '' : ' .'}`,
+      source: 'mypy configuration',
+    });
   }
 }
 
@@ -166,7 +198,14 @@ function goFacts(ctx: ScanContext, facts: RepoFacts): void {
   if (ctx.matching(/_test\.go$/).length > 0) {
     facts.commands.push({ label: 'Test', command: 'go test ./...', source: '*_test.go files' });
   }
-  facts.commands.push({ label: 'Typecheck', command: 'go vet ./...', source: 'go.mod' });
+  // `go build` already type-checks; `go vet` is a separate policy, so it is listed only when the project runs it.
+  if (projectRuns(ctx, /\bgo vet\b/)) {
+    facts.commands.push({
+      label: 'Typecheck',
+      command: 'go vet ./...',
+      source: 'CI or Makefile runs go vet',
+    });
+  }
   if (ctx.matching(/(^|\/)\.golangci\.(yml|yaml|toml)$/).length > 0) {
     facts.commands.push({ label: 'Lint', command: 'golangci-lint run', source: '.golangci config' });
   }
@@ -180,11 +219,20 @@ function rustFacts(ctx: ScanContext, facts: RepoFacts): void {
   if (description) facts.description = oneLine(description);
   facts.commands.push({ label: 'Build', command: 'cargo build', source: 'Cargo.toml' });
   facts.commands.push({ label: 'Test', command: 'cargo test', source: 'Cargo.toml' });
-  facts.commands.push({
-    label: 'Lint',
-    command: 'cargo clippy --all-targets -- -D warnings',
-    source: 'Cargo.toml',
-  });
+  // Clippy is optional policy: list it only when the project configures or runs it. `-D warnings` is left out
+  // because a repository that does not deny warnings in CI would fail a gate its own CI passes.
+  const clippyConfig =
+    ctx.has('clippy.toml') ||
+    ctx.has('.clippy.toml') ||
+    /^\[(workspace\.)?lints\.clippy\]/m.test(cargo) ||
+    projectRuns(ctx, /\bcargo clippy\b/);
+  if (clippyConfig) {
+    facts.commands.push({
+      label: 'Lint',
+      command: 'cargo clippy --all-targets',
+      source: 'clippy configuration or CI',
+    });
+  }
   facts.commands.push({ label: 'Format', command: 'cargo fmt', source: 'Cargo.toml' });
 }
 
