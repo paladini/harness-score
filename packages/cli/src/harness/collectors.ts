@@ -68,6 +68,60 @@ export function contextRootFile(ctx: ScanContext): string | null {
   return null;
 }
 
+const CONTEXT_REFERENCE = /[\w./-]*(?:AGENTS|AGENT|CLAUDE|GEMINI)\.md|\.junie\/guidelines\.md/g;
+const POINTER_MAX_LINES = 5;
+
+function normalizeRelative(fromFile: string, target: string): string {
+  const parts = fromFile.split('/').slice(0, -1);
+  for (const segment of target.split('/')) {
+    if (segment === '' || segment === '.') continue;
+    if (segment === '..') parts.pop();
+    else parts.push(segment);
+  }
+  return parts.join('/');
+}
+
+/**
+ * The context file that a pointer file hands over to, or null when `file` is not a pointer.
+ * A pointer has at most a few lines of text besides headings and comments, and one of them
+ * names another project guide that exists: `@AGENTS.md`, a Markdown link, or a bare file name.
+ * Symlinks need no special case, because reading one reads its target.
+ */
+export function contextPointerTarget(ctx: ScanContext, file: string): string | null {
+  const content = ctx.read(file);
+  if (content === null) return null;
+  const body = content
+    .replace(/<!--[\s\S]*?-->/g, '')
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter((line) => line.length > 0 && !line.startsWith('#'));
+  if (body.length === 0 || body.length > POINTER_MAX_LINES) return null;
+  for (const raw of body.join('\n').match(CONTEXT_REFERENCE) ?? []) {
+    const target = normalizeRelative(file, raw.replace(/^@/, ''));
+    if (target !== file && (CONTEXT_ROOT_FILES as readonly string[]).includes(target) && ctx.has(target)) {
+      return target;
+    }
+  }
+  return null;
+}
+
+/**
+ * The project guide to judge: the first one found, followed through pointer files
+ * (`AGENTS.md` that only links to `CLAUDE.md`, or `CLAUDE.md` that only imports `AGENTS.md`)
+ * to the file that holds the instructions.
+ */
+export function contextGuideFile(ctx: ScanContext): string | null {
+  let file = contextRootFile(ctx);
+  const seen = new Set<string>();
+  while (file !== null && !seen.has(file)) {
+    seen.add(file);
+    const next = contextPointerTarget(ctx, file);
+    if (next === null) break;
+    file = next;
+  }
+  return file;
+}
+
 const JUNIE_AGENTS_FILE = /(^|\/)\.junie\/AGENTS\.md$/;
 
 /** Tools with at least one harness artifact anywhere in the tree. */
