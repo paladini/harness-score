@@ -102,14 +102,25 @@ function readLines(content: string): Line[] {
     const end = raw.findIndex((l, i) => i > 0 && l.trim() === '---');
     if (end > 0) start = end + 1;
   }
-  let fence: string | null = null;
+  let fence: { char: string; length: number } | null = null;
   for (let i = start; i < raw.length; i++) {
     const text = raw[i]!;
-    const marker = /^\s*(```+|~~~+)/.exec(text)?.[1];
+    const marker = /^\s*(```+|~~~+)(.*)$/.exec(text);
     if (marker) {
-      if (fence === null) fence = marker[0]!;
-      else if (marker[0] === fence) fence = null;
-      continue;
+      const run = marker[1]!;
+      const rest = marker[2]!;
+      if (fence === null) {
+        // A backtick fence's info string cannot contain backticks (CommonMark).
+        if (!(run[0] === '`' && rest.includes('`'))) {
+          fence = { char: run[0]!, length: run.length };
+          continue;
+        }
+      } else if (run[0] === fence.char && run.length >= fence.length && rest.trim() === '') {
+        // Only a run at least as long as the opener, with no info string,
+        // closes the block: a shorter nested fence is example text.
+        fence = null;
+        continue;
+      }
     }
     lines.push({ n: i + 1, text, inFence: fence !== null });
   }
