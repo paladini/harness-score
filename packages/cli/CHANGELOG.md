@@ -1,5 +1,14 @@
 # harness-score
 
+## 1.23.2
+
+### Patch Changes
+
+**Scores:** CTX-02 can now pass for a repository whose `AGENTS.md` (or `CLAUDE.md`) is only a short pointer to another guide that has the real instructions. Such a repository used to fail CTX-02 and gains its points, and one level in some cases (a project with a good `CLAUDE.md` and a one-line `AGENTS.md` link went from L0 to L1). No score goes down; repositories without a pointer file score exactly as before.
+
+- ca49c2c: **CTX-02 follows an instruction file that only points to another one.** A project with a good `CLAUDE.md` and an `AGENTS.md` that only links to it (or the reverse, a `CLAUDE.md` that only imports `AGENTS.md`) used to lose CTX-02, because the check judged the short pointer and not the file it points to. A pointer is now judged by its target: a file with at most five lines of text besides headings and comments, one of them naming another project guide that exists (`@CLAUDE.md`, a Markdown link or a plain file name). Pointers are followed up to the file that holds the instructions, and cycles stop. A thin file that points nowhere still fails, and the evidence says which file was judged. The 20-line rule itself is unchanged.
+- 3132c20: **`init` writes an `AGENTS.md` that only points to an existing `CLAUDE.md`.** When the repository already has `CLAUDE.md`, `.claude/CLAUDE.md` or `GEMINI.md`, `init` used to write no `AGENTS.md` at all, so tools that read `AGENTS.md` (Codex, Cursor, Copilot and others) saw nothing. It now writes a three-line `AGENTS.md` that links to the existing file, which keeps one source of instructions. It never writes a full second copy. It relies on CTX-02 judging a pointer by its target.
+
 ## 1.23.1
 
 ### Patch Changes
