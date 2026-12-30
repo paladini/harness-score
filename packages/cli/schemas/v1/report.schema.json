@@ -923,7 +923,7 @@
             "properties": {
               "kind": {
                 "type": "string",
-                "description": "Open set: package-manager, indentation, runtime-version, command."
+                "description": "Open set: package-manager, indentation, runtime-version, command, diverged-copy, missing-reference, missing-script. Findings of the last two kinds have one side."
               },
               "subject": {
                 "type": "string"

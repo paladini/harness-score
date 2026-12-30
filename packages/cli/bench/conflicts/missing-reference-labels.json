@@ -1,0 +1,482 @@
+[
+  {
+    "repo": "dragonflydb-dragonfly",
+    "file": "AGENTS.md",
+    "line": 110,
+    "target": "helio/util/fibers",
+    "label": "noise",
+    "kept_by_narrowed_rule": true
+  },
+  {
+    "repo": "ai-ide-codekiln-ableton-live-git-hooks-985685158",
+    "file": "ableton-live-git-hooks-docs/AGENTS.md",
+    "line": 57,
+    "target": ".cursor/rules/logseq-cursor-rules/logseq-directory-structure.mdc",
+    "label": "ambiguous",
+    "kept_by_narrowed_rule": false
+  },
+  {
+    "repo": "logancyang-obsidian-copilot",
+    "file": "AGENTS.md",
+    "line": 59,
+    "target": "TODO.md",
+    "label": "ambiguous",
+    "kept_by_narrowed_rule": true
+  },
+  {
+    "repo": "ai-ide-penguintechinc-penguincloud-940077450",
+    "file": "CLAUDE.md",
+    "line": 80,
+    "target": ".claude/licensing.md",
+    "label": "ambiguous",
+    "kept_by_narrowed_rule": true
+  },
+  {
+    "repo": "ai-ide-penguintechinc-skauswatch-606108379",
+    "file": "darwin/CLAUDE.md",
+    "line": 70,
+    "target": "darwin/.claude/orchestration.md",
+    "label": "ambiguous",
+    "kept_by_narrowed_rule": false
+  },
+  {
+    "repo": "truefoundry-trueforge",
+    "file": ".cursor/rules/server-types-runtime-only.mdc",
+    "line": 3,
+    "target": "packages/frontend/src/harnessServer.ts",
+    "label": "noise",
+    "kept_by_narrowed_rule": false
+  },
+  {
+    "repo": "agentscope-ai-agentteams",
+    "file": "AGENTS.md",
+    "line": 94,
+    "target": "design/design.md",
+    "label": "real",
+    "kept_by_narrowed_rule": true
+  },
+  {
+    "repo": "huggingface-diffusers",
+    "file": "AGENTS.md",
+    "line": 67,
+    "target": "skills/model-integration/SKILL.md",
+    "label": "real",
+    "kept_by_narrowed_rule": true
+  },
+  {
+    "repo": "agentscope-ai-agentteams",
+    "file": "AGENTS.md",
+    "line": 266,
+    "target": "design/poc-tech-verification.md",
+    "label": "real",
+    "kept_by_narrowed_rule": true
+  },
+  {
+    "repo": "team9ai-team9",
+    "file": "CLAUDE.md",
+    "line": 135,
+    "target": "apps/client/src/services/http.ts",
+    "label": "real",
+    "kept_by_narrowed_rule": true
+  },
+  {
+    "repo": "ai-ide-jamesoleinik-launch-control-1222961665",
+    "file": ".cursor/rules/dataverse-security.mdc",
+    "line": 9,
+    "target": "scripts/python/seed_ep08_demo.py",
+    "label": "real",
+    "kept_by_narrowed_rule": false
+  },
+  {
+    "repo": "dev-infra-garden-co-classic-jazz",
+    "file": "homepage/homepage/public/AGENTS.md",
+    "line": 33,
+    "target": "homepage/homepage/public/.skills/jazz-schema-design/SKILL.md",
+    "label": "real",
+    "kept_by_narrowed_rule": false
+  },
+  {
+    "repo": "ai-ide-aws-deadline-deadline-cloud-samples-776226675",
+    "file": "AGENTS.md",
+    "line": 56,
+    "target": "skills",
+    "label": "ambiguous",
+    "kept_by_narrowed_rule": true
+  },
+  {
+    "repo": "logancyang-obsidian-copilot",
+    "file": "CLAUDE.md",
+    "line": 59,
+    "target": "TODO.md",
+    "label": "ambiguous",
+    "kept_by_narrowed_rule": true
+  },
+  {
+    "repo": "truefoundry-trueforge",
+    "file": ".cursor/rules/server-types-runtime-only.mdc",
+    "line": 3,
+    "target": "packages/frontend/src/harnessBuilderServer.ts",
+    "label": "noise",
+    "kept_by_narrowed_rule": false
+  },
+  {
+    "repo": "ai-ide-homeassistant-extras-whisker-1182006131",
+    "file": "AGENTS.md",
+    "line": 13,
+    "target": "src/cards/mixins/AGENTS.md",
+    "label": "real",
+    "kept_by_narrowed_rule": true
+  },
+  {
+    "repo": "microsoft-powertoys",
+    "file": ".claude/CLAUDE.md",
+    "line": 30,
+    "target": ".claude/.github/instructions/runner-settings-ui.instructions.md",
+    "label": "tool-false-positive",
+    "kept_by_narrowed_rule": false
+  },
+  {
+    "repo": "w8123-enterpriseagentframework",
+    "file": "AGENTS.md",
+    "line": 16,
+    "target": "docs/plans/\u4e1a\u52a1\u65b9\u6cd5\u4e0eAPI\u91cd\u6784\u5b9e\u65bd\u57fa\u7ebf.md",
+    "label": "real",
+    "kept_by_narrowed_rule": true
+  },
+  {
+    "repo": "llnl-sundials",
+    "file": "AGENTS.md",
+    "line": 14,
+    "target": ".agents/skills/building/SKILL.md",
+    "label": "ambiguous",
+    "kept_by_narrowed_rule": true
+  },
+  {
+    "repo": "code-yeongyu-lazycodex",
+    "file": "plugins/omo/components/git-bash/AGENTS.md",
+    "line": 23,
+    "target": "plugins/AGENTS.md",
+    "label": "real",
+    "kept_by_narrowed_rule": false
+  },
+  {
+    "repo": "metamask-extension",
+    "file": "AGENTS.md",
+    "line": 1691,
+    "target": ".cursor/rules/mms-perf-react-compiler/RULE.md",
+    "label": "real",
+    "kept_by_narrowed_rule": true
+  },
+  {
+    "repo": "getpaseo-paseo",
+    "file": "packages/server/AGENTS.md",
+    "line": 196,
+    "target": "packages/SECURITY.md",
+    "label": "real",
+    "kept_by_narrowed_rule": false
+  },
+  {
+    "repo": "ai-ide-strapi-documentation-306091505",
+    "file": ".cursor/rules/strapi-docs-style-checker.mdc",
+    "line": 22,
+    "target": ".cursor/rules/shared/github-mcp-usage.md",
+    "label": "ambiguous",
+    "kept_by_narrowed_rule": false
+  },
+  {
+    "repo": "ai-ide-zhiming-dev-roster-1251937324",
+    "file": "AGENTS.md",
+    "line": 13,
+    "target": ".memory-bank/activeContext.md",
+    "label": "noise",
+    "kept_by_narrowed_rule": false
+  },
+  {
+    "repo": "geospatial-giswater-plugin",
+    "file": "giswater_admin/AGENTS.md",
+    "line": 131,
+    "target": ".claude/skills/giswater-cli/SKILL.md",
+    "label": "real",
+    "kept_by_narrowed_rule": false
+  },
+  {
+    "repo": "metamask-extension",
+    "file": "test/e2e/AGENTS.md",
+    "line": 21,
+    "target": "test/e2e/playwright/benchmark/README.md",
+    "label": "real",
+    "kept_by_narrowed_rule": false
+  },
+  {
+    "repo": "huggingface-diffusers",
+    "file": "AGENTS.md",
+    "line": 69,
+    "target": "references/modular.md",
+    "label": "real",
+    "kept_by_narrowed_rule": true
+  },
+  {
+    "repo": "pingdotgg-t3code",
+    "file": ".repos/alchemy-effect/AGENTS.md",
+    "line": 697,
+    "target": ".repos/alchemy-effect/test/AWS/Lambda/Function.test.ts",
+    "label": "noise",
+    "kept_by_narrowed_rule": false
+  },
+  {
+    "repo": "ai-ide-ssdeanx-gemini-cli-web-1024833657",
+    "file": "GEMINI.md",
+    "line": 13,
+    "target": "documentation/extension.md",
+    "label": "real",
+    "kept_by_narrowed_rule": true
+  },
+  {
+    "repo": "ai-ide-imperialcollegelondon-ve-data-science-923491301",
+    "file": "AGENTS.md",
+    "line": 125,
+    "target": "tools/python/animal/test_trophic_mass_flow.py",
+    "label": "real",
+    "kept_by_narrowed_rule": true
+  },
+  {
+    "repo": "ai-ide-publicledger-data-1154896123",
+    "file": "AGENTS.md",
+    "line": 264,
+    "target": ".github/agents/data-journalism.agent.md",
+    "label": "real",
+    "kept_by_narrowed_rule": true
+  },
+  {
+    "repo": "manaflow-ai-cmux",
+    "file": "CLAUDE.md",
+    "line": 11,
+    "target": "skills/cmux-testing/references/local-vs-ci-validation.md",
+    "label": "tool-false-positive",
+    "kept_by_narrowed_rule": true
+  },
+  {
+    "repo": "alirezarezvani-claude-skills",
+    "file": "CLAUDE.md",
+    "line": 746,
+    "target": "documentation/delivery",
+    "label": "real",
+    "kept_by_narrowed_rule": true
+  },
+  {
+    "repo": "ai-ide-gavinmcfall-home-ops-739170096",
+    "file": "AGENTS.md",
+    "line": 116,
+    "target": ".codex/README.md",
+    "label": "real",
+    "kept_by_narrowed_rule": true
+  },
+  {
+    "repo": "team9ai-team9",
+    "file": "CLAUDE.md",
+    "line": 137,
+    "target": "apps/client/src/services/api.ts",
+    "label": "real",
+    "kept_by_narrowed_rule": true
+  },
+  {
+    "repo": "ai-ide-zhiming-dev-roster-1251937324",
+    "file": "AGENTS.md",
+    "line": 14,
+    "target": ".memory-bank/learnings.md",
+    "label": "noise",
+    "kept_by_narrowed_rule": false
+  },
+  {
+    "repo": "calcom-cal-diy",
+    "file": "AGENTS.md",
+    "line": 155,
+    "target": "agents/rules/quality-error-handling.md",
+    "label": "tool-false-positive",
+    "kept_by_narrowed_rule": true
+  },
+  {
+    "repo": "ai-ide-finos-morphir-dotnet-251394937",
+    "file": "CLAUDE.md",
+    "line": 212,
+    "target": ".claude/skills/aot-guru/skill.md",
+    "label": "real",
+    "kept_by_narrowed_rule": true
+  },
+  {
+    "repo": "ai-ide-lwybzss8924d-acplazybridge-1048760033",
+    "file": "sdd-rules/CLAUDE.md",
+    "line": 42,
+    "target": ".specify/commands/sdd-task.md",
+    "label": "real",
+    "kept_by_narrowed_rule": false
+  },
+  {
+    "repo": "dev-infra-redisearch-redisearch",
+    "file": "CLAUDE.md",
+    "line": 147,
+    "target": ".skills/rust-tests-guidelines/SKILL.md",
+    "label": "real",
+    "kept_by_narrowed_rule": true
+  },
+  {
+    "repo": "dragonflydb-dragonfly",
+    "file": "CLAUDE.md",
+    "line": 110,
+    "target": "helio/util/fibers",
+    "label": "noise",
+    "kept_by_narrowed_rule": true
+  },
+  {
+    "repo": "ai-ide-thetom42-stock-portfolio-883617948",
+    "file": "CLAUDE.md",
+    "line": 397,
+    "target": "docs/api.md",
+    "label": "real",
+    "kept_by_narrowed_rule": true
+  },
+  {
+    "repo": "tigerless-labs-agent-memory",
+    "file": "CLAUDE.md",
+    "line": 18,
+    "target": "docs/testing.md",
+    "label": "real",
+    "kept_by_narrowed_rule": true
+  },
+  {
+    "repo": "code-yeongyu-lazycodex",
+    "file": "plugins/omo/components/git-bash/AGENTS.md",
+    "line": 7,
+    "target": "git-bash-mcp/AGENTS.md",
+    "label": "real",
+    "kept_by_narrowed_rule": false
+  },
+  {
+    "repo": "tigerless-labs-agent-memory",
+    "file": "CLAUDE.md",
+    "line": 19,
+    "target": "docs/experiments.md",
+    "label": "real",
+    "kept_by_narrowed_rule": true
+  },
+  {
+    "repo": "nimbalyst-nimbalyst",
+    "file": "CLAUDE.md",
+    "line": 230,
+    "target": "docs/POSTHOG_MCP_INTEGRATION.md",
+    "label": "real",
+    "kept_by_narrowed_rule": true
+  },
+  {
+    "repo": "ai-ide-strapi-documentation-306091505",
+    "file": ".cursor/rules/strapi-docs-outline-checker.mdc",
+    "line": 23,
+    "target": ".cursor/rules/shared/github-mcp-usage.md",
+    "label": "ambiguous",
+    "kept_by_narrowed_rule": false
+  },
+  {
+    "repo": "modelengine-group-nexent",
+    "file": "AGENTS.md",
+    "line": 28,
+    "target": "docs/agent-rules-migration.md",
+    "label": "real",
+    "kept_by_narrowed_rule": true
+  },
+  {
+    "repo": "geospatial-maplibre-navara",
+    "file": "AGENTS.md",
+    "line": 34,
+    "target": "skills/navara-lp/SKILL.md",
+    "label": "real",
+    "kept_by_narrowed_rule": true
+  },
+  {
+    "repo": "ai-ide-holomush-holomush-1136351676",
+    "file": ".claude/rules/references/plan-review-learnings.md",
+    "line": 801,
+    "target": ".claude/rules/references/0014-...md",
+    "label": "noise",
+    "kept_by_narrowed_rule": false
+  },
+  {
+    "repo": "game-ai-tristan578-project-forge",
+    "file": ".claude/rules/gotchas-ops.md",
+    "line": 7,
+    "target": "vercel.ts",
+    "label": "noise",
+    "kept_by_narrowed_rule": false
+  },
+  {
+    "repo": "ai-ide-penguintechinc-penguincloud-940077450",
+    "file": "CLAUDE.md",
+    "line": 150,
+    "target": "docs/DEVELOPMENT.md",
+    "label": "real",
+    "kept_by_narrowed_rule": true
+  },
+  {
+    "repo": "dev-infra-px0-ai-px0",
+    "file": "AGENT.md",
+    "line": 35,
+    "target": "web/app.js",
+    "label": "noise",
+    "kept_by_narrowed_rule": true
+  },
+  {
+    "repo": "geospatial-souljorje-d3-maps",
+    "file": "packages/docs/api/AGENTS.md",
+    "line": 6,
+    "target": "packages/docs/api/core/index.md",
+    "label": "real",
+    "kept_by_narrowed_rule": false
+  },
+  {
+    "repo": "claude-task-master",
+    "file": ".cursor/rules/mcp.mdc",
+    "line": 353,
+    "target": ".cursor/rules/docs/fastmcp-core.txt",
+    "label": "real",
+    "kept_by_narrowed_rule": false
+  },
+  {
+    "repo": "nf-core-scdownstream",
+    "file": ".cursor/rules/nf-test-assertions.mdc",
+    "line": 13,
+    "target": ".cursor/docs/reproducibility.md",
+    "label": "ambiguous",
+    "kept_by_narrowed_rule": false
+  },
+  {
+    "repo": "calcom-cal-diy",
+    "file": "AGENTS.md",
+    "line": 20,
+    "target": "agents/rules/quality-code-comments.md",
+    "label": "tool-false-positive",
+    "kept_by_narrowed_rule": true
+  },
+  {
+    "repo": "meetily",
+    "file": "CLAUDE.md",
+    "line": 101,
+    "target": "AUDIO_MODULARIZATION_PLAN.md",
+    "label": "real",
+    "kept_by_narrowed_rule": true
+  },
+  {
+    "repo": "game-ai-lxsolutions-studio-foundation",
+    "file": "AGENTS.md",
+    "line": 21,
+    "target": "docs/agents/skills",
+    "label": "real",
+    "kept_by_narrowed_rule": true
+  },
+  {
+    "repo": "ai-ide-axtrace-alisa-chess-244107566",
+    "file": "AGENTS.md",
+    "line": 101,
+    "target": ".roo/rules/coding-standard.md",
+    "label": "real",
+    "kept_by_narrowed_rule": true
+  }
+]

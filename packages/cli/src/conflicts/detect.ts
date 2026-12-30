@@ -12,6 +12,13 @@
 import { CONTEXT_ROOT_FILES } from '../harness/registry.js';
 import type { ConflictFinding, ConflictKind, ConflictReport, ConflictSide, ScanContext } from '../types.js';
 import { compareLexically, parseFrontmatter } from '../util.js';
+import { divergedCopyFindings, missingReferenceFindings } from './drift.js';
+import {
+  editorconfigIndent,
+  LOCKFILE_NAMES,
+  lockfilePackageManager,
+  runtimeReferences,
+} from './references.js';
 
 /** One literal statement found in a document. */
 interface Statement {
@@ -63,6 +70,20 @@ export function findGlobalInstructionFiles(ctx: ScanContext): string[] {
     }
   }
   return [...found].sort(compareLexically);
+}
+
+const NESTED_FILE_RE = /^(?:[^/]+\/)+(?:AGENTS|CLAUDE)\.md$/;
+const NESTED_SKIP_DIR_RE =
+  /(?:^|\/)(?:\.[^/]+|node_modules|vendor|third[-_]party|fixtures?|__fixtures__|testdata|examples?|samples?|templates?|configs?|archetypes?|docs?|documentation|website|wiki)\//i;
+const MAX_NESTED_FILES = 100;
+
+/** AGENTS.md and CLAUDE.md in sub-directories: they apply to part of the tree and must not contradict the root. */
+export function findNestedInstructionFiles(ctx: ScanContext): string[] {
+  return ctx
+    .matching(NESTED_FILE_RE)
+    .filter((f) => !NESTED_SKIP_DIR_RE.test(f))
+    .sort(compareLexically)
+    .slice(0, MAX_NESTED_FILES);
 }
 
 interface Line {
@@ -120,6 +141,8 @@ function side(s: Statement): ConflictSide {
 
 // --- package manager --------------------------------------------------------------------------
 
+/** Installing a package manager itself ('npm install -g pnpm', corepack) is not a statement about which one the repo uses. */
+const GLOBAL_INSTALL_RE = /(?:\s-g\b|--global|\bcorepack\b)/i;
 const PM_COMMAND_RE =
   /(?<![\w./-])(npm|pnpm|yarn|bun)\s+(?:install|i|ci|add|run|test|build|lint|start|dev|exec|format|typecheck)\b/g;
 const PM_PROSE_RE =
@@ -137,6 +160,8 @@ function packageManagerStatements(file: string, lines: Line[]): Statement[] {
     for (const re of [PM_COMMAND_RE, PM_PROSE_RE]) {
       re.lastIndex = 0;
       for (const m of text.matchAll(re)) {
+        // "npm install @scope/pkg" installs a dependency for whoever reads it, which says nothing about this repo.
+        if (/^\s+(?:install|i|add)\s+[@\w][^\s]*/.test(text.slice((m.index ?? 0) + m[1]!.length))) continue;
         const pm = m[1]!.toLowerCase();
         out.push({ file, line: n, column: (m.index ?? 0) + 1, text, value: pm, label: pm });
       }
@@ -155,9 +180,26 @@ function manifestPackageManager(ctx: ScanContext): { value: string; line: number
 
 // --- indentation ------------------------------------------------------------------------------
 
+const NUMBER_WORDS: Record<string, string> = { two: '2', three: '3', four: '4', eight: '8' };
+const SPACES = String.raw`(\d|two|three|four|eight)[ -]?spaces?`;
+const spacesValue = (n: string) => `${NUMBER_WORDS[n.toLowerCase()] ?? n} spaces`;
+/** A bare "2 spaces" counts only on a line that is about code style. */
+const STYLE_CUE_RE =
+  /\b(?:indent\w*|prettier|code style|style|formatt?(?:ing|er)?|quotes|semicolons|whitespace|tabs?)\b/i;
+
 const INDENT_PATTERNS: Array<{ re: RegExp; value: (m: RegExpExecArray) => string | null }> = [
-  { re: /\b(\d)[ -]?spaces?\s+(?:for\s+|of\s+)?indent/i, value: (m) => `${m[1]} spaces` },
-  { re: /\bindent(?:ation|ed|ing)?\b[^.\n]{0,25}?\b(\d)[ -]?spaces?\b/i, value: (m) => `${m[1]} spaces` },
+  {
+    re: new RegExp(String.raw`\b${SPACES}\s+(?:for\s+|of\s+)?indent`, 'i'),
+    value: (m) => spacesValue(m[1]!),
+  },
+  {
+    re: new RegExp(String.raw`\bindent(?:ation|ed|ing)?\b[^.\n]{0,25}?\b${SPACES}\b`, 'i'),
+    value: (m) => spacesValue(m[1]!),
+  },
+  {
+    re: new RegExp(String.raw`\b${SPACES}\b`, 'i'),
+    value: (m) => (STYLE_CUE_RE.test(m.input) ? spacesValue(m[1]!) : null),
+  },
   {
     re: /\buse\s+tabs\b|\btabs\s+for\s+indent|\bindent(?:ation|ed|ing)?\b[^.\n]{0,25}?\btabs\b/i,
     value: () => 'tabs',
@@ -221,16 +263,23 @@ interface RuntimeStatement extends Statement {
   version: number[];
 }
 
+/** A line that lists requirements: "- **Language**: Go 1.23+", "Python 3.10+", a table row. */
+const REQUIREMENT_LINE_RE =
+  /^\s*(?:[-*+]\s+|\d+\.\s+|\|\s*)?\**(?:language|languages|runtime|requirements?|prerequisites?|stack|node(?:\.js)?|python|go|java|ruby)\b/i;
+const MIN_MARKER_RE = /\d\+|>=|\u2265|\bor\s+(?:newer|higher|later)\b/i;
+
 function runtimeStatements(file: string, lines: Line[]): RuntimeStatement[] {
   const out: RuntimeStatement[] = [];
-  for (const { n, text } of lines) {
-    if (SKIP_LINE_RE.test(text) || !RUNTIME_CUE_RE.test(text) || /\b(?:matrix|also|both|ci)\b/i.test(text))
-      continue;
+  for (const { n, text, inFence } of lines) {
+    if (inFence) continue;
+    const stated = RUNTIME_CUE_RE.test(text) || MIN_MARKER_RE.test(text) || REQUIREMENT_LINE_RE.test(text);
+    if (SKIP_LINE_RE.test(text) || !stated || /\b(?:matrix|also|both|ci)\b/i.test(text)) continue;
     for (const r of RUNTIMES) {
       r.re.lastIndex = 0;
       const matches = [...text.matchAll(r.re)];
       if (matches.length !== 1) continue; // several versions on one line: a range or a list, not a statement
       const m = matches[0]!;
+      if (/^\s*(?:-|\u2013|\u2014|to|through)\s*\d/i.test(text.slice((m.index ?? 0) + m[0].length))) continue; // a range
       const min = Boolean(m[2]) || /(?:>=|\u2265)/.test(m[0]) || />=\s*$/.test(text.slice(0, m.index ?? 0));
       out.push({
         file,
@@ -301,7 +350,7 @@ function labelledCommandStatements(file: string, lines: Line[]): Array<Statement
     if (!m) continue;
     const category = CATEGORY[m[1]!.toLowerCase().replace(/\s+/g, ' ')]!;
     const command = m[2]!;
-    if (/^\S+\/$/.test(command.trim())) continue; // a directory, not a command
+    if (/^\S+\/$/.test(command.trim()) || /\s\|\s/.test(command)) continue; // a directory or a pipeline, not a command
     out.push({
       file,
       line: n,
@@ -340,12 +389,38 @@ export function buildConflictReport(ctx: ScanContext): ConflictReport {
   const collect = <T extends Statement>(fn: (file: string, lines: Line[]) => T[]): T[] =>
     readable.flatMap((file) => fn(file, parsed.get(file)!));
 
+  const nestedParsed = new Map<string, Line[]>();
+  for (const file of findNestedInstructionFiles(ctx)) {
+    const content = ctx.read(file);
+    if (content !== null) nestedParsed.set(file, readLines(content));
+  }
+  const nested = [...nestedParsed.keys()];
+  const collectNested = <T extends Statement>(fn: (file: string, lines: Line[]) => T[]): T[] =>
+    nested.flatMap((file) => fn(file, nestedParsed.get(file)!));
+  const linesOf = (file: string) => parsed.get(file) ?? nestedParsed.get(file) ?? [];
+
   // Package manager
   // A file that names another package manager anywhere is ambiguous (bun as script runner, pnpm for installs...).
   const mentions = (file: string, name: string) =>
-    parsed.get(file)!.some((l) => new RegExp(`(?<![\\w@/.-])${name}(?![\\w-])`, 'i').test(l.text));
+    linesOf(file).some(
+      (l) =>
+        !GLOBAL_INSTALL_RE.test(l.text) && new RegExp(`(?<![\\w@/.-])${name}(?![\\w-])`, 'i').test(l.text),
+    );
   const pm = singleValuePerFile(collect(packageManagerStatements));
-  for (const [a, b] of pairs(pm)) {
+  // A sub-directory with its own package.json or lockfile is a separate project: it may use another manager.
+  const ownsJsProject = (file: string) => {
+    const parts = file.split('/').slice(0, -1);
+    for (let i = parts.length; i > 0; i--) {
+      const dir = parts.slice(0, i).join('/');
+      if (['package.json', ...LOCKFILE_NAMES].some((f) => ctx.has(`${dir}/${f}`))) return true;
+    }
+    return false;
+  };
+  const pmNested = singleValuePerFile(
+    collectNested(packageManagerStatements).filter((st) => !ownsJsProject(st.file)),
+  );
+  const pmPairs = [...pairs(pm), ...pm.flatMap((r) => pmNested.map((n): [Statement, Statement] => [r, n]))];
+  for (const [a, b] of pmPairs) {
     if (a.value !== b.value && !mentions(a.file, b.value) && !mentions(b.file, a.value)) {
       add('package-manager', 'package manager', `${a.file} uses ${a.value}, ${b.file} uses ${b.value}.`, [
         side(a),
@@ -354,25 +429,31 @@ export function buildConflictReport(ctx: ScanContext): ConflictReport {
     }
   }
   const manifest = manifestPackageManager(ctx);
-  if (manifest) {
-    for (const s of pm) {
-      if (s.value !== manifest.value && !mentions(s.file, manifest.value)) {
-        add(
-          'package-manager',
-          'package manager',
-          `${s.file} uses ${s.value}, package.json declares packageManager ${manifest.value}.`,
-          [
-            side(s),
-            {
-              file: 'package.json',
-              line: manifest.line,
-              column: 1,
-              text: `"packageManager": "${manifest.value}@..."`,
-              value: manifest.value,
-            },
-          ],
-        );
-      }
+  const lockfile = manifest ? null : lockfilePackageManager(ctx);
+  for (const s of [...pm, ...pmNested]) {
+    if (manifest && s.value !== manifest.value && !mentions(s.file, manifest.value)) {
+      add(
+        'package-manager',
+        'package manager',
+        `${s.file} uses ${s.value}, package.json declares packageManager ${manifest.value}.`,
+        [
+          side(s),
+          {
+            file: 'package.json',
+            line: manifest.line,
+            column: 1,
+            text: `"packageManager": "${manifest.value}@..."`,
+            value: manifest.value,
+          },
+        ],
+      );
+    } else if (lockfile && s.value !== lockfile.value && !mentions(s.file, lockfile.value)) {
+      add(
+        'package-manager',
+        'package manager',
+        `${s.file} uses ${s.value}, but the repository has a ${lockfile.file} lockfile (${lockfile.value}).`,
+        [side(s), { file: lockfile.file, line: 1, column: 1, text: lockfile.file, value: lockfile.value }],
+      );
     }
   }
 
@@ -386,21 +467,42 @@ export function buildConflictReport(ctx: ScanContext): ConflictReport {
       ]);
     }
   }
+  const editorconfig = editorconfigIndent(ctx);
+  if (editorconfig) {
+    for (const s of indent) {
+      if (s.value !== editorconfig.value && !editorconfig.others.has(s.value)) {
+        add(
+          'indentation',
+          'indentation',
+          `${s.file} asks for ${s.label}, .editorconfig sets ${editorconfig.label} for all files.`,
+          [
+            side(s),
+            {
+              file: editorconfig.file,
+              line: editorconfig.line,
+              column: 1,
+              text: editorconfig.text,
+              value: editorconfig.label,
+            },
+          ],
+        );
+      }
+    }
+  }
 
   // Runtime versions
   const runtime = collect(runtimeStatements);
+  const versionConflict = (a: RuntimeStatement, b: RuntimeStatement): boolean => {
+    const cmp = compareVersion(a.version, b.version);
+    if (a.min === b.min) return cmp !== 0;
+    // An exact version below a stated minimum can never satisfy it.
+    const [floor, exact] = a.min ? [a, b] : [b, a];
+    return compareVersion(exact.version, floor.version) < 0;
+  };
   for (const id of new Set(runtime.map((s) => s.runtime))) {
     const per = singleValuePerFile(runtime.filter((s) => s.runtime === id)) as RuntimeStatement[];
     for (const [a, b] of pairs(per)) {
-      const cmp = compareVersion(a.version, b.version);
-      let conflict: boolean;
-      if (a.min === b.min) conflict = cmp !== 0;
-      else {
-        // An exact version below a stated minimum can never satisfy it.
-        const [floor, exact] = a.min ? [a, b] : [b, a];
-        conflict = compareVersion(exact.version, floor.version) < 0;
-      }
-      if (conflict) {
+      if (versionConflict(a, b)) {
         add(
           'runtime-version',
           a.label.split(' ')[0]!,
@@ -410,8 +512,35 @@ export function buildConflictReport(ctx: ScanContext): ConflictReport {
       }
     }
   }
+  // Against what the repository declares: a pinned version file, go.mod, engines, requires-python.
+  for (const ref of runtimeReferences(ctx)) {
+    const per = singleValuePerFile(runtime.filter((s) => s.runtime === ref.runtime)) as RuntimeStatement[];
+    for (const s of per) {
+      // Two minimums that differ say nothing: documentation may recommend more than the manifest requires.
+      if (s.min && ref.min) continue;
+      const k = Math.min(s.version.length, ref.version.length);
+      const same = compareVersion(s.version.slice(0, k), ref.version.slice(0, k)) === 0;
+      const conflict =
+        !s.min && !ref.min
+          ? !same
+          : s.min
+            ? compareVersion(ref.version, s.version) < 0
+            : compareVersion(s.version, ref.version) < 0;
+      if (conflict) {
+        add(
+          'runtime-version',
+          ref.label.split(' ')[0]!,
+          `${s.file} says ${s.label}, ${ref.file} says ${ref.label}.`,
+          [
+            side(s),
+            { file: ref.file, line: ref.line, column: 1, text: ref.text.slice(0, 160), value: ref.label },
+          ],
+        );
+      }
+    }
+  }
 
-  // Labelled commands
+  // Labelled and plainly worded commands
   const commands = collect(labelledCommandStatements);
   for (const category of new Set(commands.map((c) => c.category))) {
     const per = singleValuePerFile(commands.filter((c) => c.category === category));
@@ -427,6 +556,8 @@ export function buildConflictReport(ctx: ScanContext): ConflictReport {
     }
   }
 
+  findings.push(...divergedCopyFindings(ctx, readable), ...missingReferenceFindings(ctx));
+
   findings.sort(
     (x, y) =>
       compareLexically(x.kind, y.kind) ||
@@ -437,12 +568,12 @@ export function buildConflictReport(ctx: ScanContext): ConflictReport {
   for (const f of findings) byKind[f.kind] = (byKind[f.kind] ?? 0) + 1;
   return {
     summary: {
-      documentsCompared: readable.length,
+      documentsCompared: readable.length + nested.length,
       conflicts: findings.length,
       byKind,
       scanComplete: !ctx.truncated,
     },
-    documents: readable,
+    documents: [...readable, ...nested],
     findings,
   };
 }
