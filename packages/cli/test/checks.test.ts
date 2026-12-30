@@ -1759,8 +1759,294 @@ describe('hygiene checks', () => {
   });
 
   test('HYG-02 passes when .gitignore covers .env', async () => {
-    const ctx = fakeContext({ '.gitignore': 'node_modules/\n.env\n' });
+    const ctx = fakeContext({ '.gitignore': 'node_modules/\n.env\n.env.*\n' });
     expect((await check('HYG-02')).run(ctx).passed).toBe(true);
+  });
+
+  test('HYG-02 fails when .gitignore covers .env but not env variants', async () => {
+    const ctx = fakeContext({ '.gitignore': '.env\n' });
+    const result = (await check('HYG-02')).run(ctx);
+    expect(result.passed).toBe(false);
+    expect(result.evidence).toContain('.env.*');
+  });
+
+  // Naming individual variants is not variant coverage: .env.production
+  // stays stageable however many specific names are listed.
+  test('HYG-02 fails when .gitignore names .env and .env.local only', async () => {
+    const ctx = fakeContext({ '.gitignore': '.env\n.env.local\n' });
+    const result = (await check('HYG-02')).run(ctx);
+    expect(result.passed).toBe(false);
+    expect(result.evidence).toContain('.env.*');
+  });
+
+  // A negation after the wildcard re-exposes that variant, so the
+  // wildcard no longer proves full coverage.
+  test('HYG-02 fails when a negation re-includes an env variant', async () => {
+    const ctx = fakeContext({ '.gitignore': '.env\n.env.*\n!.env.production\n' });
+    const result = (await check('HYG-02')).run(ctx);
+    expect(result.passed).toBe(false);
+    expect(result.evidence).toContain('!.env.production');
+  });
+
+  test.each([
+    '.env*',
+    '.env\n.env.*\n!.env.example',
+    '.env\n.env.*\n!.env.sample\n!.env.template\n!.env.dist',
+    '**/.env\n**/.env.*',
+    // A negation a later wildcard overrides, and one a later rule
+    // re-ignores, leave no variant stageable.
+    '!.env.production\n.env\n.env.*',
+    '.env\n.env.*\n!.env.production\n.env.production',
+    // `!.env?` re-includes only one-character suffixes (.envX), never a
+    // .env.<variant> name, so it exposes nothing.
+    '.env\n.env.*\n!.env?',
+    // A later rule covering the whole range a partial-wildcard negation
+    // exposed re-ignores it.
+    '.env\n.env.*\n!.env.p*\n.env.p*',
+    // A character-class rule re-ignores what a named negation exposed.
+    '.env\n.env.*\n!.env.production\n.env.[a-z]*',
+    // Escaped wildcards are literals: `!.env.\*` re-includes only the
+    // file literally named .env.*, and re-ignoring that name covers it.
+    '.env\n.env.*\n!.env.\\*\n.env.\\*',
+    '.env\n.env.*\n!.env.\\[x\\]\n.env.\\[x\\]',
+    // A digit-class negation re-ignored by the same digit class, and
+    // digit / non-digit classes whose union covers every variant.
+    '.env\n.env.*\n!.env.[0-9]*\n.env.[0-9]*',
+    '.env\n.env.[0-9]*\n.env.[!0-9]*',
+    // An unknown POSIX class name matches nothing in git — even
+    // negated, and even a name like constructor / toString / __proto__
+    // that an object-literal lookup would resolve through
+    // Object.prototype (crashing the search on the inherited member).
+    '.env\n.env.*\n!.env.[[:constructor:]]*',
+    '.env\n.env.*\n!.env.[[:toString:]]*',
+    '.env\n.env.*\n!.env.[[:__proto__:]]*',
+    '.env\n.env.*\n!.env.[![:bogus:]]*',
+    // `?` matches one byte, as in git: re-ignoring with the variant's
+    // byte length covers it (é is two UTF-8 bytes, an emoji four).
+    '.env\n.env.*\n!.env.é\n.env.??',
+    '.env\n.env.*\n!.env.😀\n.env.????',
+    // Git's wildmatch implementation (unlike the gitignore docs, which
+    // reserve `**` for whole path components) treats a star run of two
+    // or more followed by `/` as zero or more directories when only
+    // plain literals precede it: `***/.env.*` covers the root
+    // variants. A security check follows the implementation, not the
+    // docs, so it cannot pass a .gitignore git itself would not honour.
+    '.env\n***/.env.*',
+    // Component-internal star runs still span a variant suffix.
+    '.env\n.env**',
+    '.env\n.env.**',
+    '.env***',
+    '.env\n.env.***',
+    '.env\n**/.env.*',
+  ])('HYG-02 passes when .gitignore line %j covers .env and its variants', async (pattern) => {
+    const ctx = fakeContext({ '.gitignore': `${pattern}\n` });
+    expect((await check('HYG-02')).run(ctx).passed).toBe(true);
+  });
+
+  test.each([
+    '.env.*',
+    '*.env',
+    '.env\n.env.*\n!.env.local',
+    '.env.local',
+    '.env\n.env.local\n.env.production\n.env.development',
+    '.env\n.env.*\n!.env.p*',
+    '.env\n.env.*\n!.env.*',
+    // A later rule narrower than the negation it follows cannot undo it:
+    // .env.p… variants other than .env.production stay exposed.
+    '.env\n.env.*\n!.env.p*\n.env.production',
+    // Character classes are gitignore syntax, not literal brackets:
+    // each of these negations re-includes .env.production.
+    '.env\n.env.*\n!.en[v].production',
+    '.env\n.env.*\n!.en[!x].production',
+    '.env\n.env.*\n!.env.[a-z]*',
+    '.env\n.env.*\n!.env.[[:alpha:]]*',
+    // Digit variants are variants: a negation over [0-9] re-includes
+    // .env.1, and covering only non-digit suffixes leaves it stageable.
+    '.env\n.env.*\n!.env.[0-9]*',
+    '.env\n.env.[!0-9]*',
+    // The symbolic alphabet must contain a digit representative even
+    // when no rule names one: [!0-8] re-includes .env.9, which the
+    // letter / punctuation / space / control re-ignores do not cover.
+    '.env\n.env.*\n!.env.[!0-8]*\n.env.[[:alpha:]]*\n.env.[[:punct:]]*\n.env.[[:space:]]*\n.env.[[:cntrl:]]*',
+    // Escaped wildcards are literals, not coverage: `.env.\*` ignores
+    // only the file named .env.*, so .env itself (first two) and the
+    // other variants (third) stay stageable.
+    '.env.\\*\n.env.*',
+    '.env\\?\n.env.*',
+    '.env\n.env.\\*',
+    // An unknown POSIX class is not coverage either: it matches
+    // nothing, so every variant stays stageable.
+    '.env\n.env.[[:constructor:]]*',
+    // `?` is one byte, not one character: `!.env.??` re-includes
+    // .env.é, which a following `.env.?` does not re-ignore, and
+    // re-ignoring an é / emoji negation takes two / four `?`.
+    '.env\n.env.*\n!.env.??\n.env.?',
+    '.env\n.env.*\n!.env.é\n.env.?',
+    '.env\n.env.*\n!.env.😀\n.env.??',
+    // `.env.**/production` does ignore `.env.production` (the `**/`
+    // matches zero directories in git's implementation), but it covers
+    // only that one variant, so it is still not variant coverage; the
+    // same holds for a longer run. `.env/**` matches only paths inside
+    // a `.env` directory.
+    '.env\n.env.**/production',
+    '.env\n.env.***/production',
+    '.env\n.env/**',
+    // A negation whose `**/` follows other characters still
+    // re-includes the root variant in git's implementation, whatever
+    // the run length, so both of these expose `.env.production`.
+    '.env\n.env.*\n!.env.**/production',
+    '.env\n.env.*\n!***/.env.production',
+    '.env\n.env.*\n!**/.env.production',
+  ])('HYG-02 fails when .gitignore line %j leaves an env file stageable', async (pattern) => {
+    const ctx = fakeContext({ '.gitignore': `${pattern}\n` });
+    expect((await check('HYG-02')).run(ctx).passed).toBe(false);
+  });
+
+  test('HYG-02 evidence names a character-class negation', async () => {
+    const ctx = fakeContext({ '.gitignore': '.env\n.env.*\n!.en[v].production\n' });
+    const result = (await check('HYG-02')).run(ctx);
+    expect(result.passed).toBe(false);
+    expect(result.evidence).toContain('!.en[v].production');
+  });
+
+  // Star runs that span the whole suffix are wildcard coverage for the
+  // evidence wording too, so the negation that undoes them is named.
+  test.each(['.env**', '.env\n.env.***', '***', '**/.env**', '.env\n***/.env.*'])(
+    'HYG-02 evidence names the negation undoing %j coverage',
+    async (pattern) => {
+      const ctx = fakeContext({ '.gitignore': `${pattern}\n!.env.production\n` });
+      const result = (await check('HYG-02')).run(ctx);
+      expect(result.passed).toBe(false);
+      expect(result.evidence).toContain('!.env.production');
+    },
+  );
+
+  // No rule here names a digit, but [![:alpha:]] re-includes .env.1 and
+  // the punctuation / space / control re-ignores do not cover it. The
+  // coverage search needs a digit representative to find that witness.
+  test('HYG-02 fails when a non-letter negation exposes a digit variant', async () => {
+    const ctx = fakeContext({
+      '.gitignore':
+        '.env\n.env.*\n!.env.[![:alpha:]]*\n.env.[[:punct:]]*\n.env.[[:space:]]*\n.env.[[:cntrl:]]*\n',
+    });
+    const result = (await check('HYG-02')).run(ctx);
+    expect(result.passed).toBe(false);
+    expect(result.evidence).toContain('!.env.[![:alpha:]]*');
+  });
+
+  // A character class full of `[:` with no `:]` must be scanned once:
+  // rescanning for the terminator at every sequence is quadratic in
+  // the .gitignore size and stalls the synchronous scan. The class
+  // matches nothing, so coverage still passes.
+  test('HYG-02 handles a long unterminated POSIX-class lookalike', async () => {
+    const ctx = fakeContext({
+      '.gitignore': `.env\n.env.*\n![${'[:'.repeat(60000)}\n`,
+    });
+    expect((await check('HYG-02')).run(ctx).passed).toBe(true);
+  });
+
+  // Escaped wildcards match literally in HYG-03 too: `.env.\*` ignores
+  // the file named .env.* and nothing else, and `.env.\**` (literal
+  // star, then a wildcard) does not ignore .env.production.
+  test.each([
+    ['.env.*', '.env.\\*\n', true],
+    ['.env.?', '.env.\\?\n', true],
+    ['.env.[x]', '.env.\\[x\\]\n', true],
+    ['.env.production', '.env.\\**\n', false],
+    ['.env.x', '.env.\\[x\\]\n', false],
+  ] as const)(
+    'HYG-03 for %s with escaped-wildcard .gitignore %j passes=%s',
+    async (file, gitignore, passed) => {
+      const ctx = fakeContext({ [file]: 'API_KEY=<redacted>', '.gitignore': gitignore });
+      expect((await check('HYG-03')).run(ctx).passed).toBe(passed);
+    },
+  );
+
+  // `?` and a character class match one UTF-8 byte in git, not one
+  // character: .env.é needs two `?`, an emoji four, and `[é]` is the
+  // two bytes of é as separate class members.
+  test.each([
+    ['.env.é', '.env.?\n', false],
+    ['.env.é', '.env.??\n', true],
+    ['.env.中', '.env.???\n', true],
+    ['.env.😀', '.env.??\n', false],
+    ['.env.😀', '.env.????\n', true],
+    ['.env.é', '.env.[é]\n', false],
+    ['.env.é', '.env.[é][é]\n', true],
+    ['.env.a', '.env.[[:constructor:]]\n', false],
+  ] as const)(
+    'HYG-03 for %s with byte-semantics .gitignore %j passes=%s',
+    async (file, gitignore, passed) => {
+      const ctx = fakeContext({ [file]: 'API_KEY=<redacted>', '.gitignore': gitignore });
+      expect((await check('HYG-03')).run(ctx).passed).toBe(passed);
+    },
+  );
+
+  // Git's wildmatch implementation, verified with
+  // `git check-ignore --no-index`: a star run of two or more followed
+  // by `/` matches zero or more directories only when everything
+  // before it is a plain literal (`.env.**/production` ignores
+  // `.env.production`, `x**/y` crosses directories); an earlier `?`,
+  // class, star or escape makes it an ordinary `*`
+  // (`[a-z]**/.env.production` does not reach `app/child/`). A
+  // trailing run of two or more crosses `/` wherever it sits
+  // (`x/***`, `x***`), without `.env/**` ignoring `.env` itself.
+  // This check follows the implementation so it never passes a file
+  // git would stage.
+  test.each([
+    ['.env.production', '.env.**/production\n', true],
+    ['.env.production', '.env.***/production\n', true],
+    ['.env.x/.env.production', '.env.**/.env.production\n', true],
+    ['.env.production', '.env**\n', true],
+    ['x/.env.production', '.env**\n', true],
+    ['.env.production', '.env.***\n', true],
+    ['.env.production', '***\n', true],
+    ['.env.production', '**/.env.*\n', true],
+    ['x/y/.env.production', '**/.env.*\n', true],
+    ['.env.production', '.env/**\n', false],
+    ['x/.env.production', 'x/**\n', true],
+    ['x/y/.env.production', 'x/**\n', true],
+    ['x/.env.production', 'x/**/.env.production\n', true],
+    ['x/y/z/.env.production', 'x/**/.env.production\n', true],
+    ['x/.env.production', 'x/***/.env.production\n', true],
+    ['x/y/.env.production', 'x/***/.env.production\n', true],
+    ['x/y/z/.env.production', 'x/***/.env.production\n', true],
+    ['xz/.env.production', 'x**/.env.production\n', true],
+    ['x/z/.env.production', 'x**/.env.production\n', true],
+    ['xy/.env.production', 'x****/y/.env.production\n', true],
+    ['zx/.env.production', '**x/.env.production\n', true],
+    ['z/x/.env.production', '**x/.env.production\n', false],
+    ['x*/.env.production', '**\\*/.env.production\n', true],
+    ['x/y*/.env.production', '**\\*/.env.production\n', false],
+    ['*x/.env.production', '[*]**/.env.production\n', true],
+    // A class before the run makes it an ordinary star: it cannot
+    // cross the directory, so the nested file stays stageable.
+    ['*/y/.env.production', '[*]**/.env.production\n', false],
+    ['app/.env.production', '[a-z]**/.env.production\n', true],
+    ['app/child/.env.production', '[a-z]**/.env.production\n', false],
+    // A trailing run of three or more stars is recursive too, so
+    // this negation re-includes the nested env file.
+    ['x/y/.env.production', 'x/***\n', true],
+    ['x/y/.env.production', 'x/**\n!x/*/\n!x/***\n', false],
+    ['**/.env.production', '[*][*]/.env.production\n', true],
+    ['x/.env.production', '[*][*]/.env.production\n', false],
+  ] as const)('HYG-03 for %s with **-component .gitignore %j passes=%s', async (file, gitignore, passed) => {
+    const ctx = fakeContext({ [file]: 'API_KEY=<redacted>', '.gitignore': gitignore });
+    expect((await check('HYG-03')).run(ctx).passed).toBe(passed);
+  });
+
+  // Rules counting occurrences of six different letters make the
+  // coverage search's product automaton exceed its state cap. The
+  // variants are covered by .env.* and no exposed variant exists, so
+  // an exhausted search must not deduct: it proves nothing either way.
+  test('HYG-02 does not deduct when variant coverage search is inconclusive', async () => {
+    const counting = ['a', 'b', 'c', 'd', 'e', 'f']
+      .map((letter) => `.env.${`*${letter}`.repeat(6)}*`)
+      .join('\n');
+    const ctx = fakeContext({ '.gitignore': `.env\n.env.*\n${counting}\n` });
+    const result = (await check('HYG-02')).run(ctx);
+    expect(result.passed).toBe(true);
+    expect(result.evidence).toContain('too complex to verify');
   });
 
   test('HYG-03 fails on an unignored .env', async () => {
@@ -1782,7 +2068,7 @@ describe('hygiene checks', () => {
     },
   );
 
-  test.each(['.env', '/.env', '**/.env', '.env*', '*.env', '.env\n!.env.example'])(
+  test.each(['.env\n.env.*', '/.env\n/.env.*', '**/.env\n**/.env.*', '.env*', '.env\n.env.*\n!.env.example'])(
     'HYG-02 and HYG-03 pass when .gitignore line %j ignores .env',
     async (pattern) => {
       const ctx = fakeContext({ '.env': 'API_KEY=oops', '.gitignore': `${pattern}\n` });
