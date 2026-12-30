@@ -12,6 +12,9 @@
 import { CONTEXT_ROOT_FILES } from '../harness/registry.js';
 import type { ConflictFinding, ConflictKind, ConflictReport, ConflictSide, ScanContext } from '../types.js';
 import { compareLexically, parseFrontmatter } from '../util.js';
+import { ciCommandsByJob } from './ci.js';
+import { forbiddenPackageManagers, importedLines, isConditionalClaim } from './claims.js';
+import { divergedCopyFindings, missingReferenceFindings } from './drift.js';
 import {
   editorconfigIndent,
   LOCKFILE_NAMES,
@@ -153,6 +156,7 @@ function packageManagerStatements(file: string, lines: Line[]): Statement[] {
     if (
       SKIP_LINE_RE.test(text) ||
       EXAMPLE_RE.test(text) ||
+      isConditionalClaim(text) ||
       /(?:\s-g\b|--global|\bnpm\s+(?:publish|login|pack|version)\b)/.test(text)
     )
       continue;
@@ -272,7 +276,13 @@ function runtimeStatements(file: string, lines: Line[]): RuntimeStatement[] {
   for (const { n, text, inFence } of lines) {
     if (inFence) continue;
     const stated = RUNTIME_CUE_RE.test(text) || MIN_MARKER_RE.test(text) || REQUIREMENT_LINE_RE.test(text);
-    if (SKIP_LINE_RE.test(text) || !stated || /\b(?:matrix|also|both|ci)\b/i.test(text)) continue;
+    if (
+      SKIP_LINE_RE.test(text) ||
+      isConditionalClaim(text) ||
+      !stated ||
+      /\b(?:matrix|also|both|ci)\b/i.test(text)
+    )
+      continue;
     for (const r of RUNTIMES) {
       r.re.lastIndex = 0;
       const matches = [...text.matchAll(r.re)];
@@ -382,7 +392,9 @@ export function buildConflictReport(ctx: ScanContext): ConflictReport {
   const parsed = new Map<string, Line[]>();
   for (const file of files) {
     const content = ctx.read(file);
-    if (content !== null) parsed.set(file, readLines(content));
+    if (content === null) continue;
+    const own = readLines(content);
+    parsed.set(file, [...own, ...importedLines(ctx, file, own, readLines)]);
   }
   const readable = [...parsed.keys()];
   const collect = <T extends Statement>(fn: (file: string, lines: Line[]) => T[]): T[] =>
@@ -425,6 +437,30 @@ export function buildConflictReport(ctx: ScanContext): ConflictReport {
         side(a),
         side(b),
       ]);
+    }
+  }
+  // A file that forbids a manager another file tells agents to use.
+  for (const file of readable) {
+    for (const f of forbiddenPackageManagers(parsed.get(file)!)) {
+      for (const other of pm) {
+        if (other.file === file || other.value !== f.value) continue;
+        add(
+          'package-manager',
+          'package manager',
+          `${other.file} uses ${other.value}, ${file} says not to use ${f.value}.`,
+          [
+            side(other),
+            side({
+              file,
+              line: f.line,
+              column: f.column,
+              text: f.text,
+              value: `not ${f.value}`,
+              label: `not ${f.value}`,
+            }),
+          ],
+        );
+      }
     }
   }
   const manifest = manifestPackageManager(ctx);
@@ -554,6 +590,36 @@ export function buildConflictReport(ctx: ScanContext): ConflictReport {
       }
     }
   }
+
+  // The manager an instruction file gives for a job against the one the repository's CI runs for it.
+  const ciJobs = ciCommandsByJob(ctx);
+  for (const category of new Set(commands.map((c) => c.category))) {
+    const ci = ciJobs.get(category);
+    if (!ci) continue;
+    const ciManagers = new Set(ci.map((c) => c.manager));
+    for (const cmd of singleValuePerFile(commands.filter((c) => c.category === category))) {
+      const first = cmd.label.trim().split(/\s+/)[0] ?? '';
+      if (!/^(?:npm|pnpm|yarn|bun)$/.test(first) || ciManagers.has(first)) continue;
+      const theirs = ci[0]!;
+      add(
+        'instruction-vs-ci',
+        `${category} command`,
+        `${cmd.file} runs \`${cmd.label}\` for ${category}, CI (${theirs.file}) runs it with ${[...ciManagers].join(', ')}.`,
+        [
+          side(cmd),
+          {
+            file: theirs.file,
+            line: theirs.line,
+            column: 1,
+            text: theirs.text.slice(0, 160),
+            value: theirs.manager,
+          },
+        ],
+      );
+    }
+  }
+
+  findings.push(...divergedCopyFindings(ctx, readable), ...missingReferenceFindings(ctx));
 
   findings.sort(
     (x, y) =>

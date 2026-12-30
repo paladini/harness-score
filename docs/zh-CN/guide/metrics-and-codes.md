@@ -206,7 +206,7 @@ untracked 和 ignored 文件。仓库扫描中的 `file-count-limit` 表示 1,00
 | `--enforce-min-level` | 即使配置设置了 `reportOnly`，也强制执行 `--min-level` |
 | `--json` | 完整报告，含 `scopes`、`gate`、`effective` 与 `verdicts` |
 | `--references` | 同时检查 `AGENTS.md`、规则、skills 与 specs 中写出的文件、目录、glob 与锚点引用。仅供参考：不会改变分数、等级或 exit code。规则见 [`REFERENCE-CHECK.md`](https://github.com/paladini/harness-score/blob/main/packages/cli/REFERENCE-CHECK.md) |
-| `--conflicts` | 同时比较 `AGENTS.md`、`CLAUDE.md`、Copilot 指令和始终生效的规则，彼此之间以及与仓库自身声明（lockfile、`packageManager`、`.nvmrc`、`.tool-versions`、`go.mod`、`engines`、`requires-python`、`.editorconfig`）之间，并报告其中的矛盾：包管理器、缩进、运行时版本以及带标签的 test/lint/build 命令，均附文件与行号。子目录中的 `AGENTS.md`/`CLAUDE.md` 只比较包管理器。仅供参考：不会改变分数、等级或 exit code |
+| `--conflicts` | 同时比较 `AGENTS.md`、`CLAUDE.md`、Copilot 指令和始终生效的规则，彼此之间以及与仓库自身声明（lockfile、`packageManager`、`.nvmrc`、`.tool-versions`、`go.mod`、`engines`、`requires-python`、`.editorconfig`）之间，并报告其中的矛盾：包管理器、缩进、运行时版本以及带标签的 test/lint/build 命令，均附文件与行号。子目录中的 `AGENTS.md`/`CLAUDE.md` 只比较包管理器。同时列出这些文件引用但仓库中不存在的路径和 npm 脚本（每个文件前 5 个），以及内容有差异的近似副本。仅供参考：不会改变分数、等级或 exit code 声明绝不使用某个包管理器的文件会与使用它的文件冲突；带条件或仅限某个目录的说明（如“在 Windows 上”“在 web/ 包中”）不会与无条件说明比较；Claude 的 `@path` 导入视为导入文件的一部分。 带标签的任务命令（`Test: yarn test`）还会与仓库自身 CI 工作流为该任务使用的包管理器进行比较。 |
 | `--verify` | 可选：真正运行检测到的测试、lint 和类型检查命令，并向仓库的 hook 发送示例事件，报告它们是否有效。它会执行仓库中的代码，请只在你信任的仓库上使用。运行前会列出所有命令并要求确认（在非交互终端中使用 `--yes`）。仅限单个仓库；绝不属于团队模式、`/try/` 或常规扫描。仅供参考：不会改变分数、等级或退出码 自 1.20.0 起可用。 |
 | `--yes` | 不再询问，直接确认 `--verify` 自 1.20.0 起可用。 |
 | `--verify-timeout <s>` | `--verify` 的每个进程在被停止前最多运行的秒数（默认 120） 自 1.20.0 起可用。 |

@@ -155,7 +155,7 @@ describe('--conflicts', () => {
     ).toEqual([]);
     const manifest = conflicts({
       'AGENTS.md': 'Run `npm run build`.\n',
-      'package.json': '{"packageManager": "pnpm@9.0.0"}\n',
+      'package.json': '{"packageManager": "pnpm@9.0.0", "scripts": {"build": "x"}}\n',
       'pnpm-lock.yaml': '',
     });
     expect(manifest.findings).toHaveLength(1);
@@ -237,6 +237,125 @@ describe('--conflicts', () => {
       conflicts({
         'AGENTS.md': 'Leave 2 spaces between the columns.\n',
         'CLAUDE.md': '- **Indentation**: 4 spaces\n',
+      }).findings,
+    ).toEqual([]);
+  });
+
+  test('reports paths and npm scripts cited by instruction files that do not exist', () => {
+    const report = conflicts({
+      'package.json': '{"scripts": {"build": "tsc"}}\n',
+      'AGENTS.md': 'Run `npm run build` and `npm run e2e`. See [guide](docs/guide.md) and `src/`.\n',
+      'src/index.ts': '',
+      'docs/i18n/pt/AGENTS.md': 'See [guide](docs/gone.md).\n',
+      '.claude/skills/x/SKILL.md': '---\nname: x\ndescription: x\n---\nSee [t](templates/gone.md).\n',
+    });
+    const byKind = (kind: string) => report.findings.filter((f) => f.kind === kind);
+    expect(byKind('missing-script').map((f) => f.sides[0]!.value)).toEqual(['e2e']);
+    expect(byKind('missing-reference').map((f) => [f.sides[0]!.file, f.sides[0]!.value])).toEqual([
+      ['AGENTS.md', 'docs/guide.md'],
+    ]);
+  });
+
+  test('ignores stale paths in nested files, gitignored paths, imports, scanner-skipped dirs and root-resolvable links', () => {
+    const report = conflicts({
+      '.gitignore': 'TODO.md\n.local/\n',
+      'AGENTS.md':
+        'See [a](gone.md), [b](./TODO.md), [c](.local/x.md), [d](.scratch/n.md), @docs/imp.md, [e](dist/x.md), [f](docs/real.md).\n',
+      'docs/real.md': '',
+      'docs/AGENTS.md': 'See [g](other-gone.md).\n',
+      'sub/AGENTS.md': 'See [h](docs/real.md).\n',
+    });
+    expect(
+      report.findings.filter((f) => f.kind === 'missing-reference').map((f) => f.sides[0]!.value),
+    ).toEqual(['gone.md']);
+  });
+
+  test('reads negations, conditions and @imports as structure', () => {
+    const kinds = (files: Record<string, string>) =>
+      conflicts(files).findings.map((f) => [f.kind, f.sides.map((x) => x.value).join(' / ')]);
+    // A file that forbids what another file tells agents to use.
+    expect(
+      kinds({ 'AGENTS.md': 'Use pnpm for everything.\n', 'CLAUDE.md': 'Never use pnpm in this repo.\n' }),
+    ).toEqual([['package-manager', 'pnpm / not pnpm']]);
+    // Forbidding a different manager than the one in use is consistent.
+    expect(kinds({ 'AGENTS.md': 'Use pnpm.\n', 'CLAUDE.md': 'Do not use npm; pnpm only.\n' })).toEqual([]);
+    // Forbidding one command is not forbidding the tool.
+    expect(
+      kinds({ 'AGENTS.md': 'Use pnpm.\n', 'CLAUDE.md': 'Never run `pnpm install` in a sub-package.\n' }),
+    ).toEqual([]);
+    // Conditional or directory-scoped statements do not contradict unconditional ones.
+    expect(kinds({ 'AGENTS.md': 'Use pnpm.\n', 'CLAUDE.md': 'On Windows use yarn.\n' })).toEqual([]);
+    expect(kinds({ 'AGENTS.md': 'Use pnpm.\n', 'CLAUDE.md': 'In the web/ package use yarn.\n' })).toEqual([]);
+    expect(
+      kinds({
+        'AGENTS.md': 'Node.js 18 is required.\n',
+        'CLAUDE.md': 'If you use Docker, Node.js 22 is required.\n',
+      }),
+    ).toEqual([]);
+    // An import counts as part of the importing file, a copy of it adds nothing.
+    expect(kinds({ 'AGENTS.md': 'Use pnpm.\n', 'CLAUDE.md': '@AGENTS.md\n' })).toEqual([]);
+    expect(
+      kinds({
+        'AGENTS.md': 'Use pnpm.\n',
+        'CLAUDE.md': '# Rules\n@docs/rules.md\n',
+        'docs/rules.md': 'Use yarn.\n',
+      }),
+    ).toEqual([['package-manager', 'pnpm / yarn']]);
+  });
+
+  test('compares the manager an instruction gives for a job with the one CI runs', () => {
+    const wf = (run: string) => `name: ci\njobs:\n  t:\n    steps:\n      - run: ${run}\n`;
+    const find = (files: Record<string, string>) =>
+      conflicts(files).findings.filter((f) => f.kind === 'instruction-vs-ci');
+    const hit = find({ 'AGENTS.md': 'Test: `yarn test`\n', '.github/workflows/ci.yml': wf('pnpm test') });
+    expect(hit.map((f) => f.sides.map((x) => x.value))).toEqual([['yarn test', 'pnpm']]);
+    expect(find({ 'AGENTS.md': 'Test: `pnpm test`\n', '.github/workflows/ci.yml': wf('pnpm test') })).toEqual(
+      [],
+    );
+    // A matrix, a different job and a run of both managers say nothing.
+    expect(
+      find({
+        'AGENTS.md': 'Test: `yarn test`\n',
+        '.github/workflows/ci.yml': `${wf('pnpm test')}    strategy:\n      matrix:\n        os: [a]\n`,
+      }),
+    ).toEqual([]);
+    expect(
+      find({ 'AGENTS.md': 'Test: `yarn test`\n', '.github/workflows/ci.yml': wf('cd web && pnpm test') }),
+    ).toEqual([]);
+    expect(
+      find({ 'AGENTS.md': 'Test: `yarn test`\n', '.github/workflows/release.yml': wf('pnpm test') }),
+    ).toEqual([]);
+    expect(find({ 'AGENTS.md': 'Lint: `yarn lint`\n', '.github/workflows/ci.yml': wf('pnpm test') })).toEqual(
+      [],
+    );
+    expect(
+      find({
+        'AGENTS.md': 'Test: `yarn test`\n',
+        '.github/workflows/ci.yml': `${wf('pnpm test')}      - run: yarn test\n`,
+      }),
+    ).toEqual([]);
+  });
+
+  test('reports near copies that differ in content, not in title, tool name or front matter', () => {
+    const body = Array.from({ length: 12 }, (_, i) => `Rule number ${i} says to keep functions small.`).join(
+      '\n',
+    );
+    const same = conflicts({
+      'AGENTS.md': `# AGENTS.md\n\n${body}\nFor Codex only.\n`,
+      'CLAUDE.md': `# CLAUDE.md\n\n${body}\nFor Claude Code only.\n`,
+      '.cursor/rules/a.mdc': `---\nalwaysApply: true\ndescription: copy\n---\n# Copy\n${body}\n`,
+    });
+    expect(same.findings.filter((f) => f.kind === 'diverged-copy')).toEqual([]);
+    const drifted = conflicts({
+      'AGENTS.md': `# Guide\n\n${body}\nAlways run the linter before committing.\nNever skip the type check.\n`,
+      'CLAUDE.md': `# Guide\n\n${body}\n`,
+    });
+    const [finding] = drifted.findings.filter((f) => f.kind === 'diverged-copy');
+    expect(finding!.sides.map((s) => s.file)).toEqual(['AGENTS.md']);
+    expect(
+      conflicts({
+        'AGENTS.md': `<!-- Generated from CLAUDE.md. Do not edit. -->\n${body}\nExtra line here.\n`,
+        'CLAUDE.md': `${body}\n`,
       }).findings,
     ).toEqual([]);
   });

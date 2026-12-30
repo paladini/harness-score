@@ -313,7 +313,15 @@ export interface PackageReport {
 }
 
 /** What two instruction files disagree about. */
-export type ConflictKind = 'package-manager' | 'indentation' | 'runtime-version' | 'command';
+export type ConflictKind =
+  | 'package-manager'
+  | 'indentation'
+  | 'runtime-version'
+  | 'command'
+  | 'diverged-copy'
+  | 'missing-reference'
+  | 'missing-script'
+  | 'instruction-vs-ci';
 
 /** One statement taking part in a conflict. */
 export interface ConflictSide {
