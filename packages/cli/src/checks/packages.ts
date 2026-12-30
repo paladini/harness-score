@@ -30,6 +30,10 @@ const PACKAGE_PARENTS = [
 const IGNORED_RE =
   /(^|\/)(node_modules|deps|vendor|vendored|third[-_]?party|external|extern|examples?|samples?|fixtures?|testdata|docs?|e2e|benchmarks?|demo|demos|\.[^/]+)(\/|$)/i;
 
+/** Copied third-party code, by the folder names people keep it in. Used only for the wider search. */
+const COPIED_RE =
+  /(^|\/)(_?vendor(s|ed)?|3rd[-_]?party|third[-_]?part(y|ies)|externals?|submodules?|forks?|sources_(non_)?forked|dependencies|pods|carthage|cargokit|bats(-core)?)(\/|$)/i;
+
 const MAX_PACKAGES = 24;
 /** Folders between the root and the manifest, at most. */
 const MAX_NESTED_DEPTH = 3;
@@ -91,16 +95,17 @@ const TEMPLATE_TEST_RE =
  */
 export function nestedTestDirs(ctx: ScanContext): string[] {
   const known = new Set(packageDirs(ctx));
-  const tests = ctx.matching(TEST_FILE_RE).filter((f) => !IGNORED_RE.test(f) && !TEMPLATE_TEST_RE.test(f));
+  const skipped = (path: string) => IGNORED_RE.test(path) || COPIED_RE.test(path);
+  const tests = ctx.matching(TEST_FILE_RE).filter((f) => !skipped(f) && !TEMPLATE_TEST_RE.test(f));
   const dirs = new Set<string>();
   for (const file of ctx.files) {
     const parts = file.split('/');
     const name = parts[parts.length - 1]!;
     if (parts.length < 2 || parts.length > MAX_NESTED_DEPTH + 1 || !MANIFEST_RE.test(name)) continue;
     // A nested CMake project is usually a copied library.
-    if (name === 'CMakeLists.txt' || /(^|\/)dependencies\//.test(file)) continue;
+    if (name === 'CMakeLists.txt') continue;
     const dir = parts.slice(0, -1).join('/');
-    if (known.has(dir) || dirs.has(dir) || IGNORED_RE.test(dir)) continue;
+    if (known.has(dir) || dirs.has(dir) || skipped(dir)) continue;
     if (tests.some((test) => test.startsWith(`${dir}/`))) dirs.add(dir);
   }
   const depth = (dir: string) => dir.split('/').length;

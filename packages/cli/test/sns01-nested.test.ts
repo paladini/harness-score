@@ -45,3 +45,24 @@ test('the wider search applies to the test check only', async () => {
   };
   expect((await check('SNS-02')).run(fakeContext(files)).passed).toBe(false);
 });
+
+test('copied third-party projects do not count', async () => {
+  for (const dir of [
+    'sources_non_forked/plugin',
+    '3rdparty/x',
+    'submodules/x',
+    'test/bats',
+    'app/_vendor/x',
+  ]) {
+    expect(await passes({ ...root, [`${dir}/package.json`]: vitest, [`${dir}/test/a.test.ts`]: '' })).toBe(
+      false,
+    );
+  }
+  expect(
+    await passes({
+      ...root,
+      'rust_builder/pubspec.yaml': 'name: rust_builder\n',
+      'rust_builder/cargokit/build_tool/test/a_test.dart': '',
+    }),
+  ).toBe(false);
+});
