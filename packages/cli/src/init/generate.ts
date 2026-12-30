@@ -55,6 +55,19 @@ function agentsMd(facts: RepoFacts): GeneratedFile | null {
   return { path: 'AGENTS.md', content: `${lines.join('\n').trimEnd()}\n`, basis };
 }
 
+/** Files an AGENTS.md pointer can name: the ones that hold a complete set of instructions for one tool. */
+const POINTER_TARGETS = ['CLAUDE.md', '.claude/CLAUDE.md', 'GEMINI.md'];
+
+/** An AGENTS.md that only points to the instruction file the repository already has. */
+function agentsPointer(target: string): GeneratedFile | null {
+  if (!POINTER_TARGETS.includes(target)) return null;
+  return {
+    path: 'AGENTS.md',
+    content: `# AGENTS.md\n\nThe project instructions for coding agents live in [${target}](${target}). Read that file first. This file only points to it, so the instructions have one source.\n`,
+    basis: [`the existing ${target}, which already holds the instructions`],
+  };
+}
+
 function claudeSettings(facts: RepoFacts, gitRepo: boolean): GeneratedFile | null {
   const deny: string[] = [];
   const basis: string[] = [];
@@ -163,16 +176,17 @@ function codexRules(gitRepo: boolean): GeneratedFile | null {
 export function planGeneration(facts: RepoFacts, gitRepo: boolean): GenerationPlan {
   const files: GeneratedFile[] = [];
   const notGenerated: NotGenerated[] = [];
-  // A second, thinner instruction file is worse than none: Claude Code reads only CLAUDE.md when both exist
-  // (unless one imports the other) and the scanner prefers AGENTS.md, so the generated file would hide the real one.
+  // One source of truth: when CLAUDE.md (or GEMINI.md) already holds the instructions, AGENTS.md is only a
+  // pointer to it, so tools that read AGENTS.md find the same text and nothing is written twice. A full AGENTS.md
+  // beside it would hide the real file from the scanner, and Claude Code reads only CLAUDE.md when both exist.
   const existing = facts.contextFile !== null && facts.contextFile !== 'AGENTS.md' ? facts.contextFile : null;
-  const agents = existing ? null : agentsMd(facts);
+  const agents = existing ? agentsPointer(existing) : agentsMd(facts);
   if (agents) files.push(agents);
   else
     notGenerated.push({
       path: 'AGENTS.md',
       reason: existing
-        ? `${existing} already holds the project instructions; a generated AGENTS.md would sit beside it and hide it from the scan`
+        ? `${existing} already holds the project instructions and AGENTS.md cannot point to it`
         : 'no build, test or layout facts were detected to write down',
     });
   // Write for the tools the repository already uses; Claude Code is the default when none is visible.
