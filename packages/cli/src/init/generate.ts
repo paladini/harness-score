@@ -76,14 +76,17 @@ function claudeSettings(facts: RepoFacts, gitRepo: boolean): GeneratedFile | nul
         { matcher: 'Edit|Write|MultiEdit', hooks: [{ type: 'command', command: feedback.command }] },
       ],
     };
-    basis.push(`${feedback.label.toLowerCase()} command \`${feedback.command}\` (${feedback.source})`);
+    basis.push(
+      `${feedback.label.toLowerCase()} command \`${feedback.command}\` (${feedback.source}); runs over the whole project after every edit`,
+    );
   }
   if (Object.keys(settings).length === 0) return null;
   return { path: '.claude/settings.json', content: `${JSON.stringify(settings, null, 2)}\n`, basis };
 }
 
 /** Only a lint that finishes in about a second runs after every edit; compile-bound ones stay in the done-gate. */
-const NO_FAST_LINT = 'no fast linter (eslint, ruff, rubocop) was detected to run after edits';
+const NO_FAST_LINT =
+  'no fast single-linter command (Biome, oxlint, ESLint with --cache, ruff) was detected to run after edits';
 
 function fastLint(facts: RepoFacts): DetectedCommand | undefined {
   return facts.commands.find((c) => c.label === 'Lint' && c.fast === true);
@@ -160,12 +163,17 @@ function codexRules(gitRepo: boolean): GeneratedFile | null {
 export function planGeneration(facts: RepoFacts, gitRepo: boolean): GenerationPlan {
   const files: GeneratedFile[] = [];
   const notGenerated: NotGenerated[] = [];
-  const agents = agentsMd(facts);
+  // A second, thinner instruction file is worse than none: Claude Code reads only CLAUDE.md when both exist
+  // (unless one imports the other) and the scanner prefers AGENTS.md, so the generated file would hide the real one.
+  const existing = facts.contextFile !== null && facts.contextFile !== 'AGENTS.md' ? facts.contextFile : null;
+  const agents = existing ? null : agentsMd(facts);
   if (agents) files.push(agents);
   else
     notGenerated.push({
       path: 'AGENTS.md',
-      reason: 'no build, test or layout facts were detected to write down',
+      reason: existing
+        ? `${existing} already holds the project instructions; a generated AGENTS.md would sit beside it and hide it from the scan`
+        : 'no build, test or layout facts were detected to write down',
     });
   // Write for the tools the repository already uses; Claude Code is the default when none is visible.
   const tools: RepoFacts['tools'] = facts.tools.length > 0 ? facts.tools : ['claude'];
