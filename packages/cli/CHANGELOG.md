@@ -20,11 +20,17 @@
   - **Scores:** repositories whose CI ran tests only through one of these commands now pass CI-02; no score goes down.
 - 833ad43: **HYG-02 now requires `.gitignore` to cover env variants, not just `.env`.** A `.gitignore` naming only `.env` (or individual variants such as `.env.local`) no longer passes, because `.env.production` could still be staged; `.env.*`, `.env*` and equivalent patterns pass, and a negation that re-includes a variant fails again. HYG-03's gitignore matching follows git's own wildmatch behaviour for `**` runs and character classes, so a file git would stage is not reported as ignored.
   
+  Thanks to [@zhaozhan110527-commits](https://github.com/zhaozhan110527-commits) for contributing this change in [#346](https://github.com/paladini/harness-score/pull/346).
+  
   - **Scores:** repositories whose `.gitignore` covers `.env` but not its variants lose the HYG-02 point (for example hono went from 43 to 40 because `.env.production` was not ignored; no level changed in the sample that was checked).
 - e10f4fd: HYG-08 no longer flags an obvious documentation placeholder after a Bearer/Basic scheme in MCP config (`Bearer <YOUR_TOKEN>`, `Bearer your-token-here`, `Bearer changeme`, `Bearer xxxxxxxx`) as a committed credential. Real-looking literal tokens still fail. Reported by @paladini in #339 from the State of Harness rescore.
   
+  Thanks to [@zhaozhan110527-commits](https://github.com/zhaozhan110527-commits) for contributing this change in [#344](https://github.com/paladini/harness-score/pull/344).
+  
   - **Scores:** a repository whose MCP config held only such a placeholder now passes HYG-08; no score goes down.
 - 7951d6d: `--verify` now stops a command or hook that produces more than 16 MiB of output instead of letting it fill the disk until the timeout; only the output tail was ever read back, and that read no longer loads the whole captured file into memory.
+  
+  Thanks to [@zhaozhan110527-commits](https://github.com/zhaozhan110527-commits) for contributing this change in [#327](https://github.com/paladini/harness-score/pull/327).
   
   - **Behaviour:** a `--verify` command that prints more than 16 MiB now fails with an explanation (it used to run until its timeout). No score or level changes.
 
