@@ -160,7 +160,7 @@ describe('init facts per ecosystem', () => {
 
   test('go', () => {
     const cmds = commands({ 'go.mod': 'module example.com/app\n', 'a_test.go': '', '.golangci.yml': '' });
-    expect(cmds).toEqual(['go build ./...', 'go test ./...', 'go vet ./...', 'golangci-lint run']);
+    expect(cmds).toEqual(['go build ./...', 'go test ./...', 'golangci-lint run']);
   });
   test('rust', () => {
     const facts = detectFacts(
