@@ -7,6 +7,7 @@ O harness-score lê os arquivos do repositório e não executa suas ferramentas,
 | JavaScript / TypeScript | `package.json` test script, Vitest, Jest, Mocha, AVA, Playwright, `node:test` | ESLint, Biome, oxlint | `tsconfig.json` (`strict` noted) | Prettier, Biome, oxfmt |
 | Python | pytest / tox config, `test_*.py` | Ruff, Flake8, Pylint | mypy, Pyright, ty | Ruff, Black |
 | Go | `*_test.go` | golangci-lint | compiler | `gofmt` (built in) |
+| Julia | `test/runtests.jl` beside `Project.toml` | not credited | not credited | not credited |
 | Rust | `tests/`, `#[test]` | `clippy.toml` | compiler | `rustfmt` (built in) |
 | Java / Kotlin | Maven or Gradle test setup | Checkstyle, Gradle linters (detekt, ktlint) | compiler, Gradle type checkers | Spotless |
 | C# / .NET | `Microsoft.NET.Test.Sdk` / MSTest.Sdk in a `.csproj` or `Directory.Packages.props` | Roslyn analyzers (StyleCop, Roslynator, SonarAnalyzer, `EnableNETAnalyzers`, `dotnet_diagnostic` rules) | compiler | `dotnet format` (built in) |

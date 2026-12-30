@@ -2,6 +2,7 @@ import type { Check, ScanContext } from '../types.js';
 import { safeJsonParse } from '../util.js';
 import { hasComposerPackage } from './composer.js';
 import { gradleKotlinEvidence } from './gradle.js';
+import { juliaTestEvidence } from './julia-tests.js';
 import {
   own,
   stackFormatEvidence,
@@ -250,6 +251,8 @@ export const sensorChecks: Check[] = [
         evidence.push('pytest configuration');
       }
       if (ctx.matching(/_test\.go$/).length > 0) evidence.push('Go *_test.go files (go test built-in)');
+      const juliaTest = juliaTestEvidence(ctx);
+      if (juliaTest) evidence.push(juliaTest);
       if (ctx.has('Cargo.toml')) {
         if (ctx.matching(/(^|\/)tests\/[^/]+\.rs$/).length > 0) {
           evidence.push('Rust tests/ directory (cargo test built-in)');
