@@ -3,7 +3,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
-import { detectFacts } from '../src/init/facts.js';
+import { detectFacts, isFastLintScript } from '../src/init/facts.js';
 import { planGeneration } from '../src/init/generate.js';
 import { applyInit, planInit, renderInit } from '../src/init/run.js';
 import { fakeContext } from './helpers.js';
@@ -49,6 +49,52 @@ describe('init facts', () => {
       'x',
     );
     expect(facts.commands.map((c) => c.command)).toContain('uv run pytest');
+  });
+});
+
+describe('init feedback hook only runs a lint that is fast', () => {
+  test('one fast linter qualifies, chains, task runners and fixers do not', () => {
+    for (const ok of [
+      'biome check .',
+      'oxlint',
+      'ruff check .',
+      'eslint --cache .',
+      'npx eslint . --cache',
+      'deno lint',
+    ])
+      expect(isFastLintScript(ok), ok).toBe(true);
+    for (const no of [
+      'nx run-many -t lint',
+      'turbo run lint',
+      'eslint --cache . && tsc --noEmit',
+      'biome check --write .',
+      'eslint --cache --fix .',
+      'yarn workspaces foreach run lint',
+      'lerna run lint',
+    ])
+      expect(isFastLintScript(no), no).toBe(false);
+  });
+
+  test('plain eslint is hooked on a small project and only listed on a big one', () => {
+    expect(isFastLintScript('eslint .', 10)).toBe(true);
+    expect(isFastLintScript('eslint .', 500)).toBe(true);
+    expect(isFastLintScript('eslint .', 501)).toBe(false);
+    expect(isFastLintScript('eslint .', 5000)).toBe(false);
+    expect(isFastLintScript('eslint --cache .', 5000)).toBe(true);
+  });
+
+  test('a chained lint script is listed as a command but not hooked after every edit', () => {
+    const pkg = JSON.stringify({ scripts: { lint: 'nx run-many -t lint', test: 'vitest' } });
+    const facts = detectFacts(fakeContext({ 'package.json': pkg }), 'x');
+    expect(facts.commands.find((c) => c.label === 'Lint')?.fast).toBe(false);
+    const plan = planGeneration(facts, false);
+    expect(plan.files.some((f) => f.path === '.claude/settings.json')).toBe(false);
+  });
+
+  test('a fast linter script is hooked', () => {
+    const pkg = JSON.stringify({ scripts: { lint: 'biome check .' } });
+    const plan = planGeneration(detectFacts(fakeContext({ 'package.json': pkg }), 'x'), false);
+    expect(plan.files.find((f) => f.path === '.claude/settings.json')?.content).toContain('PostToolUse');
   });
 });
 
