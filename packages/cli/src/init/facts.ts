@@ -1,5 +1,5 @@
 import type { ScanContext } from '../types.js';
-import { safeJsonParse } from '../util.js';
+import { compareLexically, safeJsonParse } from '../util.js';
 
 /** A command a developer or agent can run, with where it was found. */
 export interface DetectedCommand {
@@ -127,9 +127,9 @@ function nodeFacts(ctx: ScanContext, facts: RepoFacts): void {
     facts.notes.push(
       'This is a workspaces monorepo; run commands from the repository root unless a package says otherwise.',
     );
-  const ts = ctx
-    .matching(/(^|\/)tsconfig\.json$/)
-    .filter((f) => f.split('/').every((x) => SAFE_SEGMENT.test(x)))
+  // Root configs only: a tsconfig under fixtures/, examples/ or a test directory says nothing about the project.
+  const ts = [...ctx.matching(/^tsconfig(\.[\w-]+)?\.json$/)]
+    .sort(compareLexically)
     .find((f) => /"strict"\s*:\s*true/.test(ctx.read(f) ?? ''));
   if (ts)
     facts.notes.push(`TypeScript runs in strict mode (\`${ts}\`); do not loosen it to silence an error.`);
@@ -371,13 +371,26 @@ function layoutFacts(ctx: ScanContext, facts: RepoFacts): void {
   }
 }
 
+/** Template text that says nothing about this project. */
+const BOILERPLATE_DESCRIPTION =
+  /^(a new (flutter|react|vue|angular|expo|next\.?js) (project|app|application)\b|this (project|app) was bootstrapped with|this is a \[?(next\.?js|expo|vite|nuxt|svelte)|welcome to your )/i;
+
+/**
+ * The first prose sentence of the README, when it is plainly a sentence. A badge row, a heading, a list item
+ * (vite's "feature" bullets), a line that starts with an emoji or markup, a shouted tagline or a line that
+ * still carries markdown emphasis is not a description, so it is skipped rather than quoted.
+ */
 function readmeDescription(ctx: ScanContext): string | null {
   const readme = ctx.read('README.md');
   if (!readme) return null;
   for (const raw of readme.split(/\r?\n/)) {
     const line = raw.trim();
-    if (!line || /^(#|!\[|\[!\[|<|\||```|---|>)/.test(line)) continue;
-    return line.length > 240 ? null : oneLine(line);
+    if (!line || /^(#|!\[|\[!\[|<|\||```|---|>|[-*+]\s|\d+[.)]\s|=+$)/.test(line)) continue;
+    if (line.length > 240) return null;
+    if (!/^[\p{L}\p{N}]/u.test(line) || /[*_]{2}|\]\(|[<>]/.test(line)) return null;
+    if (line === line.toUpperCase() && /[A-Z]/.test(line)) return null;
+    if (BOILERPLATE_DESCRIPTION.test(line)) return null;
+    return oneLine(line);
   }
   return null;
 }
