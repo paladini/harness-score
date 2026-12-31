@@ -4,6 +4,7 @@ import { hasComposerPackage } from './composer.js';
 import { gradleKotlinEvidence } from './gradle.js';
 import { juliaTestEvidence } from './julia-tests.js';
 import { pythonTestEvidence } from './python-tests.js';
+import { rTestEvidence } from './r-tests.js';
 import {
   own,
   stackFormatEvidence,
@@ -283,6 +284,8 @@ export const sensorChecks: Check[] = [
       if (ctx.has('.rspec')) evidence.push('.rspec');
       const rubyTestGem = gemfileGem(ctx, RUBY_TEST_GEMS);
       if (rubyTestGem) evidence.push(`${rubyTestGem} in Gemfile`);
+      const rTest = rTestEvidence(ctx);
+      if (rTest) evidence.push(rTest);
       const dotnetTest = dotnetTestEvidence(ctx);
       if (dotnetTest) evidence.push(dotnetTest);
       const nodeBuiltin = nodeBuiltinTestEvidence(ctx);
