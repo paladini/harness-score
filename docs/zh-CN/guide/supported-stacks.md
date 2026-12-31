@@ -5,13 +5,15 @@ harness-score 只读取仓库中的文件，不会运行你的工具，除非你
 | 技术栈 | 测试 (SNS-01) | Linter (SNS-02) | 类型 (SNS-03) | 格式化 (SNS-04) |
 |---|---|---|---|---|
 | JavaScript / TypeScript | `package.json` test script, Vitest, Jest, Mocha, AVA, Playwright, `node:test` | ESLint, Biome, oxlint | `tsconfig.json` (`strict` noted) | Prettier, Biome, oxfmt |
-| Python | pytest / tox config, `test_*.py` | Ruff, Flake8, Pylint | mypy, Pyright, ty | Ruff, Black |
+| Python | pytest / tox config, or a `test_*.py` / `*_test.py` file that defines pytest functions or `unittest` cases | Ruff, Flake8, Pylint | mypy, Pyright, ty | Ruff, Black |
 | Go | `*_test.go` | golangci-lint | compiler | `gofmt` (built in) |
+| Julia | `test/runtests.jl` beside `Project.toml` | not credited | not credited | not credited |
 | Rust | `tests/`, `#[test]` | `clippy.toml` | compiler | `rustfmt` (built in) |
 | Java / Kotlin | Maven or Gradle test setup (Kotlin DSL, or Groovy DSL with test sources under `src/test/`) | Checkstyle, Gradle linters (detekt, ktlint) | compiler, Gradle type checkers | Spotless |
 | C# / .NET | `Microsoft.NET.Test.Sdk` / MSTest.Sdk in a `.csproj` or `Directory.Packages.props` | Roslyn analyzers (StyleCop, Roslynator, SonarAnalyzer, `EnableNETAnalyzers`, `dotnet_diagnostic` rules) | compiler | `dotnet format` (built in) |
 | PHP | PHPUnit, Pest, Codeception, Behat | PHP_CodeSniffer, ECS, Rector | PHPStan, Larastan, Psalm | Pint, PHP-CS-Fixer |
 | Ruby | RSpec, Minitest, test-unit | RuboCop, Standard | Sorbet, Steep | RuboCop, Standard |
+| R | testthat (`tests/testthat/`) or tinytest (`inst/tinytest/`) in a package with a `DESCRIPTION` | not credited | not credited | not credited |
 | Swift | SwiftPM `testTarget`, `.xctestplan`, `Tests/` | SwiftLint | compiler | swift-format, SwiftFormat |
 | Dart / Flutter | `test` / `flutter_test` dependency, `test/` | analyzer (`analysis_options.yaml`) | compiler + analyzer | `dart format` (built in) |
 | C / C++ | CTest (`enable_testing`, `add_test`), Meson `test()`, a `check` / `test` target in the root Makefile or `Makefile.am` | clang-tidy, cppcheck, cpplint | compiler | clang-format |
@@ -28,7 +30,7 @@ harness-score 只读取仓库中的文件，不会运行你的工具，除非你
 
 ## Monorepo
 
-根目录的检查未通过时，会在每个工作区包内重试（最多 24 个）：约定目录 `packages`、`apps`、`services`、`libs`、`pkgs`、`crates`、`modules`、`components`、`projects`、`plugins`，以及来自 `package.json` workspaces、`pnpm-workspace.yaml`、`Cargo.toml` members 和 `go.work` 的 glob。根目录没有清单文件的仓库会向下读取一层（`backend/`、`frontend/`）。`examples/`、`fixtures/`、`docs/` 和 vendored 目录会被忽略。Nx、Turborepo、Bazel、Cargo 与 Go workspace 以及 Gradle 多模块构建均已覆盖；Gradle 保留自己的多模块逻辑。
+根目录的检查未通过时，会在每个工作区包内重试（最多 24 个）：约定目录 `packages`、`apps`、`services`、`libs`、`pkgs`、`crates`、`modules`、`components`、`projects`、`plugins`，以及来自 `package.json` workspaces、`pnpm-workspace.yaml`、`Cargo.toml` members 和 `go.work` 的 glob。根目录没有清单文件的仓库会向下读取一层（`backend/`、`frontend/`）。`examples/`、`fixtures/`、`docs/` 和 vendored 目录会被忽略。Nx、Turborepo、Bazel、Cargo 与 Go workspace 以及 Gradle 多模块构建均已覆盖；Gradle 保留自己的多模块逻辑。SNS-01 还会读取其他嵌套项目（最多三层目录），前提是其中有不属于框架模板的测试文件。
 
 ## 平台
 

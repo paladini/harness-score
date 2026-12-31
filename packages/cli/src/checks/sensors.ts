@@ -3,6 +3,9 @@ import { safeJsonParse } from '../util.js';
 import { hasComposerPackage } from './composer.js';
 import { gradleKotlinEvidence } from './gradle.js';
 import { gradleGroovyTestEvidence } from './gradle-groovy.js';
+import { juliaTestEvidence } from './julia-tests.js';
+import { pythonTestEvidence } from './python-tests.js';
+import { rTestEvidence } from './r-tests.js';
 import {
   own,
   stackFormatEvidence,
@@ -250,7 +253,11 @@ export const sensorChecks: Check[] = [
       if (ctx.has('pytest.ini') || ctx.has('tox.ini') || pyprojectHas(ctx, '[tool.pytest')) {
         evidence.push('pytest configuration');
       }
+      const pythonTest = pythonTestEvidence(ctx);
+      if (pythonTest) evidence.push(pythonTest);
       if (ctx.matching(/_test\.go$/).length > 0) evidence.push('Go *_test.go files (go test built-in)');
+      const juliaTest = juliaTestEvidence(ctx);
+      if (juliaTest) evidence.push(juliaTest);
       if (ctx.has('Cargo.toml')) {
         if (ctx.matching(/(^|\/)tests\/[^/]+\.rs$/).length > 0) {
           evidence.push('Rust tests/ directory (cargo test built-in)');
@@ -280,6 +287,8 @@ export const sensorChecks: Check[] = [
       if (ctx.has('.rspec')) evidence.push('.rspec');
       const rubyTestGem = gemfileGem(ctx, RUBY_TEST_GEMS);
       if (rubyTestGem) evidence.push(`${rubyTestGem} in Gemfile`);
+      const rTest = rTestEvidence(ctx);
+      if (rTest) evidence.push(rTest);
       const dotnetTest = dotnetTestEvidence(ctx);
       if (dotnetTest) evidence.push(dotnetTest);
       const nodeBuiltin = nodeBuiltinTestEvidence(ctx);
