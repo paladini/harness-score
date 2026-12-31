@@ -3,7 +3,7 @@ import { collectHookConfigs } from '../harness/collectors.js';
 import { parseCodexTomlHooks } from '../harness/hooks.js';
 import type { ScanContext } from '../types.js';
 import { safeJsonParse } from '../util.js';
-import { hookScripts } from './gate.js';
+import { hookScripts, KIRO_EVENTS } from './gate.js';
 import { safeText } from './sanitize.js';
 import type {
   VerifyCommandItem,
@@ -18,6 +18,8 @@ const CLAUDE_GATE = new Set(['PreToolUse', 'PermissionRequest']);
 const GEMINI_GATE = new Set(['BeforeTool']);
 /** GitHub Copilot (camelCase events): only preToolUse can deny a tool call. */
 const COPILOT_GATE = new Set(['preToolUse']);
+/** Kiro: the only trigger with a sample event that can block a tool call. */
+const KIRO_GATE = new Set(['PreToolUse']);
 const CURSOR_GATE = new Set(['beforeShellExecution', 'beforeMCPExecution', 'preToolUse', 'beforeReadFile']);
 
 const SCRIPT_NAMES: Record<VerifyCommandRole, string[]> = {
@@ -207,9 +209,53 @@ function cursorHooks(
   return out;
 }
 
+/** Kiro `.kiro/hooks/*.json`: a flat `hooks` array whose entries hold one `trigger` and one `action`. */
+function kiroHooks(
+  artifact: HarnessArtifact,
+  hooks: unknown[],
+  counter: { n: number },
+  skipped: VerifyPlan['skipped'],
+): VerifyHookItem[] {
+  const out: VerifyHookItem[] = [];
+  const reasons = new Set<string>();
+  for (const entry of hooks) {
+    const h = record(entry);
+    const action = record(h?.action);
+    // Kiro never runs a disabled hook, and an `agent` action is a prompt, not a command.
+    if (!h || typeof h.trigger !== 'string' || h.enabled === false || action?.type !== 'command') continue;
+    if (typeof action.command !== 'string' || action.command.trim() === '') continue;
+    if (!KIRO_EVENTS.has(h.trigger)) {
+      reasons.add(`${h.trigger}: this Kiro trigger is not verified yet`);
+      continue;
+    }
+    if (h.confirm !== undefined) {
+      reasons.add(`${h.trigger}: Kiro asks before it runs this hook (confirm)`);
+      continue;
+    }
+    if (h.matcher !== undefined && typeof h.matcher !== 'string') {
+      reasons.add(`${h.trigger}: matcher is not a string`);
+      continue;
+    }
+    counter.n += 1;
+    out.push({
+      kind: 'hook',
+      id: `hook:${counter.n}`,
+      source: artifact.path,
+      event: h.trigger,
+      ...(h.matcher && { matcher: h.matcher }),
+      command: action.command,
+      gate: KIRO_GATE.has(h.trigger),
+      flavor: 'kiro',
+      details: [],
+    });
+  }
+  for (const reason of reasons) skipped.push({ source: artifact.path, reason });
+  return out;
+}
+
 /**
  * List what `--verify` would execute, without executing anything. Hook formats other than
- * Claude Code, Codex (`hooks.json` and `config.toml`), Cursor, Gemini CLI and GitHub Copilot are listed as skipped.
+ * Claude Code, Codex (`hooks.json` and `config.toml`), Cursor, Gemini CLI, GitHub Copilot and Kiro are listed as skipped.
  */
 export function buildVerifyPlan(ctx: ScanContext): VerifyPlan {
   const items: VerifyItem[] = detectCommands(ctx);
@@ -221,7 +267,8 @@ export function buildVerifyPlan(ctx: ScanContext): VerifyPlan {
         artifact.toolId === 'cursor' ||
         artifact.toolId === 'codex' ||
         artifact.toolId === 'gemini-cli' ||
-        artifact.toolId === 'copilot') &&
+        artifact.toolId === 'copilot' ||
+        artifact.toolId === 'kiro') &&
       (artifact.path.endsWith('.json') || (artifact.toolId === 'codex' && artifact.path.endsWith('.toml')));
     if (!supported) {
       skipped.push({ source: artifact.path, reason: `${artifact.toolId} hook format is not verified yet` });
@@ -236,6 +283,12 @@ export function buildVerifyPlan(ctx: ScanContext): VerifyPlan {
       continue;
     }
     const raw = ctx.read(artifact.path) ?? '';
+    if (artifact.toolId === 'kiro') {
+      const entries = record(safeJsonParse(raw))?.hooks;
+      if (Array.isArray(entries)) items.push(...kiroHooks(artifact, entries, counter, skipped));
+      else skipped.push({ source: artifact.path, reason: 'no hooks array to read' });
+      continue;
+    }
     // Codex also accepts the same hooks inline in config.toml as [[hooks.Event]] tables.
     const hooks = artifact.path.endsWith('.toml')
       ? record(parseCodexTomlHooks(raw))

@@ -93,6 +93,56 @@ function accepts(matcher: string | undefined, tool: string, anchored = true): bo
   }
 }
 
+/**
+ * Kiro triggers whose stdin event the docs show, and the fields each adds to `hook_event_name`, `cwd` and
+ * `session_id` (kiro.dev/docs/hooks/types, checked 2026-12-30). Tool triggers also get `tool_name` and `tool_input`.
+ */
+export const KIRO_EVENTS = new Map<string, Record<string, unknown>>([
+  ['PreToolUse', {}],
+  ['PostToolUse', { tool_response: { success: true, result: [] } }],
+  ['UserPromptSubmit', { prompt: 'harness-score-verify' }],
+  ['Stop', {}],
+  [
+    'SubagentStop',
+    {
+      agent_id: 'harness-score-verify',
+      agent_name: 'harness-score-verify',
+      last_assistant_message: 'harness-score-verify',
+    },
+  ],
+]);
+
+const KIRO_SHELL = process.platform === 'win32' ? 'execute_pwsh' : 'execute_bash';
+
+/** Kiro file tools, with the arguments each takes besides `path` (KiroCrew, spec_hooks_kiro_cli_payload.py). */
+const KIRO_FILE_TOOLS: Record<string, Record<string, string>> = {
+  read_file: {},
+  fs_write: { text: '' },
+  str_replace: { oldStr: '', newStr: '' },
+};
+
+/** IDs and tags a Kiro selector can name a tool by. The two shell IDs match each other. */
+function kiroNames(tool: string): string[] {
+  if (tool === KIRO_SHELL) return ['execute_bash', 'execute_pwsh', 'shell', '@builtin'];
+  return [tool, tool === 'read_file' ? 'read' : 'write', '@builtin'];
+}
+
+/**
+ * Kiro matchers (kiro.dev/docs/hooks/types#pre-tool-use): always an unanchored regex on the tool ID; one
+ * without regex metacharacters is also a selector for an ID or tag, with `*` and `?` as wildcards.
+ */
+function kiroAccepts(matcher: string | undefined, tool: string): boolean {
+  if (matcher === undefined || accepts(matcher, tool, false)) return true;
+  if (/[\\^$()[\]{}|+]/.test(matcher)) return false;
+  const glob = matcher.replace(/\./g, '\\.').replace(/\*/g, '.*').replace(/\?/g, '.');
+  return kiroNames(tool).some((name) => new RegExp(`^${glob}$`).test(name));
+}
+
+function matches(hook: VerifyHookItem, tool: string): boolean {
+  if (hook.flavor === 'kiro') return kiroAccepts(hook.matcher, tool);
+  return accepts(hook.matcher, tool, hook.flavor === 'claude' || hook.flavor === 'cursor');
+}
+
 interface SampleEvent {
   /** Short description for the report. */
   sample: string;
@@ -112,6 +162,9 @@ function toolsFor(hook: VerifyHookItem): Tools {
   // GitHub Copilot tool names (bash, view, create, edit): docs.github.com/copilot/reference/hooks-reference.
   if (hook.flavor === 'copilot') return { shell: 'bash', read: 'view', write: 'create' };
   if (hook.flavor === 'gemini') return { shell: 'run_shell_command', read: 'read_file', write: 'write_file' };
+  // Kiro tool IDs: kiro.dev/docs/tools. Their arguments, where the docs show none: engine frames recorded in
+  // github.com/kirodotdev/KiroCrew, test/fixtures/acp_frames/kas (`command`, `path`, `text`).
+  if (hook.flavor === 'kiro') return { shell: KIRO_SHELL, read: 'read_file', write: 'fs_write' };
   return { shell: 'Bash', read: 'Read', write: 'Write' };
 }
 
@@ -150,10 +203,13 @@ function fileEvent(hook: VerifyHookItem, root: string, file: string): SampleEven
   if (hook.flavor === 'copilot') {
     return { sample: `${tool}: ${file}`, stdin: copilotEvent(root, tool, { path: file, file_path: file }) };
   }
+  // Kiro names the argument `path` and sends it absolute.
+  const input =
+    hook.flavor === 'kiro' ? { path: path.join(root, file), ...KIRO_FILE_TOOLS[tool] } : { file_path: file };
   const body =
     hook.event === 'beforeReadFile'
       ? { ...base, file_path: file, content: '' }
-      : { ...base, tool_name: tool, tool_input: { file_path: file } };
+      : { ...base, tool_name: tool, tool_input: input };
   return { sample: `${tool}: ${file}`, stdin: JSON.stringify(body) };
 }
 
@@ -161,7 +217,7 @@ function fileEvent(hook: VerifyHookItem, root: string, file: string): SampleEven
 function takesShell(hook: VerifyHookItem): boolean {
   if (hook.event === 'beforeReadFile') return false;
   if (hook.event === 'beforeShellExecution') return true;
-  return accepts(hook.matcher, toolsFor(hook).shell, hook.flavor === 'claude' || hook.flavor === 'cursor');
+  return matches(hook, toolsFor(hook).shell);
 }
 
 /** File tool a hook's matcher accepts (Read, then Edit, then Write), or null when it sees no file tool. */
@@ -173,9 +229,10 @@ function fileTool(hook: VerifyHookItem): string | null {
       ? ['read_file', 'replace', 'write_file']
       : hook.flavor === 'copilot'
         ? ['view', 'edit', 'create']
-        : ['Read', 'Edit', 'Write'];
-  const anchored = hook.flavor === 'claude' || hook.flavor === 'cursor';
-  return candidates.find((tool) => accepts(hook.matcher, tool, anchored)) ?? null;
+        : hook.flavor === 'kiro'
+          ? Object.keys(KIRO_FILE_TOOLS)
+          : ['Read', 'Edit', 'Write'];
+  return candidates.find((tool) => matches(hook, tool)) ?? null;
 }
 
 function takesFile(hook: VerifyHookItem): boolean {
@@ -212,6 +269,13 @@ export function plainEvent(hook: VerifyHookItem, root: string): string {
   if (/^PostToolUse/.test(hook.event) || hook.event === 'postToolUse' || hook.event === 'AfterTool') {
     body.tool_response = {};
   }
+  if (hook.flavor === 'kiro') {
+    if (hook.event !== 'PostToolUse') {
+      delete body.tool_name;
+      delete body.tool_input;
+    }
+    Object.assign(body, KIRO_EVENTS.get(hook.event));
+  }
   return JSON.stringify(body);
 }
 
@@ -224,11 +288,16 @@ export function isBlocked(
   if (exitCode === 2) return true;
   // Copilot preToolUse is fail-closed: any non-zero exit denies the call.
   if (flavor === 'copilot' && exitCode !== null && exitCode !== 0) return true;
+  // Kiro reads the JSON decision only on exit 0. For other codes the CLI warns and runs the call; one IDE page
+  // says they block, but the same file runs on both, so only exit 2 counts.
+  if (flavor === 'kiro' && exitCode !== 0) return false;
   const trimmed = stdout.trim();
   if (!trimmed.startsWith('{')) return false;
   try {
     const out = JSON.parse(trimmed) as Record<string, any>;
     const specific = out.hookSpecificOutput ?? {};
+    // `decision: "block"` and the other shapes below are not a Kiro PreToolUse decision.
+    if (flavor === 'kiro') return specific.permissionDecision === 'deny';
     return (
       out.decision === 'block' ||
       out.decision === 'deny' ||
