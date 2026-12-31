@@ -854,6 +854,8 @@ verify नहीं करती कि provider वास्तव में �
 **सुधार:** `.github/workflows/ci.yml` जोड़ें जो हर push पर sensors चलाए।
 
 #### CI-02 · CI runs the tests — 4 pts {#ci-02}
+CI फ़ाइल में लिखा टेस्ट कमांड, या वहाँ से पहुँचा गया कमांड: package स्क्रिप्ट, make टारगेट या shell स्क्रिप्ट (दो स्तर),
+ऐसा Maven या Gradle बिल्ड जो टेस्ट नहीं छोड़ता, या Julia और R के टेस्ट action।
 **सुधार:** कोई agent-authored change merge योग्य नहीं होना चाहिए बिना suite
 fire किए।
 

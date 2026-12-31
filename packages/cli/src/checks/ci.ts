@@ -1,6 +1,8 @@
 import type { Check, ScanContext } from '../types.js';
 import { gatingCommandSegments, safeJsonParse } from '../util.js';
+import { indirectTestCommand } from './ci-scripts.js';
 import { expandCiWithComposerScripts } from './composer.js';
+import { TEST_FILE_RE } from './sensors.js';
 
 // Every provider is matched depth-independently: in a workspace layout the
 // agent harness lives in a control repo at the root and the code repos are
@@ -492,8 +494,18 @@ export const ciChecks: Check[] = [
         ciInspectableContent(ctx).replace(SHELL_TEST_BUILTIN_RE, '$1$2'),
         TEST_CMD_RE,
       );
-      return match
-        ? { passed: true, evidence: `CI invokes tests ("${match[0]}").` }
+      if (match) return { passed: true, evidence: `CI invokes tests ("${match[0]}").` };
+      const indirect = indirectTestCommand(
+        ctx,
+        ciInspectableContent(ctx),
+        ctx
+          .matching(WORKFLOW_RE)
+          .map((file) => ctx.read(file) ?? '')
+          .join('\n'),
+        ctx.matching(TEST_FILE_RE).length > 0,
+      );
+      return indirect
+        ? { passed: true, evidence: `CI reaches tests ("${indirect}").` }
         : { passed: false, evidence: 'CI configuration does not appear to run tests.' };
     },
   },

@@ -817,6 +817,8 @@ Gitea Actions（`.gitea/workflows/`）、Travis CI、Woodpecker 和 Drone 的文
 **修复：** 添加 `.github/workflows/ci.yml`，每次 push 运行传感器。
 
 #### CI-02 · CI runs the tests — 4 pts {#ci-02}
+CI 文件中的测试命令，或从它可到达的命令：package 脚本、make 目标或 shell 脚本（两层）、未跳过测试的 Maven 或 Gradle
+构建，以及 Julia 和 R 的测试 action。
 **修复：** 任何由智能体编写的变更，在未跑测试套件的情况下都不应可合并。
 
 #### CI-03 · CI runs lint/typecheck — 3 pts {#ci-03}
