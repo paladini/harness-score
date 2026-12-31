@@ -19,6 +19,7 @@ import { computeDiff } from './diff.js';
 import { runExplain } from './explain/index.js';
 import { applyInit, planInit, renderInit } from './init/run.js';
 import { initDocument, orgReportDocument, reportDiffDocument, teamDiffDocument } from './json-documents.js';
+import { reportModel } from './model2.js';
 import { isIsoDate } from './policy.js';
 import { harnessAnchor } from './report/anchor.js';
 import { renderBadge, renderBadgeSnippet } from './report/badge.js';
@@ -112,6 +113,8 @@ Options:
                        --history, the trend over saved snapshots
   --history <dir>      Team mode: save this run as <dir>/<YYYY-MM-DD>.json (plain files you own) and,
                        without --diff, compare with the latest earlier snapshot in <dir>
+  --model <1|2>        Scoring model. 1 (default): 49 checks, L0-L4. 2: three questions (real tests, CI runs
+                       them, test command documented), L0-L3; the checks become recommendations
   --config <file>      Load scan configuration from a JSON file
   --policy <file>      Apply a shared company policy (local JSON: required checks, minimum level, waiver
                        limits). Replaces the "policy" path in the config. Violations exit 1; waivers
@@ -189,6 +192,7 @@ interface Args {
   history: string | null;
   teams: string | null;
   html: string | null;
+  model: 1 | 2 | null;
   org: string | null;
   includeArchived: boolean;
   includeForks: boolean;
@@ -242,6 +246,7 @@ function parseArgs(argv: string[]): Args {
     history: null,
     teams: null,
     html: null,
+    model: null,
     org: null,
     includeArchived: false,
     includeForks: false,
@@ -295,6 +300,12 @@ function parseArgs(argv: string[]): Args {
         if (!Number.isInteger(value) || value < 1)
           return fail('--verify-timeout requires a whole number of seconds');
         args.verifyTimeout = value;
+        break;
+      }
+      case '--model': {
+        const value = argv[++i];
+        if (value !== '1' && value !== '2') return fail('--model must be 1 or 2');
+        args.model = value === '2' ? 2 : 1;
         break;
       }
       case '--quiet':
@@ -534,6 +545,13 @@ function incompleteRequestedScopes(report: Report): Array<'maturity' | 'effectiv
   return requestedVerdictScopes(report).filter((scope) => !reportScopeIsComplete(report, scope));
 }
 
+/** Options that only make sense on model 1's L0-L4 scale. */
+function rejectModel2Options(args: Args, config: ResolvedScanConfig): void {
+  if (config.model !== 2) return;
+  if (args.minLevel !== null && args.minLevel > 3) fail('--min-level must be between 0 and 3 with --model 2');
+  if (args.packages) fail('--packages is not supported with --model 2');
+}
+
 function gateExitCode(report: Report, minLevel: number | null): 0 | 1 | 2 {
   if (!reportScopeIsComplete(report, report.gate)) return 2;
   if (minLevel !== null && minLevelIsEnforced(report) && gatedLevel(report).index < minLevel) return 1;
@@ -578,6 +596,7 @@ function runTeam(
         configPath: args.configPath,
         scopeFlags: args.scopeFlags,
         gate: args.gate,
+        model: args.model,
         enforceMinLevel: args.enforceMinLevel,
         policyPath: args.policyPath,
         asOf: args.asOf,
@@ -585,6 +604,7 @@ function runTeam(
     } catch (error) {
       fail(`${repoPath}: ${String(error).replace(/^Error: /, '')}`);
     }
+    rejectModel2Options(args, config);
     entries.push({
       path: repoPath,
       report: buildReport(abs, config, {
@@ -663,7 +683,11 @@ function runTeam(
   if (args.html === '-')
     fail('--html - (stdout) is only available for a single repository; give the team report a file name');
   if (args.html !== null) {
-    const trend = args.history !== null ? loadSnapshots(args.history) : [];
+    // A trend line never mixes scoring models.
+    const trend =
+      args.history !== null
+        ? loadSnapshots(args.history).filter((snap) => reportModel(snap.team) === reportModel(team))
+        : [];
     fs.writeFileSync(args.html, renderTeamHtml(team, teamDiff, trend, coverage), 'utf8');
     if (!args.quiet) process.stderr.write(`HTML report written to ${args.html}\n`);
   }
@@ -767,6 +791,7 @@ function runSingle(args: Args): void {
       configPath: args.configPath,
       scopeFlags: args.scopeFlags,
       gate: args.gate,
+      model: args.model,
       enforceMinLevel: args.enforceMinLevel,
       policyPath: args.policyPath,
       asOf: args.asOf,
@@ -788,6 +813,7 @@ function runSingle(args: Args): void {
       '--json, --md -, --sarif -, --junit -, --codequality - and --html - each write a document to stdout; choose one or write the others to a file.',
     );
   }
+  rejectModel2Options(args, scanConfig);
   const report = buildReport(rootAbs, scanConfig, {
     references: args.references,
     conflicts: args.conflicts,
@@ -825,7 +851,11 @@ function runSingle(args: Args): void {
     if (!reportScopeIsComplete(report, 'maturity')) {
       fail('--diff: current maturity report is incomplete and cannot be compared.');
     }
-    diff = computeDiff(baseline, report);
+    try {
+      diff = computeDiff(baseline, report);
+    } catch (error) {
+      fail(`--diff: ${String(error).replace(/^Error: /, '')}`);
+    }
   }
 
   if (args.json) {
@@ -1006,7 +1036,7 @@ if (rawArgv[0] === 'init') {
         includeForks: args.includeForks,
         cacheDir: args.orgCache,
         concurrency: args.orgConcurrency,
-        config: { gate: args.gate, enforceMinLevel: args.enforceMinLevel },
+        config: { gate: args.gate, model: args.model, enforceMinLevel: args.enforceMinLevel },
         onProgress: (message) => {
           if (!args.quiet) process.stderr.write(`harness-score: ${message}\n`);
         },

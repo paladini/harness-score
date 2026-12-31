@@ -10,6 +10,7 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { fixFor } from './explain/guide.js';
+import { assertSameModel } from './model2.js';
 import { SCHEMA_VERSION } from './schema-version.js';
 import { checkIsScored } from './score.js';
 import type { TeamGroupSummary } from './team-groups.js';
@@ -112,6 +113,8 @@ export interface TeamReport {
   schemaVersion: typeof SCHEMA_VERSION;
   tool: { name: string; version: string };
   kind: 'team';
+  /** Scoring model; present only for model 2 (absent means model 1). */
+  model?: 2;
   gate: Report['gate'];
   repos: TeamRepoSummary[];
   /** Present only when a teams file was given (`--teams`). */
@@ -179,6 +182,7 @@ export function buildTeamReport(entries: Array<{ path: string; report: Report }>
       `repositories use different gates (${gates.join(', ')}); pass --gate maturity or --gate effective so every repository is measured the same way`,
     );
   }
+  for (const entry of entries) assertSameModel(first, entry.report);
   const repos: TeamRepoSummary[] = [];
   const levels: [number, number, number, number, number] = [0, 0, 0, 0, 0];
   const harnessCounts = new Map<string, number>();
@@ -240,6 +244,7 @@ export function buildTeamReport(entries: Array<{ path: string; report: Report }>
     schemaVersion: SCHEMA_VERSION,
     tool: first.tool,
     kind: 'team',
+    ...(first.model === 2 && { model: 2 as const }),
     gate: first.gate,
     repos,
     summary: {

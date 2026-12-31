@@ -210,6 +210,9 @@ export function renderTerminal(report: Report, diff?: ReportDiff | null): string
   const showEffective = hasEffectiveScope(report) || effectiveDiffers(report);
   lines.push('');
   lines.push(bold(`  harness-score v${report.tool.version}`) + dim(`  ${report.root}`));
+  if (report.verification) {
+    lines.push(dim('  Scoring model 2: levels and scores are not comparable with model 1.'));
+  }
   lines.push('');
   if (!maturityComplete) {
     lines.push(
@@ -257,6 +260,18 @@ export function renderTerminal(report: Report, diff?: ReportDiff | null): string
         `   ${bold('Provisional score:')} ${report.effective.score.earned}/${report.effective.score.max} (${report.effective.score.percent}%)` +
         dim(`   scopes: ${formatScopes(report.scopes.effective)}`),
     );
+  }
+  if (report.verification && maturityComplete) {
+    lines.push('');
+    for (const q of report.verification.questions) {
+      const answer =
+        q.answer === 'yes' ? green('yes    ') : q.answer === 'no' ? red('no     ') : yellow('unknown');
+      lines.push(`  ${answer} ${bold(q.title)}  ${dim(q.evidence)}`);
+    }
+    for (const alert of report.verification.alerts) {
+      lines.push(red(`  ${WARN} ${alert.id} ${alert.title}: ${alert.evidence}`));
+    }
+    lines.push(dim('  The sections below are recommendations: they do not change the level.'));
   }
   if (report.gate === 'effective' && effectiveDiffers(report)) {
     lines.push(dim('  Gate: effective (--min-level uses the effective score)'));

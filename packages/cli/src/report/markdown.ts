@@ -160,6 +160,12 @@ export function renderMarkdown(report: Report, diff?: ReportDiff | null): string
     report.effective.score.percent !== report.score.percent;
   lines.push(`# Harness Score Report`);
   lines.push('');
+  if (report.model === 2) {
+    lines.push(
+      `> **Scoring model 2.** Levels and scores are not comparable with model 1 or earlier reports.`,
+    );
+    lines.push('');
+  }
   if (maturityComplete) {
     lines.push(`**Maturity level:** L${report.level.index} · ${report.level.name}`);
     lines.push(`**Maturity score:** ${report.score.earned}/${report.score.max} (${report.score.percent}%)`);
@@ -184,6 +190,18 @@ export function renderMarkdown(report: Report, diff?: ReportDiff | null): string
     lines.push(`**Effective scopes:** ${report.scopes.effective.join(', ')}`);
   }
   lines.push(`**Gate:** ${report.gate}`);
+  if (report.verification && maturityComplete) {
+    lines.push('');
+    lines.push('| Answer | Question | Evidence |');
+    lines.push('| --- | --- | --- |');
+    for (const q of report.verification.questions) {
+      lines.push(`| ${q.answer} | ${q.title} | ${q.evidence.replace(/\|/g, '\\|').replace(/\s+/g, ' ')} |`);
+    }
+    for (const alert of report.verification.alerts) {
+      lines.push('', `> **Safety alert** ${alert.id}: ${alert.title}`);
+    }
+    lines.push('', '_The dimensions below are recommendations: they do not change the level._', '');
+  }
   const enforcement = formatEnforcement(report.enforcement);
   if (enforcement) lines.push(`**Minimum level:** ${enforcement}`);
   const detected = report.detectedHarnesses ?? [];

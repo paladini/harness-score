@@ -129,6 +129,17 @@ export function renderHtml(report: Report, diff: ReportDiff | null = null): stri
     );
   }
 
+  if (report.verification && gatedComplete) {
+    const items = report.verification.questions.map(
+      (q) => `<li><b>${q.answer}</b> · ${esc(q.title)}: ${esc(q.evidence)}</li>`,
+    );
+    const alerts = report.verification.alerts.map(
+      (a) => `<div class="note warn">${esc(a.id)}: ${esc(a.title)}</div>`,
+    );
+    out.push(
+      `<h2>Scoring model 2</h2><ul>${items.join('')}</ul>${alerts.join('')}<p class="mute">The sections below are recommendations: they do not change the level. Levels are not comparable with model 1.</p>`,
+    );
+  }
   const gaps = gated.level.nextLevelGaps;
   if (gatedComplete && gaps.length > 0) {
     out.push(
