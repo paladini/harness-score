@@ -5,7 +5,7 @@ harness-score lee los archivos del repositorio y no ejecuta tus herramientas sal
 | Stack | Tests (SNS-01) | Linter (SNS-02) | Tipos (SNS-03) | Formateador (SNS-04) |
 |---|---|---|---|---|
 | JavaScript / TypeScript | `package.json` test script, Vitest, Jest, Mocha, AVA, Playwright, `node:test` | ESLint, Biome, oxlint | `tsconfig.json` (`strict` noted) | Prettier, Biome, oxfmt |
-| Python | pytest / tox config, `test_*.py` | Ruff, Flake8, Pylint | mypy, Pyright, ty | Ruff, Black |
+| Python | pytest / tox config, or a `test_*.py` / `*_test.py` file that defines pytest functions or `unittest` cases | Ruff, Flake8, Pylint | mypy, Pyright, ty | Ruff, Black |
 | Go | `*_test.go` | golangci-lint | compiler | `gofmt` (built in) |
 | Julia | `test/runtests.jl` beside `Project.toml` | not credited | not credited | not credited |
 | Rust | `tests/`, `#[test]` | `clippy.toml` | compiler | `rustfmt` (built in) |

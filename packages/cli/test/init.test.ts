@@ -143,11 +143,30 @@ describe('init feedback hook only runs a lint that is fast', () => {
 });
 
 describe('init next to an existing instruction file', () => {
-  test('does not write AGENTS.md beside a CLAUDE.md that already holds the instructions', () => {
+  test('writes an AGENTS.md that only points to an existing CLAUDE.md', () => {
     const facts = detectFacts(fakeContext({ 'package.json': NODE_PKG, 'CLAUDE.md': '# Rules\n' }), 'x');
     const plan = planGeneration(facts, false);
-    expect(plan.files.some((f) => f.path === 'AGENTS.md')).toBe(false);
-    expect(plan.notGenerated.find((n) => n.path === 'AGENTS.md')?.reason).toContain('CLAUDE.md');
+    const agents = plan.files.find((f) => f.path === 'AGENTS.md')!;
+    expect(agents.content).toContain('[CLAUDE.md](CLAUDE.md)');
+    expect(agents.content).not.toContain('## Commands');
+    expect(agents.content.split('\n').filter((l) => l.trim() !== '').length).toBeLessThanOrEqual(3);
+    expect(plan.notGenerated.some((n) => n.path === 'AGENTS.md')).toBe(false);
+  });
+
+  test('points to GEMINI.md and .claude/CLAUDE.md too, but not to a file it cannot name', () => {
+    for (const file of ['GEMINI.md', '.claude/CLAUDE.md']) {
+      const plan = planGeneration(
+        detectFacts(fakeContext({ 'package.json': NODE_PKG, [file]: '# R\n' }), 'x'),
+        false,
+      );
+      expect(plan.files.find((f) => f.path === 'AGENTS.md')?.content).toContain(`(${file})`);
+    }
+    const other = planGeneration(
+      detectFacts(fakeContext({ 'package.json': NODE_PKG, 'AGENT.md': '# R\n' }), 'x'),
+      false,
+    );
+    expect(other.files.some((f) => f.path === 'AGENTS.md')).toBe(false);
+    expect(other.notGenerated.find((n) => n.path === 'AGENTS.md')?.reason).toContain('AGENT.md');
   });
 
   test('an existing AGENTS.md keeps the normal flow (skipped unless --force)', () => {
@@ -160,8 +179,9 @@ describe('init next to an existing instruction file', () => {
     put('package.json', NODE_PKG);
     put('CLAUDE.md', body);
     const result = planInit({ root: dir, write: false, force: false });
-    expect(result.files.some((f) => f.path === 'AGENTS.md')).toBe(false);
+    expect(result.files.find((f) => f.path === 'AGENTS.md')?.content).toContain('(CLAUDE.md)');
     expect(result.after.percent).toBeGreaterThanOrEqual(result.before.percent);
+    expect(result.after.level).toBe(result.before.level);
     expect(result.remaining.some((r) => r.id === 'CTX-02')).toBe(false);
   });
 });
@@ -516,9 +536,8 @@ describe('init for Gemini CLI and Copilot', () => {
       ),
       true,
     );
-    expect(noLint.files.map((f) => f.path)).toEqual([]);
+    expect(noLint.files.map((f) => f.path)).toEqual(['AGENTS.md']);
     expect(noLint.notGenerated.map((n) => n.path)).toEqual([
-      'AGENTS.md',
       '.gemini/settings.json',
       '.github/hooks/lint-after-edit.json',
     ]);
