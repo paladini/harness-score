@@ -28,7 +28,7 @@ harness-score lee los archivos del repositorio y no ejecuta tus herramientas sal
 
 ## Monorepos
 
-Cuando una comprobación falla en la raíz, se repite dentro de cada paquete del workspace (como máximo 24): las carpetas convencionales `packages`, `apps`, `services`, `libs`, `pkgs`, `crates`, `modules`, `components`, `projects`, `plugins`, más los globs de `workspaces` de `package.json`, `pnpm-workspace.yaml`, miembros de `Cargo.toml` y `go.work`. Un repositorio sin manifiesto en la raíz se lee un nivel más abajo (`backend/`, `frontend/`). Se ignoran `examples/`, `fixtures/`, `docs/` y las carpetas vendorizadas. Nx, Turborepo, Bazel, workspaces de Cargo y Go y builds Gradle multimódulo están cubiertos; Gradle mantiene su propia lógica multimódulo.
+Cuando una comprobación falla en la raíz, se repite dentro de cada paquete del workspace (como máximo 24): las carpetas convencionales `packages`, `apps`, `services`, `libs`, `pkgs`, `crates`, `modules`, `components`, `projects`, `plugins`, más los globs de `workspaces` de `package.json`, `pnpm-workspace.yaml`, miembros de `Cargo.toml` y `go.work`. Un repositorio sin manifiesto en la raíz se lee un nivel más abajo (`backend/`, `frontend/`). Se ignoran `examples/`, `fixtures/`, `docs/` y las carpetas vendorizadas. Nx, Turborepo, Bazel, workspaces de Cargo y Go y builds Gradle multimódulo están cubiertos; Gradle mantiene su propia lógica multimódulo. SNS-01 también lee cualquier otro proyecto anidado, hasta tres carpetas de profundidad, cuando tiene un archivo de test que no proviene de la plantilla de un framework.
 
 ## Plataformas
 

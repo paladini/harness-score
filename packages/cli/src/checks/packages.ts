@@ -1,4 +1,5 @@
 import type { Check, CheckOutcome, ScanContext } from '../types.js';
+import { compareLexically } from '../util.js';
 
 /**
  * Monorepo support for the sensor checks. Tests, linters and type checkers are often configured per
@@ -29,7 +30,13 @@ const PACKAGE_PARENTS = [
 const IGNORED_RE =
   /(^|\/)(node_modules|deps|vendor|vendored|third[-_]?party|external|extern|examples?|samples?|fixtures?|testdata|docs?|e2e|benchmarks?|demo|demos|\.[^/]+)(\/|$)/i;
 
+/** Copied third-party code, by the folder names people keep it in. Used only for the wider search. */
+const COPIED_RE =
+  /(^|\/)(_?vendor(s|ed)?|3rd[-_]?party|third[-_]?part(y|ies)|externals?|submodules?|forks?|sources_(non_)?forked|dependencies|pods|carthage|cargokit|bats(-core)?)(\/|$)/i;
+
 const MAX_PACKAGES = 24;
+/** Folders between the root and the manifest, at most. */
+const MAX_NESTED_DEPTH = 3;
 
 function declaredParents(ctx: ScanContext): string[] {
   const out = new Set(PACKAGE_PARENTS);
@@ -73,6 +80,38 @@ export function packageDirs(ctx: ScanContext): string[] {
   return [...dirs].sort().slice(0, MAX_PACKAGES);
 }
 
+/** A test file by name, in the layouts of the ecosystems in MANIFEST_RE. */
+const TEST_FILE_RE =
+  /(\.(test|spec|cy)\.[cm]?[jt]sx?$)|(_test\.(go|rb|dart|exs|cc?|cpp|py)$)|((^|\/)(tests?|__tests__|spec)\/)|((^|\/)(test_[^/]+\.py|run-tests?\.[cm]?[jt]s)$)|(Tests?\.(cs|java|kt|swift|php)$)/;
+
+/** Tests that create-react-app, Flutter and Angular write into every new project. */
+const TEMPLATE_TEST_RE =
+  /(^|\/)(App\.test\.[jt]sx?|setupTests\.[jt]s|widget_test\.dart|app\.component\.spec\.ts|RunnerTests\.swift)$/;
+
+/**
+ * Every other nested project (`api/package.json`, `frontend/app/pubspec.yaml`), shallowest first. Only SNS-01
+ * uses this wider list, and only for projects that hold a test file: a folder outside the conventional parents
+ * is weaker evidence, and a linter or type checker found there may cover a small helper only.
+ */
+export function nestedTestDirs(ctx: ScanContext): string[] {
+  const known = new Set(packageDirs(ctx));
+  const skipped = (path: string) => IGNORED_RE.test(path) || COPIED_RE.test(path);
+  const tests = ctx.matching(TEST_FILE_RE).filter((f) => !skipped(f) && !TEMPLATE_TEST_RE.test(f));
+  const dirs = new Set<string>();
+  for (const file of ctx.files) {
+    const parts = file.split('/');
+    const name = parts[parts.length - 1]!;
+    if (parts.length < 2 || parts.length > MAX_NESTED_DEPTH + 1 || !MANIFEST_RE.test(name)) continue;
+    // A nested CMake project is usually a copied library.
+    if (name === 'CMakeLists.txt') continue;
+    const dir = parts.slice(0, -1).join('/');
+    if (known.has(dir) || dirs.has(dir) || skipped(dir)) continue;
+    if (tests.some((test) => test.startsWith(`${dir}/`))) dirs.add(dir);
+  }
+  const depth = (dir: string) => dir.split('/').length;
+  return [...dirs].sort((a, b) => depth(a) - depth(b) || compareLexically(a, b)).slice(0, MAX_PACKAGES);
+}
+
 function scoped(ctx: ScanContext, dir: string): ScanContext {
   const prefix = `${dir}/`;
   const files = ctx.files.filter((f) => f.startsWith(prefix)).map((f) => f.slice(prefix.length));
@@ -96,7 +135,8 @@ export function withPackages(check: Check): Check {
     run(ctx): CheckOutcome {
       const rootResult = run(ctx);
       if (rootResult.passed) return rootResult;
-      for (const dir of packageDirs(ctx)) {
+      const dirs = check.id === 'SNS-01' ? [...packageDirs(ctx), ...nestedTestDirs(ctx)] : packageDirs(ctx);
+      for (const dir of dirs) {
         const result = run(scoped(ctx, dir));
         if (result.passed) {
           return { ...result, evidence: `${result.evidence.replace(/\.$/, '')} (package ${dir}).` };
