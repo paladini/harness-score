@@ -2,6 +2,7 @@ import type { Check, ScanContext } from '../types.js';
 import { safeJsonParse } from '../util.js';
 import { hasComposerPackage } from './composer.js';
 import { gradleKotlinEvidence } from './gradle.js';
+import { gradleGroovyTestEvidence } from './gradle-groovy.js';
 import { juliaTestEvidence } from './julia-tests.js';
 import { pythonTestEvidence } from './python-tests.js';
 import { rTestEvidence } from './r-tests.js';
@@ -268,6 +269,8 @@ export const sensorChecks: Check[] = [
       if (ctx.has('pom.xml')) evidence.push('Maven test lifecycle');
       const gradleTest = gradleKotlinEvidence(ctx, 'test');
       if (gradleTest) evidence.push(gradleTest);
+      const groovyTest = gradleGroovyTestEvidence(ctx);
+      if (groovyTest) evidence.push(groovyTest);
       for (const f of [
         'phpunit.xml',
         'phpunit.xml.dist',

@@ -9,7 +9,7 @@ harness-score आपकी रिपॉज़िटरी की फ़ाइल
 | Go | `*_test.go` | golangci-lint | compiler | `gofmt` (built in) |
 | Julia | `test/runtests.jl` beside `Project.toml` | not credited | not credited | not credited |
 | Rust | `tests/`, `#[test]` | `clippy.toml` | compiler | `rustfmt` (built in) |
-| Java / Kotlin | Maven or Gradle test setup | Checkstyle, Gradle linters (detekt, ktlint) | compiler, Gradle type checkers | Spotless |
+| Java / Kotlin | Maven or Gradle test setup (Kotlin DSL, or Groovy DSL with test sources under `src/test/`) | Checkstyle, Gradle linters (detekt, ktlint) | compiler, Gradle type checkers | Spotless |
 | C# / .NET | `Microsoft.NET.Test.Sdk` / MSTest.Sdk in a `.csproj` or `Directory.Packages.props` | Roslyn analyzers (StyleCop, Roslynator, SonarAnalyzer, `EnableNETAnalyzers`, `dotnet_diagnostic` rules) | compiler | `dotnet format` (built in) |
 | PHP | PHPUnit, Pest, Codeception, Behat | PHP_CodeSniffer, ECS, Rector | PHPStan, Larastan, Psalm | Pint, PHP-CS-Fixer |
 | Ruby | RSpec, Minitest, test-unit | RuboCop, Standard | Sorbet, Steep | RuboCop, Standard |
