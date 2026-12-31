@@ -1,6 +1,7 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { ALL_CHECKS } from './checks/index.js';
+import type { ModelId } from './model2.js';
 import { type LoadedPolicy, loadPolicyFile, parseWaivers, todayUtc, type Waiver } from './policy.js';
 
 /** Snapshot used to decide whether a maturity gate passes. */
@@ -51,6 +52,8 @@ export interface HarnessScoreConfig {
   policy?: string;
   /** Directory of the file this was read from; set by loadConfigFile. */
   configDir?: string;
+  /** Scoring model; absent means model 1. */
+  model?: ModelId;
 }
 
 /** Configuration after defaults and command-line overrides have been applied. */
@@ -68,6 +71,8 @@ export interface ResolvedScanConfig {
   rules: Record<string, Severity>;
   /** The configuration in use declares `reportOnly: true`. */
   reportOnly?: boolean;
+  /** Scoring model in use; absent means model 1. */
+  model?: ModelId;
   /** The caller enforces `--min-level` even when the configuration declares `reportOnly`. */
   enforceMinLevel?: boolean;
   waivers?: Waiver[];
@@ -113,6 +118,7 @@ const ALLOWED_TOP_KEYS = new Set([
   'reportOnly',
   'waivers',
   'policy',
+  'model',
 ]);
 const ALLOWED_SCOPE_KEYS = new Set(['user', 'system']);
 const ALLOWED_SCAN_KEYS = new Set(['includePaths', 'exclude']);
@@ -130,6 +136,8 @@ export const PROTECTED_CHECKS: Set<string> = new Set(['HYG-03', 'HYG-04', 'HYG-0
 
 /** Optional command-line overrides applied when resolving configuration. */
 export interface CliConfigOverrides {
+  /** Scoring model from `--model`; wins over the configuration file. */
+  model?: ModelId | null;
   configPath?: string | null;
   /** When set, replaces config-file scope toggles. */
   scopeFlags?: ScopeFlag[] | null;
@@ -149,6 +157,11 @@ function configError(message: string): never {
 function parseGate(value: unknown, source: string): GateMode {
   if (value === 'maturity' || value === 'effective') return value;
   configError(`${source}: gate must be "maturity" or "effective"`);
+}
+
+function parseModel(value: unknown, source: string): ModelId {
+  if (value === 1 || value === 2) return value;
+  configError(`${source}: model must be 1 or 2`);
 }
 
 function parseReportOnly(value: unknown, source: string): boolean {
@@ -328,6 +341,7 @@ export function parseConfigObject(raw: unknown, source: string): HarnessScoreCon
     extends: parseExtends(obj.extends, source),
     rules: parseRules(obj.rules, source),
     ...(obj.reportOnly !== undefined && { reportOnly: parseReportOnly(obj.reportOnly, source) }),
+    ...(obj.model !== undefined && { model: parseModel(obj.model, source) }),
     waivers: parseWaivers(obj.waivers, source, PROTECTED_CHECKS),
     ...(obj.policy !== undefined && { policy: parsePolicyPath(obj.policy, source) }),
   };
@@ -436,6 +450,7 @@ export function resolveScanConfig(repoRoot: string, overrides: CliConfigOverride
     if (!effectiveScopes.includes(extra.id)) effectiveScopes.push(extra.id);
   }
 
+  const model = overrides.model ?? base.model;
   let policy: LoadedPolicy | undefined;
   if (overrides.policyPath) {
     policy = loadPolicyFile(path.resolve(overrides.policyPath), overrides.policyPath, {
@@ -452,6 +467,7 @@ export function resolveScanConfig(repoRoot: string, overrides: CliConfigOverride
   const asOf = overrides.asOf ?? todayUtc();
 
   return {
+    ...(model === 2 && { model }),
     scan: base.scan,
     scopes: { user, system },
     extraRoots: base.extraRoots,

@@ -143,7 +143,7 @@ function dotnetTestEvidence(ctx: ScanContext): string | null {
   return project ? `.NET test project ${project} (dotnet test)` : dotnetCentralTestSdk(ctx);
 }
 
-const TEST_FILE_RE =
+export const TEST_FILE_RE =
   /(\.(test|spec)\.[jt]sx?$)|(_test\.go$)|(_test\.rb$)|(Tests?\.cs$)|((^|\/)test_[^/]+\.py$)|([^/]+_test\.py$)|(Tests?\.java$)|(_spec\.rb$)|((^|\/)tests?\/[^/]+)|(Tests?\.(kt|kts|swift|php)$)|((Spec|Suite|Tests?)\.scala$)|(_test\.(exs|dart|c|cc|cpp|cxx)$)|((^|\/)test_[^/]+\.(c|cc|cpp|cxx)$)|(\.tftest\.(hcl|json)$)|((^|\/)Tests\/[^/]+)/;
 
 const JS_SOURCE_EXT = '(?:js|mjs|cjs|ts|mts|cts|jsx|tsx)';

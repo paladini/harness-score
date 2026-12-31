@@ -24,6 +24,7 @@
     "kind": {
       "const": "team"
     },
+    "model": { "const": 2, "description": "Scoring model. Present only for model 2." },
     "gate": {
       "type": "string",
       "enum": ["maturity", "effective"]

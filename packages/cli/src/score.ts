@@ -5,6 +5,7 @@ import { buildConflictReport } from './conflicts/detect.js';
 import { fixFor } from './explain/guide.js';
 import { buildOverlays } from './harness/global-paths.js';
 import { detectHarnesses } from './harness/index.js';
+import { type ModelId, verificationLevel, verify } from './model2.js';
 import { buildPackageReport } from './package-scores.js';
 import { evaluatePolicy, todayUtc } from './policy.js';
 import { buildReferenceReport } from './references/report.js';
@@ -159,13 +160,30 @@ export function computeLevel(dimensions: DimensionScore[], totalPercent: number)
   return { index, name: LEVEL_NAMES[index]!, nextLevelGaps: gaps, capped, capReason };
 }
 
-function buildSnapshot(ctx: ScanContext, severities: Map<string, ResolvedSeverity>): ScoreSnapshot {
+function buildSnapshot(
+  ctx: ScanContext,
+  severities: Map<string, ResolvedSeverity>,
+  model: ModelId,
+): ScoreSnapshot {
   const checks = runChecks(ctx, severities);
   const dimensions = scoreDimensions(checks);
   const scored = checks.filter((c) => checkIsScored(c));
   const earned = scored.reduce((sum, c) => sum + c.earned, 0);
   const max = scored.reduce((sum, c) => sum + c.points, 0);
   const percent = max === 0 ? 0 : Math.round((earned / max) * 100);
+  if (model === 2) {
+    const verification = verify(ctx, checks);
+    const level = verificationLevel(verification);
+    const total = verification.questions.length;
+    return {
+      level,
+      score: { earned: level.index, max: total, percent: Math.round((level.index / total) * 100) },
+      dimensions,
+      checks,
+      detectedHarnesses: detectHarnesses(ctx),
+      verification,
+    };
+  }
   return {
     level: computeLevel(dimensions, percent),
     score: { earned, max, percent },
@@ -230,6 +248,8 @@ export interface ReportOptions {
   conflicts?: boolean;
   /** Also score each workspace package (additional to the repository score, never part of it). */
   packages?: boolean;
+  /** Scoring model; defaults to the configuration's, then to 1. */
+  model?: ModelId;
 }
 
 /** Build a report from prepared repository and effective scan contexts. */
@@ -241,10 +261,11 @@ export function buildReportFromContext(
   options: ReportOptions = {},
 ): Report {
   const severities = resolveSeverities(config);
-  const maturity = buildSnapshot(maturityCtx, severities);
+  const model: ModelId = options.model ?? config.model ?? 1;
+  const maturity = buildSnapshot(maturityCtx, severities, model);
   let effective = maturity;
   if (effectiveCtx !== maturityCtx) {
-    const effSnapshot = buildSnapshot(effectiveCtx, severities);
+    const effSnapshot = buildSnapshot(effectiveCtx, severities, model);
     if (!snapshotsEqual(maturity, effSnapshot)) {
       effective = effSnapshot;
     }
@@ -259,6 +280,7 @@ export function buildReportFromContext(
   const report: Report = {
     schemaVersion: SCHEMA_VERSION,
     kind: 'report',
+    ...(model === 2 && { model: 2 as const, verification: maturity.verification }),
     tool: { name: 'harness-score', version: TOOL_VERSION },
     root: maturityCtx.root,
     truncated: maturityVerdict.status === 'incomplete' || effectiveVerdict.status === 'incomplete',

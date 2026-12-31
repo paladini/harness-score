@@ -163,7 +163,18 @@ export interface LevelInfo {
 }
 
 /** One scored snapshot (maturity or effective). */
+/** "unknown": the repository may have it, but a static scan cannot tell. */
+export type VerificationAnswer = 'yes' | 'no' | 'unknown';
+
+/** Scoring model 2: the three questions behind the level, and safety alerts that never change it. */
+export interface Verification {
+  questions: Array<{ id: string; title: string; answer: VerificationAnswer; evidence: string }>;
+  alerts: Array<{ id: string; title: string; evidence: string }>;
+}
+
 export interface ScoreSnapshot {
+  /** Scoring model 2 only. */
+  verification?: Verification;
   level: LevelInfo;
   score: { earned: number; max: number; percent: number };
   dimensions: DimensionScore[];
@@ -214,6 +225,10 @@ export interface Report {
   /** Document type; lets a consumer tell a report from a team report or a diff without guessing. */
   kind: 'report';
   tool: { name: string; version: string };
+  /** Scoring model. Present only for model 2; absent means model 1 (the default), so model 1 output is unchanged. */
+  model?: 2;
+  /** Scoring model 2 only. */
+  verification?: Verification;
   root: string;
   /** Compatibility alias: true whenever the maturity or effective snapshot is incomplete. */
   truncated: boolean;

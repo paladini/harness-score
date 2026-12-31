@@ -12,6 +12,42 @@
     "kind": {
       "const": "report"
     },
+    "model": {
+      "const": 2,
+      "description": "Scoring model. Present only for model 2; absent means model 1."
+    },
+    "verification": {
+      "type": "object",
+      "description": "Scoring model 2 only: the questions behind the level, and safety alerts that never change it.",
+      "properties": {
+        "questions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": { "type": "string" },
+              "title": { "type": "string" },
+              "answer": { "enum": ["yes", "no", "unknown"] },
+              "evidence": { "type": "string" }
+            },
+            "required": ["id", "title", "answer", "evidence"]
+          }
+        },
+        "alerts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": { "type": "string" },
+              "title": { "type": "string" },
+              "evidence": { "type": "string" }
+            },
+            "required": ["id", "title", "evidence"]
+          }
+        }
+      },
+      "required": ["questions", "alerts"]
+    },
     "tool": {
       "type": "object",
       "properties": {
@@ -534,6 +570,7 @@
     "snapshot": {
       "type": "object",
       "properties": {
+        "verification": { "type": "object" },
         "level": {
           "$ref": "#/$defs/level"
         },

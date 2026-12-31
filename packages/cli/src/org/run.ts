@@ -30,7 +30,7 @@ export interface OrgEngine {
     spec: { owner: string; repo: string; ref: string },
     options: {
       fetch: typeof fetch;
-      config?: Pick<CliConfigOverrides, 'gate' | 'enforceMinLevel'>;
+      config?: Pick<CliConfigOverrides, 'gate' | 'enforceMinLevel' | 'model'>;
       apiBase?: string;
       rawBase?: string;
     },
@@ -44,7 +44,7 @@ export interface OrgScanOptions {
   /** Directory for the resume cache; null keeps nothing on disk. */
   cacheDir: string | null;
   concurrency: number;
-  config: Pick<CliConfigOverrides, 'gate' | 'enforceMinLevel'>;
+  config: Pick<CliConfigOverrides, 'gate' | 'enforceMinLevel' | 'model'>;
   onProgress?: (message: string) => void;
   // Test seams.
   env?: Record<string, string | undefined>;
@@ -106,7 +106,11 @@ async function loadEngines(file: string, count: number): Promise<OrgEngine[]> {
 }
 
 function settingsKey(config: OrgScanOptions['config']): string {
-  return JSON.stringify({ gate: config.gate ?? null, enforce: config.enforceMinLevel === true });
+  return JSON.stringify({
+    gate: config.gate ?? null,
+    enforce: config.enforceMinLevel === true,
+    ...(config.model === 2 && { model: 2 }),
+  });
 }
 
 /** Score the repositories of `options.org`. Throws OrgError for problems that stop the whole run. */
