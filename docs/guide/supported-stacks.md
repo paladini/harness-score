@@ -28,7 +28,7 @@ harness-score reads the files of your repository and runs none of your tools unl
 
 ## Monorepos
 
-When a check fails at the root, it is retried inside each workspace package (at most 24): the conventional folders `packages`, `apps`, `services`, `libs`, `pkgs`, `crates`, `modules`, `components`, `projects`, `plugins`, plus globs from `package.json` workspaces, `pnpm-workspace.yaml`, `Cargo.toml` members and `go.work`. A repository with no root manifest is read one level down (`backend/`, `frontend/`). `examples/`, `fixtures/`, `docs/` and vendored folders are ignored. Nx, Turborepo, Bazel, Cargo and Go workspaces and Gradle multi-module builds are covered; Gradle keeps its own multi-module logic.
+When a check fails at the root, it is retried inside each workspace package (at most 24): the conventional folders `packages`, `apps`, `services`, `libs`, `pkgs`, `crates`, `modules`, `components`, `projects`, `plugins`, plus globs from `package.json` workspaces, `pnpm-workspace.yaml`, `Cargo.toml` members and `go.work`. A repository with no root manifest is read one level down (`backend/`, `frontend/`). `examples/`, `fixtures/`, `docs/` and vendored folders are ignored. Nx, Turborepo, Bazel, Cargo and Go workspaces and Gradle multi-module builds are covered; Gradle keeps its own multi-module logic. SNS-01 also reads any other nested project up to three folders deep, when it holds a test file that is not a framework template.
 
 ## Platforms
 
