@@ -15,6 +15,7 @@ docs/.vitepress/cache/
 
 # Coverage & caches
 coverage/
+.vitest/
 .cache/
 .harness-eval/
 .husky/_/

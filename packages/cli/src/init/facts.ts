@@ -379,11 +379,14 @@ function layoutFacts(ctx: ScanContext, facts: RepoFacts): void {
     .sort()
     .slice(0, 12)
     .map((name) => ({ name, role: DIR_ROLES[name] ?? null }));
-  const workflows = ctx
-    .matching(/^\.github\/workflows\/[\w.-]+\.ya?ml$/)
-    .filter((w) =>
-      /(^|[-_./])(ci|tests?|build|lint|checks?|verify|validate)([-_.]|$)/i.test(w.split('/').pop()!),
+  const workflows = ctx.matching(/^\.github\/workflows\/[\w.-]+\.ya?ml$/).filter((w) => {
+    const name = w.split('/').pop()!;
+    // Trigger/dispatch/comment/label/bot workflows are not this repo's CI, even when the name also contains ci.
+    return (
+      /(^|[-_./])(ci|tests?|build|lint|checks?|verify|validate)([-_.]|$)/i.test(name) &&
+      !/(^|[-_./])((trigger|dispatch|comment|label)(s|es|ed|er|ing)?|bots?)([-_.]|$)/i.test(name)
     );
+  });
   if (workflows.length > 0) {
     facts.notes.push(
       `CI runs from ${workflows

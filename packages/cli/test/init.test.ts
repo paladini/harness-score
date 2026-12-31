@@ -73,6 +73,33 @@ describe('init conventions come from the project, not from fixtures', () => {
     );
     expect(facts.notes.some((n) => n.includes('`tsconfig.json`'))).toBe(true);
   });
+
+  test('the CI note skips trigger, dispatch, comment, label and bot workflows', () => {
+    const noteOf = (files: Record<string, string>) =>
+      detectFacts(fakeContext({ 'package.json': NODE_PKG, ...files }), 'x').notes.find((n) =>
+        n.startsWith('CI runs from '),
+      );
+    expect(noteOf({ '.github/workflows/ecosystem-ci-trigger.yml': '' })).toBeUndefined();
+    expect(noteOf({ '.github/workflows/ci-dispatch.yml': '' })).toBeUndefined();
+    expect(noteOf({ '.github/workflows/ci-comment.yml': '' })).toBeUndefined();
+    expect(noteOf({ '.github/workflows/label-check.yml': '' })).toBeUndefined();
+    expect(noteOf({ '.github/workflows/ci-bot.yml': '' })).toBeUndefined();
+    for (const name of [
+      'ci-labeler',
+      'issue-labeled-check',
+      'ci-commenter',
+      'ci-dispatcher',
+      'ci-triggered',
+    ]) {
+      expect(noteOf({ [`.github/workflows/${name}.yml`]: '' }), name).toBeUndefined();
+    }
+    expect(
+      noteOf({
+        '.github/workflows/ci.yml': '',
+        '.github/workflows/ecosystem-ci-trigger.yml': '',
+      }),
+    ).toBe('CI runs from `.github/workflows/ci.yml`; keep local commands and CI in step.');
+  });
 });
 
 describe('init description', () => {

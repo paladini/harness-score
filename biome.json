@@ -6,6 +6,7 @@
       "!fixtures",
       "!**/dist",
       "!**/coverage",
+      "!**/.vitest",
       "!docs/.vitepress/cache",
       "!docs/public/try/harness-score-web.js",
       "!docs/public/schemas",
