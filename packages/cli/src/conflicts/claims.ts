@@ -67,7 +67,9 @@ export function importedLines(
     for (const l of own) {
       if (l.inFence || seen.size > 5) continue;
       const m = IMPORT_RE.exec(l.text);
-      if (!m) continue;
+      // An absolute import names a path outside the repository, not the
+      // in-repo file that happens to share its suffix.
+      if (!m || m[1]!.startsWith('/')) continue;
       const dir = from.includes('/') ? from.slice(0, from.lastIndexOf('/')) : '';
       const target = joinPath(m[1]!.startsWith('./') || m[1]!.startsWith('../') ? dir : '', m[1]!);
       if (target.startsWith('../') || seen.has(target)) continue;

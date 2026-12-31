@@ -317,6 +317,13 @@ describe('--conflicts', () => {
       'CLAUDE.md': 'Indent with 2 spaces.\n',
     });
     expect(infoString.findings).toEqual([]);
+    // The nested fence marker itself is metadata, not an instruction: its
+    // title must not become a package-manager statement.
+    const titled = conflicts({
+      'AGENTS.md': 'Use pnpm.\n',
+      'CLAUDE.md': '````md\n```sh title="yarn test"\necho hi\n```\n````\n',
+    });
+    expect(titled.findings).toEqual([]);
   });
 
   test('an @import that escapes the repository root is not read as an in-repo file', () => {
@@ -339,6 +346,14 @@ describe('--conflicts', () => {
         'docs/rules.md': 'Use yarn.\n',
       }),
     ).toEqual([['package-manager', 'yarn / pnpm']]);
+    // An absolute import does not name the in-repo file with the same path.
+    expect(
+      kinds({
+        'AGENTS.md': 'Use pnpm.\n',
+        'CLAUDE.md': '@/docs/rules.md\n',
+        'docs/rules.md': 'Use yarn.\n',
+      }),
+    ).toEqual([]);
   });
 
   test('compares the manager an instruction gives for a job with the one CI runs', () => {

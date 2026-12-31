@@ -120,6 +120,10 @@ function readLines(content: string): Line[] {
         // closes the block: a shorter nested fence is example text.
         fence = null;
         continue;
+      } else {
+        // A nested fence marker is example metadata (its info string can
+        // carry a title like "yarn test"), never an instruction line.
+        continue;
       }
     }
     lines.push({ n: i + 1, text, inFence: fence !== null });
