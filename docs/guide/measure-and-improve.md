@@ -944,6 +944,8 @@ executes the file.
 **Fix:** add `.github/workflows/ci.yml` running your sensors on every push.
 
 #### CI-02 · CI runs the tests — 4 pts {#ci-02}
+A test command in the CI file, or one reached from it: a package script, a make target or a shell script (two
+levels), a Maven or Gradle build that does not skip tests, or the Julia and R test actions.
 **Fix:** no agent-authored change should be mergeable without the suite
 firing.
 
