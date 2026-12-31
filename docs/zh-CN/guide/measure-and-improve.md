@@ -213,6 +213,8 @@ npx harness-score init --force    # 同时覆盖已有文件（需显式指定�
 
 `init` 把评分变成修复。它从仓库中读取事实（`package.json` 的 scripts 与 lockfile、`pyproject.toml`、`go.mod`、`Cargo.toml`、`Makefile` 目标、linter 配置、顶层目录、CI 工作流名称），并写出包含真实命令的 `AGENTS.md`，以及 `.claude/settings.json`：对 force push 的 deny 规则（存在 `.git` 时）、对读取 `.env` 的 deny 规则（存在此类文件时），以及每次编辑后运行检测到的格式化器或 linter 的反馈 hook。
 
+如果仓库已有 `CLAUDE.md`、`.claude/CLAUDE.md` 或 `GEMINI.md`，`init` 不会再写一份指令：它会写一个只指向该文件的 `AGENTS.md`，让读取 `AGENTS.md` 的工具看到同样的内容，指令只有一个来源。评分会按指针所指向的文件来判断它。
+
 对于仓库已在使用的工具，`init` 会写入该工具自己的文件：存在 `.cursor/` 或 `.cursorrules` 时写入带 lint 反馈 hook 的 `.cursor/hooks.json`；存在 `.codex/` 时写入带 force push `forbidden` 规则的 `.codex/rules/default.rules`。看不到任何工具时默认使用 Claude Code。Cursor 的门禁需要脚本，因此不会凭空编造。
 
 Gemini CLI（`GEMINI.md` 或 `.gemini/`）会得到带 `AfterTool` lint hook 的 `.gemini/settings.json`，GitHub Copilot（`.github/copilot-instructions.md` 或 `.github/hooks/`）会得到带 `postToolUse` lint hook 的 `.github/hooks/lint-after-edit.json`。只有快速的 linter（eslint、ruff、rubocop、composer lint）会在每次编辑后运行；依赖编译的（如 clippy、golangci-lint）留在 `AGENTS.md` 清单中。Kiro 暂不写入，因为其 hook 格式尚未确认。

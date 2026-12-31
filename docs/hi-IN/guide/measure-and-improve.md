@@ -230,6 +230,8 @@ npx harness-score init --force    # मौजूदा फ़ाइलें भ
 
 `init` स्कोर से सीधे सुधार तक ले जाता है। यह रिपॉज़िटरी से तथ्य पढ़ता है (`package.json` की scripts और lockfile, `pyproject.toml`, `go.mod`, `Cargo.toml`, `Makefile` टार्गेट, linter कॉन्फ़िग, शीर्ष-स्तर डायरेक्टरी, CI वर्कफ़्लो के नाम) और असली कमांड के साथ `AGENTS.md` लिखता है, तथा `.claude/settings.json` जिसमें force push के लिए deny नियम (जब `.git` हो), `.env` पढ़ने के लिए deny नियम (जब ऐसी फ़ाइलें हों) और हर edit के बाद पहचाने गए formatter या linter को चलाने वाला feedback hook होता है।
 
+अगर रिपॉज़िटरी में पहले से `CLAUDE.md`, `.claude/CLAUDE.md` या `GEMINI.md` है, तो `init` निर्देशों का दूसरा सेट नहीं लिखता: वह एक `AGENTS.md` लिखता है जो सिर्फ़ उसी फ़ाइल की ओर इशारा करता है, ताकि `AGENTS.md` पढ़ने वाले टूल को वही पाठ मिले और निर्देशों का एक ही स्रोत रहे। स्कोर किसी पॉइंटर को उस फ़ाइल से आँकता है जिसकी ओर वह इशारा करता है।
+
 जो टूल रिपॉज़िटरी पहले से इस्तेमाल करती है, उसके लिए `init` उसी टूल की फ़ाइल लिखता है: `.cursor/` या `.cursorrules` होने पर lint feedback hook वाली `.cursor/hooks.json`, और `.codex/` होने पर force push के `forbidden` नियम वाली `.codex/rules/default.rules`। कोई टूल न दिखे तो डिफ़ॉल्ट Claude Code है। Cursor के gate के लिए स्क्रिप्ट चाहिए, इसलिए कोई गढ़ी नहीं जाती।
 
 Gemini CLI (`GEMINI.md` या `.gemini/`) के लिए `AfterTool` lint hook वाली `.gemini/settings.json`, और GitHub Copilot (`.github/copilot-instructions.md` या `.github/hooks/`) के लिए `postToolUse` lint hook वाली `.github/hooks/lint-after-edit.json` लिखी जाती है। हर edit के बाद केवल तेज़ linter (eslint, ruff, rubocop, composer lint) चलता है; कंपाइल पर निर्भर (clippy, golangci-lint) `AGENTS.md` की चेकलिस्ट में रहते हैं। Kiro अभी नहीं लिखा जाता क्योंकि उसका hook फ़ॉर्मेट पुष्ट नहीं है।

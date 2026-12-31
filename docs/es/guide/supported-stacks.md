@@ -5,8 +5,9 @@ harness-score lee los archivos del repositorio y no ejecuta tus herramientas sal
 | Stack | Tests (SNS-01) | Linter (SNS-02) | Tipos (SNS-03) | Formateador (SNS-04) |
 |---|---|---|---|---|
 | JavaScript / TypeScript | `package.json` test script, Vitest, Jest, Mocha, AVA, Playwright, `node:test` | ESLint, Biome, oxlint | `tsconfig.json` (`strict` noted) | Prettier, Biome, oxfmt |
-| Python | pytest / tox config, `test_*.py` | Ruff, Flake8, Pylint | mypy, Pyright, ty | Ruff, Black |
+| Python | pytest / tox config, or a `test_*.py` / `*_test.py` file that defines pytest functions or `unittest` cases | Ruff, Flake8, Pylint | mypy, Pyright, ty | Ruff, Black |
 | Go | `*_test.go` | golangci-lint | compiler | `gofmt` (built in) |
+| Julia | `test/runtests.jl` beside `Project.toml` | not credited | not credited | not credited |
 | Rust | `tests/`, `#[test]` | `clippy.toml` | compiler | `rustfmt` (built in) |
 | Java / Kotlin | Maven or Gradle test setup | Checkstyle, Gradle linters (detekt, ktlint) | compiler, Gradle type checkers | Spotless |
 | C# / .NET | `Microsoft.NET.Test.Sdk` / MSTest.Sdk in a `.csproj` or `Directory.Packages.props` | Roslyn analyzers (StyleCop, Roslynator, SonarAnalyzer, `EnableNETAnalyzers`, `dotnet_diagnostic` rules) | compiler | `dotnet format` (built in) |
@@ -29,7 +30,7 @@ harness-score lee los archivos del repositorio y no ejecuta tus herramientas sal
 
 ## Monorepos
 
-Cuando una comprobación falla en la raíz, se repite dentro de cada paquete del workspace (como máximo 24): las carpetas convencionales `packages`, `apps`, `services`, `libs`, `pkgs`, `crates`, `modules`, `components`, `projects`, `plugins`, más los globs de `workspaces` de `package.json`, `pnpm-workspace.yaml`, miembros de `Cargo.toml` y `go.work`. Un repositorio sin manifiesto en la raíz se lee un nivel más abajo (`backend/`, `frontend/`). Se ignoran `examples/`, `fixtures/`, `docs/` y las carpetas vendorizadas. Nx, Turborepo, Bazel, workspaces de Cargo y Go y builds Gradle multimódulo están cubiertos; Gradle mantiene su propia lógica multimódulo.
+Cuando una comprobación falla en la raíz, se repite dentro de cada paquete del workspace (como máximo 24): las carpetas convencionales `packages`, `apps`, `services`, `libs`, `pkgs`, `crates`, `modules`, `components`, `projects`, `plugins`, más los globs de `workspaces` de `package.json`, `pnpm-workspace.yaml`, miembros de `Cargo.toml` y `go.work`. Un repositorio sin manifiesto en la raíz se lee un nivel más abajo (`backend/`, `frontend/`). Se ignoran `examples/`, `fixtures/`, `docs/` y las carpetas vendorizadas. Nx, Turborepo, Bazel, workspaces de Cargo y Go y builds Gradle multimódulo están cubiertos; Gradle mantiene su propia lógica multimódulo. SNS-01 también lee cualquier otro proyecto anidado, hasta tres carpetas de profundidad, cuando tiene un archivo de test que no proviene de la plantilla de un framework.
 
 ## Plataformas
 

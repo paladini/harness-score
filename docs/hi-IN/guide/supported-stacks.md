@@ -5,8 +5,9 @@ harness-score आपकी रिपॉज़िटरी की फ़ाइल
 | स्टैक | टेस्ट (SNS-01) | लिंटर (SNS-02) | टाइप (SNS-03) | फ़ॉर्मैटर (SNS-04) |
 |---|---|---|---|---|
 | JavaScript / TypeScript | `package.json` test script, Vitest, Jest, Mocha, AVA, Playwright, `node:test` | ESLint, Biome, oxlint | `tsconfig.json` (`strict` noted) | Prettier, Biome, oxfmt |
-| Python | pytest / tox config, `test_*.py` | Ruff, Flake8, Pylint | mypy, Pyright, ty | Ruff, Black |
+| Python | pytest / tox config, or a `test_*.py` / `*_test.py` file that defines pytest functions or `unittest` cases | Ruff, Flake8, Pylint | mypy, Pyright, ty | Ruff, Black |
 | Go | `*_test.go` | golangci-lint | compiler | `gofmt` (built in) |
+| Julia | `test/runtests.jl` beside `Project.toml` | not credited | not credited | not credited |
 | Rust | `tests/`, `#[test]` | `clippy.toml` | compiler | `rustfmt` (built in) |
 | Java / Kotlin | Maven or Gradle test setup | Checkstyle, Gradle linters (detekt, ktlint) | compiler, Gradle type checkers | Spotless |
 | C# / .NET | `Microsoft.NET.Test.Sdk` / MSTest.Sdk in a `.csproj` or `Directory.Packages.props` | Roslyn analyzers (StyleCop, Roslynator, SonarAnalyzer, `EnableNETAnalyzers`, `dotnet_diagnostic` rules) | compiler | `dotnet format` (built in) |
@@ -29,7 +30,7 @@ harness-score आपकी रिपॉज़िटरी की फ़ाइल
 
 ## Monorepo
 
-रूट पर चेक फ़ेल होने पर उसे हर वर्कस्पेस पैकेज (अधिकतम 24) के अंदर दोबारा आज़माया जाता है: परंपरागत फ़ोल्डर `packages`, `apps`, `services`, `libs`, `pkgs`, `crates`, `modules`, `components`, `projects`, `plugins`, और `package.json` workspaces, `pnpm-workspace.yaml`, `Cargo.toml` members तथा `go.work` के glob। जिस रिपॉज़िटरी की रूट में मैनिफ़ेस्ट नहीं है उसे एक स्तर नीचे पढ़ा जाता है (`backend/`, `frontend/`)। `examples/`, `fixtures/`, `docs/` और vendored फ़ोल्डर अनदेखे किए जाते हैं। Nx, Turborepo, Bazel, Cargo और Go वर्कस्पेस तथा Gradle मल्टी-मॉड्यूल बिल्ड कवर हैं; Gradle अपना मल्टी-मॉड्यूल लॉजिक रखता है।
+रूट पर चेक फ़ेल होने पर उसे हर वर्कस्पेस पैकेज (अधिकतम 24) के अंदर दोबारा आज़माया जाता है: परंपरागत फ़ोल्डर `packages`, `apps`, `services`, `libs`, `pkgs`, `crates`, `modules`, `components`, `projects`, `plugins`, और `package.json` workspaces, `pnpm-workspace.yaml`, `Cargo.toml` members तथा `go.work` के glob। जिस रिपॉज़िटरी की रूट में मैनिफ़ेस्ट नहीं है उसे एक स्तर नीचे पढ़ा जाता है (`backend/`, `frontend/`)। `examples/`, `fixtures/`, `docs/` और vendored फ़ोल्डर अनदेखे किए जाते हैं। Nx, Turborepo, Bazel, Cargo और Go वर्कस्पेस तथा Gradle मल्टी-मॉड्यूल बिल्ड कवर हैं; Gradle अपना मल्टी-मॉड्यूल लॉजिक रखता है। SNS-01 तीन फ़ोल्डर गहराई तक के बाकी नेस्टेड प्रोजेक्ट भी पढ़ता है, बशर्ते उनमें ऐसी टेस्ट फ़ाइल हो जो किसी फ़्रेमवर्क के टेम्पलेट की न हो।
 
 ## प्लेटफ़ॉर्म
 
