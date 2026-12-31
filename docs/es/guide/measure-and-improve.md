@@ -910,6 +910,8 @@ ejecuta el archivo.
 **Corrección:** add `.github/workflows/ci.yml` running your sensors on every push.
 
 #### CI-02 · CI runs the tests — 4 pts {#ci-02}
+Un comando de test en el archivo de CI, o alcanzado desde él: un script del package, un objetivo de make o un script de shell
+(dos niveles), un build de Maven o Gradle que no omita los tests, o las actions de test de Julia y R.
 **Corrección:** no agent-authored change should be mergeable without the suite
 firing.
 
