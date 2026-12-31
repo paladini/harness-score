@@ -1,5 +1,20 @@
 # harness-score
 
+## 1.24.0
+
+### Minor Changes
+
+**Scores:** SNS-01 ("a test runner exists") stops warning wrongly in repositories that do have tests, so some scores rise. On the 5,954 repositories of the State of Harness corpus about 635 score 5 or 6 points higher and 4 change level; none falls and no repository without tests gains credit. Every other check is unchanged.
+
+- b8314df: SNS-01 now recognizes Python tests that need no configuration file: `unittest` (and Django) test cases, and pytest functions when the file imports pytest or the repository declares it. `[tool:pytest]` in `setup.cfg` counts too. A file that is only named like a test (`test_model.py`) still does not count. Some repositories will score higher.
+
+### Patch Changes
+
+- 82921bf: SNS-01 now reads Gradle scripts in the Groovy DSL (`build.gradle`), as it already did for `build.gradle.kts`. Test dependencies count only with test sources of the repository's own under `src/test/`, because the Android project template declares JUnit in every new project. Some repositories will score higher.
+- 4045137: SNS-01 now recognizes Julia packages with a `test/runtests.jl`, the file that `Pkg.test()` runs. Some repositories will score higher.
+- 274dc02: SNS-01 now also looks for tests in nested projects outside the conventional workspace folders (`api/package.json`, `frontend/app/pubspec.yaml`), up to three folders deep and only when the project holds a test file that is not a framework template. The other sensor checks are unchanged. Some repositories will score higher.
+- 2bfaefe: SNS-01 now recognizes testthat and tinytest suites in R packages. Some repositories will score higher.
+
 ## 1.23.2
 
 ### Patch Changes
