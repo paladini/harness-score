@@ -5,7 +5,7 @@ harness-score 只读取仓库中的文件，不会运行你的工具，除非你
 | 技术栈 | 测试 (SNS-01) | Linter (SNS-02) | 类型 (SNS-03) | 格式化 (SNS-04) |
 |---|---|---|---|---|
 | JavaScript / TypeScript | `package.json` test script, Vitest, Jest, Mocha, AVA, Playwright, `node:test` | ESLint, Biome, oxlint | `tsconfig.json` (`strict` noted) | Prettier, Biome, oxfmt |
-| Python | pytest / tox config, `test_*.py` | Ruff, Flake8, Pylint | mypy, Pyright, ty | Ruff, Black |
+| Python | pytest / tox config, or a `test_*.py` / `*_test.py` file that defines pytest functions or `unittest` cases | Ruff, Flake8, Pylint | mypy, Pyright, ty | Ruff, Black |
 | Go | `*_test.go` | golangci-lint | compiler | `gofmt` (built in) |
 | Rust | `tests/`, `#[test]` | `clippy.toml` | compiler | `rustfmt` (built in) |
 | Java / Kotlin | Maven or Gradle test setup | Checkstyle, Gradle linters (detekt, ktlint) | compiler, Gradle type checkers | Spotless |
