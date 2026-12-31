@@ -303,6 +303,59 @@ describe('--conflicts', () => {
     ).toEqual([['package-manager', 'pnpm / yarn']]);
   });
 
+  test('a shorter or info-string fence inside a code block does not close it', () => {
+    // A four-backtick fence showing a nested three-backtick block: the inner
+    // fences are example text, so the indentation inside is not an instruction.
+    const nested = conflicts({
+      'AGENTS.md': '````\n```\nIndent with 3 spaces.\n```\n````\n',
+      'CLAUDE.md': 'Indent with 2 spaces.\n',
+    });
+    expect(nested.findings).toEqual([]);
+    // A closing fence carries no info string: ```ts inside a block is content.
+    const infoString = conflicts({
+      'AGENTS.md': '```\n```ts\nIndent with 3 spaces.\n```\n',
+      'CLAUDE.md': 'Indent with 2 spaces.\n',
+    });
+    expect(infoString.findings).toEqual([]);
+    // The nested fence marker itself is metadata, not an instruction: its
+    // title must not become a package-manager statement.
+    const titled = conflicts({
+      'AGENTS.md': 'Use pnpm.\n',
+      'CLAUDE.md': '````md\n```sh title="yarn test"\necho hi\n```\n````\n',
+    });
+    expect(titled.findings).toEqual([]);
+  });
+
+  test('an @import that escapes the repository root is not read as an in-repo file', () => {
+    const kinds = (files: Record<string, string>) =>
+      conflicts(files).findings.map((f) => [f.kind, f.sides.map((x) => x.value).join(' / ')]);
+    // From the root, ../docs/rules.md is outside the repository; it must not
+    // silently resolve to the in-repo docs/rules.md.
+    expect(
+      kinds({
+        'AGENTS.md': 'Use pnpm.\n',
+        'CLAUDE.md': '@../docs/rules.md\n',
+        'docs/rules.md': 'Use yarn.\n',
+      }),
+    ).toEqual([]);
+    // The same relative climb from a nested rule file stays inside and counts.
+    expect(
+      kinds({
+        'AGENTS.md': 'Use pnpm.\n',
+        '.claude/rules/all.md': '@../../docs/rules.md\n',
+        'docs/rules.md': 'Use yarn.\n',
+      }),
+    ).toEqual([['package-manager', 'yarn / pnpm']]);
+    // An absolute import does not name the in-repo file with the same path.
+    expect(
+      kinds({
+        'AGENTS.md': 'Use pnpm.\n',
+        'CLAUDE.md': '@/docs/rules.md\n',
+        'docs/rules.md': 'Use yarn.\n',
+      }),
+    ).toEqual([]);
+  });
+
   test('compares the manager an instruction gives for a job with the one CI runs', () => {
     const wf = (run: string) => `name: ci\njobs:\n  t:\n    steps:\n      - run: ${run}\n`;
     const find = (files: Record<string, string>) =>

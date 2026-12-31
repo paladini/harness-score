@@ -67,11 +67,11 @@ export function importedLines(
     for (const l of own) {
       if (l.inFence || seen.size > 5) continue;
       const m = IMPORT_RE.exec(l.text);
-      if (!m) continue;
+      // An absolute import names a path outside the repository, not the
+      // in-repo file that happens to share its suffix.
+      if (!m || m[1]!.startsWith('/')) continue;
       const dir = from.includes('/') ? from.slice(0, from.lastIndexOf('/')) : '';
-      const target = (
-        m[1]!.startsWith('./') || m[1]!.startsWith('../') ? joinPath(dir, m[1]!) : m[1]!
-      ).replace(/^\.\//, '');
+      const target = joinPath(m[1]!.startsWith('./') || m[1]!.startsWith('../') ? dir : '', m[1]!);
       if (target.startsWith('../') || seen.has(target)) continue;
       const content = ctx.read(target);
       if (content === null) continue;
@@ -88,8 +88,12 @@ export function importedLines(
 function joinPath(dir: string, rel: string): string {
   const parts = dir ? dir.split('/') : [];
   for (const seg of rel.split('/')) {
-    if (seg === '..') parts.pop();
-    else if (seg !== '.') parts.push(seg);
+    if (seg === '..') {
+      // Climbing past the repository root stays visible as a leading ../
+      // so the caller can refuse it instead of reading an in-repo namesake.
+      if (parts.length === 0 || parts[parts.length - 1] === '..') parts.push('..');
+      else parts.pop();
+    } else if (seg !== '.' && seg !== '') parts.push(seg);
   }
   return parts.join('/');
 }
