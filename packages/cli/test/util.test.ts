@@ -175,4 +175,8 @@ describe('safeJsonParse', () => {
   test('parses a normal object', () => {
     expect(safeJsonParse('{"a":1}')).toEqual({ a: 1 });
   });
+
+  test('parses JSON saved with a UTF-8 BOM', () => {
+    expect(safeJsonParse('\uFEFF{"a":1}')).toEqual({ a: 1 });
+  });
 });

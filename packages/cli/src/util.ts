@@ -204,7 +204,8 @@ export function findSecret(content: string): string | null {
  */
 export function safeJsonParse(content: string): unknown | undefined {
   try {
-    return JSON.parse(content);
+    // Editors on Windows often save JSON with a UTF-8 BOM, which JSON.parse rejects.
+    return JSON.parse(content.replace(/^\uFEFF/, ''));
   } catch {
     return undefined;
   }

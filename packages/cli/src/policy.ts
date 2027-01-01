@@ -267,7 +267,7 @@ export function loadPolicyFile(
   }
   let raw: unknown;
   try {
-    raw = JSON.parse(text);
+    raw = JSON.parse(text.replace(/^\uFEFF/, ''));
   } catch {
     // Never echo the parser message: it can quote the file's content.
     policyError(`policy ${source} is not valid JSON`);

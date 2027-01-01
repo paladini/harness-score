@@ -225,6 +225,14 @@ describe('loadConfigFile', () => {
     fs.rmSync(dir, { recursive: true, force: true });
   });
 
+  test('loads JSON saved with a UTF-8 BOM', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hs-cfg-'));
+    const file = path.join(dir, '.harness-score.json');
+    fs.writeFileSync(file, '\uFEFF' + JSON.stringify({ gate: 'effective' }), 'utf8');
+    expect(loadConfigFile(file).gate).toBe('effective');
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+
   test('throws when JSON is invalid', () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hs-cfg-'));
     const file = path.join(dir, 'bad.json');
