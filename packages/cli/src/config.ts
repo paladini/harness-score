@@ -370,7 +370,7 @@ export function resolveSeverities(cfg: {
 export function loadConfigFile(configPath: string): HarnessScoreConfig {
   let raw: unknown;
   try {
-    raw = JSON.parse(fs.readFileSync(configPath, 'utf8'));
+    raw = JSON.parse(fs.readFileSync(configPath, 'utf8').replace(/^\uFEFF/, ''));
   } catch (error) {
     configError(`could not read/parse ${configPath}: ${String(error)}`);
   }
